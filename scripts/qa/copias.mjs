@@ -129,6 +129,7 @@ try {
     const bytes = await p.evaluate(async ([carpeta, n]) => [...new Uint8Array(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(carpeta)).getDirectoryHandle('Copias de seguridad')).getFileHandle(n)).getFile()).arrayBuffer())], [CARPETA, diaria]);
     await p.setInputFiles('.panel input[type=file]', { name: diaria, mimeType: 'application/gzip', buffer: Buffer.from(bytes) });
     await p.locator('.panel').getByRole('button', { name: 'Restaurar copia' }).click();
+    await p.locator('.panel').waitFor({ state: 'detached' });
     await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
     await p.reload();
     comprobar('datos recuperados', (await p.locator('.ficha').first().innerText()).includes('ventas') && !(await p.locator('.ficha').first().innerText()).includes('demostración'), await p.locator('.ficha').first().innerText());

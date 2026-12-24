@@ -39,6 +39,7 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
   const [archivo, setArchivo] = useState('');
   const [copia, setCopia] = useState(null);
   const [sinConservar, setSinConservar] = useState(false);
+  const [conservando, setConservando] = useState(false);
 
   useEffect(() => {
     if (!abierto || !carpeta) return undefined;
@@ -63,7 +64,9 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
   const restaurar = async () => {
     // Lo actual se conserva primero. Si no se puede, se dice y la persona decide.
     if (!sinConservar) {
+      setConservando(true);
       const bien = await (carpeta || actuales.demo ? copias.conservarActuales() : onDescargar()).then(() => true, () => false);
+      setConservando(false);
       if (!bien) { setSinConservar(true); return; }
     }
     borradores.reponer(copia.borradores);
@@ -78,7 +81,8 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
       pie={(
         <>
           <Boton onClick={cerrar}>Cancelar</Boton>
-          <Boton variante="primario" onClick={restaurar} disabled={!nueva} motivo="Falta elegir la copia">Restaurar copia</Boton>
+          <Boton variante="primario" onClick={restaurar} disabled={!nueva || conservando}
+            motivo={conservando ? 'Guardando antes los datos actuales' : 'Falta elegir la copia'}>Restaurar copia</Boton>
         </>
       )}>
       <div className="formulario-panel">
