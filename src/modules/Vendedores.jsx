@@ -253,7 +253,7 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
             motivo="No hay cambios por guardar">{concedeNuevo ? `Conceder nivel ${nivel}` : 'Guardar cambios'}</Boton>
         </>
       )}>
-      <form id="form-cuota" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-cuota" data-recorrido="form-cuota" className="formulario-panel" onSubmit={guardar} noValidate>
         <Seccion titulo="Días trabajados" columnas={2}>
           <CampoTexto etiqueta={`Días trabajados de ${diasPeriodo}`} valor={b.dias} onCambio={cambiar('dias')} error={err('dias')}
             inputMode="numeric" maxLength={2} />

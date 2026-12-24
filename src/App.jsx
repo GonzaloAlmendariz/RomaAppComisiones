@@ -13,7 +13,8 @@ import { ESPERA_CAUSA } from './lib/movimiento.js';
 import { ETAPAS, Marca } from './ui/Marca.jsx';
 import { ErrorDePantalla, LimiteDeError } from './ui/ErrorDeDatos.jsx';
 import { Bienvenida } from './ui/Bienvenida.jsx';
-import { useRecorridoGeneral } from './ui/Recorrido.jsx';
+import { TutorialCtx, useGuiaTareas } from './ui/Tutorial.jsx';
+import { TAREAS_TUTORIAL } from './lib/tutorial.js';
 import { Presentacion } from './ui/Presentacion.jsx';
 import { Avatar, Insignia } from './ui/viz.jsx';
 import { CARGOS, usePerfil } from './store/PerfilContext.jsx';
@@ -22,6 +23,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 // Cada pantalla se descarga al abrirla: los gráficos solo pesan donde se usan.
 const Inicio = lazy(() => import('./modules/Inicio.jsx'));
+const Tutorial = lazy(() => import('./modules/Tutorial.jsx'));
 const Perfil = lazy(() => import('./modules/Perfil.jsx'));
 const ConfiguracionLayout = lazy(() => import('./modules/ConfiguracionLayout.jsx'));
 const Resumen = lazy(() => import('./modules/Resumen.jsx'));
@@ -111,7 +113,7 @@ function SelectorPeriodo() {
                 </button>
               </li>
             ))}
-            <li role="presentation" className="selector-periodo__abrir">
+            <li role="presentation" className="selector-periodo__abrir" data-recorrido="abrir-periodo">
               <button type="button" onClick={abrir}>
                 <span className="selector-periodo__accion"><IconAgregar className="icono" aria-hidden="true" />Abrir periodo</span>
                 <span className="nota">{nombrePeriodo(siguiente)}</span>
@@ -129,10 +131,10 @@ const enteros = (n) => numero(n, 0);
 function Shell() {
   const { datos, aviso, deshacer, cerrarAviso } = useDatos();
   const { perfil, bienvenidaAbierta, cerrarBienvenida } = usePerfil();
-  const recorrer = useRecorridoGeneral();
   const contenido = useRef(null);
   const contador = useRef(null);
   const { idPeriodo, periodo, calculo } = usePeriodo();
+  const guiar = useGuiaTareas({ datos, periodo, calculo });
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
   useOnda();
   // Un periodo posterior entra desde la derecha y uno anterior, desde la izquierda.
@@ -155,6 +157,7 @@ function Shell() {
     return () => { window.removeEventListener('dragover', evitar); window.removeEventListener('drop', evitar); };
   }, []);
   return (
+    <TutorialCtx.Provider value={guiar}>
     <div className={completa ? 'shell shell--completa' : 'shell'}>
       <nav className="riel" hidden={completa} aria-label="Navegación principal">
         <div className="riel__marca">
@@ -216,12 +219,13 @@ function Shell() {
           </Suspense>
         </LimiteDeError>
       </main>
-      {bienvenidaAbierta && <Bienvenida onCerrar={(conRecorrido) => { cerrarBienvenida(); if (conRecorrido) recorrer(); }} />}
+      {bienvenidaAbierta && <Bienvenida onCerrar={(conTutorial) => { cerrarBienvenida(); if (conTutorial) guiar(TAREAS_TUTORIAL[0].id); }} />}
       <Presentacion nombre={perfil.nombre} activa={perfil.presentacion && !bienvenidaAbierta} />
       <AnimatePresence>
         {aviso && <Aviso key={aviso.id} aviso={aviso} onDeshacer={alDeshacer} onCerrar={cerrarAviso} />}
       </AnimatePresence>
     </div>
+    </TutorialCtx.Provider>
   );
 }
 
@@ -233,6 +237,7 @@ export default function App() {
           <Route key={desde} path={desde} element={<Redirigir a={hacia} />} />
         ))}
         <Route path="/inicio" element={<Inicio />} />
+        <Route path="/tutorial" element={<Tutorial />} />
         <Route path="/resumen" element={<Resumen />} />
         <Route path="/revisar" element={<PorRevisar />} />
         <Route path="/vendedores" element={<ListaVendedores />} />

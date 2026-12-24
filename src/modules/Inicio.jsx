@@ -14,7 +14,8 @@ import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CampoTexto } from '../ui/formulario.jsx';
 import { Boton, CifraAnimada, Region } from '../ui/ui.jsx';
-import { BotonRecorrido, useRecorridoGeneral } from '../ui/Recorrido.jsx';
+import { BotonRecorrido } from '../ui/Recorrido.jsx';
+import { AvisoTutorial } from '../ui/Tutorial.jsx';
 import { AvisoCopia } from '../ui/AvisoCopia.jsx';
 import { useState } from 'react';
 import { Insignia, Medidor, Pano, Pasos } from '../ui/viz.jsx';
@@ -127,7 +128,6 @@ export default function Inicio() {
 
   const ir = (modulo, extra = {}) => navegar(rutaDe(modulo, { periodo: periodo.id, ...extra }));
 
-  const recorrer = useRecorridoGeneral();
   const resumen = cerrado
     ? 'Este periodo ya está cerrado. Puedes consultar sus resultados y reportes.'
     : pendientes.length
@@ -149,7 +149,6 @@ export default function Inicio() {
         <div className="bienvenida__arriba">
           <p className="bienvenida__fecha">{saludoSegunHora(ahora)}. {fechaLarga(ahora)}</p>
           <div className="bienvenida__ayuda" data-recorrido="ayuda">
-            <Boton variante="fantasma" onClick={recorrer}>Recorrido por la app</Boton>
             <BotonRecorrido />
           </div>
         </div>
@@ -158,6 +157,7 @@ export default function Inicio() {
         {!perfil.nombre && <PedirNombre onGuardar={(nombre) => guardar({ nombre })} />}
       </header>
 
+      <AvisoTutorial onVerTodas={() => ir('tutorial')} />
       <AvisoCopia onDatos={(extra) => ir('datos', extra)} />
 
       <div className="tablero tablero--siete-cinco">

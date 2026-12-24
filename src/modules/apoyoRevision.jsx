@@ -158,7 +158,7 @@ export function FormularioConsulta({ linea, onGuardar, onCerrar }) {
   const [intentado, setIntentado] = useState(false);
   const falta = !pregunta.trim();
   return (
-    <motion.form className="formulario" noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+    <motion.form className="formulario" data-recorrido="consulta" noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar(); } }}
       onSubmit={(e) => { e.preventDefault(); setIntentado(true); if (!falta) onGuardar({ a, pregunta: pregunta.trim() }); }}>
       <h3 className="region__titulo">Dejar en consulta</h3>

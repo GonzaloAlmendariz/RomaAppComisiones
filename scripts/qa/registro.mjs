@@ -2,7 +2,6 @@
 // vendedores y qué devuelve «Deshacer». Usa los datos de demostración.
 
 import { abrir, iniciar, terminar } from './comun.mjs';
-import { RECORRIDO_GENERAL } from '../../src/lib/recorridoGeneral.js';
 import { archivo, archivoDeComisiones, venta } from './excel.mjs';
 
 const navegador = await iniciar();
@@ -154,17 +153,11 @@ const bienvenida = () => flujo('bienvenida', '/inicio', async (p) => {
   await p.getByLabel('¿Cómo te llamas?').fill('Rosa Medina');
   await p.keyboard.press('Enter');
   await p.getByRole('heading', { name: 'Mucho gusto, Rosa' }).waitFor();
-  await p.getByRole('button', { name: 'Iniciar recorrido' }).click();
-  const vistas = [];
-  for (let i = 1; i <= RECORRIDO_GENERAL.length; i += 1) {
-    await p.locator('.driver-popover-progress-text', { hasText: `Paso ${i} de ${RECORRIDO_GENERAL.length}` }).waitFor();
-    vistas.push(await p.locator('.driver-active-element').getAttribute('data-recorrido'));
-    await p.waitForTimeout(500); // el recorrido no atiende botones mientras se desplaza
-    await p.locator('.driver-popover-next-btn').click();
-  }
-  comprobar('cada parada del recorrido señala su elemento', vistas.join() === RECORRIDO_GENERAL.map((x) => x.en).join(), vistas.join());
-  await p.locator('.driver-popover').waitFor({ state: 'detached' });
-  comprobar('el recorrido termina en el Inicio', (await p.getByRole('heading', { level: 1 }).innerText()) === 'Te damos la bienvenida, Rosa');
+  await p.getByRole('button', { name: 'Empezar el tutorial' }).click();
+  await p.locator('.driver-popover').getByText('Elige el Excel de SIEERP').waitFor();
+  comprobar('el tutorial empieza en Carga de ventas', new URL(p.url()).pathname === '/carga', p.url());
+  await p.waitForTimeout(500);
+  await p.locator('.driver-popover-close-btn').click();
   comprobar('la bienvenida queda como vista', (await p.evaluate(() => localStorage.getItem('romaapp:bienvenida'))) === 'vista');
   // Se vuelve a abrir desde el perfil y se omite con Esc sin perder el nombre escrito.
   await p.locator('.riel__persona-enlace').click();

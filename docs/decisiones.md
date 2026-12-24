@@ -124,6 +124,31 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Lista desplegable | Flecha propia, igual en toda la app | `Selector` |
 | Tabla junto a un panel | Los estados largos pasan a dos líneas, para que la acción quepa. Se comprueba también a 1366 px | `src/styles/orden.css` |
 
+### Bienvenida y tutorial (2026-12-24)
+
+Gonzalo pidió una introducción animada y flotante que salude, pregunte el nombre y guíe a
+la persona. Después pidió un tutorial al inicio "para que sepa cómo hacer cada cosa":
+quien la usa ya conoce el trabajo y lo que necesita es ver cómo se hace en la app.
+
+- La bienvenida aparece la primera vez que se abre la app en el navegador (`romaapp:bienvenida`).
+  Se omite con un botón o con Esc, y lo escrito en el nombre se conserva. Se abre de nuevo desde el Perfil.
+- **Por tareas, no por pantallas.** El tutorial (`src/lib/tutorial.js`) reemplaza el recorrido
+  general, que presentaba las pantallas. Cada tarea lleva el nombre del trabajo ("Cargar las
+  ventas de SIEERP") y de dos a cuatro pasos que dicen qué hacer y en qué botón.
+- **Sobre la app real.** Cada paso señala el control verdadero. La persona puede hacer lo que
+  dice el paso, y el tutorial avanza al ver el resultado, o usar "Siguiente", que abre lo que
+  sigue y nunca guarda datos.
+- **Práctica de la carga.** Con los datos de demostración, Carga de ventas ofrece un archivo de
+  ejemplo (`src/domain/ejemplo.js`) con cuatro ventas nuevas y una que cambió.
+- **Dónde está.** En la bienvenida, en un aviso del Inicio que se puede ocultar y en la barra
+  lateral, siempre. Guarda qué tareas ya se vieron (`romaapp:tutorial`), fuera de los datos y de las copias.
+- Una tarea que no se puede hacer ahora, por ejemplo en un periodo cerrado, queda apagada con su motivo.
+- **Para sumar una tarea** (visto bueno, historial de cambios) se agrega un objeto a `TAREAS_TUTORIAL`.
+  Si el elemento no tiene marca, se le pone `data-recorrido`. `qa:tutorial` recorre todas las de la lista.
+- Los recorridos de cada pantalla siguen el mismo criterio: cada paso empieza por la acción.
+- Reemplaza la invitación que aparecía en el Inicio. La presentación breve de cada
+  sesión se mantiene.
+
 ## 10. Temas
 
 Estado: **tomada**. Solo tema claro en la etapa 1. Los tokens se nombran por

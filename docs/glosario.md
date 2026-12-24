@@ -75,7 +75,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
 | Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
 | Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
-| Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona, Tutorial |
+| Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona |
+| Aprender a hacer una tarea en la app, paso a paso | Tutorial | Capacitación, Onboarding, Curso |
 | Revertir una corrección | Quitar corrección | Resetear, Revertir |
 | Enviar a vendedores | Enviar a visto bueno | Publicar, Compartir, Submit |
 | Aprobar (vendedor) | Dar visto bueno | Aprobar, Aceptar, OK |
@@ -93,6 +94,9 @@ columna `Linea` de SIEERP y así la conoce el equipo.
 
 Quien usa la app domina las ventas y Excel, no necesariamente una plataforma como esta.
 
+- Quien usa la app ya conoce el trabajo. La ayuda no define qué es una cuota o un sobreprecio:
+  dice cómo se hace la tarea aquí, con un verbo y el nombre del botón ("Haz clic en
+  "Ajustar cuota"").
 - Un título, una etiqueta o una columna nombra el dato: «Cálculo del total», no
   «Cómo se llega al total»; «Tareas pendientes», no «Lo que falta».
 - Sin posesivos en los títulos y las etiquetas: «Estado de las ventas», «Perfil».

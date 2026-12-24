@@ -38,6 +38,7 @@ paneles de edición. Los gates de choques y diálogos miden en 1440×900 y 1180�
 | `qa:recuperacion` | unos datos de una versión posterior, un periodo dañado o la pieza general ausente se dicen y no se reemplazan; una copia cortada se rechaza; una copia completa recupera la app y aparta lo dañado; si el navegador borra los datos con la app abierta, se vuelve a guardar todo | no existía | 0 (9 comprobaciones) | la versión anterior de la app: falla |
 | `qa:movimiento` | ocho acciones de uso diario tienen respuesta animada y terminan; al abrir una pantalla las cifras ya están completas; al guardar, la causa se mueve antes que el total y termina en menos de 1 s; con movimiento reducido nada se desplaza; con el procesador 6 veces más lento la mediana no pasa de 34 ms por cuadro | 7 | 0 | la versión anterior de la app: 7 hallazgos |
 | `qa:orden` | la barra de una lista en una fila y con controles del mismo alto; montos sin texto en medio y alineados con su título; contenido en el borde de su tarjeta; cifras y gráficos de una fila a la misma altura; "Ver recorrido" siempre en el mismo lugar. En 1180, 1440 y 1920 px | sin medir | 0 (87 vistas) | una columna de gráfico entre dos montos: falla |
+| `qa:tutorial` | cada tarea del tutorial se recorre completa, señala su elemento, su texto cabe en la ventana y no cambia datos; al hacer lo que pide el paso, avanza solo. En 1180 y 1440 px | sin medir | 0 (196 comprobaciones) | un paso sin su elemento: falla |
 | `qa:carga` | ninguna tarea de más de 150 ms en la segunda carga, también con el volumen de un periodo real (unas 4 000 ventas) | sin medir | con volumen real 105–158 ms, intermitente en CI (170–187 ms); desde el 2026-09-29, 0–107 ms en local | tarea de 250 ms al cargar: falla |
 | `qa:escritorio` | la app de escritorio lee un Excel, guarda las ventas y las muestra al cerrarla y volver a abrirla; al cerrar escribe la copia pendiente; la página no puede conectarse a internet ni abrir otra ventana | sin medir | 0 | una carpeta de datos distinta en cada apertura: falla |
 
@@ -71,7 +72,7 @@ Las pruebas mutantes encontraron dos gates que daban verde sin medir bien:
 ## Registro de datos (2026-12-24)
 
 `qa:registro` recorre la corrección de una venta, una consulta con su
-respuesta, dos cargas seguidas en las que cambia una venta ya revisada, seis cargas de las que quedan cinco, el nombre del saludo, la bienvenida con su recorrido, el registro de un vendedor desde la
+respuesta, dos cargas seguidas en las que cambia una venta ya revisada, seis cargas de las que quedan cinco, el nombre del saludo, la bienvenida con su paso al tutorial, el registro de un vendedor desde la
 revisión, la tabla de cuotas y descuentos con pegado, lo que devuelve "Deshacer", el paso a la venta siguiente, la cuota
 del vendedor, la búsqueda y la ficha de un producto, la confirmación de un producto, la devolución de una venta revisada, la búsqueda de una venta por su documento, el primer día sin datos, el uso con teclado y el orden de las tareas del Inicio.
 

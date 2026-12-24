@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { aplicarCarga, cargasRecientes, compararCarga, esDeCarga, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, ventasQueCambian } from '../domain/carga.js';
+import { ARCHIVO_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
 import { cambiosDentroDelPeriodo, productosDelPeriodo } from '../domain/listasPrecios.js';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
@@ -144,7 +145,7 @@ export default function Carga() {
   const { perfil } = usePerfil();
   const { periodo, calculo } = usePeriodo();
   const navegar = useNavigate();
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const pagina = useRef(null);
   const [archivo, setArchivo] = useState('');
   const [modificado, setModificado] = useState(null);
@@ -157,7 +158,18 @@ export default function Carga() {
   const [registrarVendedores, setRegistrarVendedores] = useState(true);
   const cerrado = periodo.estado === 'cerrado';
 
-  const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setOtrasFechas(false); setExcluirAusentes(false); setRegistrarVendedores(true); };
+  const ejemplo = datos.demo && !cerrado && params.get('ejemplo') === '1';
+  const verEjemplo = (si) => setParams((p) => { const n = new URLSearchParams(p); if (si) n.set('ejemplo', '1'); else n.delete('ejemplo'); return n; });
+
+  const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setOtrasFechas(false); setExcluirAusentes(false); setRegistrarVendedores(true); if (ejemplo) verEjemplo(false); };
+
+  // El archivo de ejemplo solo existe con los datos de demostración, para practicar la carga.
+  useEffect(() => {
+    const hojas = ejemplo ? hojasDeEjemplo(periodo) : null;
+    if (!hojas) return;
+    setArchivo(ARCHIVO_EJEMPLO);
+    setLeido(leerHojasSieerp(hojas));
+  }, [ejemplo, periodo.id]);
 
   const leer = async (file) => {
     if (!file) return;
@@ -274,6 +286,7 @@ export default function Carga() {
               detalle={lineas
                 ? `${plural(lineas.length, 'venta', 'ventas')} del ${comparacion.desde === comparacion.hasta ? '' : `${fecha(comparacion.desde)} al `}${fecha(comparacion.hasta)}, ${soles(sumar(lineas.map((l) => l.total)))}`
                 : leido?.errores.length ? 'Elige otro archivo o suéltalo aquí' : 'Las ventas que ya están cargadas no se repiten'} />
+            {datos.demo && !lineas && <div><Boton onClick={() => verEjemplo(true)}>Usar un archivo de ejemplo</Boton></div>}
             {leido?.errores.length > 0 && <Errores errores={leido.errores} />}
             {!lineas && (
               <details className="detalle-plegable" open={!cargas.length}>
@@ -298,7 +311,7 @@ export default function Carga() {
       {comparacion && (
         <Region titulo="Comparación con el periodo" subtitulo={nombrePeriodo(periodo)} data-recorrido="carga-comparacion">
           <div className="formulario-panel">
-            <div className="resumen-cambios">
+            <div className="resumen-cambios" data-recorrido="carga-resumen">
               <div><strong>{numero(comparacion.nuevas.length, 0)}</strong><span>Nuevas</span></div>
               <div><strong>{numero(comparacion.cambiadas.length, 0)}</strong><span>Con cambios</span></div>
               <div><strong>{numero(comparacion.iguales, 0)}</strong><span>Ya cargadas</span></div>
@@ -390,7 +403,7 @@ export default function Carga() {
               ]} />
             )}
 
-            <div className="formulario__acciones carga__acciones">
+            <div className="formulario__acciones carga__acciones" data-recorrido="carga-guardar">
               <Boton onClick={limpiar}>Cancelar</Boton>
               <Boton variante="primario" onClick={aplicar} disabled={!cambian && !informativas} motivo={comparacion.otrasFechas.length ? 'El archivo no trae ventas nuevas con fecha de este periodo' : 'El periodo ya tiene todas las ventas del archivo'}>
                 {cambian ? `Cargar ${plural(cambian, 'venta', 'ventas')}` : informativas ? `Actualizar ${plural(informativas, 'venta', 'ventas')}` : 'Cargar ventas'}

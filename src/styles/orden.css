@@ -291,3 +291,13 @@
   .area--ficha { grid-template-columns: minmax(0, 1fr); }
   .area--ficha > .inspector { inline-size: min(100%, var(--ancho-ficha)); }
 }
+
+/* ───────── Tutorial ───────── */
+.recorrido__tarea { margin: 0 var(--espacio-7) var(--espacio-1) 0; color: var(--color-tinta-3); font-size: var(--texto-nota); }
+.aviso-tutorial { display: flex; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: var(--espacio-4); }
+.aviso-tutorial__texto { display: grid; gap: var(--espacio-1); min-inline-size: 0; }
+.aviso-tutorial__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.tutorial__avance { display: grid; gap: var(--espacio-3); }
+.tutorial__numero { font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; }
+.tutorial__pasos { color: var(--color-tinta-3); font-size: var(--texto-nota); font-variant-numeric: tabular-nums; }
+.tutorial__tareas .tarea__boton:disabled { cursor: default; box-shadow: none; transform: none; background: var(--color-superficie-2); }

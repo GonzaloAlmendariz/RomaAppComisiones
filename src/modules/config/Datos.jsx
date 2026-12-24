@@ -111,13 +111,13 @@ function CopiaAutomatica() {
 
   if (!disponible) {
     return (
-      <Region titulo="Copia automática">
+      <Region titulo="Copia automática" data-recorrido="copia-automatica">
         <p>Este navegador no permite la copia automática. Funciona en Chrome y en Edge.</p>
       </Region>
     );
   }
   return (
-    <Region titulo="Copia automática">
+    <Region titulo="Copia automática" data-recorrido="copia-automatica">
       {carpeta && (
         <Ficha filas={[
           ['Carpeta', carpeta],
@@ -177,7 +177,7 @@ export default function Datos() {
 
       {!datos.demo && <CopiaAutomatica />}
 
-      <Region titulo="Archivo de copia" subtitulo={ultima?.medio === 'descarga' ? `Última descarga: ${fechaHora(ultima.fecha)}` : undefined}>
+      <Region titulo="Archivo de copia" data-recorrido="copia-archivo" subtitulo={ultima?.medio === 'descarga' ? `Última descarga: ${fechaHora(ultima.fecha)}` : undefined}>
         <p>La copia incluye ventas, precios, correcciones y nombres de clientes. Guárdala en un lugar privado.</p>
         <div className="formulario__acciones datos__acciones">
           <Boton icono={IconExportar} onClick={descargar}>Descargar copia</Boton>

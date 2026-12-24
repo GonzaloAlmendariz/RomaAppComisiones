@@ -44,9 +44,9 @@ export default function Perfil() {
             </div>
           </form>
         </Region>
-        <Region titulo="Bienvenida y recorrido">
+        <Region titulo="Bienvenida">
           <div className="perfil__bienvenida">
-            <p>Muestra otra vez la bienvenida, con el recorrido por las pantallas principales.</p>
+            <p>Muestra otra vez la bienvenida, con el acceso al tutorial.</p>
             <Boton onClick={abrirBienvenida}>Ver la bienvenida</Boton>
           </div>
         </Region>

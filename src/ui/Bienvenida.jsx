@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ICONO_MODULO } from '../lib/icons.js';
-import { RECORRIDO_GENERAL } from '../lib/recorridoGeneral.js';
+import { IconAlDia } from '../lib/icons.js';
+import { TAREAS_TUTORIAL } from '../lib/tutorial.js';
 import { primerNombre } from '../domain/saludo.js';
-import { MODULOS } from '../navigation.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CampoTexto } from './formulario.jsx';
 import { Marca } from './Marca.jsx';
 import { PIEZAS } from './piezasMarca.js';
 import { Boton } from './ui.jsx';
 
-const PANTALLAS = [...new Set(RECORRIDO_GENERAL.map((p) => p.modulo))].map((id) => MODULOS.find((m) => m.id === id));
+// Las del trabajo de cada periodo, en su orden. La lista completa está en la pantalla Tutorial.
+const DESTACADAS = ['cargar-ventas', 'revisar-venta', 'actualizar-precios', 'cuotas-descuentos', 'comprobar-liquidacion', 'exportar-reportes']
+  .map((id) => TAREAS_TUTORIAL.find((t) => t.id === id));
 
 /**
- * Bienvenida de la primera vez: saluda, pregunta el nombre y ofrece el recorrido por la app.
- * Se puede omitir en cualquier momento. onCerrar recibe true si se eligió el recorrido.
+ * Bienvenida de la primera vez: saluda, pregunta el nombre y ofrece el tutorial.
+ * Se puede omitir en cualquier momento. onCerrar recibe true si se eligió el tutorial.
  */
 export function Bienvenida({ onCerrar }) {
   const { perfil, guardar } = usePerfil();
@@ -29,13 +30,13 @@ export function Bienvenida({ onCerrar }) {
     d.querySelector('input').focus();
     return () => d.close();
   }, []);
-  useEffect(() => { if (paso === 'recorrido') principal.current?.querySelector('.boton--primario').focus(); }, [paso]);
+  useEffect(() => { if (paso === 'tutorial') principal.current?.querySelector('.boton--primario').focus(); }, [paso]);
 
   // La espera corresponde a la salida. Con movimiento reducido se cierra de inmediato.
   useEffect(() => {
     if (!salida) return undefined;
     const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t = setTimeout(() => onCerrar(salida === 'recorrido'), quieto ? 0 : 360);
+    const t = setTimeout(() => onCerrar(salida === 'tutorial'), quieto ? 0 : 360);
     return () => clearTimeout(t);
   }, [salida, onCerrar]);
 
@@ -55,7 +56,7 @@ export function Bienvenida({ onCerrar }) {
         <Marca className="intro__marca" animada />
         <div className="intro__tarjeta">
           {paso === 'nombre' ? (
-            <form key="nombre" className="intro__paso" onSubmit={(e) => { e.preventDefault(); conservarNombre(); setPaso('recorrido'); }}>
+            <form key="nombre" className="intro__paso" onSubmit={(e) => { e.preventDefault(); conservarNombre(); setPaso('tutorial'); }}>
               <h2 id="bienvenida-titulo">Te damos la bienvenida a RomaApp</h2>
               <p>Aquí se cargan las ventas, se revisan una por una y se calculan las comisiones.</p>
               <CampoTexto etiqueta="¿Cómo te llamas?" valor={nombre} onCambio={setNombre} maxLength={60} autoComplete="given-name" />
@@ -66,17 +67,14 @@ export function Bienvenida({ onCerrar }) {
             </form>
           ) : (
             <div key="recorrido" className="intro__paso" ref={principal}>
-              <h2 id="bienvenida-titulo">{quien ? `Mucho gusto, ${quien}` : 'Recorrido por la app'}</h2>
-              <p>El recorrido muestra las pantallas principales en {RECORRIDO_GENERAL.length} pasos. No cambia ningún dato.</p>
+              <h2 id="bienvenida-titulo">{quien ? `Mucho gusto, ${quien}` : 'Tutorial'}</h2>
+              <p>Ya conoces el trabajo. El tutorial te muestra cómo hacer aquí cada tarea, sobre la misma pantalla en la que la harás.</p>
               <ul className="intro__pantallas">
-                {PANTALLAS.map((m, i) => {
-                  const Icono = ICONO_MODULO[m.icono];
-                  return <li key={m.id} style={{ '--i': i }}><Icono className="icono" aria-hidden="true" />{m.nombre}</li>;
-                })}
+                {DESTACADAS.map((t, i) => <li key={t.id} style={{ '--i': i }}><IconAlDia className="icono" aria-hidden="true" />{t.titulo}</li>)}
               </ul>
               <div className="intro__acciones">
                 <Boton variante="fantasma" onClick={() => salir('app')}>Ahora no</Boton>
-                <Boton variante="primario" onClick={() => salir('recorrido')}>Iniciar recorrido</Boton>
+                <Boton variante="primario" onClick={() => salir('tutorial')}>Empezar el tutorial</Boton>
               </div>
             </div>
           )}
