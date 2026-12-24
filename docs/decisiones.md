@@ -240,12 +240,15 @@ sin costo y en una cuenta de Cloudflare separada de sus otras apps. La app insta
 equipo y sin internet. Es el mismo código, compilado con `npm run build:web`. Uso y publicación en `servidor/LEEME.md`.
 
 - **Datos reales:** solo con la aprobación escrita de la empresa. Hasta entonces, datos ficticios.
-- **Ingreso:** DNI y clave en una laptop autorizada. Una laptop se autoriza una vez, con el código impreso. El DNI
-  lo conoce mucha gente y una clave elegida se puede adivinar, así que no bastan por sí solos. El mismo código
-  repone una clave olvidada.
+- **Ingreso:** solo DNI y clave, en cualquier laptop. La primera versión pedía además un código impreso en cada
+  laptop nueva y Gonzalo la simplificó. La clave es la única barrera: por eso tiene un mínimo de 8 caracteres
+  con letras, no admite las más comunes ni el DNI, y los intentos se limitan. Desde una laptop desconocida, 8
+  cada 15 minutos por red y 60 entre todas. En una que ya ingresó, una espera que se duplica desde el quinto fallo.
+- **Cuenta:** es una sola y se crea con el enlace que entrega la publicación. Nadie más puede crear otra.
+- **Clave olvidada:** se repone con el código de recuperación, que viene en ese enlace y guarda quien publicó la
+  app. Con ese código y el DNI se pueden abrir los datos. Se puede cambiar en Configuración, Acceso.
 - **Cifrado:** los datos se cifran en la laptop. El servidor no recibe el DNI, la clave ni el código, y guarda
-  piezas ilegibles. Consecuencia: nadie puede recuperar los datos si se pierden la clave y el código. Por eso
-  hay dos hojas impresas y se mantienen las copias de seguridad.
+  piezas ilegibles. Consecuencia: si se pierden la clave y el código, solo queda restaurar una copia de seguridad.
 - **Guardado:** cada cambio se escribe primero en la laptop, cifrado, y después se envía. Sin internet se puede
   seguir trabajando. "Guardado en línea" aparece solo cuando el servidor lo confirmó.
 - **Dos versiones:** si las dos laptops cambiaron los datos sin recibirse, no se mezclan ni gana la última. La

@@ -14,7 +14,7 @@ export const ALTA_LOCAL = '00000-11111-22222-33333-44444';
 if (process.argv.includes('--limpio')) rmSync(`${servidor}/.wrangler/state`, { recursive: true, force: true });
 if (!process.argv.includes('--sin-compilar') && spawnSync('npm', ['run', 'build:web'], { cwd: raiz, stdio: 'inherit' }).status) process.exit(1);
 writeFileSync(`${servidor}/.dev.vars`, `ALTA_HASH=${await huella(await pruebaDeAlta(ALTA_LOCAL))}\n`);
-console.log(`\nCódigo de alta para la prueba: ${ALTA_LOCAL}\n`);
+console.log(`\nEnlace para crear la cuenta de prueba: http://localhost:${process.env.PUERTO ?? '8787'}/#cuenta=${ALTA_LOCAL}\n`);
 const [orden, ...antes] = process.env.WRANGLER ? [process.env.WRANGLER] : ['npx', '--yes', 'wrangler@4'];
 const hijo = spawn(orden, [...antes, 'dev', '--port', process.env.PUERTO ?? '8787'], { cwd: servidor, stdio: 'inherit' });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => hijo.kill(s));

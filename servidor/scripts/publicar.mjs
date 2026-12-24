@@ -33,8 +33,11 @@ let elegida;
 while (!elegida) {
   let quien = correr(['whoami']);
   if (/not authenticated/i.test(quien.salida)) {
-    console.log('\nSe abre el navegador para ingresar a Cloudflare. Ingresa con la cuenta nueva.');
-    if (!correr(['login'], { ver: true }).bien) terminar('No se completó el ingreso a Cloudflare.');
+    console.log('\nSe abre el navegador para dar permiso en Cloudflare, con la cuenta nueva.');
+    while (!correr(['login'], { ver: true }).bien) {
+      console.log('\nNo se completó el ingreso. Abre https://dash.cloudflare.com en el navegador e ingresa con la cuenta nueva.');
+      if (/^n/i.test(await preguntar('Cuando esté abierta, presiona Enter para intentarlo otra vez (o escribe N para salir): '))) terminar('No se publicó nada.');
+    }
     quien = correr(['whoami']);
   }
   const cuentas = cuentasDe(quien.salida);
@@ -58,10 +61,11 @@ let direccion;
 try { direccion = readFileSync(resultado, 'utf8').match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0]; } catch { /* se muestra la que imprimió wrangler */ }
 
 const secretos = correr(['secret', 'list']);
-if (!secretos.bien) terminar('La app se publicó, pero no se pudo comprobar el código de alta. Vuelve a ejecutar este comando.');
+if (!secretos.bien) terminar('La app se publicó, pero no se pudo comprobar el código de la cuenta. Vuelve a ejecutar este comando.');
 if (!secretos.salida.includes('ALTA_HASH')) {
   const codigo = crearCodigo();
-  if (!correr(['secret', 'put', 'ALTA_HASH'], { entrada: await huella(await pruebaDeAlta(codigo)) }).bien) terminar('La app se publicó, pero no se pudo guardar el código de alta. Vuelve a ejecutar este comando.');
-  console.log(`\nCódigo de alta: ${codigo}\nSirve una sola vez, para crear la cuenta. No se vuelve a mostrar.`);
+  if (!correr(['secret', 'put', 'ALTA_HASH'], { entrada: await huella(await pruebaDeAlta(codigo)) }).bien) terminar('La app se publicó, pero no se pudo guardar el código de la cuenta. Vuelve a ejecutar este comando.');
+  console.log(`\nEnlace para crear la cuenta, sirve una sola vez:\n${direccion ?? 'https://DIRECCION'}/#cuenta=${codigo}`);
+  console.log(`\nCódigo de recuperación: ${codigo}\nRepone la clave si se olvida. Guárdalo en un lugar seguro: no se vuelve a mostrar.`);
 }
 console.log(`\nLa app está en ${direccion ?? 'la dirección que aparece arriba'}`);

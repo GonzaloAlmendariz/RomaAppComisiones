@@ -18,7 +18,7 @@ if (!situacion || situacion.cuenta) {
 const navegador = await lanzarChromium();
 const foto = async (p, n) => { if (process.env.QA_CAPTURAS) { await p.waitForTimeout(400); await p.screenshot({ path: `${process.env.QA_CAPTURAS}/${n}.png` }); } };
 
-async function laptop(nombre) {
+async function laptop(nombre, ruta = '/') {
   const contexto = await navegador.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: process.env.QA_CAPTURAS ? 2 : 1, reducedMotion: 'reduce', locale: 'es-PE', timezoneId: 'America/Lima', acceptDownloads: true });
   await contexto.addInitScript(() => sessionStorage.setItem('romaapp:presentacion-vista', '1'));
   const p = await contexto.newPage();
@@ -26,7 +26,7 @@ async function laptop(nombre) {
   // Una respuesta 4xx esperada y el corte de red a propósito también aparecen en la consola: se miran aparte.
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) comprobar(`consola de ${nombre}`, false, m.text()); });
   p.on('pageerror', (e) => comprobar(`error en ${nombre}`, false, e.message));
-  await p.goto(`${BASE}/`);
+  await p.goto(BASE + ruta);
   return { contexto, p };
 }
 const campo = (p, n) => p.getByLabel(n, { exact: true });
@@ -37,36 +37,19 @@ const paso = async (nombre, fn) => { try { const r = await fn(); comprobar(nombr
 const recordarNombre = async (p) => { const d = p.getByRole('dialog'); await d.waitFor(); await d.locator('input').first().fill('Marta Rojas'); await p.getByRole('button', { name: 'Continuar' }).click(); await d.getByRole('button', { name: /ahora no|omitir|después/i }).first().click(); await d.waitFor({ state: 'detached' }); };
 
 try {
-  const { p: a, contexto: ca } = await laptop('trabajo');
-  let codigo = '';
-  await paso('la primera vez pide crear la cuenta', async () => {
+  const { p: a, contexto: ca } = await laptop('trabajo', `/#cuenta=${ALTA}`);
+  await paso('con el enlace, la cuenta se crea solo con DNI y clave', async () => {
     await titulo(a, 'Creación de la cuenta');
-    await campo(a, 'Código de alta').fill(ALTA);
+    if (await a.locator('.ingreso input').count() !== 2 || a.url().includes(ALTA)) return false;
     await campo(a, 'DNI').fill(DNI);
     await campo(a, 'Clave nueva').fill('corta');
-    await campo(a, 'Clave nueva, otra vez').fill('corta');
     await a.getByRole('button', { name: 'Crear cuenta' }).click();
-    await a.getByText('Faltan 7 caracteres').waitFor();
-    await foto(a, '1-crear-cuenta');
+    await a.getByText('Faltan 3 caracteres').waitFor();
     await campo(a, 'Clave nueva').fill(CLAVE);
-    await campo(a, 'Clave nueva, otra vez').fill(CLAVE);
+    await foto(a, '1-crear-cuenta');
     await a.getByRole('button', { name: 'Crear cuenta' }).click();
-  });
-  await paso('muestra el código y no sigue sin confirmarlo', async () => {
-    codigo = (await a.locator('.ingreso [data-codigo]').innerText()).trim();
-    await foto(a, '2-codigo');
-    await a.emulateMedia({ media: 'print' });
-    const hoja = await a.locator('.hoja-codigo').innerText();
-    const solo = await a.locator('.ingreso').isHidden();
-    await foto(a, '2-hoja-impresa');
-    await a.emulateMedia({ media: 'screen' });
-    if (!solo || !hoja.includes(codigo)) return false;
-    const seguir = a.getByRole('button', { name: 'Continuar' });
-    if (!await seguir.isDisabled()) return false;
-    await a.getByLabel('El código está impreso o anotado').check();
-    await seguir.click();
     await a.locator('.riel').waitFor();
-    return /^([0-9A-Z]{5}-){4}[0-9A-Z]{5}$/.test(codigo);
+    return true;
   });
   await paso('la bienvenida aparece una vez', () => recordarNombre(a));
   await paso('una carga queda en línea', async () => {
@@ -80,31 +63,22 @@ try {
   });
 
   const { p: b, contexto: cb } = await laptop('casa');
-  await paso('otra laptop pide el código', async () => {
-    await titulo(b, 'Autorización de esta laptop');
-    await campo(b, 'DNI').fill(DNI);
-    await campo(b, 'Código de autorización').fill('AAAAA-AAAAA-AAAAA-AAAAA-AAAAA');
-    await campo(b, 'Nombre de la laptop').fill('Laptop de casa');
-    await b.getByRole('button', { name: 'Autorizar laptop' }).click();
-    await b.getByText('El DNI o el código no coinciden').waitFor();
-    await foto(b, '4-autorizar-laptop');
-    await campo(b, 'Código de autorización').fill(codigo.toLowerCase());
-    await b.getByRole('button', { name: 'Autorizar laptop' }).click();
+  await paso('en otra laptop rechaza una clave equivocada y entra con DNI y clave', async () => {
     await titulo(b, 'Ingreso');
-  });
-  await paso('rechaza una clave equivocada y entra con la correcta', async () => {
+    if (await b.locator('.ingreso input').count() !== 2) return false;
+    await foto(b, '2-ingreso');
     await ingresar(b, 'otra clave cualquiera');
     await b.getByText('El DNI o la clave no son correctos').waitFor();
-    await foto(b, '5-ingreso');
     await ingresar(b);
     await b.locator('.riel').waitFor();
+    return true;
   });
   await paso('encuentra las ventas y el perfil de la otra laptop', async () => {
     await b.getByText('Marta Rojas').first().waitFor();
     if (await b.getByRole('dialog').count()) return false;
     await b.goto(`${BASE}/configuracion/datos?periodo=2026-09`);
     await b.getByText('1 periodo, 4 ventas').waitFor();
-    await foto(b, '6-datos');
+    await foto(b, '4-datos');
     return true;
   });
   await paso('recargar no pide la clave otra vez', async () => { await b.reload(); await b.locator('.riel').waitFor(); });
@@ -133,7 +107,7 @@ try {
     await b.locator('.riel').waitFor();
     await revisar(b);
     await estado(b, 'pendiente de envío');
-    await foto(b, '7-sin-internet');
+    await foto(b, '5-sin-internet');
   });
   await paso('con cambios en las dos, avisa y no reemplaza', async () => {
     await a.goto(`${BASE}/vendedores?vista=montos&periodo=2026-09`);
@@ -145,7 +119,7 @@ try {
     await b.getByRole('button', { name: 'Comparar versiones' }).click();
     await b.locator('.panel .tabla-cambios').waitFor();
     await b.getByLabel('La que está en línea').check();
-    await foto(b, '8-comparar-versiones');
+    await foto(b, '6-comparar-versiones');
   });
   await paso('la versión que no queda se descarga', async () => {
     const [descarga] = await Promise.all([b.waitForEvent('download'), b.getByRole('button', { name: 'Conservar versión' }).click()]);
@@ -169,15 +143,30 @@ try {
 
   await paso('acceso: laptops, registro y cambio de clave', async () => {
     await a.goto(`${BASE}/configuracion/acceso?periodo=2026-09`);
-    await a.getByRole('table', { name: 'Laptops autorizadas' }).getByText('Laptop de casa').waitFor();
-    await foto(a, '9-acceso');
+    await a.getByRole('table', { name: 'Laptops con acceso' }).getByText('(esta)').waitFor();
+    await foto(a, '7-acceso');
     await a.getByRole('button', { name: 'Cambiar clave' }).click();
     const panel = a.getByRole('dialog');
     await panel.getByLabel('Clave actual', { exact: true }).fill(CLAVE);
     await panel.getByLabel('Clave nueva', { exact: true }).fill(OTRA);
-    await panel.getByLabel('Clave nueva, otra vez', { exact: true }).fill(OTRA);
     await panel.getByRole('button', { name: 'Cambiar clave' }).click();
     await a.getByText('La clave cambió').waitFor();
+  });
+  let codigo = '';
+  await paso('crea otro código de recuperación, lo imprime y no sigue sin confirmarlo', async () => {
+    await a.getByRole('button', { name: 'Crear código de recuperación' }).click();
+    const panel = a.getByRole('dialog');
+    await panel.getByLabel('Clave', { exact: true }).fill(OTRA);
+    await panel.getByRole('button', { name: 'Crear código' }).click();
+    codigo = (await panel.locator('[data-codigo]').innerText()).trim();
+    await a.emulateMedia({ media: 'print' });
+    const bien = (await a.locator('.hoja-codigo').innerText()).includes(codigo) && await a.locator('.riel').isHidden();
+    await a.emulateMedia({ media: 'screen' });
+    const seguir = panel.getByRole('button', { name: 'Terminar' });
+    if (!bien || !await seguir.isDisabled()) return false;
+    await panel.getByLabel('El código está impreso o anotado').check();
+    await seguir.click();
+    return /^([0-9A-Z]{5}-){4}[0-9A-Z]{5}$/.test(codigo);
   });
   await paso('la clave anterior deja de servir en la otra laptop', async () => {
     await b.goto(`${BASE}/configuracion/acceso?periodo=2026-09`);
@@ -187,10 +176,9 @@ try {
   });
   await paso('repone una clave olvidada con el código', async () => {
     await b.getByRole('button', { name: 'Olvidé la clave' }).click();
-    await campo(b, 'Código de autorización').fill(codigo);
+    await campo(b, 'Código de recuperación').fill(codigo);
     await campo(b, 'Clave nueva').fill(CLAVE);
-    await campo(b, 'Clave nueva, otra vez').fill(CLAVE);
-    await foto(b, '10-clave-olvidada');
+    await foto(b, '8-clave-olvidada');
     await b.getByRole('button', { name: 'Cambiar clave' }).click();
     await b.locator('.riel').waitFor();
   });

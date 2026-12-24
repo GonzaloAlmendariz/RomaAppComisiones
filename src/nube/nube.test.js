@@ -4,6 +4,7 @@ import { datosDemo } from '../domain/demo.js';
 import { ConflictoDeDatos } from '../store/almacen.js';
 import { CLAVE_BORRADORES } from '../store/borradores.js';
 import { crearCodigo, errorDeClave, normalizarCodigo } from './cripto.js';
+import { nombreDeLaptop } from './cuenta.js';
 import { crearMemoriaNube, unirExtras } from './memoriaNube.js';
 import { crearLaptop, crearServidor, ORIGEN } from './prueba.js';
 import { atender } from '../../servidor/src/api.js';
@@ -18,13 +19,12 @@ const cambiar = (datos, id, estado) => ({ ...datos, periodos: datos.periodos.map
 async function conCuenta() {
   const servidor = await crearServidor();
   const trabajo = crearLaptop(servidor);
-  const { llave, codigo } = await trabajo.cuenta.crear({ alta: servidor.alta, dni: DNI, clave: CLAVE, equipo: 'Trabajo' });
-  return { servidor, trabajo, llave, codigo };
+  const llave = await trabajo.cuenta.crear({ codigo: servidor.alta, dni: DNI, clave: CLAVE });
+  return { servidor, trabajo, llave, codigo: servidor.alta };
 }
 async function conDos() {
   const base = await conCuenta();
   const casa = crearLaptop(base.servidor, { red: '10.0.0.2' });
-  await casa.cuenta.autorizar({ dni: DNI, codigo: base.codigo, equipo: 'Casa' });
   const llaveCasa = await casa.cuenta.entrar({ dni: DNI, clave: CLAVE });
   return { ...base, casa, a: base.trabajo.almacen(base.llave), b: casa.almacen(llaveCasa) };
 }
@@ -35,18 +35,20 @@ describe('ingreso', () => {
     const servidor = await crearServidor();
     const l = crearLaptop(servidor);
     assert.equal((await l.cuenta.situacion()).paso, 'alta');
-    await assert.rejects(l.cuenta.crear({ alta: crearCodigo(), dni: DNI, clave: CLAVE, equipo: 'X' }), motivo('codigo'));
-    await l.cuenta.crear({ alta: servidor.alta, dni: DNI, clave: CLAVE, equipo: 'Trabajo' });
+    await assert.rejects(l.cuenta.crear({ codigo: crearCodigo(), dni: DNI, clave: CLAVE }), motivo('codigo'));
+    await l.cuenta.crear({ codigo: servidor.alta, dni: DNI, clave: CLAVE });
     assert.equal((await l.cuenta.situacion()).paso, 'dentro');
-    await assert.rejects(crearLaptop(servidor).cuenta.crear({ alta: servidor.alta, dni: '1', clave: CLAVE, equipo: 'X' }), motivo('ya-existe'));
+    await assert.rejects(crearLaptop(servidor).cuenta.crear({ codigo: servidor.alta, dni: '1', clave: CLAVE }), motivo('ya-existe'));
   });
 
-  it('una laptop sin autorizar no entra aunque tenga el DNI y la clave', async () => {
+  it('una laptop nueva entra solo con el DNI y la clave, y sin ellos no recibe nada', async () => {
     const { servidor } = await conCuenta();
-    const ajena = crearLaptop(servidor);
-    assert.equal((await ajena.cuenta.situacion()).paso, 'laptop');
-    await assert.rejects(ajena.servicio.enviar('/entrar', { cuenta: 'a'.repeat(64), clave: 'b'.repeat(64) }), motivo('sin-autorizar'));
-    await assert.rejects(ajena.servicio.canal('datos').indice(), motivo('sin-autorizar'));
+    const nueva = crearLaptop(servidor, { red: '10.0.0.3' });
+    assert.equal((await nueva.cuenta.situacion()).paso, 'ingreso');
+    await assert.rejects(nueva.servicio.canal('datos').indice(), motivo('sin-sesion'));
+    await assert.rejects(nueva.cuenta.entrar({ dni: '40000002', clave: CLAVE }), motivo('clave'));
+    await nueva.cuenta.entrar({ dni: DNI, clave: CLAVE });
+    assert.equal((await nueva.cuenta.situacion()).paso, 'dentro');
   });
 
   it('espera cada vez más tras claves equivocadas y se reinicia al entrar', async () => {
@@ -63,11 +65,19 @@ describe('ingreso', () => {
     await assert.rejects(fallar(), motivo('clave'));
   });
 
-  it('limita los códigos equivocados por red, sin impedir el ingreso diario', async () => {
+  it('limita los intentos de una laptop desconocida, sin impedir el ingreso en la conocida', async () => {
     const { servidor, trabajo, codigo } = await conCuenta();
     const ajena = crearLaptop(servidor, { red: '10.9.9.9' });
-    for (let i = 0; i < 8; i += 1) await assert.rejects(ajena.cuenta.autorizar({ dni: DNI, codigo: crearCodigo(), equipo: 'X' }), motivo('codigo'));
-    await assert.rejects(ajena.cuenta.autorizar({ dni: DNI, codigo, equipo: 'X' }), motivo('espera'));
+    for (let i = 0; i < 4; i += 1) await assert.rejects(ajena.cuenta.entrar({ dni: DNI, clave: `clave ajena ${i}` }), motivo('clave'));
+    for (let i = 0; i < 4; i += 1) await assert.rejects(ajena.cuenta.reponerClave({ dni: DNI, codigo: crearCodigo(), clave: 'x' }), motivo('codigo'));
+    // Ni la clave ni el código correctos sirven durante la espera, y borrar las cookies no la reinicia.
+    ajena.cookies.clear();
+    await assert.rejects(ajena.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('espera'));
+    await assert.rejects(ajena.cuenta.reponerClave({ dni: DNI, codigo, clave: 'x' }), motivo('espera'));
+    await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
+    // Desde muchas redes a la vez también se detiene.
+    for (let i = 0; i < 52; i += 1) await servidor.nucleo.entrar({ red: `r${i}`, equipo: null, nombre: 'X', cuenta: '', clave: 'x', huellaEquipo: `e${i}`, huellaSesion: `s${i}` });
+    await assert.rejects(crearLaptop(servidor, { red: '10.8.8.8' }).cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('espera'));
     await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
   });
 
@@ -87,9 +97,9 @@ describe('ingreso', () => {
     await trabajo.cuenta.cambiarClave({ actual: CLAVE, nueva: 'nueva frase segura' });
     const otro = await trabajo.cuenta.cambiarCodigo({ actual: 'nueva frase segura' });
     const casa = crearLaptop(servidor);
-    await assert.rejects(casa.cuenta.autorizar({ dni: DNI, codigo, equipo: 'Casa' }), motivo('codigo'));
-    await casa.cuenta.autorizar({ dni: DNI, codigo: otro.toLowerCase().replaceAll('-', ' '), equipo: 'Casa' });
-    await casa.cuenta.entrar({ dni: DNI, clave: 'nueva frase segura' });
+    await assert.rejects(casa.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('clave'));
+    await assert.rejects(casa.cuenta.reponerClave({ dni: DNI, codigo, clave: CLAVE }), motivo('codigo'));
+    await casa.cuenta.reponerClave({ dni: DNI, codigo: otro.toLowerCase().replaceAll('-', ' '), clave: 'tercera frase segura' });
   });
 
   it('una laptop retirada pierde el acceso y la actual no se puede retirar', async () => {
@@ -98,8 +108,8 @@ describe('ingreso', () => {
     const [propia, otra] = [equipos.find((e) => e.actual), equipos.find((e) => !e.actual)];
     await assert.rejects(trabajo.servicio.enviar('/retirar', { id: propia.id }), motivo('laptop'));
     await trabajo.servicio.enviar('/retirar', { id: otra.id });
-    await assert.rejects(casa.servicio.canal('datos').indice(), motivo('sin-autorizar'));
-    assert.equal((await casa.cuenta.situacion()).paso, 'laptop');
+    await assert.rejects(casa.servicio.canal('datos').indice(), motivo('sin-sesion'));
+    assert.equal((await casa.cuenta.situacion()).paso, 'ingreso');
   });
 
   it('la sesión vence sin uso, y las peticiones de otro sitio se rechazan', async () => {
@@ -126,17 +136,23 @@ describe('ingreso', () => {
       .flatMap((t) => servidor.exec(`SELECT * FROM ${t}`).toArray().flatMap((f) => Object.values(f)))
       .map((v) => (v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : String(v))).join('\n');
     for (const secreto of [DNI, CLAVE, codigo, normalizarCodigo(codigo), 'vendedores', 'lineas']) assert.ok(!todo.includes(secreto), secreto);
-    assert.deepEqual(eventos(servidor), ['cuenta-creada', 'laptop-autorizada', 'ingreso']);
+    assert.deepEqual(eventos(servidor), ['cuenta-creada', 'laptop-nueva']);
   });
 
   it('describe por qué no sirve una clave', () => {
-    assert.match(errorDeClave('corta', DNI), /Faltan 7/);
-    assert.match(errorDeClave('abcdefghijk', DNI), /Falta 1 carácter\./);
+    assert.match(errorDeClave('corta', DNI), /Faltan 3/);
+    assert.match(errorDeClave('abcdefg', DNI), /Falta 1 carácter\./);
     assert.match(errorDeClave(`hola ${DNI} mesa`, DNI), /DNI/);
     assert.match(errorDeClave('123 987 456 11', DNI), /letras/);
     assert.match(errorDeClave('contraseña segura', DNI), /común/);
     assert.equal(errorDeClave(CLAVE, DNI), null);
   });
+});
+
+it('nombra la laptop por su sistema y su navegador', () => {
+  assert.equal(nombreDeLaptop('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36 Edg/140.0'), 'Windows, Edge');
+  assert.equal(nombreDeLaptop('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15'), 'Mac, Safari');
+  assert.equal(nombreDeLaptop(''), 'Laptop');
 });
 
 describe('datos en dos laptops', () => {

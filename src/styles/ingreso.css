@@ -8,7 +8,6 @@
 .ingreso__tarjeta { display: grid; gap: var(--espacio-4); inline-size: min(100%, var(--ancho-dialogo)); padding: var(--espacio-6); border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
 .ingreso__tarjeta h1 { font-size: var(--texto-titulo); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); }
 .ingreso__campos { display: grid; gap: var(--espacio-4); }
-.ingreso__campos .nota { margin-block-start: calc(-1 * var(--espacio-2)); }
 .ingreso__campos > .boton { justify-content: center; margin-block-start: var(--espacio-2); }
 .ingreso__ver, .ingreso__enlace { border: 0; background: transparent; color: var(--color-primario-fuerte); font: inherit; font-size: var(--texto-nota); cursor: pointer; text-decoration: underline; min-block-size: var(--alto-chip); }
 .ingreso__ver { flex: none; }

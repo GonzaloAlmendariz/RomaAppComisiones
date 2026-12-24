@@ -188,7 +188,7 @@ export default function Datos() {
           ['Contenido', `${plural(actuales.periodos, 'periodo', 'periodos')}, ${plural(actuales.ventas, 'venta', 'ventas')} y ${plural(actuales.vendedores, 'vendedor', 'vendedores')}`],
         ]} />
         <p className="nota datos__nota">
-          {enLinea ? 'Los datos se cifran en la laptop antes de enviarse. Si se pierden la clave y el código de autorización, solo se recuperan con una copia.'
+          {enLinea ? 'Los datos se cifran en la laptop antes de enviarse. Si se pierden la clave y el código de recuperación, solo se recuperan con una copia.'
             : 'Los datos no se ven desde otro equipo. Se pierden si el equipo se daña o se borran los datos de la app, salvo que exista una copia.'}
         </p>
       </Region>

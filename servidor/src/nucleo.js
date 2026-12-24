@@ -10,8 +10,10 @@ const TROZO = 1024 * 1024; // Un valor de SQLite admite hasta 2 MB.
 export const LIMITES = {
   /** Fallos seguidos de la clave antes de la primera espera, que se duplica con cada fallo siguiente. */
   fallosLibres: 4, esperaInicial: MINUTO / 2, esperaMaxima: 30 * MINUTO,
-  /** Códigos equivocados que admite una misma red cada 15 minutos, y todas juntas. */
-  codigosPorRed: 8, codigosEnTotal: 60, ventanaCodigos: 15 * MINUTO,
+  /** Desde una laptop que nunca ingresó: claves o códigos equivocados cada 15 minutos por red, y entre todas. */
+  intentosPorRed: 8, intentosEnTotal: 60, ventana: 15 * MINUTO,
+  /** Una laptop que no ingresa en este tiempo se olvida. */
+  laptopSinUso: 390 * DIA,
   sesionSinUso: 45 * MINUTO, sesionMaxima: 12 * HORA,
   /** El reglamento de datos personales pide conservar el registro dos años. */
   registro: 760 * DIA,
@@ -40,7 +42,8 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     sql.exec('DELETE FROM accesos WHERE fecha < ?', ahora() - LIMITES.registro);
   };
   const canalDe = (canal) => una('SELECT revision, envio, guardado FROM canales WHERE canal = ?', canal) ?? { revision: 0, envio: '', guardado: null };
-  const autorizar = (huella, nombre) => {
+  const agregarLaptop = (huella, nombre) => {
+    sql.exec('DELETE FROM equipos WHERE usado < ?', ahora() - LIMITES.laptopSinUso);
     const id = crypto.randomUUID();
     sql.exec('INSERT INTO equipos (id, huella, nombre, creado, usado) VALUES (?, ?, ?, ?, ?)', id, huella, nombre, ahora(), ahora());
     return id;
@@ -50,17 +53,25 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     sql.exec('INSERT INTO sesiones (huella, equipo, creada, usada) VALUES (?, ?, ?, ?)', huella, equipo, ahora(), ahora());
     sql.exec('UPDATE equipos SET usado = ?, fallos = 0, espera = 0 WHERE id = ?', ahora(), equipo);
   };
-  /** Milisegundos que faltan para aceptar otro código. */
-  const esperaDeCodigos = (red) => {
-    sql.exec('DELETE FROM intentos WHERE fecha < ?', ahora() - LIMITES.ventanaCodigos);
+  /** Milisegundos que faltan para aceptar otro intento. */
+  const esperaDeIntentos = (red) => {
+    sql.exec('DELETE FROM intentos WHERE fecha < ?', ahora() - LIMITES.ventana);
     const propios = una('SELECT COUNT(*) AS n, MIN(fecha) AS desde FROM intentos WHERE red = ?', red);
     const todos = una('SELECT COUNT(*) AS n, MIN(fecha) AS desde FROM intentos');
-    if (propios.n >= LIMITES.codigosPorRed) return propios.desde + LIMITES.ventanaCodigos - ahora();
-    if (todos.n >= LIMITES.codigosEnTotal) return todos.desde + LIMITES.ventanaCodigos - ahora();
+    if (propios.n >= LIMITES.intentosPorRed) return propios.desde + LIMITES.ventana - ahora();
+    if (todos.n >= LIMITES.intentosEnTotal) return todos.desde + LIMITES.ventana - ahora();
     return 0;
   };
-  const codigoMal = (red) => { sql.exec('INSERT INTO intentos (red, fecha) VALUES (?, ?)', red, ahora()); anotar('codigo-equivocado'); };
-  /** Comprueba la clave de una laptop y aplica la espera por fallos. Devuelve el error, o null si es correcta. */
+  const esCuenta = (cuenta) => ajuste('cuenta') === cuenta;
+  const contarIntento = (red, evento) => { sql.exec('INSERT INTO intentos (red, fecha) VALUES (?, ?)', red, ahora()); anotar(evento); };
+  const revisarCodigo = (red, cuenta, codigo) => {
+    const espera = esperaDeIntentos(red);
+    if (espera > 0) return { error: 'espera', espera };
+    if (esCuenta(cuenta) && ajuste('codigo') === codigo) return null;
+    contarIntento(red, 'codigo-equivocado');
+    return { error: 'codigo' };
+  };
+  /** Comprueba la clave en una laptop que ya ingresó antes y aplica la espera por fallos. Devuelve el error, o null si es correcta. */
   const revisarClave = (equipo, clave) => {
     if (equipo.espera > ahora()) return { error: 'espera', espera: equipo.espera - ahora() };
     if (ajuste('clave') === clave) return null;
@@ -70,14 +81,13 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     anotar('ingreso-fallido', equipo.nombre);
     return espera ? { error: 'espera', espera } : { error: 'clave' };
   };
-  const esCuenta = (cuenta) => ajuste('cuenta') === cuenta;
   const enTransaccion = (fn) => (...a) => transaccion(() => fn(...a));
 
   return {
     hayCuenta: () => Boolean(ajuste('cuenta')),
     equipo: (huella) => (huella ? una('SELECT id, nombre, fallos, espera FROM equipos WHERE huella = ?', huella) : null),
 
-    /** Sesión vigente de una laptop autorizada, o null. */
+    /** Sesión vigente de una laptop, o null. */
     sesion(huella, equipo) {
       if (!huella || !equipo) return null;
       const s = una('SELECT creada, usada FROM sesiones WHERE huella = ? AND equipo = ?', huella, equipo.id);
@@ -86,54 +96,49 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
       return { equipo: equipo.id };
     },
 
-    /** Crea la cuenta y autoriza la primera laptop. Solo ocurre una vez. */
+    /** Crea la cuenta. Solo ocurre una vez. */
     alta: enTransaccion(({ red, permitido, cuenta, clave, codigo, sobreClave, sobreCodigo, equipo, huellaEquipo, huellaSesion }) => {
       if (ajuste('cuenta')) return { error: 'ya-existe' };
-      const espera = esperaDeCodigos(red);
+      const espera = esperaDeIntentos(red);
       if (espera > 0) return { error: 'espera', espera };
-      if (!permitido) { codigoMal(red); return { error: 'codigo' }; }
+      if (!permitido) { contarIntento(red, 'codigo-equivocado'); return { error: 'codigo' }; }
       for (const [k, v] of Object.entries({ cuenta, clave, codigo, sobreClave, sobreCodigo })) poner(k, v);
-      const id = autorizar(huellaEquipo, equipo);
-      abrirSesion(huellaSesion, id);
+      abrirSesion(huellaSesion, agregarLaptop(huellaEquipo, equipo));
       anotar('cuenta-creada', equipo);
       return { ok: true };
     }),
 
-    /** Autoriza una laptop con el código impreso. Devuelve el sobre que solo ese código abre. */
-    autorizarEquipo: enTransaccion(({ red, cuenta, codigo, equipo, huellaEquipo, anterior }) => {
-      const espera = esperaDeCodigos(red);
-      if (espera > 0) return { error: 'espera', espera };
-      if (!esCuenta(cuenta) || ajuste('codigo') !== codigo) { codigoMal(red); return { error: 'codigo' }; }
-      // La misma laptop que vuelve a autorizarse no se cuenta dos veces.
-      if (anterior) { sql.exec('DELETE FROM sesiones WHERE equipo = ?', anterior.id); sql.exec('DELETE FROM equipos WHERE id = ?', anterior.id); }
-      autorizar(huellaEquipo, equipo);
-      anotar('laptop-autorizada', equipo);
-      return { sobreCodigo: ajuste('sobreCodigo') };
-    }),
+    /** Clave olvidada: entrega el sobre que solo abre el código de recuperación. */
+    recuperar: enTransaccion(({ red, cuenta, codigo }) => revisarCodigo(red, cuenta, codigo) ?? { sobreCodigo: ajuste('sobreCodigo') }),
 
-    entrar: enTransaccion(({ equipo, cuenta, clave, huellaSesion }) => {
-      const mal = revisarClave(equipo, esCuenta(cuenta) ? clave : '');
-      if (mal) return mal;
-      abrirSesion(huellaSesion, equipo.id);
-      anotar('ingreso', equipo.nombre);
+    /**
+     * Ingreso con DNI y clave. Una laptop que ya ingresó tiene su propia cuenta de fallos, así que los intentos
+     * de un extraño no la dejan esperando.
+     */
+    entrar: enTransaccion(({ red, equipo, nombre, cuenta, clave, huellaEquipo, huellaSesion }) => {
+      const propuesta = esCuenta(cuenta) ? clave : '';
+      if (equipo) {
+        const mal = revisarClave(equipo, propuesta);
+        if (mal) return mal;
+      } else {
+        const espera = esperaDeIntentos(red);
+        if (espera > 0) return { error: 'espera', espera };
+        if (ajuste('clave') !== propuesta) { contarIntento(red, 'ingreso-fallido'); return { error: 'clave' }; }
+      }
+      abrirSesion(huellaSesion, equipo?.id ?? agregarLaptop(huellaEquipo, nombre));
+      anotar(equipo ? 'ingreso' : 'laptop-nueva', equipo?.nombre ?? nombre);
       return { sobreClave: ajuste('sobreClave') };
     }),
 
-    /** Con el código impreso (clave olvidada) o con la clave actual. Cierra las demás sesiones. */
-    cambiarClave: enTransaccion(({ red, equipo, cuenta, codigo, actual, clave, sobreClave, huellaSesion }) => {
-      if (codigo) {
-        const espera = esperaDeCodigos(red);
-        if (espera > 0) return { error: 'espera', espera };
-        if (!esCuenta(cuenta) || ajuste('codigo') !== codigo) { codigoMal(red); return { error: 'codigo' }; }
-      } else {
-        const mal = revisarClave(equipo, actual);
-        if (mal) return mal;
-      }
+    /** Con el código de recuperación o con la clave actual. Cierra las demás sesiones. */
+    cambiarClave: enTransaccion(({ red, equipo, nombre, cuenta, codigo, actual, clave, sobreClave, huellaEquipo, huellaSesion }) => {
+      const mal = codigo ? revisarCodigo(red, cuenta, codigo) : revisarClave(equipo, actual);
+      if (mal) return mal;
       poner('clave', clave);
       poner('sobreClave', sobreClave);
       sql.exec('DELETE FROM sesiones');
-      abrirSesion(huellaSesion, equipo.id);
-      anotar('clave-cambiada', equipo.nombre);
+      abrirSesion(huellaSesion, equipo?.id ?? agregarLaptop(huellaEquipo, nombre));
+      anotar('clave-cambiada', equipo?.nombre ?? nombre);
       return { ok: true };
     }),
 

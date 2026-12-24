@@ -87,7 +87,7 @@ export function Seccion({ titulo, children, columnas = 1 }) {
   );
 }
 
-export function Envoltura({ id, etiqueta, error, aviso, children, ancho }) {
+export function Envoltura({ id, etiqueta, error, aviso, ayuda, children, ancho }) {
   return (
     <div className={cx('campo', ancho && 'campo--completo')}>
       <label className="campo__etiqueta" htmlFor={id}>{etiqueta}</label>
@@ -97,6 +97,7 @@ export function Envoltura({ id, etiqueta, error, aviso, children, ancho }) {
           <IconObservacion className="icono" aria-hidden="true" />{error}
         </p>
       )}
+      {!error && ayuda && <p id={`${id}-ayuda`} className="nota">{ayuda}</p>}
       {!error && aviso && <p id={`${id}-aviso`} className="campo__aviso" role="status">{aviso}</p>}
     </div>
   );

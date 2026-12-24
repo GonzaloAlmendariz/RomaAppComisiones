@@ -54,45 +54,44 @@ export async function atender(request, nucleo, env) {
   const sesion = nucleo.sesion(huellaSesion, equipo);
   const nuevaSesion = secreto();
   const nuevoEquipo = secreto();
+  const huellaNuevoEquipo = await huella(nuevoEquipo);
   const cookieSesion = galleta(SESION, nuevaSesion);
+  // El navegador borra una cookie a los 400 días: cada ingreso renueva la de la laptop.
+  const cookieEquipo = galleta(EQUIPO, equipo ? galletas[EQUIPO] : nuevoEquipo, 390);
   const mal = () => json({ error: 'peticion' }, 400);
 
-  if (ruta === 'GET /estado') return json({ cuenta: nucleo.hayCuenta(), equipo: Boolean(equipo), sesion: Boolean(sesion) });
+  if (ruta === 'GET /estado') return json({ cuenta: nucleo.hayCuenta(), sesion: Boolean(sesion) });
 
   if (ruta === 'POST /alta') {
     const c = await campos(request, { alta: HEX, cuenta: HEX, clave: HEX, codigo: HEX, sobreClave: SOBRE, sobreCodigo: SOBRE, equipo: nombreEquipo });
     if (!c) return mal();
     const r = nucleo.alta({
       ...c, red, permitido: Boolean(env.ALTA_HASH) && await huella(c.alta) === env.ALTA_HASH, clave: await huella(c.clave), codigo: await huella(c.codigo),
-      huellaEquipo: await huella(nuevoEquipo), huellaSesion: await huella(nuevaSesion),
+      huellaEquipo: huellaNuevoEquipo, huellaSesion: await huella(nuevaSesion),
     });
-    return r.error ? fallo(r) : json(r, 200, [galleta(EQUIPO, nuevoEquipo, 390), cookieSesion]);
+    return r.error ? fallo(r) : json(r, 200, [cookieEquipo, cookieSesion]);
   }
-
-  if (ruta === 'POST /laptop') {
-    const c = await campos(request, { cuenta: HEX, codigo: HEX, equipo: (v) => (v === undefined ? Boolean(equipo) : nombreEquipo(v)) });
-    if (!c) return mal();
-    // Al reponer la clave no se pide el nombre: la laptop conserva el que tenía.
-    c.equipo ??= equipo.nombre;
-    const r = nucleo.autorizarEquipo({ ...c, red, codigo: await huella(c.codigo), huellaEquipo: await huella(nuevoEquipo), anterior: equipo });
-    return r.error ? fallo(r) : json(r, 200, [galleta(EQUIPO, nuevoEquipo, 390)]);
-  }
-
-  // Desde aquí, solo una laptop autorizada.
-  if (!equipo) return json({ error: 'sin-autorizar' }, 401);
 
   if (ruta === 'POST /entrar') {
-    const c = await campos(request, { cuenta: HEX, clave: HEX });
+    const c = await campos(request, { cuenta: HEX, clave: HEX, equipo: nombreEquipo });
     if (!c) return mal();
-    const r = nucleo.entrar({ ...c, equipo, clave: await huella(c.clave), huellaSesion: await huella(nuevaSesion) });
-    // El navegador borra la autorización a los 400 días: cada ingreso la renueva.
-    return r.error ? fallo(r) : json(r, 200, [galleta(EQUIPO, galletas[EQUIPO], 390), cookieSesion]);
+    const r = nucleo.entrar({ red, equipo, nombre: c.equipo, cuenta: c.cuenta, clave: await huella(c.clave), huellaEquipo: huellaNuevoEquipo, huellaSesion: await huella(nuevaSesion) });
+    return r.error ? fallo(r) : json(r, 200, [cookieEquipo, cookieSesion]);
+  }
+  if (ruta === 'POST /recuperar') {
+    const c = await campos(request, { cuenta: HEX, codigo: HEX });
+    if (!c) return mal();
+    const r = nucleo.recuperar({ red, cuenta: c.cuenta, codigo: await huella(c.codigo) });
+    return r.error ? fallo(r) : json(r);
   }
   if (ruta === 'POST /clave-olvidada') {
-    const c = await campos(request, { cuenta: HEX, codigo: HEX, clave: HEX, sobreClave: SOBRE });
+    const c = await campos(request, { cuenta: HEX, codigo: HEX, clave: HEX, sobreClave: SOBRE, equipo: nombreEquipo });
     if (!c) return mal();
-    const r = nucleo.cambiarClave({ ...c, red, equipo, codigo: await huella(c.codigo), clave: await huella(c.clave), huellaSesion: await huella(nuevaSesion) });
-    return r.error ? fallo(r) : json(r, 200, [cookieSesion]);
+    const r = nucleo.cambiarClave({
+      red, equipo, nombre: c.equipo, cuenta: c.cuenta, codigo: await huella(c.codigo), clave: await huella(c.clave), sobreClave: c.sobreClave,
+      huellaEquipo: huellaNuevoEquipo, huellaSesion: await huella(nuevaSesion),
+    });
+    return r.error ? fallo(r) : json(r, 200, [cookieEquipo, cookieSesion]);
   }
 
   // Desde aquí, solo con la sesión abierta.

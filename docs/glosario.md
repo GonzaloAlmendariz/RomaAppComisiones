@@ -97,8 +97,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
 | Entrar a la versión web | Ingresar | Login, Iniciar sesión, Acceder |
 | Salir de la versión web | Cerrar sesión | Logout, Desconectar |
-| Permitir una laptop nueva con el código impreso | Autorizar laptop | Vincular, Registrar dispositivo |
-| Quitar el permiso a una laptop | Retirar | Eliminar, Revocar |
+| Cerrar la sesión de otra laptop y sacarla de la lista | Retirar | Eliminar, Revocar |
 | Poner una clave nueva | Cambiar clave | Resetear, Restablecer |
 | Ver lo que cambió en cada laptop y elegir | Comparar versiones | Resolver conflicto |
 | Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
@@ -106,8 +105,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 «Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
 columna `Linea` de SIEERP y así la conoce el equipo.
 
-En la versión web se dice **clave**, no contraseña. **Código de autorización** es el impreso de 25 letras y
-números, y **código de alta** es el que se usa una sola vez para crear la cuenta.
+En la versión web se dice **clave**, no contraseña. **Código de recuperación** es el de 25 letras y números
+que repone una clave olvidada.
 
 ## Redacción de los textos visibles
 

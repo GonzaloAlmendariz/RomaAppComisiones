@@ -1,9 +1,8 @@
 // Cifrado de la versión web. Todo ocurre en la laptop: el servidor recibe claves derivadas y piezas ilegibles.
 //
-//   llave de datos   al azar, cifra cada pieza. Nunca sale sin cifrar.
-//   secreto          al azar, queda en cada laptop autorizada. Sin él, la clave sola no sirve.
-//   clave            la elige la encargada. Con el secreto abre el "sobre" que contiene la llave de datos.
-//   código impreso   autoriza una laptop y repone una clave olvidada: abre otro sobre con lo mismo.
+//   llave de datos          al azar, cifra cada pieza. Nunca sale sin cifrar.
+//   clave                   la elige la encargada. Abre el "sobre" que contiene la llave de datos.
+//   código de recuperación  crea la cuenta y repone una clave olvidada: abre otro sobre con lo mismo.
 
 const VUELTAS = 600000;
 const LETRAS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Sin I, L, O ni U, que se confunden al copiar.
@@ -52,12 +51,13 @@ const raizDe = async (cuenta, clave) => new Uint8Array(await crypto.subtle.deriv
   await crypto.subtle.importKey('raw', enBytes(clave.normalize('NFC')), 'PBKDF2', false, ['deriveBits']), 256,
 ));
 
-/** Lo que sale de la clave en una laptop autorizada. */
-export async function conClave(cuenta, clave, secreto) {
-  const raiz = await raizDe(cuenta, clave);
-  return { prueba: await pruebaDe(secreto, raiz, 'ingreso'), sobre: await llaveDe(secreto, raiz, 'sobre-clave') };
+/** Lo que sale de la clave: la prueba que recibe el servidor y la llave de su sobre, que no se deduce de ella. */
+export async function conClave(cuenta, clave) {
+  const de = await semilla(await raizDe(cuenta, clave));
+  const sal = enBytes(cuenta);
+  return { prueba: await pruebaDe(de, sal, 'ingreso'), sobre: await llaveDe(de, sal, 'sobre-clave') };
 }
-/** Lo que sale del código impreso. */
+/** Lo que sale del código de recuperación. */
 export async function conCodigo(cuenta, codigo) {
   const de = await semilla(enBytes(normalizarCodigo(codigo)));
   const sal = enBytes(cuenta);
@@ -66,18 +66,13 @@ export async function conCodigo(cuenta, codigo) {
 /** Prueba del código con que se crea la cuenta. */
 export const pruebaDeAlta = async (codigo) => enHex(await crypto.subtle.digest('SHA-256', enBytes(`comisiones-roma:alta:${normalizarCodigo(codigo)}`)));
 
-/** Contenido de los sobres: llave de datos y secreto, 32 bytes cada uno. */
-export const crearContenido = () => azar(64);
+/** Contenido de los sobres: la llave de datos. */
+export const crearContenido = () => azar(32);
 export const cerrarSobre = async (llave, contenido, tipo) => enTexto(await cerrar(llave, contenido, tipo));
 export const abrirSobre = (llave, sobre, tipo) => abrir(llave, deTexto(sobre), tipo);
 
-/** Las llaves quedan en el navegador en una forma que permite usarlas, pero no leerlas ni copiarlas. */
-export async function llavesDe(contenido) {
-  return {
-    datos: await crypto.subtle.importKey('raw', contenido.subarray(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']),
-    secreto: await semilla(contenido.subarray(32, 64)),
-  };
-}
+/** La llave queda en el navegador en una forma que permite usarla, pero no leerla ni copiarla. */
+export const llaveDeDatos = (contenido) => crypto.subtle.importKey('raw', contenido, 'AES-GCM', false, ['encrypt', 'decrypt']);
 
 const pasar = async (bytes, por) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(por)).arrayBuffer());
 /** Valor → bytes comprimidos y cifrados. «nombre» queda ligado a la pieza: una no puede pasar por otra. */
@@ -85,7 +80,7 @@ export const cifrar = async (llave, nombre, valor) => cerrar(llave, await pasar(
 export const descifrar = async (llave, nombre, bytes) => JSON.parse(new TextDecoder().decode(await pasar(await abrir(llave, new Uint8Array(bytes), nombre), new DecompressionStream('gzip'))));
 
 const COMUNES = ['123456', '654321', 'qwerty', 'contrase', 'password', 'comision', 'abcdef', 'ceramic', 'roma20', '111111', '000000'];
-export const LARGO_CLAVE = 12;
+export const LARGO_CLAVE = 8;
 /** Por qué no sirve una clave, o null si sirve. */
 export function errorDeClave(clave, dni) {
   if (clave.length < LARGO_CLAVE) return `Faltan ${LARGO_CLAVE - clave.length} caracteres. El mínimo es ${LARGO_CLAVE}`.replace('Faltan 1 caracteres', 'Falta 1 carácter');
@@ -93,6 +88,6 @@ export function errorDeClave(clave, dni) {
   const doc = normalizarDni(dni).toLowerCase();
   if (doc && simple.replace(/[\s.-]/g, '').includes(doc)) return 'La clave no puede incluir el DNI';
   if (/^[\d\s./-]+$/.test(simple)) return 'La clave necesita letras además de números';
-  if (new Set(simple).size < 6 || COMUNES.some((c) => simple.includes(c))) return 'La clave es muy común. Prueba con varias palabras que no se relacionen entre sí';
+  if (new Set(simple).size < 5 || COMUNES.some((c) => simple.includes(c))) return 'La clave es muy común. Prueba con dos o tres palabras que no se relacionen entre sí';
   return null;
 }

@@ -1,6 +1,7 @@
 // Versión web: decide si corresponde ingresar, abre los datos de la cuenta y monta la app.
 import { crearAlmacenNube } from './almacenNube.js';
-import { crearCuenta } from './cuenta.js';
+import { crearCuenta, nombreDeLaptop } from './cuenta.js';
+import { normalizarCodigo } from './cripto.js';
 import { crearDeposito } from './deposito.js';
 import { Ingreso } from './Ingreso.jsx';
 import { crearMemoriaNube } from './memoriaNube.js';
@@ -14,12 +15,16 @@ export async function entrar(raiz) {
   if (import.meta.env.PROD) navigator.serviceWorker?.register('/sin-internet.js').catch((e) => console.error(e));
   const servicio = crearServicio();
   const deposito = crearDeposito();
-  const cuenta = crearCuenta({ servicio, deposito });
+  const cuenta = crearCuenta({ servicio, deposito, nombre: nombreDeLaptop(navigator.userAgent) });
   const abrir = (llave) => abrirApp(raiz, { servicio, deposito, cuenta, llave }).catch((e) => { console.error(e); raiz.render(<Ingreso paso="falla" />); });
+
+  // El enlace para crear la cuenta trae el código después de "#", que el navegador no envía al servidor.
+  const codigoDeAlta = normalizarCodigo(new URLSearchParams(window.location.hash.slice(1)).get('cuenta') ?? '');
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
 
   const situacion = await cuenta.situacion().catch((e) => { console.error(e); return { paso: 'falla' }; });
   if (situacion.paso === 'dentro') abrir(situacion.llave);
-  else raiz.render(<Ingreso {...situacion} cuenta={cuenta} onEntrar={abrir} />);
+  else raiz.render(<Ingreso {...situacion} cuenta={cuenta} codigoDeAlta={codigoDeAlta} onEntrar={abrir} />);
 }
 
 async function abrirApp(raiz, { servicio, deposito, cuenta, llave }) {
