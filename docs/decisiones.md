@@ -124,6 +124,23 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Lista desplegable | Flecha propia, igual en toda la app | `Selector` |
 | Tabla junto a un panel | Los estados largos pasan a dos líneas, para que la acción quepa. Se comprueba también a 1366 px | `src/styles/orden.css` |
 
+### Borradores (2026-12-24)
+
+Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
+
+- **Dónde:** la pregunta, la respuesta y la corrección de una venta, y los paneles de producto,
+  vendedor, descuentos y cuota (`useBorrador`). Las reglas, la carga de archivos y la tabla de cuotas y
+  descuentos no lo usan: la tabla guarda cada celda al salir de ella.
+- **Cuándo:** se escribe con cada tecla en este equipo (`borradores.js`, localStorage).
+- **Salida:** solo se quita al guardar o con "Descartar borrador", la única acción que pide
+  confirmación. Estos formularios dicen "Cerrar" y no "Cancelar", porque cerrar no descarta.
+- **A la vista:** bloque en la venta con lo escrito, su fecha y "Continuar"; "Con borrador" en la
+  lista y como filtro de motivo; un punto en la pieza del caso a pantalla completa.
+- **Sin efecto en los datos:** no cambia montos ni estados y no va en las copias de seguridad.
+- Solo guarda los campos que cambiaron. Si una carga cambia los demás, el formulario usa los vigentes.
+- Una respuesta a medias se guarda con la venta al marcarla como revisada o excluirla.
+- Los borradores de los datos de demostración van aparte de los propios.
+
 ## 10. Temas
 
 Estado: **tomada**. Solo tema claro en la etapa 1. Los tokens se nombran por

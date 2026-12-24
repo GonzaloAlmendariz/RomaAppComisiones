@@ -289,6 +289,87 @@ const inicio = () => flujo('inicio', '/inicio', async (p) => {
   comprobar('el foco va a la comisión que falta', await p.getByLabel(/^Comisión 1/).evaluate((e) => e === document.activeElement));
 });
 
+const borradores = () => flujo('borradores', '/revisar', async (p) => {
+  const dialogos = [];
+  p.on('dialog', (d) => { dialogos.push(d.message()); d.accept(); });
+  const pregunta = p.getByLabel('Pregunta', { exact: true });
+  const bloque = p.locator('.inspector .borrador');
+  const abrir = async (i) => {
+    await p.locator(`tbody tr[data-index="${i}"]`).click();
+    await p.waitForFunction((n) => document.querySelector('.inspector__navegacion strong')?.textContent === n, String(i + 1));
+  };
+  await abrir(0);
+  await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+  await pregunta.fill('¿Quién aprobó');
+  await p.getByRole('button', { name: 'Cerrar detalle' }).click();
+  await p.locator('.inspector').waitFor({ state: 'detached' });
+  comprobar('la lista marca la venta con borrador', /Con borrador/.test(await p.locator('tbody tr[data-index="0"]').innerText()));
+  await abrir(0);
+  comprobar('cerrar el detalle conserva la pregunta', /¿Quién aprobó/.test(await bloque.innerText()));
+  await bloque.getByRole('button', { name: 'Continuar' }).click();
+  comprobar('continuar devuelve lo escrito', (await pregunta.inputValue()) === '¿Quién aprobó');
+  await pregunta.fill('¿Quién aprobó este precio?');
+  await p.goBack();
+  await p.locator('.inspector').waitFor({ state: 'detached' });
+  await p.reload();
+  await abrir(0);
+  comprobar('retroceder y volver a abrir la app conservan la pregunta', /¿Quién aprobó este precio\?/.test(await bloque.innerText()));
+
+  await abrir(1);
+  await p.getByRole('button', { name: 'Corregir montos' }).click();
+  await p.getByLabel('Precio real', { exact: true }).fill('12,50');
+  await p.getByRole('radio', { name: 'Solo en esta venta' }).check();
+  await p.getByLabel('Motivo (opcional)').fill('Lo confirmó el vendedor');
+  await p.reload();
+  comprobar('una corrección a medias sobrevive al cierre', /12,50[\s\S]*Lo confirmó el vendedor/.test(await bloque.innerText()));
+  const total = Number(await p.locator('.riel__contador').innerText());
+  await p.locator('.filtro-lista__boton').first().click();
+  await p.getByRole('option', { name: /Con borrador/ }).click();
+  await p.waitForFunction(() => document.querySelectorAll('tbody tr[data-index]').length === 2);
+  comprobar('un borrador no cambia los datos', Number(await p.locator('.riel__contador').innerText()) === total);
+  await bloque.getByRole('button', { name: 'Continuar' }).click();
+  await p.getByRole('button', { name: 'Guardar corrección' }).click();
+  await p.locator('.aviso').waitFor();
+  await p.waitForFunction(() => document.querySelectorAll('tbody tr[data-index]').length === 1);
+  comprobar('guardar quita el borrador', (await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('romaapp:borradores'))).length)) === 1);
+  await deshacer(p);
+  await p.locator('.inspector form').waitFor();
+  comprobar('deshacer devuelve lo escrito y su borrador', (await p.getByLabel('Motivo (opcional)').inputValue()) === 'Lo confirmó el vendedor' && (await p.getByText('Borrador a salvo').isVisible()));
+  await p.getByRole('button', { name: 'Descartar borrador' }).click();
+  await p.locator('.inspector form').waitFor({ state: 'detached' });
+  comprobar('solo descartar pide confirmación', dialogos.length === 1 && (await bloque.count()) === 0, dialogos.join(' | '));
+
+  // La respuesta de una consulta, sin salir del campo.
+  await abrir(0);
+  const venta = new URL(p.url()).searchParams.get('linea');
+  await bloque.getByRole('button', { name: 'Continuar' }).click();
+  await p.getByRole('button', { name: 'Guardar consulta' }).click();
+  await p.locator('.aviso').waitFor();
+  await p.goto(`${new URL(p.url()).origin}/revisar?linea=${encodeURIComponent(venta)}`);
+  await p.getByLabel('Respuesta').fill('Gerencia, por correo');
+  await p.reload();
+  comprobar('una respuesta a medias vuelve a su campo', (await p.getByLabel('Respuesta').inputValue()) === 'Gerencia, por correo');
+  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.waitForFunction((v) => new URL(window.location.href).searchParams.get('linea') !== v, venta);
+  await p.goto(`${new URL(p.url()).origin}/revisar?linea=${encodeURIComponent(venta)}`);
+  await p.locator('.consulta').waitFor();
+  comprobar('decidir guarda la respuesta escrita', /Gerencia, por correo/.test(await p.locator('.consulta').innerText()) && (await bloque.count()) === 0);
+
+  // Los paneles de edición siguen la misma regla.
+  await p.goto(`${new URL(p.url()).origin}/vendedores/02?editar=descuentos`);
+  const monto = p.locator('.panel input').first();
+  const vigente = await monto.inputValue();
+  await monto.fill('42,00');
+  await p.keyboard.press('Escape');
+  await p.locator('.panel').waitFor({ state: 'detached' });
+  await p.goto(`${new URL(p.url()).origin}/vendedores/02?editar=descuentos`);
+  comprobar('un panel cerrado conserva lo escrito', (await monto.inputValue()) === '42,00' && await p.locator('.borrador-aviso').isVisible());
+  await p.getByRole('button', { name: 'Descartar borrador' }).click();
+  await p.locator('.panel').waitFor({ state: 'detached' });
+  await p.goto(`${new URL(p.url()).origin}/vendedores/02?editar=descuentos`);
+  comprobar('descartar vuelve al monto vigente', (await monto.inputValue()) === vigente);
+});
+
 const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) => {
   const caso = () => new URL(p.url()).searchParams.get('linea');
   const lugar = () => p.locator('.caso-navegacion__lugar').innerText();
@@ -326,10 +407,12 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
 
   await p.getByRole('button', { name: 'Corregir montos' }).click();
   await p.getByLabel('Precio real', { exact: true }).fill('12,50');
-  p.once('dialog', (d) => d.dismiss());
   await p.getByRole('button', { name: 'Caso siguiente' }).click();
-  comprobar('no se pierde lo escrito al pasar de caso', caso() === antes && (await p.getByLabel('Precio real', { exact: true }).inputValue()) === '12,50');
-  p.once('dialog', (d) => d.accept());
+  await cambia(antes);
+  const otro = caso();
+  await p.getByRole('button', { name: 'Caso anterior' }).click();
+  await cambia(otro);
+  comprobar('lo escrito queda como borrador al pasar de caso', /12,50/.test(await p.locator('.caso .borrador').innerText()) && (await p.locator('.caso-pieza--borrador').count()) === 1);
   await p.getByRole('button', { name: 'Caso siguiente' }).click();
   await cambia(antes);
 
@@ -466,6 +549,6 @@ const primerDia = () => flujo('primer día', '/carga', async (p) => {
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia()]);
-await pantallaCompleta();
+await Promise.all([pantallaCompleta(), borradores()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

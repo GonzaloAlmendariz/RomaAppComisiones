@@ -175,6 +175,16 @@
 /* ───────── Apoyo para revisar una venta ───────── */
 .campo__control textarea { flex: 1; inline-size: 100%; border: 0; outline: 0; background: transparent; padding-block: var(--espacio-2); font: inherit; color: inherit; resize: vertical; }
 .consulta { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-primario-suave); }
+/* Borrador: lo escrito que todavía no se guarda. */
+.borrador { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-info-fondo); }
+:is(.borrador, .caso .borrador) h3 { display: flex; align-items: center; gap: var(--espacio-2); margin: 0; font-size: var(--texto-nota); font-weight: var(--peso-fuerte); color: var(--color-info-texto); }
+.borrador__texto { overflow-wrap: anywhere; white-space: pre-line; max-block-size: calc(var(--alto-fila) * 3); overflow-y: auto; }
+.borrador__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); }
+.borrador-aviso { display: flex; align-items: center; gap: var(--espacio-2); color: var(--color-info-texto); font-size: var(--texto-nota); }
+.borrador-estado { display: grid; justify-items: start; gap: var(--espacio-1); }
+/* En el pie de un panel ocupa su propia fila, sobre las acciones. */
+.panel__pie { flex-wrap: wrap; }
+.panel__pie .borrador-estado { flex: 0 0 100%; display: flex; align-items: center; justify-content: space-between; }
 .comparaciones { display: grid; gap: var(--espacio-2); }
 /* Dos columnas por venta: qué es y su nota a la izquierda, sus montos a la derecha. */
 .detalle-plegable .comparar { list-style: none; padding: 0; gap: 0; max-block-size: none; }

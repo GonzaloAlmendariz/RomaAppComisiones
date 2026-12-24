@@ -71,6 +71,33 @@ export function rutas() {
         await p.getByLabel('Precio real', { exact: true }).fill('4095');
       },
     },
+    {
+      id: 'revisar-borrador', url: '/revisar',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿La boleta se corrigió después del 9 de setiembre?');
+        await p.keyboard.press('Escape');
+        await p.locator('.borrador').waitFor();
+      },
+    },
+    {
+      id: 'completa-borrador', url: '/revisar',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿La boleta se corrigió después del 9 de setiembre?');
+        await p.getByRole('button', { name: 'Ver en pantalla completa' }).click();
+        await p.locator('.caso .borrador').waitFor();
+      },
+    },
+    {
+      id: 'completa-escribiendo', url: '/revisar?vista=completa',
+      preparar: async (p) => {
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿Quién aprobó este precio?');
+      },
+    },
     { id: 'completa', url: '/revisar?vista=completa' },
     { id: 'completa-sin-precio', url: '/revisar?vista=completa&obs=SIN_PRECIO_REAL' },
     { id: 'completa-nota-credito', url: '/revisar?vista=completa&obs=NOTA_DE_CREDITO' },
@@ -109,6 +136,10 @@ export function rutas() {
       preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Iniciar recorrido' }).waitFor(); },
     },
     { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
+    {
+      id: 'panel-borrador', url: '/vendedores/02?editar=descuentos', dialogo: true,
+      preparar: async (p) => { await p.locator('.panel input').first().fill('42'); await p.reload(); await p.locator('.borrador-aviso').waitFor(); },
+    },
     { id: 'panel-cuota', url: '/vendedores/14?editar=cuota', dialogo: true },
     { id: 'panel-cuota-vacaciones', url: '/vendedores/21?editar=cuota', dialogo: true },
     { id: 'panel-vendedor', url: '/configuracion/vendedores?editar=05', dialogo: true },
