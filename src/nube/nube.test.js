@@ -73,7 +73,7 @@ describe('ingreso', () => {
 
   it('repone la clave con el código y cierra las demás sesiones', async () => {
     const { trabajo, casa, codigo } = await conDos();
-    await casa.cuenta.reponerClave({ dni: DNI, codigo, clave: 'otra frase muy distinta', equipo: 'Casa' });
+    await casa.cuenta.reponerClave({ dni: DNI, codigo, clave: 'otra frase muy distinta' });
     await assert.rejects(trabajo.servicio.canal('datos').indice(), motivo('sin-sesion'));
     await assert.rejects(trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('clave'));
     await trabajo.cuenta.entrar({ dni: DNI, clave: 'otra frase muy distinta' });

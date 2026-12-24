@@ -70,8 +70,10 @@ export async function atender(request, nucleo, env) {
   }
 
   if (ruta === 'POST /laptop') {
-    const c = await campos(request, { cuenta: HEX, codigo: HEX, equipo: nombreEquipo });
+    const c = await campos(request, { cuenta: HEX, codigo: HEX, equipo: (v) => (v === undefined ? Boolean(equipo) : nombreEquipo(v)) });
     if (!c) return mal();
+    // Al reponer la clave no se pide el nombre: la laptop conserva el que tenía.
+    c.equipo ??= equipo.nombre;
     const r = nucleo.autorizarEquipo({ ...c, red, codigo: await huella(c.codigo), huellaEquipo: await huella(nuevoEquipo), anterior: equipo });
     return r.error ? fallo(r) : json(r, 200, [galleta(EQUIPO, nuevoEquipo, 390)]);
   }

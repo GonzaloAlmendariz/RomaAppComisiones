@@ -67,6 +67,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Vendedor que no respondió, con su motivo | Sin respuesta | omitido |
 | Periodo terminado | Cerrado | finalizado, bloqueado, archivado |
 | Vendedor que ya no trabaja | Retirado | inactivo, eliminado, dado de baja |
+| Cambio que el servidor ya confirmó (versión web) | Guardado en línea | sincronizado, subido, en la nube |
+| Cambio guardado en la laptop que aún no se envió (versión web) | Pendiente de envío | offline, en cola |
 
 ## Acciones (botones: verbo + objeto)
 
@@ -93,10 +95,19 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Volver a una copia | Restaurar copia | Importar, Recuperar |
 | Elegir dónde quedan las copias, los Excel cargados y los reportes | Elegir carpeta | Vincular, Sincronizar |
 | Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
+| Entrar a la versión web | Ingresar | Login, Iniciar sesión, Acceder |
+| Salir de la versión web | Cerrar sesión | Logout, Desconectar |
+| Permitir una laptop nueva con el código impreso | Autorizar laptop | Vincular, Registrar dispositivo |
+| Quitar el permiso a una laptop | Retirar | Eliminar, Revocar |
+| Poner una clave nueva | Cambiar clave | Resetear, Restablecer |
+| Ver lo que cambió en cada laptop y elegir | Comparar versiones | Resolver conflicto |
 | Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
 
 «Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
 columna `Linea` de SIEERP y así la conoce el equipo.
+
+En la versión web se dice **clave**, no contraseña. **Código de autorización** es el impreso de 25 letras y
+números, y **código de alta** es el que se usa una sola vez para crear la cuenta.
 
 ## Redacción de los textos visibles
 

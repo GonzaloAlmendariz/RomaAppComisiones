@@ -26,14 +26,14 @@ const DatosCtx = createContext(null);
  * pueden usar, devuelve { falla, restaurar }: mostrar los de demostración en su lugar podría terminar
  * reemplazándolos.
  */
-export async function abrirDatos() {
+export async function abrirDatos({ almacen: deLaCuenta = null, enLinea = null } = {}) {
   const volumen = new URLSearchParams(window.location.search).get('volumen') === 'real' ? 'real' : 'normal';
   let almacen = null;
   let leido = null;
   let datos = null;
   // El volumen de prueba no se guarda ni toca lo guardado.
   if (volumen === 'normal' && typeof indexedDB !== 'undefined') {
-    almacen = await crearAlmacenNavegador();
+    almacen = deLaCuenta ?? await crearAlmacenNavegador();
     try {
       leido = await almacen.leer();
       datos = leido && migrarDatos(leido.datos);
@@ -49,6 +49,7 @@ export async function abrirDatos() {
   const memoria = almacen ? await crearMemoriaCopias().catch(() => null) : null;
   return {
     memoria,
+    enLinea,
     restaurar: almacen?.restaurar,
     datos: datos ?? await datosDemoPorPartes(undefined, { volumen }),
     guardado: {
@@ -60,7 +61,7 @@ export async function abrirDatos() {
 }
 
 export function DatosProvider({ inicial, children }) {
-  const { guardado } = inicial;
+  const { guardado, enLinea } = inicial;
   const { perfil } = usePerfil();
   const [datos, setDatos] = useState(inicial.datos);
   const actual = useRef(datos);
@@ -119,7 +120,8 @@ export function DatosProvider({ inicial, children }) {
   }, [guardado]);
 
   useEffect(() => guardado.alCambiarFuera((revision) => {
-    if (!guardado.hayPendientes() && revision > guardado.revision()) recargar();
+    // Si lo que llegó es de una versión más reciente de la app, al volver a cargar se abre esa versión.
+    if (!guardado.hayPendientes() && revision > guardado.revision()) recargar().catch(() => window.location.reload());
   }), [guardado, recargar]);
 
   // Copia automática: al abrir, después de cada guardado y al dejar la ventana.
@@ -142,13 +144,13 @@ export function DatosProvider({ inicial, children }) {
 
   // Cerrar la ventana con cambios sin escribir pide confirmación.
   useEffect(() => {
-    const alSalir = (e) => { if (guardado.hayPendientes()) e.preventDefault(); };
+    const alSalir = (e) => { if (guardado.hayPendientes() || enLinea?.hayPendientes()) e.preventDefault(); };
     window.addEventListener('beforeunload', alSalir);
     return () => window.removeEventListener('beforeunload', alSalir);
-  }, [guardado]);
+  }, [guardado, enLinea]);
 
-  const valor = useMemo(() => ({ datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias }),
-    [datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias]);
+  const valor = useMemo(() => ({ datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias, enLinea }),
+    [datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias, enLinea]);
   return <DatosCtx.Provider value={valor}>{children}</DatosCtx.Provider>;
 }
 
@@ -157,6 +159,15 @@ export function useGuardado() {
   const { guardado, recargar } = useDatos();
   const e = useSyncExternalStore(guardado.suscribir, guardado.estado);
   return { ...e, reintentar: guardado.reintentar, recargar };
+}
+
+const SIN_LINEA = Object.freeze({ estado: () => null, suscribir: () => () => {} });
+/** Versión web: { estado, enviado, sinConexion, ...acciones }. En la app instalada devuelve null. */
+export function useEnLinea() {
+  const { enLinea } = useDatos();
+  const { estado, suscribir } = enLinea ?? SIN_LINEA;
+  const e = useSyncExternalStore(suscribir, estado);
+  return enLinea && { ...enLinea, ...e };
 }
 
 /** Copia automática: { estado, carpeta, ultima, disponible, copias (acciones), aviso (avisoDeCopia) }. */

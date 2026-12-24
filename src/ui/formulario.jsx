@@ -87,7 +87,7 @@ export function Seccion({ titulo, children, columnas = 1 }) {
   );
 }
 
-function Envoltura({ id, etiqueta, error, aviso, children, ancho }) {
+export function Envoltura({ id, etiqueta, error, aviso, children, ancho }) {
   return (
     <div className={cx('campo', ancho && 'campo--completo')}>
       <label className="campo__etiqueta" htmlFor={id}>{etiqueta}</label>

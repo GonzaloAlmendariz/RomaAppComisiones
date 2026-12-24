@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { pestanasDe } from '../navigation.js';
+import { useDatos } from '../store/DatosContext.jsx';
 import { PageHeader } from '../ui/ui.jsx';
 
 // Configuración: una sola entrada del menú con pestañas (vendedores, reglas, datos, perfil).
@@ -8,11 +9,12 @@ import { PageHeader } from '../ui/ui.jsx';
 export default function ConfiguracionLayout() {
   const [params] = useSearchParams();
   const periodo = params.get('periodo');
+  const { enLinea } = useDatos();
   return (
     <div className="pagina pagina--workbench">
       <PageHeader titulo="Configuración" antetitulo="Ajustes de la app y del cálculo" />
       <nav className="pestanas" aria-label="Secciones de configuración" data-recorrido="pestanas-config">
-        {pestanasDe('configuracion').map((m) => (
+        {pestanasDe('configuracion', { web: Boolean(enLinea) }).map((m) => (
             <NavLink key={m.id} to={periodo ? `${m.ruta}?periodo=${periodo}` : m.ruta} className="pestana pestana--enlace">
               {({ isActive }) => (
                 <>

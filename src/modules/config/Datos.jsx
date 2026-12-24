@@ -7,7 +7,7 @@ import { descargar } from '../../lib/descarga.js';
 import { fechaCorta, fechaHora, numero, plural } from '../../lib/formato.js';
 import { IconCargar, IconExportar } from '../../lib/icons.js';
 import { borradores } from '../../store/borradoresEquipo.js';
-import { useCopias, useDatos, useGuardado } from '../../store/DatosContext.jsx';
+import { useCopias, useDatos, useEnLinea, useGuardado } from '../../store/DatosContext.jsx';
 import { empezarConDatosPropios, restaurarCopia } from '../../store/mutators.js';
 import { usePerfil } from '../../store/PerfilContext.jsx';
 import { ACEPTA_COPIA, CampoSelect, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
@@ -149,11 +149,17 @@ function CopiaAutomatica() {
   );
 }
 
+const EN_LINEA = {
+  enviado: 'Todo está en línea', enviando: 'Enviando los últimos cambios', pendiente: 'Hay cambios por enviar. Están guardados en esta laptop',
+  conflicto: 'Hay cambios distintos en las dos laptops', 'sin-sesion': 'La sesión venció. Los cambios están guardados en esta laptop',
+};
+
 export default function Datos() {
   const { datos, mutate } = useDatos();
   const { perfil } = usePerfil();
   const { estado, guardado } = useGuardado();
   const { copias, ultima } = useCopias();
+  const enLinea = useEnLinea();
   const [params, setParams] = useSearchParams();
   const actuales = useMemo(() => resumenDatos(datos), [datos]);
   const restaurando = params.get('restaurar') === '1';
@@ -177,10 +183,14 @@ export default function Datos() {
         <Ficha filas={[
           ['Estado', datos.demo && !guardado && estado === 'guardado' ? 'Datos de demostración, sin cambios' : ESTADO[estado]],
           guardado && ['Último guardado', fechaHora(guardado)],
-          ['Lugar', 'Este equipo'],
+          ['Lugar', enLinea ? 'En línea, con una copia de trabajo en esta laptop' : 'Este equipo'],
+          enLinea && ['Envío', EN_LINEA[enLinea.estado]],
           ['Contenido', `${plural(actuales.periodos, 'periodo', 'periodos')}, ${plural(actuales.ventas, 'venta', 'ventas')} y ${plural(actuales.vendedores, 'vendedor', 'vendedores')}`],
         ]} />
-        <p className="nota datos__nota">Los datos no se ven desde otro equipo. Se pierden si el equipo se daña o se borran los datos de la app, salvo que exista una copia.</p>
+        <p className="nota datos__nota">
+          {enLinea ? 'Los datos se cifran en la laptop antes de enviarse. Si se pierden la clave y el código de autorización, solo se recuperan con una copia.'
+            : 'Los datos no se ven desde otro equipo. Se pierden si el equipo se daña o se borran los datos de la app, salvo que exista una copia.'}
+        </p>
       </Region>
 
       {!datos.demo && <CopiaAutomatica />}

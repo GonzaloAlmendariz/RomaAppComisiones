@@ -34,6 +34,8 @@ const Reglas = lazy(() => import('./modules/config/Reglas.jsx'));
 const Carga = lazy(() => import('./modules/Carga.jsx'));
 const Datos = lazy(() => import('./modules/config/Datos.jsx'));
 const Reportes = lazy(() => import('./modules/Reportes.jsx'));
+// Solo existe en la versión web: en la app instalada no se incluye.
+const Acceso = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/Acceso.jsx')) : null;
 const Historial = lazy(() => import('./modules/Historial.jsx'));
 
 /** Redirección que conserva la consulta (?periodo, ?filtro...). */
@@ -245,6 +247,7 @@ export default function App() {
         <Route path="/configuracion" element={<ConfiguracionLayout />}>
           <Route path="vendedores" element={<VendedoresConfig />} />
           <Route path="datos" element={<Datos />} />
+          {Acceso && <Route path="acceso" element={<Acceso />} />}
           <Route path="perfil" element={<Perfil />} />
           <Route path="reglas" element={<Reglas />} />
         </Route>

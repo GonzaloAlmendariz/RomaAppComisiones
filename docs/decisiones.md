@@ -233,6 +233,27 @@ Copias de seguridad/
   nombre. La restauración queda en el historial.
 - Los datos de demostración no dejan archivos en la carpeta.
 
+### Versión web (2026-12-24)
+
+Pedido de Gonzalo: que la encargada trabaje en la laptop del trabajo y en la de casa, con su DNI y una clave,
+sin costo y en una cuenta de Cloudflare separada de sus otras apps. La app instalada sigue igual: todo en un
+equipo y sin internet. Es el mismo código, compilado con `npm run build:web`. Uso y publicación en `servidor/LEEME.md`.
+
+- **Datos reales:** solo con la aprobación escrita de la empresa. Hasta entonces, datos ficticios.
+- **Ingreso:** DNI y clave en una laptop autorizada. Una laptop se autoriza una vez, con el código impreso. El DNI
+  lo conoce mucha gente y una clave elegida se puede adivinar, así que no bastan por sí solos. El mismo código
+  repone una clave olvidada.
+- **Cifrado:** los datos se cifran en la laptop. El servidor no recibe el DNI, la clave ni el código, y guarda
+  piezas ilegibles. Consecuencia: nadie puede recuperar los datos si se pierden la clave y el código. Por eso
+  hay dos hojas impresas y se mantienen las copias de seguridad.
+- **Guardado:** cada cambio se escribe primero en la laptop, cifrado, y después se envía. Sin internet se puede
+  seguir trabajando. "Guardado en línea" aparece solo cuando el servidor lo confirmó.
+- **Dos versiones:** si las dos laptops cambiaron los datos sin recibirse, no se mezclan ni gana la última. La
+  persona compara y elige, y la otra versión se descarga como copia. Los borradores y el perfil van aparte: se
+  suman y, en un mismo lugar, queda el más reciente.
+- **Sesión:** se cierra a los 30 minutos sin uso. Los accesos quedan registrados más de 2 años.
+- **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.
+
 ## 10. Temas
 
 Estado: **tomada**. Solo tema claro en la etapa 1. Los tokens se nombran por

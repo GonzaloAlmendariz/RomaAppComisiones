@@ -10,6 +10,7 @@ npm run check        # build + tests de dominio + gate estático de tokens
 npm run dev          # en otra terminal: la app con datos de demostración
 npm run qa           # los ocho gates en el navegador, con resumen
 npm run qa:carga     # tiempos de carga sobre el build de producción
+npm run qa:web       # versión web, con «npm run web:local -- --limpio» en otra terminal
 ```
 
 Cada gate acepta `--ruta <id>`, `--json`, `--ancho N --alto N`. Salidas: 0 verde,
@@ -41,6 +42,7 @@ paneles de edición. Los gates de choques y diálogos miden en 1440×900 y 1180�
 | `qa:orden` | la barra de una lista en una fila y con controles del mismo alto; montos sin texto en medio y alineados con su título; contenido en el borde de su tarjeta; cifras y gráficos de una fila a la misma altura; "Ver recorrido" siempre en el mismo lugar. En 1180, 1440 y 1920 px | sin medir | 0 (87 vistas) | una columna de gráfico entre dos montos: falla |
 | `qa:carga` | ninguna tarea de más de 150 ms en la segunda carga, también con el volumen de un periodo real (unas 4 000 ventas) | sin medir | con volumen real 105–158 ms, intermitente en CI (170–187 ms); desde el 2026-09-29, 0–107 ms en local | tarea de 250 ms al cargar: falla |
 | `qa:escritorio` | la app de escritorio lee un Excel, guarda las ventas y las muestra al cerrarla y volver a abrirla; al cerrar escribe la copia pendiente; la página no puede conectarse a internet ni abrir otra ventana | sin medir | 0 | una carpeta de datos distinta en cada apertura: falla |
+| `qa:web` | dos laptops contra el servidor real en esta computadora: crear la cuenta, imprimir el código, autorizar la segunda laptop, ver en una lo que se guardó en la otra, trabajar sin internet, elegir entre dos versiones con copia de la otra, pasar un borrador, exportar, cambiar y reponer la clave, y que al cerrar sesión no quede nada legible. Necesita `npm run web:local -- --limpio` abierto | no existía | 0 (18 comprobaciones) | los borradores en el navegador y no en la cuenta: falla |
 
 ## Qué se corrigió al montar los gates
 
