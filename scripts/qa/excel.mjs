@@ -1,0 +1,91 @@
+// Escribe un .xlsx mínimo con ventas inventadas, con la forma del que se descarga de SIEERP:
+// textos, números y fechas como celdas de fecha de Excel.
+import { strToU8, zipSync } from 'fflate';
+
+const COLUMNAS = ['Emp', 'PUNTO_DE_VENTA', 'Tdoc', 'Serie', 'NroDoc', 'Fecha', 'Codigo', 'Descripcion del Articulo', 'Unidad', 'Cantidad', 'Precio', 'Total', 'FPago',
+  'Cod Cliente', 'Nombres del Cliente', 'cdVend', 'NOMBRE_VENDEDOR', 'Linea', 'Marca', 'Est'];
+
+export function venta(x = {}) {
+  const v = {
+    Emp: '003', PUNTO_DE_VENTA: 'TIENDA CENTRO', Tdoc: 'BV', Serie: 'B001', NroDoc: '0000001', Fecha: '2026-09-01', Codigo: '9100009',
+    'Descripcion del Articulo': 'PEGAMENTO 25KG DEMO GRIS', Unidad: 'UND', Cantidad: 10, Precio: 21, FPago: '00 CONTADO', 'Cod Cliente': '10000001',
+    'Nombres del Cliente': 'CLIENTE DE DEMOSTRACIÓN', cdVend: '02', NOMBRE_VENDEDOR: 'ANA TORRES RUIZ', Linea: '07 PEGAMENTO', Marca: 'DEMOPEG', Est: 'ok', ...x,
+  };
+  return { Total: Math.round(v.Cantidad * v.Precio * 100) / 100, ...v };
+}
+
+const letra = (i) => (i < 26 ? String.fromCharCode(65 + i) : letra(Math.floor(i / 26) - 1) + letra(i % 26));
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const serie = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000 + 25569;
+
+export function excelDeVentas(ventas, columnas = COLUMNAS) {
+  const celda = (v, c, f) => {
+    const r = `${letra(c)}${f}`;
+    if (typeof v === 'number') return `<c r="${r}"><v>${v}</v></c>`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '')) return `<c r="${r}" s="1"><v>${serie(v)}</v></c>`;
+    return `<c r="${r}" t="inlineStr"><is><t>${esc(v ?? '')}</t></is></c>`;
+  };
+  const filas = [columnas, ...ventas.map((v) => columnas.map((c) => v[c]))]
+    .map((f, i) => `<row r="${i + 1}">${f.map((v, c) => celda(v, c, i + 1)).join('')}</row>`).join('');
+  const cab = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const m = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
+  const archivos = {
+    '[Content_Types].xml': `${cab}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${tipo}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${tipo}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${tipo}.styles+xml"/></Types>`,
+    '_rels/.rels': `${cab}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `${cab}<workbook xmlns="${m}" xmlns:r="${rel}"><sheets><sheet name="Ventas" sheetId="1" r:id="r1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${cab}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `${cab}<styleSheet xmlns="${m}"><fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14" applyNumberFormat="1"/></cellXfs></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `${cab}<worksheet xmlns="${m}"><sheetData>${filas}</sheetData></worksheet>`,
+  };
+  return Buffer.from(zipSync(Object.fromEntries(Object.entries(archivos).map(([k, v]) => [k, strToU8(v)]))));
+}
+
+export const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const archivo = (name, ventas, columnas) => ({ name, mimeType: MIME, buffer: excelDeVentas(ventas, columnas) });
+
+/** Primera semana y la siguiente: la segunda repite, cambia, agrega y deja de traer ventas. */
+export const SEMANA_1 = [
+  venta(),
+  venta({ NroDoc: '0000002', Codigo: '9100004', 'Descripcion del Articulo': 'CERAMICA 45X45 DEMO BEIGE 2.03', Unidad: 'MTK', Cantidad: 20.3, Precio: 19.9 }),
+  venta({ NroDoc: '0000003', cdVend: '05', NOMBRE_VENDEDOR: 'LUIS PAREDES SOTO', Fecha: '2026-08-22' }),
+  venta({ NroDoc: '0000004' }),
+];
+/** La misma venta con los códigos como número, sin los ceros a la izquierda. */
+export const sinCeros = (v) => ({ ...v, Emp: Number(v.Emp), NroDoc: Number(v.NroDoc), cdVend: Number(v.cdVend) });
+export const SEMANA_2 = [
+  ...SEMANA_1.slice(0, 1), { ...SEMANA_1[1], Precio: 22, Total: 446.6 }, SEMANA_1[2],
+  venta({ NroDoc: '0000005', Fecha: '2026-09-08' }),
+  venta({ NroDoc: '0000006', Fecha: '2026-09-09', cdVend: '77', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' }),
+  venta({ NroDoc: '0000007', Fecha: '2026-09-23' }),
+];
+
+/** Archivo con casi todos los avisos a la vez: copias, ventas distintas, días sin ventas, otro periodo y un vendedor que no viene. */
+export const DIFICIL = [
+  venta({ NroDoc: '0000020', Fecha: '2026-09-08' }), venta({ NroDoc: '0000021', Fecha: '2026-09-09' }), venta({ NroDoc: '0000022', Fecha: '2026-09-23' }),
+  venta({ NroDoc: '0000020', Fecha: '2026-09-08' }), venta({ NroDoc: '0000021', Fecha: '2026-09-09', Precio: 23 }),
+  venta({ NroDoc: '0000023', Fecha: '2026-09-10' }), venta({ NroDoc: '0000023', Fecha: '2026-09-10' }),
+];
+
+/** Lista de precios inventada, con dos filas que no se pueden aplicar. */
+export const archivoDeLista = (name) => archivo(name, [
+  { Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 19, P2: 20, P3: 22 },
+  { Código: '9100004', Producto: 'CERAMICA 45X45 DEMO BEIGE 2.03', P1: 18, P2: 'consultar', P3: 21 },
+  { Código: '9100001', Producto: 'PORCELANATO DEMO', P1: 40, P2: 42 },
+], ['Código', 'Producto', 'P1', 'P2', 'P3']);
+
+/** Excel de comisiones inventado: un bloque pagado con cuota 1 y otro con cuota 2, con su pie. */
+const COLUMNAS_COMISION = ['Tdoc', 'Fecha', 'Codigo', 'Descripcion del Articulo', 'Unidad', 'FPago', 'Linea', 'Marca', 'Est', 'PV', 'C1', 'C2', 'COM', 'SP', 'OBS'];
+export function archivoDeComisiones(name) {
+  const fila = (Codigo, nombre, PV, C1, FPago = '00 CONTADO') => ({
+    Tdoc: 'BV', Fecha: '2026-09-01', Codigo, 'Descripcion del Articulo': nombre, Unidad: 'UND', FPago, Linea: '07 PEGAMENTO', Marca: 'DEMOPEG', Est: 'ok', PV, C1,
+  });
+  const veces = (n, ...x) => Array.from({ length: n }, () => fila(...x));
+  const encabezado = Object.fromEntries(COLUMNAS_COMISION.map((c) => [c, c]));
+  return archivo(name, [
+    ...veces(3, '9200001', 'FRAGUA DEMO BLANCA 1KG', 10.5, 0.5, 'T TARJETA'), ...veces(3, '9200002', 'CRUCETA DEMO 2MM', 4, ''),
+    ...veces(1, '9200003', 'ESQUINERO DEMO PLATA', 15, 1), { Codigo: 'TOTAL', Unidad: 'CUOTA 1' }, encabezado,
+    ...veces(3, '9200001', 'FRAGUA DEMO BLANCA 1KG', 10, 0.8), { Codigo: 'TOTAL', Unidad: 'CUOTA 2' },
+  ], COLUMNAS_COMISION);
+}

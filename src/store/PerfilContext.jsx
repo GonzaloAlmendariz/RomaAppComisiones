@@ -1,0 +1,54 @@
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+
+// Perfil de quien usa la app en este navegador (nombre, cargo, preferencias).
+// Es una comodidad por persona: vive en localStorage y la app funciona sin él.
+const CLAVE = 'romaapp:perfil';
+const PREDETERMINADO = { nombre: '', cargo: 'responsable', presentacion: true };
+
+export const CARGOS = {
+  responsable: 'Responsable de comisiones',
+  finanzas: 'Finanzas',
+  jefatura: 'Jefatura comercial',
+};
+
+function leer() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE) ?? 'null');
+    return guardado && typeof guardado === 'object' ? { ...PREDETERMINADO, ...guardado } : PREDETERMINADO;
+  } catch {
+    return PREDETERMINADO;
+  }
+}
+
+// La bienvenida aparece la primera vez que se abre la app en este navegador.
+const CLAVE_BIENVENIDA = 'romaapp:bienvenida';
+function bienvenidaPendiente() {
+  try { return localStorage.getItem(CLAVE_BIENVENIDA) !== 'vista'; } catch { return false; }
+}
+
+const PerfilCtx = createContext(null);
+
+export function PerfilProvider({ children }) {
+  const [perfil, setPerfil] = useState(leer);
+  const [bienvenidaAbierta, setBienvenidaAbierta] = useState(bienvenidaPendiente);
+  const abrirBienvenida = useCallback(() => setBienvenidaAbierta(true), []);
+  const cerrarBienvenida = useCallback(() => {
+    setBienvenidaAbierta(false);
+    try { localStorage.setItem(CLAVE_BIENVENIDA, 'vista'); } catch { /* sin almacenamiento */ }
+  }, []);
+  const guardar = useCallback((cambios) => {
+    setPerfil((p) => {
+      const nuevo = { ...p, ...cambios, nombre: String(cambios.nombre ?? p.nombre).trim().slice(0, 60) };
+      try { localStorage.setItem(CLAVE, JSON.stringify(nuevo)); } catch { /* sin almacenamiento: queda en memoria */ }
+      return nuevo;
+    });
+  }, []);
+  const valor = useMemo(() => ({ perfil, guardar, bienvenidaAbierta, abrirBienvenida, cerrarBienvenida }), [perfil, guardar, bienvenidaAbierta, abrirBienvenida, cerrarBienvenida]);
+  return <PerfilCtx.Provider value={valor}>{children}</PerfilCtx.Provider>;
+}
+
+export function usePerfil() {
+  const v = useContext(PerfilCtx);
+  if (!v) throw new Error('usePerfil fuera de PerfilProvider');
+  return v;
+}

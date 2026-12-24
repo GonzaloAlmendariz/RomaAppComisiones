@@ -1,0 +1,34 @@
+{
+  "appId": "pe.comisionesroma.app",
+  "productName": "Comisiones Roma",
+  "copyright": "Comisiones Roma",
+  "directories": { "output": "salida", "buildResources": "recursos" },
+  "files": ["principal.cjs", "package.json", { "from": "../dist", "to": "app" }],
+  "electronLanguages": ["es", "es-419", "en-US"],
+  "npmRebuild": false,
+  "publish": null,
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
+    "icon": "recursos/icono.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": false,
+    "allowToChangeInstallationDirectory": false,
+    "deleteAppDataOnUninstall": false,
+    "createDesktopShortcut": "always",
+    "createStartMenuShortcut": true,
+    "shortcutName": "Comisiones Roma",
+    "installerLanguages": ["es_ES"],
+    "language": "3082",
+    "warningsAsErrors": false,
+    "installerSidebar": "recursos/lateral.bmp",
+    "uninstallerSidebar": "recursos/lateral.bmp",
+    "installerHeader": "recursos/cabecera.bmp",
+    "include": "instalador.nsh",
+    "uninstallDisplayName": "Comisiones Roma",
+    "differentialPackage": false,
+    "artifactName": "Instalar-Comisiones-Roma-${version}.${ext}"
+  }
+}

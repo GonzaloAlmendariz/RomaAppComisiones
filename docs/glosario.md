@@ -1,0 +1,130 @@
+# RomaApp: glosario
+
+Palabras que usa la interfaz. Toda pantalla, botón, aviso y reporte usa la
+palabra de la columna **Palabra elegida**. Las palabras vetadas no aparecen
+en texto visible ni en nombres accesibles.
+
+Estado: **propuesta, 2026-09-28**. Validar con la persona responsable del
+proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
+
+## Conceptos del negocio
+
+| Concepto | Palabra elegida | Vetadas | Motivo |
+|---|---|---|---|
+| Rango del 22 de un mes al 21 del siguiente | Periodo | mes, ciclo, corte | No coincide con el mes calendario; «mes» induce a error |
+| Nombre de un periodo | «Del 22 de diciembre al 21 de enero» | «Ene-26», «2026-01» | Así lo escribe hoy el Excel y no deja dudas |
+| Persona que vende | Vendedor | asesor, ejecutivo, agente, usuario | Palabra del requerimiento y del Excel |
+| Identificador del vendedor | Código de vendedor | cdVend, ID | |
+| Una fila del archivo de SIEERP: un producto vendido | Venta | línea, línea de venta, ítem, registro, row, operación | Pedido del usuario (2026-09-28): lo que se revisa son ventas. Un documento puede agrupar varias ventas |
+| Boleta, factura o nota de crédito | Documento | comprobante, ticket | |
+| BV | Boleta | BV (solo como dato en tablas) | |
+| FT | Factura | FT (solo como dato en tablas) | |
+| NC | Nota de crédito | NC, devolución | La devolución es el hecho; la nota de crédito es el documento |
+| Precio cobrado al cliente | Precio de venta | precio unitario, Precio | |
+| Precio de referencia para la comisión | Precio real | PV, precio base, precio lista | Palabra del requerimiento |
+| Piso de precio | Precio mínimo | precio piso, límite | |
+| P1, P2, P3 de los comunicados | Precio mínimo (P1), Precio de tienda (P2), Precio público (P3) | P1, P2, P3 a secas | Las siglas solo se entienden con la nota al pie del comunicado |
+| Pantalla con todos los productos | Catálogo de productos | Productos y precios, maestro | |
+| Todo lo que se sabe de un producto | Ficha del producto | detalle, perfil | |
+| Lista de precios con vigencia | Lista de precios | comunicado, tarifa | «Comunicado N° 61» se guarda como dato de origen |
+| Comisión 1 y Comisión 2 | Comisión 1, Comisión 2 | C1, C2, COMI | Se mantienen porque así las conoce el equipo |
+| (Precio de venta − precio real) × cantidad | Sobreprecio | SP, margen, diferencia | |
+| Montos mínimos de venta del periodo | Cuota (nivel 1, nivel 2) | meta, objetivo, target, «cuota 1», «cuota 2» | El nivel se alcanza; la cuota es una sola |
+| Porcentaje de la cuota alcanzado | Avance de cuota | cumplimiento, performance | |
+| Días del periodo en que el vendedor trabajó | Días trabajados | días laborados, asistencia | La cuota baja en la misma proporción |
+| Cuota ajustada a los días trabajados | Cuota proporcional | cuota prorrateada, prorrata | |
+| Nivel que se reconoce sin haberlo alcanzado | Nivel concedido (por consideración) | excepción, override, nivel forzado | Pide motivo y quién lo confirmó |
+| Fecha desde la que rige una lista de precios | Rige desde | vigencia, fecha efectiva | «Vigencia» solo en el código |
+| Monto extra por volumen | (no existe) | bono, incentivo, premio | La empresa no paga bonos |
+| Resta al total del vendedor | Descuento | deducción, cargo | Celular, préstamo y similares |
+| Resta por una falta | Penalidad | multa, sanción | |
+| Porcentaje que se guarda del subtotal | Retención | RET, retenido | |
+| Aumento del precio base por forma de pago | Recargo | factor, multiplicador | Rige con tarjeta y Cálidda |
+| Regla o dato deducido que nadie validó | Por confirmar (dato), provisional (total) | estimado, tentativo, borrador | Se quita con «Confirmar reglas» o «Confirmar producto» |
+| Cualquier cambio manual a un monto | Ajuste | override, corrección forzada | |
+| Cálculo final de un vendedor en un periodo | Liquidación | settlement, cierre de vendedor | |
+| Monto final | Total a pagar | neto, payout | Palabra del Excel |
+| Aprobación del vendedor | Visto bueno | aprobación, validación, firma, OK | Palabra del requerimiento |
+
+## Estados
+
+| Concepto | Palabra elegida | Vetadas |
+|---|---|---|
+| Venta calculada sin problemas | Calculada | ok, procesada, válida |
+| Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
+| Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
+| Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
+| Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |
+| Venta que no cuenta para la comisión | Excluida | ignorada, descartada, eliminada |
+| Periodo recién abierto | En carga | draft, borrador |
+| Periodo con ventas por revisar | En revisión | pendiente, abierto |
+| Periodo enviado a los vendedores | En visto bueno | en aprobación |
+| Periodo terminado | Cerrado | finalizado, bloqueado, archivado |
+| Vendedor que ya no trabaja | Retirado | inactivo, eliminado, dado de baja |
+
+## Acciones (botones: verbo + objeto)
+
+| Acción | Texto del botón | Vetados |
+|---|---|---|
+| Crear un periodo | Abrir periodo | Nuevo, Crear, Aceptar |
+| Subir archivo de SIEERP | Cargar ventas | Importar, Upload, Subir, Ingestar |
+| Aplicar reglas otra vez | Recalcular | Procesar, Ejecutar, Correr |
+| Cambiar un monto | Corregir precio, Corregir comisión | Editar, Override |
+| Anotar una pregunta sobre una venta | Dejar en consulta | Comentar, Escalar |
+| Quitar una venta del cálculo | Excluir venta | Eliminar, Borrar |
+| Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
+| Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
+| Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
+| Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona, Tutorial |
+| Revertir una corrección | Quitar corrección | Resetear, Revertir |
+| Enviar a vendedores | Enviar a visto bueno | Publicar, Compartir, Submit |
+| Aprobar (vendedor) | Dar visto bueno | Aprobar, Aceptar, OK |
+| Terminar el periodo | Cerrar periodo | Finalizar, Bloquear |
+| Guardar todos los datos en un archivo | Descargar copia | Exportar, Backup, Respaldar |
+| Volver a una copia | Restaurar copia | Importar, Recuperar |
+| Elegir dónde se guarda la copia automática | Elegir carpeta | Vincular, Sincronizar |
+| Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
+| Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
+
+«Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
+columna `Linea` de SIEERP y así la conoce el equipo.
+
+## Redacción de los textos visibles
+
+Quien usa la app domina las ventas y Excel, no necesariamente una plataforma como esta.
+
+- Un título, una etiqueta o una columna nombra el dato: «Cálculo del total», no
+  «Cómo se llega al total»; «Tareas pendientes», no «Lo que falta».
+- Sin posesivos en los títulos y las etiquetas: «Estado de las ventas», «Perfil».
+- Una idea por oración. En el texto visible no van punto y coma, rayas, puntos medios,
+  puntos suspensivos ni comillas angulares. Las comillas son rectas ("Revisar"). Lo
+  comprueba `qa:textos`.
+- Si falta un dato, el texto dice qué pasa hasta completarlo: «Hasta completarla, la
+  venta suma S/ 0».
+- Un subtítulo o una nota va solo si agrega un dato, una consecuencia o una decisión.
+- El código va entre paréntesis después del nombre: «Precio público (P3)».
+
+## Jerga técnica vetada en la interfaz
+
+Pueden usarse en el código, nunca en texto visible:
+
+dashboard, dataset, pipeline, motor, engine, snapshot, sync, batch, job,
+import, upload, parser, match, lookup, fallback, override, flag, log,
+trazabilidad, ETL, query, KPI, workflow.
+
+«Dashboard» se dice **Resumen del periodo**; «log de auditoría» se dice
+**Historial de cambios**.
+
+## Formato de cifras y fechas
+
+| Dato | Formato | Ejemplo |
+|---|---|---|
+| Soles | `S/` + espacio, miles con espacio fino, 2 decimales con coma | S/ 1 234,56 |
+| Negativos | Signo menos visible, nunca solo color ni paréntesis | −S/ 120,00 |
+| Cantidades | Hasta 2 decimales si la unidad es m² o metro lineal | 86,40 m² |
+| Porcentajes | Sin decimales salvo que haga falta | 78 % |
+| Fechas | Día y mes con nombre; el año solo si no es el actual | 22 de diciembre de 2025 |
+| Unidades | MTK = m², UND = unidad, MTLIN = metro lineal, BOLSA = bolsa | |
+
+Pendiente: confirmar con Finanzas si prefieren coma decimal (formato Perú) o
+punto decimal (como en el Excel actual).

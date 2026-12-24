@@ -1,0 +1,78 @@
+// Revisión a pantalla completa: qué ventas son casos, en qué orden se recorren y qué dato
+// falta o hay que confirmar en cada una. Funciones puras sobre ventas ya calculadas.
+
+import { ESTADO_LINEA } from './calculo.js';
+import { OBS } from './observaciones.js';
+
+const pendiente = (l) => l.estado === ESTADO_LINEA.POR_REVISAR;
+
+/** Una venta es un caso si tuvo algo por revisar, aunque ya esté resuelta (igual que progresoRevision). */
+export const esCaso = (l) => l.observaciones.length > 0 || l.estado === ESTADO_LINEA.CORREGIDA || l.estado === ESTADO_LINEA.EXCLUIDA;
+
+/**
+ * Los casos agrupados por vendedor, en orden alfabético. Los resueltos conservan su lugar, así
+ * «caso 4 de 12» señala siempre la misma venta.
+ * @param nombreDe código de vendedor => nombre
+ * @param incluir  venta => boolean: qué ventas se recorren
+ * @returns [{ codigo, nombre, casos, pendientes }]
+ */
+export function casosPorVendedor(lineas, nombreDe, incluir = esCaso) {
+  const grupos = new Map();
+  for (const l of lineas) {
+    if (!incluir(l)) continue;
+    if (!grupos.has(l.codigoVendedor)) grupos.set(l.codigoVendedor, []);
+    grupos.get(l.codigoVendedor).push(l);
+  }
+  return [...grupos]
+    .map(([codigo, casos]) => ({ codigo, nombre: nombreDe(codigo), casos, pendientes: casos.filter(pendiente).length }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') || a.codigo.localeCompare(b.codigo));
+}
+
+/** Por dónde se empieza con un vendedor: su primera venta por revisar o, si no queda ninguna, su primer caso. */
+export const primerCaso = (grupo) => grupo?.casos.find(pendiente) ?? grupo?.casos[0] ?? null;
+
+/** El vendedor siguiente que todavía tiene ventas por revisar, dando la vuelta a la lista. null si no queda ninguno. */
+export function vendedorSiguiente(grupos, codigo) {
+  const i = grupos.findIndex((g) => g.codigo === codigo);
+  return [...grupos.slice(i + 1), ...grupos.slice(0, Math.max(0, i))].find((g) => g.pendientes > 0) ?? null;
+}
+
+/**
+ * Después de resolver: la siguiente venta por revisar del mismo vendedor, primero hacia adelante.
+ * @param resueltas Set con las que se acaban de resolver
+ * @returns la venta, o null si el vendedor quedó completo
+ */
+export function casoSiguiente(casos, idCaso, resueltas = new Set()) {
+  const i = casos.findIndex((l) => l.id === idCaso);
+  return [...casos.slice(i + 1), ...casos.slice(0, Math.max(0, i))].find((l) => pendiente(l) && !resueltas.has(l.id)) ?? null;
+}
+
+/** Datos de una venta que se comprueban antes de decidir, con los motivos que los ponen en duda. */
+const DATOS = [
+  { id: 'vendedor', falta: [OBS.VENDEDOR_DESCONOCIDO], confirmar: [OBS.POSTERIOR_A_SALIDA] },
+  { id: 'fecha', confirmar: [OBS.FUERA_DE_PERIODO] },
+  { id: 'documento', confirmar: [OBS.ANULADA, OBS.NOTA_DE_CREDITO, OBS.CAMBIO_EN_SIEERP] },
+  { id: 'producto', falta: [OBS.PRODUCTO_DESCONOCIDO] },
+  { id: 'precioReal', falta: [OBS.SIN_PRECIO_REAL], necesita: 'producto' },
+  { id: 'precioVenta', confirmar: [OBS.PRECIO_CERO, OBS.BAJO_PRECIO_MINIMO, OBS.SOBREPRECIO_NEGATIVO] },
+  { id: 'comision', falta: [OBS.SIN_COMISION_CONFIGURADA, OBS.SIN_COMISION_1], necesita: 'producto' },
+];
+
+/**
+ * Cada dato de la venta con su estado:
+ *   completo    no hay nada que hacer
+ *   falta       hay que completarlo
+ *   confirmar   está, pero alguien tiene que decidir si es correcto
+ *   resuelto    tenía una observación y la venta ya se revisó, corrigió o excluyó
+ *   espera      no se puede saber hasta completar otro dato
+ * @returns [{ id, estado, motivo }] motivo: la observación que lo pone en duda, o null
+ */
+export function comprobarCaso(linea) {
+  const tiene = (codigos = []) => codigos.find((c) => linea.observaciones.includes(c));
+  return DATOS.map(({ id, falta, confirmar, necesita }) => {
+    const motivo = tiene(falta) ?? tiene(confirmar) ?? null;
+    if (motivo) return { id, motivo, estado: !pendiente(linea) ? 'resuelto' : tiene(falta) ? 'falta' : 'confirmar' };
+    if (necesita && tiene(DATOS.find((d) => d.id === necesita).falta)) return { id, motivo: null, estado: 'espera' };
+    return { id, motivo: null, estado: 'completo' };
+  });
+}

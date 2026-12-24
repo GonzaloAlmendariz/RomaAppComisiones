@@ -1,0 +1,17 @@
+{
+  "name": "comisiones-roma",
+  "productName": "Comisiones Roma",
+  "description": "Comisiones de ventas",
+  "author": "Comisiones Roma",
+  "private": true,
+  "version": "0.0.0",
+  "main": "principal.cjs",
+  "scripts": {
+    "abrir": "electron .",
+    "instalador": "node crear-instalador.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

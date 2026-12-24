@@ -1,0 +1,471 @@
+// Gate de registro: recorre en el navegador cómo se corrige una venta, cómo se llenan los montos de los
+// vendedores y qué devuelve «Deshacer». Usa los datos de demostración.
+
+import { abrir, iniciar, terminar } from './comun.mjs';
+import { RECORRIDO_GENERAL } from '../../src/lib/recorridoGeneral.js';
+import { archivo, archivoDeComisiones, venta } from './excel.mjs';
+
+const navegador = await iniciar();
+const hallazgos = [];
+let pruebas = 0;
+const comprobar = (nombre, bien, detalle = '') => { pruebas += 1; if (!bien) hallazgos.push({ tipo: 'registro', ruta: nombre, detalle: String(detalle).slice(0, 300) }); };
+// Con varios cambios seguidos, los avisos anteriores se están cerrando: se espera a que quede solo el vigente.
+const deshacer = async (p) => {
+  await p.waitForFunction(() => document.querySelectorAll('.aviso').length === 1);
+  await p.getByRole('button', { name: 'Deshacer' }).click();
+};
+const flujo = async (nombre, url, fn, opciones = {}) => {
+  const { pagina, contexto, errores } = await abrir(navegador, { url, ...opciones });
+  pagina.setDefaultTimeout(5000);
+  try { await fn(pagina); } catch (e) { comprobar(`${nombre}: el flujo termina`, false, e.message); }
+  comprobar(`${nombre}: sin errores en consola`, !errores.length, errores[0]);
+  await contexto.close();
+};
+
+const corregirVenta = () => flujo('corregir', '/revisar?obs=SIN_PRECIO_REAL', async (p) => {
+  const contador = async () => Number(await p.locator('.riel__contador').innerText());
+  const antes = await contador();
+  await p.locator('tbody tr[data-index="0"]').click();
+  const venta = new URL(p.url()).searchParams.get('linea');
+  await p.getByRole('button', { name: 'Corregir montos' }).click();
+  const precio = p.getByLabel('Precio real', { exact: true });
+  comprobar('el foco va al dato que falta', await precio.evaluate((e) => e === document.activeElement));
+  await precio.pressSequentially('42,');
+  comprobar('sin errores a mitad de lo escrito', !(await p.locator('.inspector .campo__error').count()));
+  await precio.fill('4000000');
+  comprobar('avisa un monto inusual', await p.locator('.campo__aviso').waitFor().then(() => true, () => false));
+  await precio.fill('abc');
+  await p.getByLabel('Comisión 1 por unidad').focus();
+  comprobar('error al salir del campo', (await p.locator('.inspector .campo__error').count()) === 1);
+  await precio.fill('12,50');
+  comprobar('propone la lista de precios', await p.getByRole('radio', { name: /En la lista de precios/ }).isChecked());
+  await p.locator('.efecto').waitFor();
+  await p.getByRole('button', { name: 'Guardar en la lista' }).click();
+  await p.locator('.aviso').waitFor();
+  comprobar('completar la lista resuelve varias ventas', antes - (await contador()) > 1, `${antes} a ${await contador()}`);
+  await deshacer(p);
+  await p.locator('.inspector form').waitFor();
+  comprobar('deshacer devuelve los datos', (await contador()) === antes);
+  comprobar('deshacer vuelve a la venta', new URL(p.url()).searchParams.get('linea') === venta);
+  comprobar('deshacer devuelve lo escrito', (await p.getByLabel('Precio real', { exact: true }).inputValue()) === '12,50');
+  await p.getByRole('radio', { name: 'Solo en esta venta' }).check();
+  await p.getByLabel('Motivo (opcional)').fill('Precio autorizado');
+  await p.getByRole('button', { name: 'Guardar corrección' }).click();
+  await p.waitForFunction((v) => new URL(window.location.href).searchParams.get('linea') !== v, venta);
+  comprobar('corrige solo esa venta', antes - (await contador()) === 1, `${antes} a ${await contador()}`);
+  await p.goto(`${new URL(p.url()).origin}/revisar?periodo=2026-09&linea=${encodeURIComponent(venta)}`);
+  await p.locator('.inspector').waitFor();
+  comprobar('el motivo y la persona quedan en la venta', /Motivo: Precio autorizado[\s\S]*Marta Rojas/.test(await p.locator('.inspector').innerText()));
+  await p.getByRole('button', { name: 'Revisar la siguiente' }).click();
+  comprobar('sigue con la próxima venta', new URL(p.url()).searchParams.get('linea') !== venta);
+});
+
+const consultarVenta = () => flujo('consulta', '/revisar?obs=BAJO_PRECIO_MINIMO', async (p) => {
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const contador = async () => Number(await p.locator('.riel__contador').innerText());
+  const antes = await contador();
+  await p.locator('tbody tr[data-index="0"]').click();
+  const url = p.url();
+  await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+  comprobar('propone a quién preguntar', (await p.getByLabel('A quién le preguntas').inputValue()) === 'Gerencia');
+  await p.getByLabel('Pregunta', { exact: true }).fill('');
+  await p.getByRole('button', { name: 'Guardar consulta' }).click();
+  comprobar('no guarda una pregunta vacía', (await p.locator('.inspector .campo__error').count()) === 1);
+  await p.getByLabel('Pregunta', { exact: true }).fill('¿Quién aprobó este precio?');
+  await p.getByRole('button', { name: 'Guardar consulta' }).click();
+  await p.waitForFunction((u) => window.location.href !== u, url);
+  comprobar('consultar pasa a la siguiente venta y no resuelve ninguna', (await contador()) === antes);
+  await p.getByRole('button', { name: 'Copiar 1 consulta' }).click();
+  await p.getByText('Copiado').waitFor();
+  const copiado = await p.evaluate(() => navigator.clipboard.readText());
+  comprobar('copia la pregunta con los datos de la venta', /^Gerencia[\s\S]*Precio de venta S\/[\s\S]*¿Quién aprobó este precio\?$/.test(copiado), copiado);
+  await p.goBack();
+  await p.goto(url);
+  await p.getByLabel('Respuesta').fill('Gerencia lo aprobó por correo');
+  // Sin salir del campo: el clic en la acción guarda antes lo escrito.
+  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.waitForFunction((u) => window.location.href !== u, url);
+  comprobar('decidir resuelve la venta', antes - (await contador()) === 1);
+  await p.goto(url);
+  await p.locator('.consulta').waitFor();
+  comprobar('la respuesta queda en la venta', /¿Quién aprobó[\s\S]*Marta Rojas[\s\S]*Gerencia lo aprobó por correo/.test(await p.locator('.consulta').innerText()));
+});
+
+const actualizarVentas = () => flujo('actualización', '/carga', async (p) => {
+  const cargar = async (nombre, ventas) => {
+    await p.setInputFiles('.zona-archivo input', archivo(nombre, ventas));
+    await p.locator('.efecto').waitFor();
+    await p.locator('.carga__acciones .boton--primario').click();
+    await p.locator('.informacion').waitFor();
+  };
+  // Una venta bajo el precio real: se revisa y luego cambia en SIEERP.
+  const baja = venta({ NroDoc: '0000009', Precio: 17 });
+  await cargar('semana-1.xlsx', [venta(), baja]);
+  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
+  await p.locator('tbody tr[data-index="0"]').click();
+  comprobar('muestra solo lo que llegó con la carga', (await p.locator('tbody tr[data-index]').count()) === 1);
+  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
+  await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
+  await cargar('semana-2.xlsx', [venta(), { ...baja, Precio: 16, Total: 160 }]);
+  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
+  await p.locator('tbody tr[data-index="0"]').click();
+  const texto = await p.locator('.inspector').innerText();
+  comprobar('una venta revisada que cambia vuelve con el antes y el ahora', /Precio de venta\s+S\/\s17,00\s+S\/\s16,00[\s\S]*Cambio posterior a la revisión/.test(texto), texto);
+});
+
+const historialCargas = () => flujo('historial', '/carga', async (p) => {
+  const filas = p.locator('[data-recorrido="carga-anteriores"] tbody tr');
+  const cargar = async (i) => {
+    await p.setInputFiles('.zona-archivo input', archivo(`ventas-${i}.xlsx`, [venta({ NroDoc: `000010${i}`, Precio: 17 })]));
+    await p.locator('.carga__acciones .boton--primario').click();
+    await filas.getByText(`ventas-${i}.xlsx`).waitFor();
+  };
+  for (let i = 1; i <= 6; i += 1) await cargar(i);
+  const textos = await filas.allInnerTexts();
+  comprobar('quedan las cinco cargas más recientes, la última primero', textos.length === 5 && /ventas-6/.test(textos[0]) && /ventas-2/.test(textos[4]), textos.join(' | '));
+  await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
+  await p.locator('tbody tr[data-index="0"]').waitFor();
+  comprobar('la venta de la carga que salió sigue por revisar', (await p.evaluate(() => document.querySelector('.riel__contador').textContent)) === '151', await p.locator('.riel__contador').innerText());
+  await p.goBack();
+  await deshacer(p);
+  await filas.getByText('ventas-1.xlsx').waitFor();
+  // Desde un periodo cerrado, una fila abre las ventas del periodo en que entraron.
+  await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-08`);
+  await filas.first().click();
+  await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
+  await p.locator('tbody tr[data-index="0"]').waitFor();
+  comprobar('una carga abre su propio periodo', (await p.locator('tbody tr[data-index]').count()) === 1 && !p.url().includes('2026-08'), p.url());
+});
+
+const nombre = () => flujo('nombre', '/inicio', async (p) => {
+  const titulo = p.getByRole('heading', { level: 1 });
+  comprobar('sin nombre, el saludo está completo', (await titulo.innerText()) === 'Te damos la bienvenida', await titulo.innerText());
+  await p.getByLabel('Nombre para el saludo').fill('Rosa Medina');
+  await p.keyboard.press('Enter');
+  await p.getByRole('heading', { level: 1, name: 'Te damos la bienvenida, Rosa' }).waitFor();
+  comprobar('el nombre queda guardado en Perfil', (await p.evaluate(() => JSON.parse(localStorage.getItem('romaapp:perfil')).nombre)) === 'Rosa Medina');
+}, { antes: () => localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: '', presentacion: false })) });
+
+const bienvenida = () => flujo('bienvenida', '/inicio', async (p) => {
+  const intro = p.locator('.intro');
+  await p.getByLabel('¿Cómo te llamas?').fill('Rosa Medina');
+  await p.keyboard.press('Enter');
+  await p.getByRole('heading', { name: 'Mucho gusto, Rosa' }).waitFor();
+  await p.getByRole('button', { name: 'Iniciar recorrido' }).click();
+  const vistas = [];
+  for (let i = 1; i <= RECORRIDO_GENERAL.length; i += 1) {
+    await p.locator('.driver-popover-progress-text', { hasText: `Paso ${i} de ${RECORRIDO_GENERAL.length}` }).waitFor();
+    vistas.push(await p.locator('.driver-active-element').getAttribute('data-recorrido'));
+    await p.waitForTimeout(500); // el recorrido no atiende botones mientras se desplaza
+    await p.locator('.driver-popover-next-btn').click();
+  }
+  comprobar('cada parada del recorrido señala su elemento', vistas.join() === RECORRIDO_GENERAL.map((x) => x.en).join(), vistas.join());
+  await p.locator('.driver-popover').waitFor({ state: 'detached' });
+  comprobar('el recorrido termina en el Inicio', (await p.getByRole('heading', { level: 1 }).innerText()) === 'Te damos la bienvenida, Rosa');
+  comprobar('la bienvenida queda como vista', (await p.evaluate(() => localStorage.getItem('romaapp:bienvenida'))) === 'vista');
+  // Se vuelve a abrir desde el perfil y se omite con Esc sin perder el nombre escrito.
+  await p.locator('.riel__persona-enlace').click();
+  await p.getByRole('button', { name: 'Ver la bienvenida' }).click();
+  await p.getByLabel('¿Cómo te llamas?').fill('Marta');
+  await p.keyboard.press('Escape');
+  await intro.waitFor({ state: 'detached' });
+  comprobar('al omitir se conserva el nombre escrito', (await p.locator('.riel__persona-texto strong').innerText()) === 'Marta');
+}, { antes: () => localStorage.removeItem('romaapp:bienvenida') });
+
+const registrarVendedor = () => flujo('vendedor', '/revisar?obs=VENDEDOR_DESCONOCIDO', async (p) => {
+  await p.locator('tbody tr[data-index="0"]').click();
+  const url = p.url();
+  await p.getByRole('button', { name: 'Registrar vendedor' }).click();
+  comprobar('trae el código y el nombre', (await p.getByLabel('Código en SIEERP').inputValue()) === '99' && (await p.getByLabel('Nombre completo').inputValue()) === 'Vendedor No Registrado');
+  await p.getByLabel('Nombre completo').fill('Rosa Medina');
+  await p.locator('.panel__pie .boton--primario').click();
+  await p.waitForURL(url);
+  comprobar('vuelve a la venta, ya sin esa observación', !(await p.locator('.inspector').innerText()).includes('Vendedor sin registrar'));
+  await deshacer(p);
+  await p.locator('.panel').waitFor();
+  comprobar('deshacer devuelve el formulario', (await p.getByLabel('Nombre completo').inputValue()) === 'Rosa Medina');
+});
+
+const montos = () => flujo('montos', '/vendedores?vista=montos', async (p) => {
+  const celda = (f, c) => p.locator(`[data-celda="${f}-${c}"]`);
+  const total = (f) => p.locator('.tabla--montos tbody tr').nth(f).locator('td').last().innerText();
+  const pegar = (texto) => p.evaluate((t) => {
+    const datos = new DataTransfer();
+    datos.setData('text/plain', t);
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: datos, bubbles: true, cancelable: true }));
+  }, texto);
+  await celda(0, 0).waitFor();
+  const codigos = (await p.locator('.tabla--montos tbody .nota').allInnerTexts()).filter((t) => t.startsWith('Código')).map((t) => t.replace('Código ', ''));
+  const antes = await total(0);
+  await celda(0, 4).fill('55,50');
+  await celda(0, 4).press('Enter');
+  comprobar('Enter baja a la siguiente fila', await celda(1, 4).evaluate((e) => e === document.activeElement));
+  comprobar('el total cambia en la misma fila', (await total(0)) !== antes, antes);
+  await deshacer(p);
+  await p.waitForFunction(([v]) => document.querySelector('.tabla--montos tbody tr td:last-child').innerText === v, [antes]);
+  await celda(0, 0).fill('999999999');
+  await celda(1, 0).focus();
+  comprobar('una cuota que se contradice no se guarda', (await p.locator('#montos-errores').innerText()).includes('sin guardar'));
+  await celda(0, 1).fill('9999999999');
+  await celda(1, 0).focus();
+  comprobar('las dos cuotas se guardan juntas', !(await p.locator('#montos-errores').count()));
+  await celda(2, 4).focus();
+  await pegar(`${codigos[1]}\t-61,00\n${codigos[0].replace(/^0/, '')}\t-62,00\n98\t-63,00`);
+  comprobar('pega según el código', (await celda(0, 4).inputValue()) === '62' && (await celda(1, 4).inputValue()) === '61', `${await celda(0, 4).inputValue()} ${await celda(1, 4).inputValue()}`);
+  comprobar('dice qué código no se pegó', (await p.locator('.error').allInnerTexts()).some((t) => t.includes('98')));
+});
+
+const descuentos = () => flujo('descuentos', '/vendedores/02?editar=descuentos', async (p) => {
+  await p.getByLabel('Descuento por celular').fill('77');
+  await p.getByRole('button', { name: 'Guardar cambios' }).click();
+  await p.locator('.panel').waitFor({ state: 'detached' });
+  await deshacer(p);
+  await p.locator('.panel').waitFor();
+  comprobar('deshacer devuelve los descuentos escritos', (await p.getByLabel('Descuento por celular').inputValue()).startsWith('77'));
+});
+
+const continuidad = () => flujo('continuidad', '/vendedores/02?vista=lineas&estado=por-revisar', async (p) => {
+  const abierta = () => new URL(p.url()).searchParams.get('linea');
+  const productos = () => p.locator('tbody .celda-producto').allInnerTexts();
+  await p.getByRole('button', { name: 'Precio de venta' }).click();
+  const orden = await productos();
+  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('button', { name: 'Venta siguiente' }).click();
+  await p.locator('.inspector__navegacion', { hasText: 'Venta 2 de' }).waitFor();
+  comprobar('«siguiente» es la fila de abajo, también con otro orden', (await p.locator('.inspector__titulo').innerText()) === orden[1], `${orden.slice(0, 2).join(', ')}; abrió ${await p.locator('.inspector__titulo').innerText()}`);
+  const antes = abierta();
+  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.waitForFunction((v) => new URL(window.location.href).searchParams.get('linea') !== v, antes);
+  comprobar('al resolver una venta del vendedor se abre la siguiente', Boolean(abierta()));
+  await p.goBack();
+  await p.locator('.inspector').waitFor({ state: 'detached' });
+  comprobar('«Atrás» cierra el detalle y conserva el filtro', !abierta() && p.url().includes('estado=por-revisar'), p.url());
+  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('button', { name: 'Cerrar detalle' }).click();
+  await p.locator('.inspector').waitFor({ state: 'detached' });
+  comprobar('cerrar el detalle no cambia de pantalla', p.url().includes('/vendedores/02') && p.url().includes('estado=por-revisar'), p.url());
+});
+
+const cuota = () => flujo('cuota', '/vendedores/14?editar=cuota', async (p) => {
+  const total = async () => (await p.locator('.panel .efecto__fila').nth(1).locator('strong').innerText());
+  const antes = await total();
+  await p.getByText('Conceder nivel 2').click();
+  // El total se calcula un instante después que el nivel.
+  await p.locator('.panel .efecto__fila').nth(1).locator('.efecto__antes').waitFor();
+  const despues = await total();
+  comprobar('conceder un nivel muestra el total que resulta', despues !== antes, `${antes} ${despues}`);
+  await p.getByLabel('Motivo').fill('Muy cerca de la cuota');
+  await p.getByLabel('Confirmado por').fill('Gerencia');
+  await p.locator('.panel__pie .boton--primario').click();
+  await p.locator('.aviso').waitFor();
+  await p.waitForTimeout(200);
+  comprobar('el total guardado es el que se mostró', (await p.locator('.liq__fila--total .liq__monto').innerText()) === despues && (await p.locator('.aviso').innerText()).includes(despues), despues);
+  await deshacer(p);
+  await p.locator('.panel').waitFor();
+  comprobar('deshacer devuelve la cuota escrita', (await p.getByLabel('Confirmado por').inputValue()) === 'Gerencia');
+});
+
+const teclado = () => flujo('gráficos con teclado', '/resumen', async (p) => {
+  await p.locator('.barras__fila--accion').first().focus();
+  await p.keyboard.press('Enter');
+  await p.waitForURL(/\/revisar\?.*obs=/);
+  await p.goBack();
+  await p.locator('.cuota-fila').first().focus();
+  await p.keyboard.press('Enter');
+  comprobar('un vendedor del gráfico se abre con Enter', await p.waitForURL(/\/vendedores\/\d+/).then(() => true, () => false));
+});
+
+const inicio = () => flujo('inicio', '/inicio', async (p) => {
+  await p.locator('.tarea__boton').first().waitFor();
+  const tareas = await p.locator('.tarea__texto strong').allInnerTexts();
+  comprobar('primero el dato que afecta a más ventas', /comisión/.test(tareas[0]) && /^Revisar/.test(tareas.at(-1)), tareas.join(' | '));
+  await p.locator('.tarea__boton').first().click();
+  await p.locator('tbody tr').first().click();
+  await p.getByRole('button', { name: 'Completar producto' }).click();
+  await p.locator('.panel').waitFor();
+  comprobar('el foco va a la comisión que falta', await p.getByLabel(/^Comisión 1/).evaluate((e) => e === document.activeElement));
+});
+
+const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) => {
+  const caso = () => new URL(p.url()).searchParams.get('linea');
+  const lugar = () => p.locator('.caso-navegacion__lugar').innerText();
+  const cambia = (antes) => p.waitForFunction((v) => new URL(window.location.href).searchParams.get('linea') !== v, antes).then(() => p.waitForTimeout(500));
+  const pendientes = async () => Number(await p.locator('.caso-vendedores__avance strong').innerText());
+  await p.getByRole('button', { name: 'Revisar en pantalla completa' }).click();
+  await p.locator('.caso').waitFor();
+  comprobar('ocupa toda la ventana', !(await p.locator('.riel').isVisible()));
+  const [total, primero] = [await pendientes(), await p.locator('.caso__cabecera').innerText()];
+
+  await p.keyboard.press('ArrowRight');
+  await cambia(null);
+  comprobar('la flecha del teclado pasa al siguiente', /^Caso 2 de/.test(await lugar()), await lugar());
+  let antes = caso();
+  const cabecera = await p.locator('.caso__cabecera').boundingBox();
+  await p.mouse.move(cabecera.x + 400, cabecera.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(cabecera.x + 150, cabecera.y + 20, { steps: 8 });
+  await p.mouse.up();
+  await cambia(antes);
+  comprobar('deslizar pasa al siguiente', /^Caso 3 de/.test(await lugar()), await lugar());
+  antes = caso();
+  await p.mouse.wheel(-200, 0);
+  await cambia(antes);
+  comprobar('el panel táctil vuelve al anterior', /^Caso 2 de/.test(await lugar()), await lugar());
+
+  antes = caso();
+  await p.getByRole('button', { name: /arcar como revisada/ }).first().click();
+  await cambia(antes);
+  comprobar('resolver abre el siguiente y conserva el lugar', /^Caso 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === 1, await lugar());
+  const siguiente = caso();
+  await deshacer(p);
+  await cambia(siguiente);
+  comprobar('deshacer vuelve al mismo caso', caso() === antes && (await pendientes()) === total);
+
+  await p.getByRole('button', { name: 'Corregir montos' }).click();
+  await p.getByLabel('Precio real', { exact: true }).fill('12,50');
+  p.once('dialog', (d) => d.dismiss());
+  await p.getByRole('button', { name: 'Caso siguiente' }).click();
+  comprobar('no se pierde lo escrito al pasar de caso', caso() === antes && (await p.getByLabel('Precio real', { exact: true }).inputValue()) === '12,50');
+  p.once('dialog', (d) => d.accept());
+  await p.getByRole('button', { name: 'Caso siguiente' }).click();
+  await cambia(antes);
+
+  await p.locator('.caso-vendedor').nth(1).click();
+  await p.waitForTimeout(500);
+  comprobar('elegir un vendedor abre su primer caso', /^Caso 1 de/.test(await lugar()) && (await p.locator('.caso__cabecera').innerText()) !== primero);
+  await p.keyboard.press('ArrowLeft');
+  await p.waitForTimeout(500);
+  comprobar('antes del primer caso está el último del vendedor anterior', (await p.locator('.caso-vendedor').first().getAttribute('aria-current')) === 'true');
+  await p.keyboard.press('ArrowRight');
+  await p.locator('.caso-cierre').waitFor();
+  await p.getByRole('button', { name: /^Continuar con/ }).click();
+  await p.locator('.caso').waitFor();
+  comprobar('del fin de un vendedor se continúa con otro', (await p.locator('.caso-vendedor').nth(1).getAttribute('aria-current')) === 'true');
+
+  const comparar = p.locator('.comparar a');
+  await p.locator('.comparaciones summary').first().click();
+  if (await comparar.first().isVisible()) { await comparar.first().click(); await p.waitForTimeout(500); }
+  const abierta = caso();
+  await p.keyboard.press('Escape');
+  await p.locator('.riel').waitFor();
+  comprobar('Esc vuelve a la lista con la misma venta abierta', caso() === abierta && await p.locator('.inspector').isVisible());
+});
+
+const catalogo = () => flujo('catálogo', '/productos', async (p) => {
+  const ficha = p.locator('.ficha-producto');
+  const dato = (clave) => new URL(p.url()).searchParams.get(clave);
+  await p.getByLabel('Buscar producto').fill('gris 60x120');
+  await p.getByText('1 de 18 productos').waitFor();
+  await p.locator('tbody tr[data-index="0"]').click();
+  comprobar('la búsqueda acepta palabras en otro orden', dato('producto') === '9100001', p.url());
+  await p.goBack();
+  comprobar('Atrás cierra la ficha y conserva la búsqueda', !(await ficha.count()) && dato('q') === 'gris 60x120', p.url());
+  await p.getByRole('button', { name: 'Quitar filtros' }).click();
+  await p.getByText('18 productos', { exact: true }).waitFor();
+  await p.locator('tbody tr[data-index="0"]').click();
+  await ficha.getByText('Producto 1 de 18').waitFor();
+  const primero = dato('producto');
+  await p.getByRole('button', { name: 'Producto siguiente' }).click();
+  await ficha.getByText('Producto 2 de 18').waitFor();
+  comprobar('pasa al producto siguiente', dato('producto') !== primero);
+  await ficha.getByRole('button', { name: 'Editar producto' }).click();
+  await p.locator('.panel').getByLabel('Marca').fill('OTRA MARCA');
+  await p.locator('.panel__pie .boton--primario').click();
+  await p.locator('.panel').waitFor({ state: 'detached' });
+  comprobar('al guardar se vuelve a la ficha', (await ficha.innerText()).includes('OTRA MARCA'));
+  await deshacer(p);
+  await p.locator('.panel').waitFor();
+  comprobar('deshacer devuelve lo escrito en el producto', (await p.locator('.panel').getByLabel('Marca').inputValue()) === 'OTRA MARCA');
+  await p.goto(`${new URL(p.url()).origin}/productos?periodo=2026-09&producto=9100001`);
+  await ficha.locator('.ventas-producto a').first().click();
+  await p.locator('.inspector[aria-label="Detalle de la venta"]').waitFor();
+  comprobar('la ficha abre una de sus ventas', (await p.locator('.inspector').innerText()).includes('9100001'));
+});
+
+const confirmar = () => flujo('confirmar', '/productos?inicial=1', async (p) => {
+  await p.setInputFiles('.panel .zona-archivo input', archivoDeComisiones('comisiones.xlsx'));
+  await p.getByRole('button', { name: 'Agregar 3 productos' }).click();
+  await p.locator('.panel').waitFor({ state: 'detached' });
+  await p.goto(`${new URL(p.url()).origin}/productos?periodo=2026-09&filtro=por-confirmar`);
+  const filas = p.locator('.tabla tbody tr.seleccionable');
+  await filas.first().click();
+  const texto = await p.locator('.ficha-producto').innerText();
+  comprobar('la ficha dice de dónde salen los montos por confirmar', /Excel de comisiones/.test(texto), texto);
+  // Con todos los datos se confirma de un clic. Si falta uno, primero se completa.
+  await p.locator('.inspector__acciones .boton--primario').click();
+  if (await p.locator('.panel').count()) {
+    await p.locator('.panel').getByLabel(/^Comisión 1/).fill('1,00');
+    await p.locator('.panel__pie .boton--primario').click();
+  }
+  await p.locator('.vacio').waitFor();
+  comprobar('un producto confirmado sale de la lista', !(await filas.count()));
+  await deshacer(p);
+  await filas.first().waitFor();
+});
+
+const devolverARevisar = () => flujo('devolver a revisar', '/revisar?obs=BAJO_PRECIO_MINIMO', async (p) => {
+  const contador = async () => Number(await p.locator('.riel__contador').innerText());
+  const antes = await contador();
+  await p.locator('tbody tr[data-index="0"]').click();
+  const url = p.url();
+  comprobar('el panel dice de quién es la venta', /, \S+ \S+/.test(await p.locator('.inspector .encabezado__antetitulo').innerText()));
+  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.waitForFunction((u) => window.location.href !== u, url);
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  // Mucho después, cuando ya no está el aviso con «Deshacer».
+  await p.goto(url);
+  await p.getByText('Se marcó como revisada').waitFor();
+  comprobar('la venta revisada sale de la lista', (await contador()) === antes - 1, await contador());
+  await p.getByRole('button', { name: 'Quitar revisión' }).click();
+  await p.getByRole('button', { name: 'Marcar como revisada' }).waitFor();
+  comprobar('una venta revisada vuelve a Por revisar', (await contador()) === antes, await contador());
+});
+
+const buscarVenta = () => flujo('buscar venta', '/vendedores/02?vista=lineas', async (p) => {
+  const filas = p.locator('tbody tr[data-index]');
+  await filas.first().waitFor();
+  const documento = (await filas.first().locator('.nota').first().innerText()).split(' ').at(-1);
+  await p.getByLabel('Buscar una venta').fill(documento);
+  await p.getByRole('button', { name: 'Quitar filtros' }).waitFor();
+  const textos = await filas.allInnerTexts();
+  comprobar('encuentra una venta por su documento', textos.length > 0 && textos.every((t) => t.includes(documento)), textos.join(' | '));
+  await p.getByLabel('Buscar una venta').fill('zzz');
+  await p.getByText('Ninguna venta coincide con "zzz"').waitFor();
+});
+
+const primerDia = () => flujo('primer día', '/carga', async (p) => {
+  const cuerpo = () => p.locator('main').innerText();
+  await p.getByRole('button', { name: 'Empezar con datos propios' }).click();
+  await p.getByText('Sin ventas cargadas').waitFor();
+  await p.setInputFiles('.zona-archivo input', archivo('otro-periodo.xlsx', [venta()]));
+  await p.locator('.resumen-cambios').waitFor();
+  comprobar('un archivo de otro periodo dice por qué no se carga', /no trae ventas nuevas con fecha de este periodo/.test(await cuerpo()));
+  await p.locator('.riel').getByRole('link', { name: 'Inicio' }).click();
+  await p.locator('.tarea').first().waitFor();
+  comprobar('sin ventas no hay tareas completadas', !/completada/.test(await cuerpo()));
+  await p.locator('.riel').getByRole('link', { name: 'Carga de ventas' }).click();
+  await p.setInputFiles('.zona-archivo input', archivo('otro-periodo.xlsx', [venta()]));
+  await p.getByRole('button', { name: 'Abrir periodo', exact: true }).click();
+  await p.getByRole('button', { name: 'Cargar 1 venta' }).click();
+  await p.locator('.riel').getByRole('link', { name: 'Inicio' }).click();
+  await p.locator('.tarea__boton', { hasText: 'lista de precios' }).click();
+  await p.locator('.vacio').getByRole('button', { name: 'Completar con el Excel de comisiones' }).waitFor();
+  comprobar('sin lista de precios se propone el Excel, no producto por producto', !(await p.getByRole('button', { name: 'Registrar producto' }).count()));
+  await p.goBack();
+  await p.locator('.tarea__boton', { hasText: 'cuota' }).click();
+  await p.locator('.tabla--montos').waitFor();
+  await p.goto(`${new URL(p.url()).origin}/vendedores/02?periodo=2026-09`);
+  await p.getByRole('button', { name: 'Registrar cuota' }).click();
+  comprobar('un vendedor sin cuota lleva a la tabla donde se registra', await p.locator('.tabla--montos').waitFor().then(() => true, () => false));
+});
+
+// En grupos: todos los recorridos a la vez agotan el tiempo de espera.
+await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
+await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
+await Promise.all([devolverARevisar(), buscarVenta(), primerDia()]);
+await pantallaCompleta();
+await navegador.close();
+terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

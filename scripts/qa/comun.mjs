@@ -1,0 +1,297 @@
+// Librería común de los gates visuales: rutas, apertura con datos de demostración,
+// espera de reposo y reporte. Salidas: 0 verde, 1 hallazgos, 2 infraestructura ausente.
+
+import { existsSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { MODULOS } from '../../src/navigation.js';
+import { archivo, archivoDeComisiones, archivoDeLista, DIFICIL, SEMANA_1, SEMANA_2 } from './excel.mjs';
+
+export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
+const PERIODO = '2026-09';
+
+/** Opciones de línea de comandos comunes. */
+export function opciones(argv = process.argv.slice(2)) {
+  const o = { json: false, ruta: null, ancho: null, alto: null };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--json') o.json = true;
+    else if (argv[i] === '--ruta') o.ruta = argv[++i];
+    else if (argv[i] === '--ancho') o.ancho = Number(argv[++i]);
+    else if (argv[i] === '--alto') o.alto = Number(argv[++i]);
+  }
+  return o;
+}
+
+/**
+ * Rutas del contrato de navegación más escenarios que solo existen al interactuar.
+ * «preparar» se ejecuta en la página después de cargar; «antes», al empezar a cargarla.
+ */
+export function rutas() {
+  const base = MODULOS.filter((m) => m.id !== 'configuracion').map((m) => ({ id: m.id, url: m.ruta }));
+  const escenarios = [
+    { id: 'vendedor-liquidacion', url: '/vendedores/02' },
+    { id: 'vendedor-ventas', url: '/vendedores/02?vista=lineas' },
+    { id: 'vendedor-ventas-busqueda', url: '/vendedores/02?vista=lineas&q=porcelanato' },
+    {
+      id: 'productos-sin-lista', url: '/carga',
+      preparar: async (p) => {
+        await p.getByRole('button', { name: 'Empezar con datos propios' }).click();
+        await p.locator('.riel').getByRole('link', { name: 'Catálogo de productos' }).click();
+        await p.locator('.vacio').getByRole('button', { name: 'Completar con el Excel de comisiones' }).waitFor();
+      },
+    },
+    {
+      id: 'revisar-revisada', url: '/revisar?obs=BAJO_PRECIO_MINIMO',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        const url = p.url();
+        await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+        await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+        await p.goto(url);
+        await p.getByRole('button', { name: 'Quitar revisión' }).waitFor();
+      },
+    },
+    { id: 'vendedor-calculo', url: '/vendedores/21?vista=calculo' },
+    { id: 'vendedor-calculo-negativo', url: '/vendedores/02?vista=calculo' },
+    { id: 'vendedor-calculo-un-paso', url: '/vendedores/21?vista=calculo&paso=4' },
+    {
+      id: 'vendedor-calculo-venta', url: '/vendedores/05?vista=calculo',
+      preparar: async (p) => { await p.locator('.calculo tbody tr[data-index="0"]').click(); },
+    },
+    { id: 'vendedor-retirado', url: '/vendedores/30' },
+    { id: 'reportes-vendedor', url: '/reportes?vendedor=21' },
+    {
+      id: 'revisar-detalle', url: '/revisar',
+      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); },
+    },
+    {
+      id: 'revisar-corregir', url: '/revisar?obs=SIN_PRECIO_REAL',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Corregir montos' }).click();
+        await p.getByLabel('Precio real', { exact: true }).fill('4095');
+      },
+    },
+    { id: 'completa', url: '/revisar?vista=completa' },
+    { id: 'completa-sin-precio', url: '/revisar?vista=completa&obs=SIN_PRECIO_REAL' },
+    { id: 'completa-nota-credito', url: '/revisar?vista=completa&obs=NOTA_DE_CREDITO' },
+    { id: 'completa-cerrado', url: '/revisar?vista=completa', periodo: '2026-08' },
+    {
+      id: 'completa-corregir', url: '/revisar?vista=completa&obs=SIN_COMISION_CONFIGURADA',
+      preparar: async (p) => {
+        await p.getByRole('button', { name: 'Corregir montos' }).click();
+        await p.getByLabel('Comisión 1 por unidad', { exact: true }).fill('5');
+      },
+    },
+    {
+      id: 'completa-decidida', url: '/revisar?vista=completa',
+      preparar: async (p) => {
+        await p.getByRole('button', { name: 'Excluir venta' }).click();
+        await p.locator('.caso-pieza--excluido').click();
+        await p.getByRole('button', { name: /[Ii]ncluir/ }).waitFor();
+      },
+    },
+    {
+      id: 'completa-fin-vendedor', url: '/revisar?vista=completa&obs=VENDEDOR_DESCONOCIDO',
+      preparar: async (p) => { await p.getByRole('button', { name: 'Caso siguiente' }).click(); await p.locator('.caso-cierre').waitFor(); },
+    },
+    { id: 'montos', url: '/vendedores?vista=montos' },
+    {
+      id: 'montos-errores', url: '/vendedores?vista=montos',
+      preparar: async (p) => { await p.locator('[data-celda="0-3"]').fill('cuarenta'); await p.locator('[data-celda="1-3"]').focus(); },
+    },
+    { id: 'montos-cerrado', url: '/vendedores?vista=montos', periodo: '2026-08' },
+    { id: 'periodo-cerrado', url: '/resumen', periodo: '2026-08' },
+    { id: 'inicio-cerrado', url: '/inicio', periodo: '2026-08' },
+    { id: 'inicio-sin-nombre', url: '/inicio', antes: () => localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: '', presentacion: false })) },
+    { id: 'bienvenida', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida') },
+    {
+      id: 'bienvenida-recorrido', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
+      preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Iniciar recorrido' }).waitFor(); },
+    },
+    { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
+    { id: 'panel-cuota', url: '/vendedores/14?editar=cuota', dialogo: true },
+    { id: 'panel-cuota-vacaciones', url: '/vendedores/21?editar=cuota', dialogo: true },
+    { id: 'panel-vendedor', url: '/configuracion/vendedores?editar=05', dialogo: true },
+    { id: 'panel-vendedor-nuevo', url: '/configuracion/vendedores?nuevo=1', dialogo: true },
+    { id: 'ficha-producto', url: '/productos?producto=9100001' },
+    { id: 'ficha-producto-pendiente', url: '/productos?producto=9100018&filtro=sin-comision' },
+    { id: 'ficha-producto-cerrado', url: '/productos?producto=9100001', periodo: '2026-08' },
+    {
+      id: 'productos-listas', url: '/productos',
+      preparar: async (p) => { await p.locator('.lista-cabecera summary').click(); },
+    },
+    { id: 'productos-sin-resultados', url: '/productos?q=zzz&filtro=con-ventas' },
+    { id: 'panel-producto', url: '/productos?editar=9100001', dialogo: true },
+    {
+      id: 'carga-comparacion', url: '/carga',
+      preparar: async (p) => {
+        await p.setInputFiles('.zona-archivo input', archivo('semana-1.xlsx', SEMANA_1));
+        await p.locator('.carga__acciones .boton--primario').click();
+        await p.setInputFiles('.zona-archivo input', archivo('semana-2.xlsx', SEMANA_2));
+        await p.locator('.resumen-cambios').waitFor();
+      },
+    },
+    {
+      id: 'carga-informacion', url: '/carga',
+      preparar: async (p) => {
+        await p.setInputFiles('.zona-archivo input', archivo('semana-1.xlsx', [...SEMANA_1, { ...SEMANA_1[0], NroDoc: '0000009', Precio: 17, Total: 170 }]));
+        await p.locator('.carga__acciones .boton--primario').click();
+        await p.getByRole('button', { name: /de esta carga/ }).waitFor();
+      },
+    },
+    {
+      id: 'carga-historial', url: '/carga',
+      preparar: async (p) => {
+        for (let i = 1; i <= 6; i += 1) {
+          await p.setInputFiles('.zona-archivo input', archivo(`ventas-${i}.xlsx`, [{ ...SEMANA_1[0], NroDoc: `000010${i}` }]));
+          await p.locator('.carga__acciones .boton--primario').click();
+          await p.locator('[data-recorrido="carga-anteriores"] tbody').getByText(`ventas-${i}.xlsx`).waitFor();
+        }
+      },
+    },
+    {
+      id: 'revisar-consulta', url: '/revisar?obs=BAJO_PRECIO_MINIMO',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).waitFor();
+      },
+    },
+    {
+      id: 'revisar-en-consulta', url: '/revisar?obs=SOBREPRECIO_NEGATIVO',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByRole('button', { name: 'Guardar consulta' }).click();
+        await p.getByRole('button', { name: 'Venta anterior' }).click();
+        await p.getByLabel('Respuesta').waitFor();
+      },
+    },
+    {
+      id: 'carga-errores', url: '/carga',
+      preparar: async (p) => {
+        await p.setInputFiles('.zona-archivo input', archivo('con-errores.xlsx', [SEMANA_1[0], { ...SEMANA_1[1], Cantidad: 'veinte' }]));
+        await p.locator('.tabla-cambios').waitFor();
+      },
+    },
+    {
+      id: 'carga-avisos', url: '/carga',
+      preparar: async (p) => {
+        await p.getByRole('button', { name: 'Empezar con datos propios' }).click();
+        await p.locator('.selector-periodo__boton').waitFor();
+        await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-09`);
+        await p.setInputFiles('.zona-archivo input', archivo('semana-1.xlsx', SEMANA_1));
+        const abrir = p.getByRole('button', { name: 'Abrir periodo' });
+        await p.locator('.resumen-cambios').waitFor();
+        if (await abrir.count()) await abrir.click();
+        await p.locator('.carga__acciones .boton--primario').click();
+        await p.locator('.informacion').waitFor();
+        await p.setInputFiles('.zona-archivo input', archivo('unidas.xlsx', DIFICIL));
+        await p.locator('.resumen-cambios').waitFor();
+      },
+    },
+    {
+      id: 'panel-lista-dudosa', url: '/productos?actualizar=1',
+      preparar: async (p) => {
+        await p.setInputFiles('.panel .zona-archivo input', archivoDeLista('lista-60.xlsx'));
+        await p.locator('.resumen-cambios').waitFor();
+      },
+    },
+    { id: 'carga-cerrado', url: '/carga', periodo: '2026-08' },
+    { id: 'panel-restaurar', url: '/configuracion/datos?restaurar=1', dialogo: true },
+    {
+      id: 'panel-lista-inicial', url: '/productos?inicial=1', dialogo: true,
+      preparar: async (p) => {
+        await p.setInputFiles('.panel .zona-archivo input', archivoDeComisiones('comisiones.xlsx'));
+        await p.locator('.resumen-cambios').waitFor();
+      },
+    },
+    { id: 'panel-lista', url: '/productos?actualizar=1', dialogo: true },
+  ];
+  return [...base, ...escenarios];
+}
+
+export async function hayServidor() {
+  try {
+    const r = await fetch(`${BASE}/`);
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Sin idioma en el sistema, como en algunos contenedores, Chromium no admite tildes en el nombre de una
+// descarga y la guarda como "download". En un equipo de escritorio no ocurre.
+const { LC_ALL, LC_CTYPE, LANG } = process.env;
+const env = process.platform === 'linux' && !(LC_ALL || LC_CTYPE || LANG) ? { ...process.env, LC_ALL: 'C.UTF-8' } : process.env;
+
+/** Abre Chromium; en la nube, donde hay uno preinstalado de otra versión, usa ese. */
+export async function lanzarChromium() {
+  try {
+    return await chromium.launch({ env });
+  } catch (e) {
+    const respaldo = process.env.QA_CHROMIUM ?? '/opt/pw-browsers/chromium';
+    if (existsSync(respaldo)) return chromium.launch({ executablePath: respaldo, env });
+    throw e;
+  }
+}
+
+/** Abre el navegador o termina con código 2 si no hay servidor o navegador. */
+export async function iniciar() {
+  if (!(await hayServidor())) {
+    console.error(`Sin servidor en ${BASE}. Levanta la app con «npm run dev».`);
+    process.exit(2);
+  }
+  try {
+    return await lanzarChromium();
+  } catch (e) {
+    console.error(`No se pudo abrir Chromium: ${e.message.split('\n')[0]}`);
+    process.exit(2);
+  }
+}
+
+/** Abre una ruta en un contexto limpio, con datos de demostración y sin presentación de entrada. */
+export async function abrir(navegador, ruta, { ancho = 1440, alto = 900, movimiento = 'reduce' } = {}) {
+  const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto }, reducedMotion: movimiento, locale: 'es-PE' });
+  await contexto.addInitScript(() => {
+    sessionStorage.setItem('romaapp:presentacion-vista', '1');
+    localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: 'Marta Rojas', cargo: 'responsable', presentacion: false }));
+    localStorage.setItem('romaapp:bienvenida', 'vista');
+  });
+  if (ruta.antes) await contexto.addInitScript(ruta.antes);
+  const pagina = await contexto.newPage();
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(e.message));
+  pagina.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+  const sep = ruta.url.includes('?') ? '&' : '?';
+  await pagina.goto(`${BASE}${ruta.url}${sep}periodo=${ruta.periodo ?? PERIODO}`, { waitUntil: 'networkidle' });
+  await pagina.mouse.move(0, 0);
+  await reposo(pagina);
+  if (ruta.preparar) { await ruta.preparar(pagina); await reposo(pagina); }
+  await pagina.mouse.move(0, 0);
+  return { pagina, contexto, errores };
+}
+
+/** Espera a que la página quede quieta: espera corta y luego animaciones finitas terminadas (tope 3 s). */
+export async function reposo(pagina) {
+  await pagina.waitForTimeout(700);
+  await pagina.waitForFunction(() => document.getAnimations()
+    .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming?.().endTime)).length === 0,
+  null, { timeout: 3000 }).catch(() => {});
+}
+
+/** Imprime el resultado y sale con el código que corresponde. */
+export function terminar(nombre, hallazgos, { json = false, medidas = {} } = {}) {
+  if (json) {
+    console.log(JSON.stringify({ gate: nombre, hallazgos, medidas }, null, 2));
+  } else if (!hallazgos.length) {
+    console.log(`${nombre}: sin hallazgos. ${Object.entries(medidas).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
+  } else {
+    const porTipo = {};
+    for (const h of hallazgos) porTipo[h.tipo] = (porTipo[h.tipo] ?? 0) + 1;
+    console.log(`${nombre}: ${hallazgos.length} hallazgo(s). ${Object.entries(porTipo).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    for (const h of hallazgos.slice(0, 60)) console.log(`  [${h.tipo}] ${h.ruta}${h.viewport ? ` ${h.viewport}` : ''}: ${h.detalle}`);
+    if (hallazgos.length > 60) console.log(`  y ${hallazgos.length - 60} más (usa --json para verlos todos)`);
+  }
+  process.exit(hallazgos.length ? 1 : 0);
+}

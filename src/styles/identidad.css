@@ -1,0 +1,126 @@
+/* Identidad propia de RomaApp: la pieza de cerámica.
+   Capa sobre base.css: aquí va solo lo que da forma propia a la app. Los valores salen de design/identity.json. */
+
+.icono { stroke-linecap: round; stroke-linejoin: round; }
+
+/* Rótulos en minúsculas: sin versalitas ni espaciado. */
+.riel__titulo, .tabla th, .tabla-cambios th, .bienvenida__fecha, .guia__hacer span { text-transform: none; letter-spacing: 0; }
+.encabezado__titulo h1, .tarjeta--periodo__nombre { letter-spacing: var(--tracking-titulo); }
+
+/* ───────── Pared: superficies planas unidas por una junta ───────── */
+.region, .kpi, .tarjeta, .franja, .franja-revision, .lista-cabecera, .inspector { border-color: transparent; }
+.pagina--tablero, .pagina__desplazable, .tablero, .columna { gap: var(--junta-pared); }
+.pagina--tablero > .encabezado { margin-block-end: var(--espacio-3); }
+.pagina--inicio > .bienvenida { margin-block-end: var(--espacio-3); }
+.franja { background: transparent; gap: var(--junta-pared); overflow: visible; }
+.franja__bloque, .franja__bloque + .franja__bloque { border: 0; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
+.tabla tr.elegida td:first-child { box-shadow: none; }
+.banner { border: 0; }
+.banner--info { background: var(--color-superficie-1); }
+.invitacion { border-color: transparent; }
+.insignia, .tarea__icono { background: transparent; color: var(--color-primario); }
+.insignia { inline-size: auto; block-size: auto; }
+
+/* ───────── Marca ───────── */
+.marca__pieza--hecha { fill: var(--color-sobre-primario); }
+.marca__pieza--actual { fill: var(--color-acento); }
+.marca__pieza--pendiente { fill: var(--color-sobre-primario); opacity: 0.26; }
+.presentacion { background: var(--color-primario); }
+.marca--animada .marca__pieza {
+  opacity: 0; transform: translateY(-30%);
+  animation: pieza-cae var(--duracion-presentacion-barra) var(--curva-fuerte) forwards; animation-delay: calc(var(--i, 0) * var(--duracion-escalon) * 3);
+}
+@keyframes pieza-cae { to { opacity: 1; transform: none; } }
+
+/* ───────── Riel ───────── */
+.riel { color: var(--color-riel-tinta); border-inline-end: 0; }
+.riel__marca strong { color: var(--color-sobre-primario); font-size: var(--texto-titulo); letter-spacing: var(--tracking-titulo); }
+.riel__sub, .riel__titulo, .riel .campo__etiqueta, .riel__persona-texto span { color: var(--color-riel-tinta-2); }
+.riel__logo { inline-size: var(--alto-cta); block-size: var(--alto-cta); }
+.riel__enlace { color: var(--color-riel-tinta); min-block-size: var(--alto-cta); }
+.riel__enlace[aria-current='page'] { color: var(--color-sobre-primario); }
+.riel__enlace:hover { background: var(--color-riel-encima); }
+.riel__activo { background: var(--color-riel-activo); border-radius: var(--radio-tarjeta); }
+/* Posición actual: el cuarto de pieza en el color de acento, igual que en la marca. */
+.riel__activo::before {
+  inset-block: auto var(--espacio-2); inset-inline: auto var(--espacio-2); inline-size: var(--espacio-3); block-size: var(--espacio-3);
+  border-radius: 100% var(--radio-pieza) var(--radio-pieza); background: var(--color-acento);
+}
+.riel__contador { background: var(--color-riel-tinta); color: var(--color-primario-fuerte); }
+.riel__enlace[aria-current='page'] .riel__contador { margin-inline-end: var(--espacio-5); }
+.riel__demo { background: transparent; border: 1px solid var(--color-riel-linea); color: var(--color-riel-tinta-2); }
+.riel__persona { background: transparent; border-color: var(--color-riel-linea); }
+.riel__persona-enlace:hover, .riel__tuerca:hover { background: var(--color-riel-encima); color: var(--color-sobre-primario); }
+.riel__tuerca { color: var(--color-riel-tinta-2); }
+.riel__tuerca.active, .riel__tuerca[aria-current='page'] { background: var(--color-riel-activo); color: var(--color-sobre-primario); }
+.riel .selector-periodo__boton, .riel .selector-periodo__boton:hover { background: transparent; border-color: var(--color-riel-linea); color: var(--color-riel-tinta); }
+.riel .selector-periodo__boton:hover { border-color: var(--color-riel-tinta-2); }
+.riel .selector-periodo__boton .insignia, .riel .selector-periodo__flecha { color: var(--color-riel-tinta-2); }
+.riel .selector-periodo > .chip { background: transparent; color: var(--color-riel-tinta); padding-inline: 0; }
+.riel .selector-periodo > .chip::before { color: var(--color-acento); }
+.selector-periodo__lista { color: var(--color-tinta-1); }
+.riel :focus-visible { outline-color: var(--color-acento); }
+
+.riel__guardado { color: var(--color-riel-tinta-2); }
+.riel__guardado--falla { color: var(--color-peligro-texto); }
+.riel .avatar { background: var(--color-superficie-1); }
+
+/* ───────── Persona: pieza de lado curvo ───────── */
+.avatar { border-radius: var(--radio-control) 50% 50% var(--radio-control); box-shadow: none; }
+
+/* ───────── Estados: cada uno con su forma ───────── */
+.chip::before { flex: none; opacity: 1; border-radius: var(--radio-marca-estado); }
+.chip--advertencia::before { border-radius: var(--radio-marca-estado) 100% var(--radio-marca-estado) var(--radio-marca-estado); }
+.chip--corregido::before { clip-path: none; border-radius: var(--radio-marca-estado) 100% 100% 100%; }
+.chip--neutro::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.chip--info::before { border-radius: var(--radio-marca-estado) 50% 50% var(--radio-marca-estado); }
+.chip--peligro::before { clip-path: none; transform: rotate(45deg) scale(0.86); }
+.punto { border-radius: var(--radio-marca-estado); }
+
+/* ───────── Etapas: las cuatro piezas de la marca ───────── */
+.paso__marca { border: 0; border-radius: var(--radio-control); background: var(--color-dato-pista); color: var(--color-tinta-3); font-size: var(--texto-seccion); }
+.paso:nth-child(2) .paso__marca { border-radius: var(--radio-control) 50% 50% var(--radio-control); }
+.paso:nth-child(4) .paso__marca { border-radius: var(--radio-control) 100% var(--radio-control) var(--radio-control); place-items: end start; padding: 0 0 var(--espacio-1) var(--espacio-2); }
+.paso--hecho .paso__marca { background: var(--color-primario); color: var(--color-sobre-primario); }
+.paso--actual .paso__marca { background: var(--color-acento); color: var(--color-tinta-1); box-shadow: none; }
+.paso:not(:last-child)::after { block-size: var(--junta-pieza); border-radius: var(--radio-pildora); }
+.paso--hecho:not(:last-child)::after { background: var(--color-primario); }
+
+/* ───────── Paño: cada pieza, una venta ───────── */
+.pano { display: grid; gap: var(--espacio-3); }
+.pano__cifra { display: flex; align-items: baseline; gap: var(--espacio-2); }
+.pano__cifra strong { font-size: var(--texto-display); font-weight: var(--peso-fuerte); line-height: 1; letter-spacing: var(--tracking-titulo); color: var(--color-primario); }
+.pano__cifra span { color: var(--color-tinta-2); }
+.pano__piezas { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pieza-chica), 1fr)); gap: var(--junta-pano); }
+.pano__pieza { aspect-ratio: 1; border-radius: var(--radio-pieza); transition: background-color var(--duracion-lenta) var(--curva-salida); }
+.pano__escala { color: var(--color-tinta-3); }
+
+/* ───────── Barras: piezas en hilera ───────── */
+.segmentada__barra, .medidor, .medidor__relleno, .barras__pista, .barras__barra, .bala__pista, .bala__relleno, .liq__barra, .avance__barra { border-radius: var(--radio-interior); }
+.segmentada__barra, .medidor { overflow: hidden; }
+.bala__tramo:first-child { border-radius: var(--radio-interior) 0 0 var(--radio-interior); }
+.segmentada__barra { block-size: var(--espacio-4); }
+.segmentada--compacta .segmentada__barra { block-size: var(--alto-barra); }
+.medidor { position: relative; block-size: var(--espacio-4); }
+.medidor::after {
+  content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - var(--junta-pieza)), var(--color-superficie-1) 0 5%);
+}
+.medidor__relleno--listo { background: var(--color-primario); }
+.bala__pista { gap: 0; block-size: var(--espacio-5); overflow: visible; }
+.bala--compacta .bala__pista { block-size: var(--espacio-3); }
+.bala__relleno, .bala--compacta .bala__relleno { inset-block: 0; }
+.bala__juntas { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(var(--pieza, 5%) - var(--junta-pieza)), var(--color-superficie-1) 0 var(--pieza, 5%)); }
+.bala__marca { position: absolute; inset-block: calc(-1 * var(--espacio-1)); inline-size: 2px; margin-inline-start: -1px; background: var(--color-tinta-1); outline: 1px solid var(--color-superficie-1); border-radius: var(--radio-marca-estado); }
+
+/* ───────── Botones: relleno para avanzar, contorno para retirar ───────── */
+.boton--peligro-lleno { background: var(--color-superficie-1); border-color: var(--color-peligro); color: var(--color-peligro-texto); }
+.boton--peligro-lleno:hover { background: var(--color-peligro-fondo); }
+.vacio__insignia, .invitacion__icono { border-radius: var(--radio-control); }
+.pasos-liquidacion__numero { border-radius: var(--radio-control); }
+
+/* Total a pagar: la única superficie rellena con el color de la marca. */
+.liq__fila--total > * { background: var(--color-primario); color: var(--color-sobre-primario); }
+.liq__fila--total .tono-dato--total { background: var(--color-acento); }
+.panel-resultado { border-radius: var(--radio-capa); background: var(--color-primario); color: var(--color-sobre-primario); }
+.panel-resultado .nota { color: var(--color-riel-tinta-2); }

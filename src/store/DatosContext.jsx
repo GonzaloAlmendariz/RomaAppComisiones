@@ -1,0 +1,174 @@
+import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
+import { datosDemoPorPartes } from '../domain/demo.js';
+import { avisoDeCopia } from '../domain/copia.js';
+import { migrarDatos } from '../domain/listasPrecios.js';
+import { compararEfecto, efectoEnPagos } from '../domain/registro.js';
+import { crearAlmacenNavegador, DatosIlegibles } from './almacen.js';
+import { crearCopias, crearMemoriaCopias } from './copias.js';
+import { crearGuardado } from './guardado.js';
+
+// Los datos se guardan en este navegador con cada cambio (almacen.js). Mientras no haya nada
+// guardado se muestran los de demostración. Un servidor reemplazará el almacén sin cambiar
+// esta interfaz: { datos, mutate }.
+
+const DatosCtx = createContext(null);
+
+/**
+ * Carga inicial: se llama antes de montar la app. Devuelve los datos y su guardado automático.
+ * Si el navegador no permite guardar, la app funciona y lo dice. Si hay datos guardados y no se
+ * pueden usar, devuelve { falla, restaurar }: mostrar los de demostración en su lugar podría terminar
+ * reemplazándolos.
+ */
+export async function abrirDatos() {
+  const volumen = new URLSearchParams(window.location.search).get('volumen') === 'real' ? 'real' : 'normal';
+  let almacen = null;
+  let leido = null;
+  let datos = null;
+  // El volumen de prueba no se guarda ni toca lo guardado.
+  if (volumen === 'normal' && typeof indexedDB !== 'undefined') {
+    almacen = await crearAlmacenNavegador();
+    try {
+      leido = await almacen.leer();
+      datos = leido && migrarDatos(leido.datos);
+    } catch (e) {
+      console.error(e);
+      const falla = e instanceof DatosIlegibles ? e.motivo : e instanceof TypeError ? 'danado' : 'acceso';
+      return { falla, restaurar: almacen.restaurar };
+    }
+  }
+  const oyentes = new Set();
+  const guardado = crearGuardado(almacen, leido ?? {}, () => oyentes.forEach((f) => f()));
+  // Sin memoria para las copias la app funciona igual: queda la copia descargada.
+  const memoria = almacen ? await crearMemoriaCopias().catch(() => null) : null;
+  return {
+    memoria,
+    restaurar: almacen?.restaurar,
+    datos: datos ?? await datosDemoPorPartes(undefined, { volumen }),
+    guardado: {
+      ...guardado,
+      suscribir: (f) => { oyentes.add(f); return () => oyentes.delete(f); },
+      alCambiarFuera: (f) => almacen?.alCambiar(f) ?? (() => {}),
+    },
+  };
+}
+
+export function DatosProvider({ inicial, children }) {
+  const { guardado } = inicial;
+  const [datos, setDatos] = useState(inicial.datos);
+  const actual = useRef(datos);
+  const [aviso, setAviso] = useState(null);
+  const [copias] = useState(() => crearCopias({
+    memoria: inicial.memoria ?? { leer: async () => null, guardar: async () => {} },
+    elegirCarpeta: inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
+    // Solo lo que ya está guardado: con una escritura pendiente se copia después.
+    leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : { datos: actual.current, revision: guardado.revision() }),
+  }));
+
+  const poner = useCallback((nuevos) => {
+    actual.current = nuevos;
+    setDatos(nuevos);
+    guardado.guardar(nuevos);
+  }, [guardado]);
+
+  // Se calcula fuera del actualizador de estado para que StrictMode no lo duplique.
+  // «volver» ({ url, borrador }) dice a dónde regresa «Deshacer» y qué se había escrito ahí.
+  // «pagos» ({ periodo, calculo, vendedor? }) agrega al aviso cuánto cambió lo que se paga.
+  const mutate = useCallback((fn, { mensaje, volver, pagos } = {}) => {
+    const anterior = actual.current;
+    const nuevos = fn(anterior);
+    poner(nuevos);
+    if (!mensaje) return;
+    const efecto = pagos && efectoEnPagos(compararEfecto(anterior, pagos.periodo.id, pagos.calculo, () => nuevos), { vendedor: pagos.vendedor, nombreTotal: nombreTotal(pagos.periodo) });
+    setAviso({ id: Date.now(), mensaje, efecto, anterior, volver });
+  }, [poner]);
+
+  const deshacer = useCallback(() => {
+    if (aviso) poner(aviso.anterior);
+    setAviso(null);
+  }, [aviso, poner]);
+
+  const cerrarAviso = useCallback(() => setAviso(null), []);
+
+  /** Trae lo último que se guardó, por ejemplo desde otra ventana. */
+  const recargar = useCallback(async () => {
+    const nuevos = await guardado.recargar();
+    if (!nuevos) return;
+    actual.current = migrarDatos(nuevos);
+    setDatos(actual.current);
+    setAviso(null);
+  }, [guardado]);
+
+  useEffect(() => guardado.alCambiarFuera((revision) => {
+    if (!guardado.hayPendientes() && revision > guardado.revision()) recargar();
+  }), [guardado, recargar]);
+
+  // Copia automática: al abrir, después de cada guardado y al dejar la ventana.
+  useEffect(() => {
+    copias.iniciar().catch((e) => console.error(e));
+    const cancelar = guardado.suscribir(() => { if (guardado.estado().estado === 'guardado') copias.avisarCambio(); });
+    const alOcultar = () => { if (document.visibilityState === 'hidden') copias.apurar(); };
+    document.addEventListener('visibilitychange', alOcultar);
+    // La app de escritorio espera esta copia antes de cerrar la ventana (escritorio/principal.cjs).
+    window.alCerrarVentana = () => copias.apurar();
+    return () => { cancelar(); delete window.alCerrarVentana; document.removeEventListener('visibilitychange', alOcultar); };
+  }, [copias, guardado]);
+
+  // Pide al navegador que no borre los datos propios si le falta espacio.
+  const propios = !datos.demo;
+  useEffect(() => { if (propios) navigator.storage?.persist?.().catch(() => {}); }, [propios]);
+
+  // Cerrar la ventana con cambios sin escribir pide confirmación.
+  useEffect(() => {
+    const alSalir = (e) => { if (guardado.hayPendientes()) e.preventDefault(); };
+    window.addEventListener('beforeunload', alSalir);
+    return () => window.removeEventListener('beforeunload', alSalir);
+  }, [guardado]);
+
+  const valor = useMemo(() => ({ datos, mutate, aviso, deshacer, cerrarAviso, recargar, guardado, copias }),
+    [datos, mutate, aviso, deshacer, cerrarAviso, recargar, guardado, copias]);
+  return <DatosCtx.Provider value={valor}>{children}</DatosCtx.Provider>;
+}
+
+/** Estado del guardado: { estado, guardado (fecha ISO o null), reintentar, recargar }. */
+export function useGuardado() {
+  const { guardado, recargar } = useDatos();
+  const e = useSyncExternalStore(guardado.suscribir, guardado.estado);
+  return { ...e, reintentar: guardado.reintentar, recargar };
+}
+
+/** Copia automática: { estado, carpeta, ultima, disponible, copias (acciones), aviso (avisoDeCopia) }. */
+export function useCopias() {
+  const { datos, copias, guardado } = useDatos();
+  const e = useSyncExternalStore(copias.suscribir, copias.estado);
+  useSyncExternalStore(guardado.suscribir, guardado.estado);
+  return { ...e, copias, aviso: avisoDeCopia({ datos, copia: e, revision: guardado.revision() }) };
+}
+
+export function useDatos() {
+  const v = useContext(DatosCtx);
+  if (!v) throw new Error('useDatos fuera de DatosProvider');
+  return v;
+}
+
+/** Periodo activo según ?periodo=AAAA-MM (por defecto el más reciente) y su cálculo. */
+export function usePeriodo() {
+  const { datos } = useDatos();
+  const [params] = useSearchParams();
+  const pedido = params.get('periodo');
+  const periodo = datos.periodos.find((p) => p.id === pedido) ?? datos.periodos.at(-1);
+  const calculo = useMemo(() => (periodo ? calcularPeriodo(datos, periodo) : null), [datos, periodo]);
+  return { periodo, calculo, idPeriodo: periodo?.id };
+}
+
+/**
+ * Efecto en el periodo de un cambio que todavía no se guarda (compararEfecto), o null si no hay cambio.
+ * «clave» resume lo escrito: se recalcula cuando cambia, sin frenar el teclado.
+ */
+export function useEfecto(calculo, idPeriodo, cambio, clave) {
+  const { datos } = useDatos();
+  const vigente = useDeferredValue(cambio ? clave : null);
+  // «cambio» se rehace en cada render, así que no es dependencia: «vigente» dice si es otro.
+  return useMemo(() => (vigente !== null && cambio ? compararEfecto(datos, idPeriodo, calculo, cambio) : null), [datos, idPeriodo, calculo, vigente]);
+}

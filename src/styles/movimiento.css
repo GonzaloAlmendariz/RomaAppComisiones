@@ -1,0 +1,115 @@
+/* Movimiento que responde a una acción (docs/decisiones.md, § 7). Los estados iniciales van en los
+   fotogramas, así que sin movimiento todo queda a la vista. Se animan posición, opacidad y recorte. */
+
+/* ───────── Abrir una pantalla ───────── */
+.principal .pagina > *, .config__documento > * > * { animation: entra-bloque var(--duracion-lenta) var(--curva-salida) backwards; }
+.principal .pagina > :nth-child(2) { animation-delay: var(--duracion-escalon); }
+.principal .pagina > :nth-child(3) { animation-delay: calc(var(--duracion-escalon) * 2); }
+.principal .pagina > :nth-child(n + 4) { animation-delay: calc(var(--duracion-escalon) * 3); }
+.tareas > li, .accesos > * { animation: entra-bloque var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 3); }
+:is(.tareas, .accesos) > :nth-child(2) { animation-delay: calc(var(--duracion-escalon) * 4); }
+:is(.tareas, .accesos) > :nth-child(3) { animation-delay: calc(var(--duracion-escalon) * 5); }
+:is(.tareas, .accesos) > :nth-child(n + 4) { animation-delay: calc(var(--duracion-escalon) * 6); }
+@keyframes entra-bloque { from { opacity: 0; transform: translateY(var(--espacio-3)); } }
+
+/* Las barras se descubren desde su base. Su ancho y su cifra son los reales desde el primer momento. */
+:is(.medidor__relleno, .segmentada__barra, .bala__relleno, .barras__barra, .liq__barra, .pano__piezas) { animation: descubre var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 3); }
+.grafico .recharts-bar-rectangles { animation: descubre-arriba var(--duracion-presentacion-barra) var(--curva-salida) backwards; }
+.grafico-cuotas .recharts-bar-rectangles { animation-name: descubre; }
+@keyframes descubre { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes descubre-arriba { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ───────── Pulsar ───────── */
+@property --onda-radio { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --onda-fuerza { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+[data-onda] { background-image: radial-gradient(circle at var(--onda-x, 50%) var(--onda-y, 50%), color-mix(in srgb, var(--color-dato-magnitud) var(--onda-fuerza), transparent) var(--onda-radio), transparent calc(var(--onda-radio) + 12%)); }
+[data-onda='a'] { animation: onda-a var(--duracion-presentacion-barra) var(--curva-salida); }
+[data-onda='b'] { animation: onda-b var(--duracion-presentacion-barra) var(--curva-salida); }
+@keyframes onda-a { from { --onda-radio: 0%; --onda-fuerza: 60%; } to { --onda-radio: 110%; --onda-fuerza: 0%; } }
+@keyframes onda-b { from { --onda-radio: 0%; --onda-fuerza: 60%; } to { --onda-radio: 110%; --onda-fuerza: 0%; } }
+:is(.filtro-lista__boton, .filtro-segmentos__opcion, .mapa-calculo__paso, .barras__fila--accion):active { transform: scale(0.98); }
+.tabla tr.seleccionable:active .tabla__abrir { transform: scale(0.95); }
+
+/* ───────── Pasar el cursor ───────── */
+.boton .icono, .boton-icono .icono, .riel__enlace .icono, .acceso .icono, .tarea__icono, .zona-archivo__icono, .tabla__abrir, .tabla__abrir .icono, .barras__barra, .barras__fila, .leyenda__muestra, .cuota-fila, .pano__pieza, .segmentada__tramo { transition: transform var(--duracion-normal) var(--curva-salida), opacity var(--duracion-normal) var(--curva-salida), background-color var(--duracion-rapida) var(--curva-salida), color var(--duracion-rapida) var(--curva-salida); }
+@media (hover: hover) {
+  :is(.acceso, .tarea__boton, .kpi--enlace):hover { transform: translateY(-2px); box-shadow: var(--sombra-flotante); }
+  :is(.acceso, .tarea__boton, .kpi--enlace):hover:active { transform: scale(0.98); }
+  :is(.boton, .boton-icono, .acceso, .riel__enlace):hover .icono, .tarea__boton:hover .tarea__icono { transform: scale(1.16); }
+  /* La flecha avanza, la carga sube y la exportación baja: el icono repite lo que hace el botón. */
+  :is(.boton, .boton-icono):hover .lucide-chevron-right, .tabla tr.seleccionable:hover .tabla__abrir .icono, .barras__fila--accion:hover .barras__flecha { transform: translateX(var(--espacio-1)); }
+  :is(.boton, .boton-icono):hover :is(.lucide-chevron-left, .lucide-arrow-left) { transform: translateX(calc(var(--espacio-1) * -1)); }
+  :is(.boton, .acceso, .riel__enlace):hover .lucide-upload, .zona-archivo:hover .zona-archivo__icono { transform: translateY(calc(var(--espacio-1) * -1)); }
+  :is(.boton, .acceso, .riel__enlace):hover .lucide-download { transform: translateY(var(--espacio-1)); }
+  .boton-icono:hover .lucide-x { transform: rotate(90deg); }
+  .boton:hover .lucide-undo-2 { transform: rotate(-24deg); }
+  /* En un gráfico, lo señalado queda en color y lo demás se atenúa. */
+  .barras:has(.barras__fila--accion:hover) .barras__fila:not(:hover) { opacity: 0.45; }
+  .grafico-cuotas:has(.cuota-fila:hover) .cuota-fila:not(:hover) { opacity: 0.4; }
+  [data-grafico] .leyenda li:hover .leyenda__muestra { transform: scale(1.4); }
+}
+[data-resalte] :is(.pano__pieza, .segmentada__tramo) { opacity: 0.2; }
+[data-resalte='listo'] .tono-dato--listo, [data-resalte='pendiente'] .tono-dato--pendiente, [data-resalte='corregido'] .tono-dato--corregido, [data-resalte='excluido'] .tono-dato--excluido,
+[data-resalte='magnitud'] .tono-dato--magnitud, [data-resalte='total'] .tono-dato--total, [data-resalte='negativo'] .tono-dato--negativo { opacity: 1; }
+
+/* ───────── Filtrar y ordenar ───────── */
+.filtro-segmentos__opcion { position: relative; }
+/* La marca se desliza y, al llegar, la opción toma su propio fondo. */
+.filtro-segmentos__opcion[aria-pressed='true'], .filtro-segmentos__opcion[aria-pressed='true']:hover { background-color: var(--color-superficie-1); transition: background-color var(--duracion-rapida) var(--curva-salida) var(--duracion-normal); }
+.filtro-segmentos__opcion > span:not(.filtro-segmentos__marca) { position: relative; }
+.filtro-segmentos__marca { position: absolute; inset: 0; border-radius: var(--radio-interior); background: var(--color-superficie-1); }
+.filtro-segmentos__texto { display: inline-flex; align-items: center; gap: var(--espacio-2); }
+:is(.filtro-lista__opciones, .selector-periodo__lista) { transform-origin: top; animation: despliega var(--duracion-normal) var(--curva-fuerte); }
+:is(.filtro-lista__opcion, .selector-periodo__lista li) { animation: entra-opcion var(--duracion-normal) var(--curva-salida) backwards; }
+:is(.filtro-lista__opcion, .selector-periodo__lista li):nth-of-type(2) { animation-delay: calc(var(--duracion-escalon) / 2); }
+:is(.filtro-lista__opcion, .selector-periodo__lista li):nth-of-type(3) { animation-delay: var(--duracion-escalon); }
+:is(.filtro-lista__opcion, .selector-periodo__lista li):nth-of-type(n + 4) { animation-delay: calc(var(--duracion-escalon) * 1.5); }
+@keyframes despliega { from { transform: translateY(calc(var(--espacio-2) * -1)) scaleY(0.94); } }
+@keyframes entra-opcion { from { opacity: 0; transform: translateY(calc(var(--espacio-1) * -1)); } }
+.tabla__flecha { display: inline-block; }
+.tabla th[aria-sort='ascending'] .tabla__flecha { animation: gira-arriba var(--duracion-normal) var(--curva-fuerte); }
+.tabla th[aria-sort='descending'] .tabla__flecha { animation: gira-abajo var(--duracion-normal) var(--curva-fuerte); }
+@keyframes gira-arriba { from { transform: rotate(180deg); } }
+@keyframes gira-abajo { from { transform: rotate(-180deg); } }
+
+/* ───────── Abrir y revisar ───────── */
+.panel__cuerpo > *, .inspector__cuerpo > .formulario > * { animation: entra-bloque var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 2); }
+.panel__cuerpo > :nth-child(2) { animation-delay: calc(var(--duracion-escalon) * 3); }
+.panel__cuerpo > :nth-child(n + 3) { animation-delay: calc(var(--duracion-escalon) * 4); }
+.comparador__punto { transition: inset-inline-start var(--duracion-lenta) var(--curva-salida); }
+.comparador__recta .comparador__hito { transition: inset-inline-start var(--duracion-lenta) var(--curva-salida); }
+.campo__control:has([aria-invalid='true']) { animation: corrige var(--duracion-lenta) var(--curva-salida); }
+@keyframes corrige { 25% { transform: translateX(calc(var(--espacio-1) * -1)); } 75% { transform: translateX(var(--espacio-1)); } }
+@supports (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; opacity: 0; overflow: clip; transition: block-size var(--duracion-lenta) var(--curva-salida), opacity var(--duracion-lenta) var(--curva-salida), content-visibility var(--duracion-lenta) allow-discrete; }
+  details[open]::details-content { block-size: auto; opacity: 1; }
+}
+
+/* ───────── Confirmar ───────── */
+.aviso__marca { display: grid; color: var(--color-acento); animation: marca-salta var(--duracion-presentacion-barra) var(--curva-fuerte) backwards; }
+.aviso__marca .icono { inline-size: var(--icono-grande); block-size: var(--icono-grande); }
+:is(.aviso__marca, .riel__guardado, .todo-listo, .estado-ok) .lucide-circle-check path { stroke-dasharray: 12; animation: traza var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 4); }
+@keyframes traza { from { stroke-dashoffset: 12; } }
+@keyframes marca-salta { from { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.16); } }
+
+/* ───────── Cargar un archivo ───────── */
+.zona-archivo { transition: transform var(--duracion-normal) var(--curva-salida), border-color var(--duracion-rapida) var(--curva-salida), background-color var(--duracion-rapida) var(--curva-salida); }
+.zona-archivo--encima { transform: scale(1.01); }
+.zona-archivo--encima .zona-archivo__icono { animation: recibe var(--duracion-grafico) ease-in-out infinite alternate; }
+@keyframes recibe { to { transform: translateY(calc(var(--espacio-2) * -1)); } }
+.resumen-cambios > * { animation: entra-bloque var(--duracion-lenta) var(--curva-fuerte) backwards; }
+.resumen-cambios > :nth-child(2) { animation-delay: calc(var(--duracion-escalon) * 2); }
+.resumen-cambios > :nth-child(3) { animation-delay: calc(var(--duracion-escalon) * 4); }
+.resumen-cambios > :nth-child(n + 4) { animation-delay: calc(var(--duracion-escalon) * 6); }
+
+/* ───────── Avanzar en el cálculo ───────── */
+.calculo__tramo { animation: entra-lado var(--duracion-lenta) var(--curva-salida) backwards; }
+.calculo__desplazable[data-sentido='anterior'] .calculo__tramo { animation-name: entra-lado-anterior; }
+.calculo__paso .operacion__fila { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 3); }
+.calculo__paso .operacion__fila:nth-child(2) { animation-delay: calc(var(--duracion-escalon) * 5); }
+.calculo__paso .operacion__fila:nth-child(n + 3) { animation-delay: calc(var(--duracion-escalon) * 7); }
+.calculo__paso .operacion__fila--resultado { animation-delay: calc(var(--duracion-escalon) * 9); }
+.mapa-calculo__paso { transition: background-color var(--duracion-normal) var(--curva-salida), color var(--duracion-normal) var(--curva-salida), transform var(--duracion-rapida) var(--curva-salida); }
+@keyframes entra-lado { from { opacity: 0; transform: translateX(var(--espacio-6)); } }
+@keyframes entra-lado-anterior { from { opacity: 0; transform: translateX(calc(var(--espacio-6) * -1)); } }

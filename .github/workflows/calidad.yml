@@ -1,0 +1,26 @@
+name: Calidad
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build, tests de dominio y gate estático
+        run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - name: Gates visuales con datos de demostración
+        run: |
+          npx vite --port 5183 --strictPort &
+          npx wait-on http://localhost:5183
+          npm run qa
+      - name: Gate de carga sobre el build
+        run: npm run qa:carga

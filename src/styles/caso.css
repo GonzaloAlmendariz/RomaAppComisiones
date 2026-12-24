@@ -1,0 +1,138 @@
+/* Revisión a pantalla completa: vendedores a la izquierda, el caso al centro y la decisión a la derecha.
+   Solo se desplaza el detalle del caso; la decisión y el paso a otro caso quedan siempre a la vista. */
+.shell--completa { grid-template-columns: minmax(0, 1fr); }
+.shell--completa > .riel { display: none; }
+.shell--completa > .aviso { inset-inline-start: calc(var(--ancho-riel) + var(--espacio-6)); }
+.pagina--completa { overscroll-behavior-x: none; }
+.enlace-volver--boton { border: 0; padding: 0; background: transparent; font: inherit; font-weight: var(--peso-medio); cursor: pointer; }
+.inspector__botones { display: flex; flex: none; }
+.revision-completa { flex: 1; min-block-size: 0; display: grid; grid-template-columns: var(--ancho-riel) minmax(0, 1fr); gap: var(--espacio-4); }
+
+/* ───────── Vendedores ───────── */
+.caso-vendedores { display: flex; flex-direction: column; min-block-size: 0; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
+.caso-vendedores__avance { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-block-end: 1px solid var(--color-borde); }
+.caso-vendedores__avance strong { font-size: var(--texto-titulo); line-height: 1; color: var(--color-primario); font-variant-numeric: tabular-nums; }
+.caso-vendedores ul { list-style: none; margin: 0; padding: var(--espacio-2); display: grid; gap: var(--espacio-1); align-content: start; overflow-y: auto; min-block-size: 0; }
+.caso-vendedor {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-3); inline-size: 100%; padding: var(--espacio-2);
+  border: 0; border-radius: var(--radio-control); background: transparent; text-align: start; cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida);
+}
+.caso-vendedor:hover { background: var(--color-superficie-2); }
+.caso-vendedor[aria-current] { background: var(--color-primario); color: var(--color-sobre-primario); }
+.caso-vendedor[aria-current] :is(.nota, .caso-vendedor__completo) { color: var(--color-riel-tinta-2); }
+.caso-vendedor__texto { display: grid; min-inline-size: 0; }
+.caso-vendedor__texto strong { font-weight: var(--peso-medio); overflow-wrap: anywhere; line-height: var(--interlineado-ajustado); }
+.caso-vendedor__completo { color: var(--color-exito); }
+
+/* ───────── Paso de un caso a otro ───────── */
+.caso-escenario { display: flex; flex-direction: column; gap: var(--espacio-3); min-inline-size: 0; min-block-size: 0; }
+.caso-navegacion { display: flex; align-items: center; gap: var(--espacio-2); min-block-size: var(--alto-estandar); }
+.caso-navegacion .boton-icono { flex: none; border: 1px solid var(--color-borde-fuerte); background: var(--color-superficie-1); color: var(--color-primario); }
+.caso-navegacion__lugar { min-inline-size: 12ch; text-align: center; font-variant-numeric: tabular-nums; }
+.caso-piezas { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; gap: var(--espacio-1); min-inline-size: 0; }
+.caso-pieza {
+  display: grid; place-items: center; inline-size: var(--alto-marca); block-size: var(--alto-marca); padding: 0; border: 2px solid transparent; border-radius: var(--radio-interior);
+  font-size: var(--texto-pie); font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background-color var(--duracion-lenta) var(--curva-salida), color var(--duracion-lenta) var(--curva-salida), transform var(--duracion-rapida) var(--curva-salida);
+}
+.caso-piezas__mas { align-self: center; color: var(--color-tinta-3); }
+.caso-pieza:active { transform: scale(0.94); }
+.caso-pieza--pendiente { background: var(--color-advertencia-fondo); color: var(--color-advertencia-texto); }
+.caso-pieza--consulta { background: var(--color-info-fondo); color: var(--color-info-texto); }
+.caso-pieza--listo { background: var(--color-exito-fondo); color: var(--color-exito-texto); }
+.caso-pieza--corregido { background: var(--color-corregido-fondo); color: var(--color-corregido-texto); }
+.caso-pieza--excluido { background: var(--color-superficie-3); color: var(--color-neutro-texto); }
+.caso-pieza[aria-current] { border-color: var(--color-primario); }
+
+/* ───────── El caso ───────── */
+.caso-marco { flex: 1; min-block-size: 0; overflow: hidden; }
+.caso-lamina { block-size: 100%; touch-action: pan-y; }
+.caso { block-size: 100%; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--ancho-inspector) - var(--espacio-8)); gap: var(--espacio-4); }
+.caso__detalle { container-type: inline-size; min-inline-size: 0; overflow-y: auto; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
+.caso__detalle > * { margin-inline: var(--espacio-5); }
+.caso__detalle:focus { outline: none; }
+.caso :is(h2, h3) { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); }
+.caso__cabecera { padding-block: var(--espacio-5) var(--espacio-4); display: grid; gap: var(--espacio-1); cursor: grab; user-select: none; }
+.caso__cabecera:active { cursor: grabbing; }
+.caso__titulo { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espacio-2) var(--espacio-3); }
+.caso .caso__titulo h2 { font-size: var(--texto-titulo); letter-spacing: var(--tracking-titulo); }
+.caso__cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espacio-3) var(--espacio-4); margin: var(--espacio-3) 0 0; }
+.caso__cifras dt { font-size: var(--texto-nota); color: var(--color-tinta-2); }
+.caso__cifras dd { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; }
+
+.caso-motivos { display: grid; border-radius: var(--radio-tarjeta); background: var(--color-advertencia-fondo); }
+.caso-motivo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espacio-1) var(--espacio-3); align-items: center; padding: var(--espacio-4); color: var(--color-advertencia-texto); }
+.caso-motivo + .caso-motivo { padding-block-start: 0; }
+.caso-motivo .icono { inline-size: var(--icono-grande); block-size: var(--icono-grande); }
+.caso-motivo p { grid-column: 2; color: var(--color-tinta-1); max-inline-size: 75ch; text-wrap: pretty; }
+
+.caso-bloque { padding-block: var(--espacio-5) 0; }
+.caso-bloque__cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: var(--espacio-3); margin-block-end: var(--espacio-3); }
+.caso__columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--espacio-7); padding-block-end: var(--espacio-6); }
+
+/* Cada dato en su pieza. La que falta o hay que confirmar es más ancha y lleva color y palabra. */
+.caso-datos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.caso-dato {
+  flex: 1 1 calc(var(--espacio-9) * 3); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(var(--alto-chip), auto) auto; align-items: center; align-content: start; gap: var(--espacio-1) var(--espacio-2);
+  padding: var(--espacio-3); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2);
+}
+.caso-dato > .icono { color: var(--color-primario); }
+.caso-dato__nombre { font-size: var(--texto-nota); color: var(--color-tinta-2); }
+.caso-dato strong { grid-column: 1 / -1; grid-row: 2; font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.caso-dato__completo { display: grid; color: var(--color-exito); }
+.caso-dato:is(.caso-dato--falta, .caso-dato--confirmar) { flex: 2 1 calc(var(--espacio-9) * 5); }
+.caso-dato--falta { background: var(--color-peligro-fondo); }
+.caso-dato--confirmar { background: var(--color-advertencia-fondo); }
+.caso-dato:is(.caso-dato--falta, .caso-dato--confirmar) .chip { background: var(--color-superficie-1); }
+
+/* Lo habitual es que falte un dato o ninguno: entonces los siete van en cuatro columnas, y el que falta, o la comisión, ocupa dos. */
+@container (min-width: 40rem) {
+  .caso-datos:not(:has(> :not(.caso-dato--completo) ~ :not(.caso-dato--completo)), :has(> :not(.caso-dato--completo):nth-child(-n + 4))) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .caso-datos > :not(.caso-dato--completo), .caso-datos:not(:has(> :not(.caso-dato--completo))) > :last-child { grid-column: span 2; }
+}
+
+/* ───────── Precios en una misma escala ───────── */
+.escala { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr) max-content; column-gap: var(--espacio-5); }
+.escala__fila { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-block-size: var(--alto-fila); border-block-end: 1px solid var(--color-borde); }
+.escala__fila:last-child { border-block-end: 0; }
+.escala__nombre { display: grid; font-size: var(--texto-nota); line-height: var(--interlineado-ajustado); padding-block: var(--espacio-1); }
+.escala__valor { text-align: end; font-size: var(--texto-nota); font-weight: var(--peso-normal); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.escala__fila--fuerte :is(.escala__nombre, .escala__valor) { font-weight: var(--peso-fuerte); }
+.escala__fila--fuerte .nota { font-weight: var(--peso-normal); }
+.escala__pista { position: relative; block-size: 100%; }
+.escala__pista::before { content: ''; position: absolute; inset-inline: 0; inset-block-start: 50%; block-size: 1px; background: var(--color-borde); }
+.escala__venta { position: absolute; inset-block: 0; inline-size: 2px; margin-inline-start: -1px; background: var(--color-primario-borde); }
+.escala__punto { position: absolute; inset-block-start: 50%; inline-size: var(--espacio-3); block-size: var(--espacio-3); margin: calc(var(--espacio-3) / -2) 0 0 calc(var(--espacio-3) / -2); border-radius: var(--radio-pieza); }
+.escala__punto--otra { inline-size: var(--espacio-2); block-size: var(--espacio-2); margin: calc(var(--espacio-2) / -2) 0 0 calc(var(--espacio-2) / -2); border-radius: 50%; background: var(--color-dato-magnitud); opacity: 0.6; }
+
+/* ───────── Decisión ───────── */
+.caso-decision { display: grid; align-content: start; gap: var(--espacio-4); padding: var(--espacio-5); overflow-y: auto; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
+.caso-recomendacion { display: grid; gap: var(--espacio-2); }
+.caso .caso-recomendacion h3 { font-size: var(--texto-nota); color: var(--color-primario); }
+.caso-acciones { display: grid; gap: var(--espacio-2); }
+.caso-acciones > span, .caso-acciones .boton { display: flex; inline-size: 100%; }
+.caso-acciones .boton { justify-content: flex-start; }
+.caso-efecto { display: grid; gap: var(--espacio-2); padding-block-start: var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
+.caso-efecto table { inline-size: 100%; border-collapse: collapse; font-size: var(--texto-nota); font-variant-numeric: tabular-nums; }
+.caso-efecto :is(th, td) { padding-block: var(--espacio-2); text-align: end; vertical-align: bottom; font-weight: var(--peso-normal); }
+.caso-efecto td { font-weight: var(--peso-medio); white-space: nowrap; }
+.caso-efecto :is(th, td):first-child { text-align: start; }
+.caso-efecto thead th { color: var(--color-tinta-3); font-size: var(--texto-pie); }
+.caso-efecto tbody tr { border-block-start: 1px solid var(--color-borde); }
+
+/* ───────── Fin de los casos de un vendedor ───────── */
+.caso-cierre { block-size: 100%; display: grid; align-content: center; justify-items: center; gap: var(--espacio-5); padding: var(--espacio-6); overflow-y: auto; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
+.caso-cierre h2 { margin: 0; font-size: var(--texto-titulo); font-weight: var(--peso-fuerte); text-align: center; letter-spacing: var(--tracking-titulo); }
+.caso-cierre > :is(.segmentada, .ficha) { inline-size: min(100%, var(--ancho-dialogo)); }
+.caso-cierre__acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--espacio-2); }
+
+/* ───────── Menos ancho ───────── */
+@container (max-width: 40rem) { .caso__columnas { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 80rem) {
+  /* De cada vendedor quedan sus iniciales: el nombre aparece al señalarlas y en el nombre accesible. */
+  .revision-completa { grid-template-columns: calc(var(--espacio-9) * 1.6) minmax(0, 1fr); }
+  .caso-vendedor { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .caso-vendedor__texto, .caso-vendedor__completo, .caso-vendedores__avance span { display: none; }
+  .caso-vendedores__avance { padding: var(--espacio-3) var(--espacio-2); text-align: center; }
+  .caso { grid-template-columns: minmax(0, 1fr) calc(var(--ancho-busqueda) - var(--espacio-3)); }
+}

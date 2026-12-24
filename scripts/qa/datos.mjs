@@ -1,0 +1,183 @@
+// Gate de datos: recorre en el navegador la carga de ventas y el guardado, en la hora de Lima.
+// Comprueba que nada se pierde al recargar, que una segunda carga no repite ventas ni pisa
+// correcciones, y que un fallo de escritura se dice en lugar de mostrar «Guardado».
+
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import leerExcel from 'read-excel-file/node';
+import { BASE, iniciar, terminar } from './comun.mjs';
+import { archivo, archivoDeComisiones, SEMANA_1, SEMANA_2, sinCeros } from './excel.mjs';
+
+const navegador = await iniciar();
+const hallazgos = [];
+let pruebas = 0;
+const comprobar = (nombre, bien, detalle = '') => { pruebas += 1; if (!bien) hallazgos.push({ tipo: 'datos', ruta: nombre, detalle: String(detalle) }); };
+
+const contexto = await navegador.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', locale: 'es-PE', timezoneId: 'America/Lima' });
+await contexto.addInitScript(() => {
+  sessionStorage.setItem('romaapp:presentacion-vista', '1');
+  localStorage.setItem('romaapp:bienvenida', 'vista');
+});
+const pagina = await contexto.newPage();
+pagina.on('pageerror', (e) => comprobar('error en consola', false, e.message));
+const cuerpo = (p = pagina) => p.locator('body').innerText();
+const cuenta = async (rotulo) => Number((await pagina.locator('.resumen-cambios > div', { hasText: rotulo }).locator('strong').innerText()).replace(/\D/g, ''));
+const guardado = (p = pagina) => p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor({ timeout: 5000 });
+const elegir = async (a) => { await pagina.setInputFiles('.zona-archivo input', a); await pagina.locator('.resumen-cambios, .error').first().waitFor(); };
+
+try {
+  // Datos propios y primera carga.
+  await pagina.goto(`${BASE}/carga?periodo=2026-09`);
+  await elegir(archivo('semana-1.xlsx', SEMANA_1));
+  await pagina.getByRole('button', { name: 'Empezar con datos propios' }).click();
+  comprobar('datos propios', !(await cuerpo()).includes('son de demostración'), 'sigue el aviso de demostración');
+  comprobar('fechas', (await cuerpo()).includes('del 22 de agosto al 1 de setiembre'), await pagina.locator('.zona-archivo').innerText());
+  comprobar('primera carga: nuevas', (await cuenta('Nuevas')) === 4, await cuenta('Nuevas'));
+  await pagina.getByRole('button', { name: 'Cargar 4 ventas' }).click();
+  await guardado();
+  await pagina.reload();
+  comprobar('recargar conserva las ventas', await pagina.locator('.informacion .nota', { hasText: '4 ventas cargadas' }).waitFor({ timeout: 5000 }).then(() => true, () => false));
+
+  // El mismo archivo otra vez.
+  await elegir(archivo('semana-1.xlsx', SEMANA_1));
+  comprobar('mismo archivo: ya cargadas', (await cuenta('Ya cargadas')) === 4, await cuenta('Ya cargadas'));
+  comprobar('mismo archivo: botón apagado con motivo', await pagina.getByRole('button', { name: 'Cargar ventas' }).isDisabled() && (await cuerpo()).includes('ya tiene todas las ventas'));
+
+  // Códigos convertidos en número y dos descargas unidas: nada se suma otra vez.
+  await elegir(archivo('sin-ceros.xlsx', SEMANA_1.map(sinCeros)));
+  comprobar('códigos sin ceros: ya cargadas', (await cuenta('Ya cargadas')) === 4 && (await cuenta('Nuevas')) === 0, await cuenta('Nuevas'));
+  await elegir(archivo('unidas.xlsx', [...SEMANA_1, ...SEMANA_1]));
+  comprobar('descargas unidas: las copias no cuentan', (await cuenta('Nuevas')) === 0 && (await cuerpo()).includes('4 filas repiten una venta'), await cuenta('Nuevas'));
+  await pagina.getByRole('switch', { name: 'Contar una sola vez las filas repetidas' }).click();
+  comprobar('descargas unidas: se pueden contar', (await cuenta('Nuevas')) === 4, await cuenta('Nuevas'));
+
+  // Corrección a mano y segunda semana.
+  await pagina.goto(`${BASE}/revisar?periodo=2026-09`);
+  await pagina.locator('tbody tr', { hasText: 'CERAMICA' }).first().click();
+  await pagina.getByRole('button', { name: /Corregir/ }).first().click();
+  await pagina.locator('.inspector input').first().fill('18,50');
+  await pagina.getByRole('button', { name: /Guardar corrección/ }).click();
+  await guardado();
+  await pagina.goto(`${BASE}/carga?periodo=2026-09`);
+  await elegir(archivo('semana-2.xlsx', SEMANA_2));
+  const cifras = [await cuenta('Nuevas'), await cuenta('Con cambios'), await cuenta('Ya cargadas'), await cuenta('Ausentes')];
+  comprobar('segunda semana', cifras.join() === '2,1,2,1', cifras);
+  comprobar('avisa la corrección que se conserva', (await cuerpo()).includes('se conserva'));
+  comprobar('separa la venta de otro periodo', (await cuerpo()).includes('1 venta tiene fecha de otro periodo'));
+  await pagina.getByRole('switch', { name: 'Excluir las ventas ausentes' }).click();
+  await pagina.getByRole('button', { name: 'Cargar 4 ventas' }).click();
+  await guardado();
+  const leerPeriodo = () => pagina.evaluate(() => new Promise((ok) => {
+    indexedDB.open('romaapp').onsuccess = (e) => { e.target.result.transaction('piezas').objectStore('piezas').get('periodo:2026-09').onsuccess = (r) => ok(r.target.result); };
+  }));
+  let p = await leerPeriodo();
+  const ceramica = p.lineas.find((l) => l.numero === '0000002');
+  comprobar('sin repetidas', p.lineas.length === 6, p.lineas.length);
+  comprobar('corrección conservada', ceramica.correccion?.precioReal === 1850 && ceramica.precioVenta === 2200, JSON.stringify(ceramica.correccion));
+  comprobar('excluida la que ya no figura', p.lineas.find((l) => l.numero === '0000004').excluida === true);
+
+  // Deshacer toda la carga.
+  await pagina.getByRole('button', { name: 'Deshacer' }).click();
+  await guardado();
+  p = await leerPeriodo();
+  comprobar('deshacer la carga', p.lineas.length === 4 && p.cargas.length === 1, p.lineas.length);
+
+  // Archivo con datos ilegibles: no se carga nada.
+  await elegir(archivo('con-errores.xlsx', [SEMANA_1[0], { ...SEMANA_1[1], Cantidad: 'veinte' }]));
+  comprobar('errores con fila y columna', /3\s+Cantidad/.test(await cuerpo()));
+
+  // Dos ventanas: lo que guarda una se ve en la otra.
+  const otra = await contexto.newPage();
+  await otra.goto(`${BASE}/carga?periodo=2026-09`);
+  await otra.setInputFiles('.zona-archivo input', archivo('semana-2.xlsx', SEMANA_2));
+  await otra.getByRole('button', { name: /^Cargar 3 ventas/ }).click();
+  await guardado(otra);
+  await pagina.locator('.informacion .nota', { hasText: '6 ventas cargadas' }).waitFor({ timeout: 5000 }).catch(() => comprobar('dos ventanas', false, 'la primera no recibió los cambios'));
+  await otra.close();
+
+  // Copia y restauración.
+  await pagina.goto(`${BASE}/configuracion/datos`);
+  const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.getByRole('button', { name: 'Descargar copia' }).click()]);
+  const copia = await readFile(await descarga.path());
+  comprobar('copia con las ventas', JSON.parse(gunzipSync(copia)).datos.periodos[0].lineas.length === 6);
+
+  // Fallo de escritura: se dice, se conserva y se reintenta.
+  await pagina.evaluate(() => { window.__put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function falla() { try { this.transaction.abort(); } catch { /* ya anulada */ } }; });
+  await pagina.locator('.selector-periodo__boton').click();
+  await pagina.getByRole('button', { name: /Abrir periodo/ }).click();
+  await pagina.locator('.riel__guardado--falla').waitFor({ timeout: 5000 });
+  comprobar('fallo a la vista', !(await pagina.locator('.riel__pie').innerText()).includes('Guardado'));
+  await pagina.evaluate(() => { IDBObjectStore.prototype.put = window.__put; });
+  await pagina.getByRole('button', { name: 'Reintentar' }).click();
+  await guardado();
+  await pagina.reload();
+  comprobar('periodo abierto y guardado tras reintentar', (await pagina.locator('.selector-periodo__nombre').innerText()).includes('22 de setiembre'), await pagina.locator('.selector-periodo__nombre').innerText());
+
+  await pagina.goto(`${BASE}/configuracion/datos?restaurar=1`);
+  await pagina.setInputFiles('.panel input[type=file]', { name: 'copia.json.gz', mimeType: 'application/gzip', buffer: copia });
+  await pagina.locator('.panel').getByRole('button', { name: 'Restaurar copia' }).click();
+  await guardado();
+  await pagina.reload();
+  comprobar('copia restaurada', (await pagina.locator('.ficha').innerText()).includes('1 periodo, 6 ventas'), await pagina.locator('.ficha').innerText());
+
+  // Reporte en Excel: se descarga, se abre y anuncia las reglas por confirmar.
+  await pagina.goto(`${BASE}/reportes?periodo=2026-09`);
+  const bajar = async (nombre) => {
+    const [d] = await Promise.all([pagina.waitForEvent('download', { timeout: 60000 }), pagina.getByRole('button', { name: nombre }).click()]);
+    return { nombre: d.suggestedFilename(), ruta: await d.path() };
+  };
+  const exportado = async () => {
+    const d = await bajar('Exportar a Excel');
+    return { nombre: d.nombre, hojas: await leerExcel(d.ruta) };
+  };
+  const general = await exportado();
+  const enLista = (await pagina.locator('select').first().locator('option').count()) - 1;
+  // Resumen, una por vendedor y, si hay más de uno, todas las ventas.
+  comprobar('reporte general: una hoja por vendedor', general.hojas.length === enLista + (enLista > 1 ? 2 : 1) && /^Liquidación 2026-09.*provisional\.xlsx$/.test(general.nombre), `${general.nombre}, ${general.hojas.length} hojas`);
+  comprobar('reporte general: provisional en cada hoja', general.hojas.every((h) => JSON.stringify(h.data).includes('Montos provisionales')));
+  const pdf = await bajar('Exportar a PDF');
+  comprobar('reporte en PDF', pdf.nombre.endsWith('.pdf') && (await readFile(pdf.ruta)).subarray(0, 5).toString() === '%PDF-', pdf.nombre);
+  await pagina.goto(`${BASE}/reportes?periodo=2026-09&vendedor=02`);
+  const deVendedor = await exportado();
+  comprobar('reporte de un vendedor: solo lo suyo', deVendedor.hojas.length === 1 && deVendedor.hojas[0].sheet.startsWith('02 '), deVendedor.hojas.map((h) => h.sheet));
+
+  // Lista de precios desde el Excel de comisiones y reglas provisionales.
+  await pagina.goto(`${BASE}/productos?periodo=2026-09&inicial=1`);
+  await pagina.setInputFiles('.panel .zona-archivo input', archivoDeComisiones('comisiones.xlsx'));
+  await pagina.locator('.resumen-cambios').waitFor();
+  const lista = [await cuenta('Nuevos'), await cuenta('Por confirmar')];
+  comprobar('lista inicial: antes de aplicar', lista.join() === '3,1', lista);
+  await pagina.getByRole('button', { name: 'Agregar 3 productos' }).click();
+  await guardado();
+  p = await leerPeriodo();
+  const fragua = p.productos.find((x) => x.codigo === '9200001');
+  comprobar('lista inicial: precio sin recargo y las dos comisiones', [fragua.precioBase, fragua.comision1, fragua.comision2].join() === '1000,50,80', JSON.stringify(fragua));
+  await pagina.goto(`${BASE}/productos?periodo=2026-09&editar=9200003`);
+  await pagina.getByRole('button', { name: 'Confirmar producto' }).click();
+  await guardado();
+  p = await leerPeriodo();
+  comprobar('confirmar producto', !p.productos.some((x) => x.porConfirmar));
+  for (const ruta of ['inicio', 'resumen', 'revisar', 'vendedores', 'vendedores/02']) {
+    await pagina.goto(`${BASE}/${ruta}?periodo=2026-09`);
+    comprobar(`reglas por confirmar a la vista: ${ruta}`, await pagina.locator('main .enlace-chip', { hasText: 'Reglas por confirmar' }).first().waitFor({ timeout: 5000 }).then(() => true, () => false));
+  }
+  await pagina.goto(`${BASE}/configuracion/reglas?periodo=2026-09`);
+  await pagina.getByRole('button', { name: 'Confirmar reglas' }).click();
+  await guardado();
+  await pagina.goto(`${BASE}/resumen?periodo=2026-09`);
+  await pagina.locator('h1').first().waitFor();
+  comprobar('reglas confirmadas: sin aviso', !/por confirmar|provisional/i.test(await cuerpo()));
+
+  // Pantallas con un periodo vacío: abren sin errores ni valores rotos.
+  await pagina.locator('.selector-periodo__boton').click();
+  await pagina.getByRole('button', { name: /Abrir periodo/ }).click();
+  for (const ruta of ['inicio', 'resumen', 'revisar', 'vendedores', 'carga', 'reportes', 'configuracion/vendedores', 'productos', 'configuracion/reglas']) {
+    await pagina.goto(`${BASE}/${ruta}?periodo=2026-10`);
+    await pagina.locator('h1').first().waitFor();
+    comprobar(`periodo vacío: ${ruta}`, !/undefined|NaN|null|Infinity/.test(await cuerpo()));
+  }
+} catch (e) {
+  comprobar('recorrido interrumpido', false, e.message.split('\n').slice(0, 3).join(' '));
+}
+await navegador.close();
+terminar('qa:datos', hallazgos, { medidas: { comprobaciones: pruebas } });

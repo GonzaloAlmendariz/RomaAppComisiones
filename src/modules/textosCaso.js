@@ -1,0 +1,89 @@
+// Textos de un caso con los datos de su venta: por qué está por revisar y qué se sabe de cada dato.
+// El motivo en general está en domain/observaciones.js; aquí se dice con los montos y fechas del caso.
+
+import { nombrePeriodo } from '../domain/periodo.js';
+import { TEXTO_OBS } from '../domain/observaciones.js';
+import { TIPOS_DOC } from '../domain/sieerp.js';
+import { cantidad, fecha, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
+
+const porUnidad = (l) => `por ${{ MTK: 'm²', UND: 'unidad', MTLIN: 'metro lineal', BOLSA: 'bolsa' }[l.unidad] ?? (nombreUnidad(l.unidad) || 'unidad')}`;
+
+/** «Son S/ 0,20 menos por m² y S/ 4,00 en total.» */
+function diferencia(l) {
+  const d = l.precioReal - l.precioVenta;
+  return `Son ${soles(d)} menos ${porUnidad(l)}${l.sobreprecio === null ? '' : ` y ${soles(Math.abs(l.sobreprecio))} en total`}.`;
+}
+
+/**
+ * @param contexto { periodo, vendedor, saldo, devuelta, delProducto }
+ *   vendedor    el registrado con ese código, o undefined
+ *   saldo       sobreprecio del vendedor en el periodo
+ *   devuelta    ventaDevuelta() de una nota de crédito
+ *   delProducto cuántas ventas del periodo tienen ese código de producto
+ */
+export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, delProducto }) {
+  const comparable = l.precioReal !== null && l.precioVenta < l.precioReal;
+  switch (codigo) {
+    case 'BAJO_PRECIO_MINIMO':
+      if (!comparable) break;
+      return `Se vendió a ${soles(l.precioVenta)} y el precio mínimo es ${soles(l.precioReal)}. ${diferencia(l)} Requiere aprobación de gerencia y no lleva comisión.`;
+    case 'SOBREPRECIO_NEGATIVO':
+      if (!comparable) break;
+      return `Se vendió a ${soles(l.precioVenta)} y el precio real es ${soles(l.precioReal)}. ${diferencia(l)} ${saldo < 0
+        ? `El sobreprecio del vendedor en el periodo suma ${soles(saldo)}. Si termina así, se le descuenta.`
+        : `Por ahora se compensa: el sobreprecio del vendedor en el periodo suma ${soles(saldo)}.`}`;
+    case 'SIN_PRECIO_REAL':
+      return `La lista de precios no tiene el precio del producto ${l.codigoProducto}. Se vendió a ${soles(l.precioVenta)}, y sin el precio real no se puede calcular el sobreprecio.`;
+    case 'SIN_COMISION_CONFIGURADA':
+      return `La lista de precios no tiene la comisión del producto ${l.codigoProducto}. Hasta completarla, la venta suma S/ 0.`;
+    case 'SIN_COMISION_1':
+      return `Al vendedor le corresponde la Comisión 1 por su cuota y este producto solo tiene la Comisión 2, de ${soles(l.comision2)}. Hasta completarla, la venta suma S/ 0.`;
+    case 'PRODUCTO_DESCONOCIDO':
+      return `El código ${l.codigoProducto} no está en la lista de precios. ${delProducto > 1 ? `Hay ${delProducto} ventas de este producto en el periodo.` : 'Es la única venta de este producto en el periodo.'}`;
+    case 'VENDEDOR_DESCONOCIDO':
+      return `SIEERP trae el código ${l.codigoVendedor}${l.nombreVendedor ? `, a nombre de ${nombrePropio(l.nombreVendedor)}` : ''}. Ese código no está en la lista de vendedores.`;
+    case 'POSTERIOR_A_SALIDA':
+      if (!vendedor?.fechaSalida) break;
+      return `La venta es del ${fecha(l.fecha)} y la salida del vendedor fue el ${fecha(vendedor.fechaSalida)}. Solo cuentan las ventas hasta ese día.`;
+    case 'FUERA_DE_PERIODO':
+      return `La venta es del ${fecha(l.fecha)} y el periodo va ${nombrePeriodo(periodo).replace(/^Del/, 'del')}.`;
+    case 'PRECIO_CERO':
+      return `Figura con ${cantidad(l.cantidad, l.unidad)} a S/ 0. Puede ser un producto Provis, un obsequio o un error de digitación.`;
+    case 'NOTA_DE_CREDITO':
+      return `Es una devolución de ${cantidad(Math.abs(l.cantidad), l.unidad)}. ${l.comision < 0 ? `Resta ${soles(Math.abs(l.comision))} de comisión.` : 'No resta comisión.'} ${devuelta?.venta
+        ? `Corresponde a la venta ${devuelta.documento}, del ${fecha(devuelta.venta.fecha)}.` : 'La venta original no está entre los datos cargados.'}`;
+    case 'ANULADA':
+      return `SIEERP marca el documento con el estado "${l.estadoSieerp}". ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
+    default:
+  }
+  return TEXTO_OBS[codigo].ayuda;
+}
+
+const PENDIENTE = 'Pendiente del producto';
+
+/** Nombre y valor de cada dato que comprueba domain/caso.js. */
+export function datoDelCaso({ id, estado }, l, { vendedor }) {
+  const comisiones = [l.comision1 !== null && `Comisión 1 de ${soles(l.comision1)}`, l.comision2 !== null && `Comisión 2 de ${soles(l.comision2)}`].filter(Boolean).join(' y ');
+  switch (id) {
+    case 'vendedor': return ['Vendedor', vendedor ? vendedor.nombre : `Código ${l.codigoVendedor}, sin registrar`];
+    case 'fecha': return ['Fecha', fecha(l.fecha)];
+    case 'documento': return ['Documento', `${TIPOS_DOC[l.tipoDoc]} ${l.serie}-${l.numero}`];
+    case 'producto': return ['Producto', estado === 'falta' ? `Código ${l.codigoProducto}, sin registrar` : `Código ${l.codigoProducto}`];
+    case 'precioReal': return ['Precio real', estado === 'espera' ? PENDIENTE : l.precioReal !== null ? soles(l.precioReal) : l.precioVenta === 0 ? 'No se compara' : 'Sin dato'];
+    case 'precioVenta': return ['Precio de venta', soles(l.precioVenta)];
+    default: return ['Comisión', estado === 'espera' ? PENDIENTE : l.sinComision ? 'No paga comisión' : comisiones || 'Sin dato'];
+  }
+}
+
+export const ESTADO_DATO = {
+  completo: 'Completo', falta: 'Falta', confirmar: 'Por confirmar', resuelto: 'Resuelto', espera: 'En espera',
+};
+
+/** «Falta 1 dato y hay 2 por confirmar» */
+export function resumenDatos(datos) {
+  const n = (e) => datos.filter((d) => d.estado === e).length;
+  const partes = [n('falta') && `${n('falta') === 1 ? 'falta' : 'faltan'} ${plural(n('falta'), 'dato', 'datos')}`, n('confirmar') && `${n('confirmar')} por confirmar`].filter(Boolean);
+  if (!partes.length) return 'Todos los datos están completos';
+  const texto = partes.join(' y ');
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

@@ -1,0 +1,176 @@
+// Archivos difíciles: columnas movidas o renombradas, copias, códigos sin ceros, formatos distintos y archivos equivocados.
+// Todos los datos son inventados.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calcularPeriodo } from './calculo.js';
+import { aplicarCarga, compararCarga, leerHojasSieerp, reconocerCodigos, ventasQueCambian } from './carga.js';
+import { configPredeterminada } from './reglas.js';
+import { periodoPorId } from './periodo.js';
+
+const COLUMNAS = ['Emp', 'Tdoc', 'Serie', 'NroDoc', 'Fecha', 'Codigo', 'Cantidad', 'Precio', 'Total', 'cdVend', 'NOMBRE_VENDEDOR', 'Est', 'FPago', 'Observacion'];
+const venta = (x = {}) => {
+  const v = { Emp: '003', Tdoc: 'BV', Serie: 'B001', NroDoc: '0000001', Fecha: '2026-09-01', Codigo: '0091', Cantidad: 2, Precio: 10, cdVend: '02', NOMBRE_VENDEDOR: 'ANA DEMO', Est: 'ok', FPago: '00 CONTADO', ...x };
+  return { Total: typeof v.Cantidad === 'number' && typeof v.Precio === 'number' ? v.Cantidad * v.Precio : null, ...v };
+};
+const hoja = (ventas, columnas = COLUMNAS, nombres = columnas) => [{ data: [nombres, ...ventas.map((v) => columnas.map((c) => v[c] ?? null))] }];
+const leer = (...ventas) => {
+  const r = leerHojasSieerp(hoja(ventas.map(venta)));
+  assert.deepEqual(r.errores, []);
+  return r.lineas;
+};
+const periodo = (id, lineas = [], extra = {}) => ({ ...periodoPorId(id), estado: 'en-carga', config: configPredeterminada(), montos: {}, productos: [], lineas, ...extra });
+const datosCon = (...periodos) => ({
+  vendedores: [{ codigo: '02', nombre: 'Ana Demo', estado: 'activo' }], periodos: periodos.length ? periodos : [periodo('2026-09')], historial: [],
+});
+const elDe = (d, id = '2026-09') => d.periodos.find((p) => p.id === id);
+const comparar = (d, lineas, id) => compararCarga(d, elDe(d, id), lineas);
+const cargar = (d, lineas, opciones, fecha = '2026-09-10T10:00:00Z') => aplicarCarga('2026-09', comparar(d, lineas), opciones, fecha)(d);
+const conLineas = (d, f) => ({ ...d, periodos: d.periodos.map((p) => ({ ...p, lineas: p.lineas.map(f) })) });
+const mensajes = (hojas) => leerHojasSieerp(hojas).errores.map((e) => e.mensaje).join('\n');
+
+test('las columnas pueden venir en otro orden y con mayúsculas, tildes, espacios o puntos distintos', () => {
+  const nombres = { NroDoc: 'NRO. DOC', Codigo: 'Código', cdVend: 'Cd Vend', FPago: 'F.Pago', Tdoc: 'TDOC' };
+  const orden = [...COLUMNAS].reverse();
+  const r = leerHojasSieerp(hoja([venta()], orden, orden.map((c) => nombres[c] ?? c)));
+  assert.deepEqual(r.errores, []);
+  const d = cargar(datosCon(), leer({}));
+  assert.equal(comparar(d, r.lineas).iguales, 1);
+});
+
+test('una columna con otro nombre se dice cuál falta y cuál no se reconoce', () => {
+  const texto = mensajes(hoja([venta()], COLUMNAS, COLUMNAS.map((c) => (c === 'cdVend' ? 'Asesor' : c))));
+  assert.match(texto, /Falta la columna "cdVend" \(código de vendedor\)/);
+  assert.match(texto, /Asesor/);
+});
+
+test('sin forma de pago, estado o total no se carga: el pago saldría mal', () => {
+  for (const c of ['FPago', 'Est', 'Total']) assert.match(mensajes(hoja([venta()], COLUMNAS.filter((x) => x !== c))), new RegExp(`Falta la columna "${c}"`));
+});
+
+test('dos descargas unidas: las copias se separan aunque la segunda traiga otro orden de columnas', () => {
+  const orden = [...COLUMNAS].reverse();
+  const una = [venta(), venta({ NroDoc: '0000002' })];
+  const otra = [venta(), venta({ NroDoc: '0000002' }), venta({ NroDoc: '0000003' })];
+  const r = leerHojasSieerp([{ data: [COLUMNAS, ...una.map((v) => COLUMNAS.map((c) => v[c])), orden, ...otra.map((v) => orden.map((c) => v[c]))] }]);
+  assert.deepEqual(r.errores, []);
+  assert.equal(r.lineas.length, 5);
+  assert.deepEqual(r.repetidas.map((l) => l.numero), ['0000001', '0000002']);
+});
+
+test('el mismo producto anotado dos veces seguidas en un documento no es una copia', () => {
+  const r = leerHojasSieerp(hoja([venta(), venta(), venta({ NroDoc: '0000002' }), venta(), venta()]));
+  assert.equal(r.seguidas, 1);
+  assert.deepEqual(r.repetidas.map((l) => l.filaOrigen), [5, 6]);
+});
+
+test('una venta que reaparece con otros datos se avisa', () => {
+  const r = leerHojasSieerp(hoja([venta(), venta({ NroDoc: '0000002' }), venta({ Precio: 12 })]));
+  assert.equal(r.repetidas.length, 0);
+  assert.equal(r.distintas.length, 1);
+  assert.equal(r.distintas[0].otra.precioVenta, 1200);
+});
+
+test('un archivo que perdió los ceros a la izquierda no suma las ventas otra vez', () => {
+  const d = conLineas(cargar(datosCon(), leer({}, { NroDoc: '0000002' })), (l) => ({ ...l, revisada: true }));
+  const sinCeros = { Emp: 3, NroDoc: 1, Codigo: 91, cdVend: 2 };
+  const c = comparar(d, leer(sinCeros, { ...sinCeros, NroDoc: 2, Precio: 12 }, { ...sinCeros, NroDoc: 3 }));
+  assert.deepEqual([c.iguales, c.cambiadas.length, c.nuevas.length, c.ausentes.length], [1, 1, 1, 0]);
+  assert.deepEqual(c.cambiadas[0].campos, ['precioVenta', 'total']);
+  assert.equal(c.cambiadas[0].despues.numero, '0000002');
+  assert.equal(c.nuevas[0].codigoVendedor, '02');
+  assert.equal(c.vendedoresNuevos.length, 0);
+});
+
+test('dos códigos que solo difieren en los ceros no se confunden', () => {
+  const d = datosCon(periodo('2026-09', [], { productos: [{ codigo: '091' }, { codigo: '0091' }] }));
+  assert.equal(reconocerCodigos(d, elDe(d), leer({ Codigo: '91' }))[0].codigoProducto, '91');
+  const cargado = cargar(d, leer({ Codigo: '091' }, { Codigo: '0091', Precio: 30 }));
+  const c = comparar(cargado, leer({ Codigo: '0091', Precio: 30 }, { Codigo: '091' }));
+  assert.equal(c.iguales, 2);
+});
+
+test('números como texto: el último signo separa los decimales y lo dudoso se resuelve con el total', () => {
+  const una = (x) => leerHojasSieerp(hoja([venta(x)]));
+  assert.equal(una({ Precio: '1,250.50', Total: '2,501.00' }).lineas[0].precioVenta, 125050);
+  assert.equal(una({ Precio: '1.250,50', Total: '2.501,00' }).lineas[0].precioVenta, 125050);
+  assert.equal(una({ Precio: '1,250', Total: 2500 }).lineas[0].precioVenta, 125000);
+  assert.equal(una({ Cantidad: '8,640', Precio: 10, Total: 86.4 }).lineas[0].cantidad, 8.64);
+  assert.match(una({ Precio: '1,250' }).errores[0].mensaje, /miles o decimales/);
+  assert.equal(una({ Tdoc: 'NC', Cantidad: '(2)', Precio: 'S/ 10.00', Total: '20.00-' }).lineas[0].total, -2000);
+});
+
+test('fechas con hora, con guiones o con año corto; las imposibles se rechazan', () => {
+  for (const Fecha of ['01/09/2026 18:30:00', '1-9-2026', '01/09/26', '2026/09/01', new Date('2026-09-01T03:00:00Z'), 46266.9]) {
+    assert.equal(leer({ Fecha })[0].fecha, '2026-09-01', String(Fecha));
+  }
+  for (const Fecha of ['09/22/2026', '31/02/2026', '2026-13-01']) assert.match(mensajes(hoja([venta({ Fecha })])), /Fecha no reconocida/, Fecha);
+});
+
+test('día y mes cambiados por un Excel en inglés: no se carga', () => {
+  const archivo = [venta({ Fecha: new Date('2026-05-09T00:00:00Z') }), venta({ NroDoc: '0000002', Fecha: '22/09/2026' })];
+  assert.match(mensajes(hoja(archivo)), /día y el mes cambiados/);
+  const normal = [venta({ Fecha: new Date('2026-09-25T00:00:00Z') }), venta({ NroDoc: '0000002', Fecha: '22/09/2026' })];
+  assert.equal(mensajes(hoja(normal)), '');
+});
+
+test('una fila con documento y producto nunca se salta en silencio', () => {
+  assert.match(mensajes(hoja([venta(), venta({ NroDoc: '0000002', Tdoc: null })])), /Falta el tipo de documento/);
+  assert.match(mensajes(hoja([venta({ Emp: null })])), /Falta el dato: empresa/);
+  assert.match(mensajes(hoja([venta({ Codigo: '#N/A' })])), /error de Excel/);
+  assert.match(mensajes(hoja([venta({ Tdoc: 'NC' })])), /debe ser negativa/);
+  assert.equal(leerHojasSieerp(hoja([venta(), { Tdoc: 'TOTAL', Total: 20 }])).lineas.length, 1);
+});
+
+test('un archivo equivocado dice qué es y dónde va', () => {
+  assert.match(mensajes([{ data: [['Código', 'Producto', 'P1', 'P2', 'P3']] }]), /lista de precios.*Catálogo de productos/);
+  assert.match(mensajes([{ data: [] }]), /vacío/);
+});
+
+test('un cambio de forma de pago que cambia el recargo vuelve a revisión', () => {
+  const d = conLineas(cargar(datosCon(), leer({})), (l) => ({ ...l, revisada: true }));
+  const c = comparar(d, leer({ FPago: 'T TARJETA' }));
+  assert.deepEqual(c.cambiadas[0].campos, ['formaPago']);
+  const [l] = calcularPeriodo(d, elDe(aplicarCarga('2026-09', c)(d))).lineas;
+  assert.ok(l.observaciones.includes('CAMBIO_EN_SIEERP'));
+});
+
+test('un dato vacío en el archivo no borra el que ya estaba', () => {
+  const d = cargar(datosCon(), leer({ Observacion: 'entregar en obra' }));
+  const c = comparar(d, leer({}));
+  assert.deepEqual([c.iguales, c.informativas.length], [1, 0]);
+});
+
+test('dos cambios seguidos sin confirmar muestran el dato que se había revisado', () => {
+  let d = conLineas(cargar(datosCon(), leer({})), (l) => ({ ...l, revisada: true }));
+  d = cargar(d, leer({ Precio: 12 }), {}, '2026-09-11T10:00:00Z');
+  d = cargar(d, leer({ Precio: 15 }), {}, '2026-09-12T10:00:00Z');
+  const { cambio } = elDe(d).lineas[0];
+  assert.deepEqual(cambio.campos[0], { campo: 'precioVenta', antes: 1000, despues: 1500 });
+  assert.equal(cambio.porConfirmar, true);
+  d = cargar(d, leer({}), {}, '2026-09-13T10:00:00Z');
+  assert.equal(elDe(d).lineas[0].cambio.porConfirmar, true);
+  assert.ok(elDe(d).lineas[0].cambio.campos.length);
+});
+
+test('si una venta de otro periodo cambió en SIEERP, se dice en cuál', () => {
+  const d = datosCon(periodo('2026-08', leer({ Fecha: '2026-08-10' })), periodo('2026-09'));
+  assert.deepEqual(comparar(d, leer({ Fecha: '2026-08-10' })).cambiadasEnOtro, []);
+  assert.deepEqual(comparar(d, leer({ Fecha: '2026-08-10', Precio: 12 })).cambiadasEnOtro, [{ id: '2026-08', ventas: 1 }]);
+});
+
+test('descargar todo o solo lo nuevo llega al mismo resultado', () => {
+  const [a, b, c] = [{}, { NroDoc: '0000002', Fecha: '2026-09-04' }, { NroDoc: '0000003', Fecha: '2026-09-05' }];
+  const completa = cargar(cargar(datosCon(), leer(a, b)), leer(a, b, c));
+  const parcial = cargar(cargar(datosCon(), leer(a, b)), leer(c));
+  assert.deepEqual(elDe(parcial).lineas.map((l) => l.id), elDe(completa).lineas.map((l) => l.id));
+  assert.equal(comparar(cargar(datosCon(), leer(a, b)), leer(c)).ausentes.length, 0);
+});
+
+test('avisa los días sin ventas entre una descarga y la siguiente, y los vendedores que no vienen', () => {
+  const d = cargar(datosCon(), leer({}, { NroDoc: '0000002', cdVend: '05', NOMBRE_VENDEDOR: 'LUIS DEMO' }));
+  assert.deepEqual(comparar(d, leer({ NroDoc: '0000009', Fecha: '2026-09-05' })).salto, { desde: '2026-09-02', hasta: '2026-09-04' });
+  assert.equal(comparar(d, leer({ NroDoc: '0000009', Fecha: '2026-09-03' })).salto, null);
+  const c = comparar(d, leer({}, { NroDoc: '0000003', cdVend: '07' }));
+  assert.deepEqual(c.sinVendedor, [{ codigo: '05', nombre: 'LUIS DEMO', ventas: 1 }]);
+  assert.equal(ventasQueCambian(c), 1);
+});

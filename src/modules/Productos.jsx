@@ -1,0 +1,239 @@
+import { useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useConsulta } from '../lib/consulta.js';
+import { nombreLinea, productosSinRegistrar } from '../domain/analisis.js';
+import { buscarProductos, pendientesDeProducto, ventasPorProducto } from '../domain/catalogo.js';
+import { alCierre, cambiosDentroDelPeriodo, compararListas, productosDelPeriodo, resumenCambios } from '../domain/listasPrecios.js';
+import { nombrePeriodo } from '../domain/periodo.js';
+import { fecha, fechaCorta, numero, plural } from '../lib/formato.js';
+import { IconBuscar, IconCargar, IconProducto } from '../lib/icons.js';
+import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
+import { Banner } from '../ui/formulario.jsx';
+import { Boton, Chip, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
+import { BarraLista, Busqueda, FiltroLista } from '../ui/lista.jsx';
+import { ActualizarLista } from './config/ActualizarLista.jsx';
+import { ListaInicial } from './config/ListaInicial.jsx';
+import { FichaProducto } from './FichaProducto.jsx';
+import { borradorDe, PanelProducto } from './PanelProducto.jsx';
+
+const NOMBRE_PENDIENTE = { 'sin-precio': 'Sin precio', 'sin-comision': 'Sin comisión', 'sin-comision-1': 'Sin Comisión 1', 'por-confirmar': 'Por confirmar' };
+
+/** Catálogo de productos: la lista de precios del periodo y la ficha de cada producto. */
+export default function Productos() {
+  const { datos } = useDatos();
+  const { periodo, calculo } = usePeriodo();
+  const [params, cambiar] = useConsulta(['producto', 'editar', 'nuevo', 'actualizar', 'inicial']);
+  const [ordenElegido, setOrden] = useState(null);
+  const q = params.get('q') ?? '';
+  const filtro = params.get('filtro') ?? '';
+  const linea = params.get('linea') ?? '';
+  const abierto = params.get('producto');
+  const editar = params.get('editar');
+  const nuevo = params.get('nuevo');
+  const actualizando = params.get('actualizar') === '1';
+  const inicialAbierta = params.get('inicial') === '1';
+  // Recargo con tarjeta, para mostrar cuánto queda el precio público al pagar así.
+  const recargo = periodo.config.recargos?.find((r) => r.formaPago === 'T')?.porcentaje ?? 0;
+  const lugar = useLocation();
+  const navegar = useNavigate();
+  const cerrado = periodo.estado === 'cerrado';
+
+  const productos = productosDelPeriodo(datos, periodo);
+  const indice = datos.periodos.findIndex((p) => p.id === periodo.id);
+  const anterior = indice > 0 ? datos.periodos[indice - 1] : null;
+  const diferencias = useMemo(
+    () => (anterior ? compararListas(productosDelPeriodo(datos, anterior).map(alCierre), productos.map(alCierre)) : null),
+    [datos, anterior, productos],
+  );
+  const listasConFecha = useMemo(() => cambiosDentroDelPeriodo(productos), [productos]);
+  const cambioDe = useMemo(() => {
+    const m = new Map();
+    diferencias?.nuevos.forEach((p) => m.set(p.codigo, { tipo: 'nuevo' }));
+    diferencias?.cambios.forEach((c) => m.set(c.codigo, { tipo: 'cambio', campos: c.campos }));
+    productos.forEach((p) => { if (p.vigencias?.length && !m.has(p.codigo)) m.set(p.codigo, { tipo: 'cambio', campos: [] }); });
+    return m;
+  }, [diferencias, productos]);
+
+  const sinRegistrar = useMemo(() => productosSinRegistrar(calculo.lineas, productos), [calculo, productos]);
+  const lineasSieerp = useMemo(() => [...new Set(productos.map((p) => p.linea).filter(Boolean))].sort(), [productos]);
+  const ventas = useMemo(() => ventasPorProducto(calculo.lineas), [calculo]);
+  const vendidas = (p) => ventas.get(p.codigo)?.ventas ?? 0;
+
+  // Lo que muestra cada fila son los precios que rigen al final del periodo.
+  const vigentes = useMemo(() => new Map(productos.map((p) => { const v = alCierre(p); return [p.codigo, { ...v, pendientes: pendientesDeProducto(v), linea: nombreLinea(p.linea) }]; })), [productos]);
+  const ver = (p) => vigentes.get(p.codigo) ?? { ...alCierre(p), pendientes: pendientesDeProducto(alCierre(p)), linea: nombreLinea(p.linea) };
+  const con = (pendiente) => (p) => ver(p).pendientes.includes(pendiente);
+  const FILTROS = [
+    { id: '', nombre: 'Todos', cumple: () => true },
+    { id: 'con-ventas', nombre: 'Con ventas en el periodo', cumple: (p) => vendidas(p) > 0 },
+    ...(anterior ? [{ id: 'cambios', nombre: 'Con cambios en el periodo', cumple: (p) => cambioDe.has(p.codigo) }] : []),
+    ...(listasConFecha.length ? [{ id: 'con-fecha', nombre: 'Con cambio de lista', cumple: (p) => p.vigencias?.length > 0 }] : []),
+    ...['sin-precio', 'sin-comision', ...(productos.some((p) => p.porConfirmar) || filtro === 'por-confirmar' ? ['por-confirmar'] : [])]
+      .map((id) => ({ id, nombre: NOMBRE_PENDIENTE[id], grupo: 'Datos por completar', pendiente: true, cumple: con(id) })),
+  ];
+  const activo = FILTROS.find((f) => f.id === filtro) ?? FILTROS[0];
+  const opcionesLinea = useMemo(() => {
+    const m = new Map();
+    for (const v of vigentes.values()) m.set(v.linea, (m.get(v.linea) ?? 0) + 1);
+    return [{ id: '', nombre: 'Todas', cantidad: vigentes.size },
+      ...[...m].map(([nombre, cantidad]) => ({ id: nombre, nombre, cantidad })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))];
+  }, [vigentes]);
+
+  const textoCambio = (p) => {
+    const c = cambioDe.get(p.codigo);
+    if (!c) return <SinDato texto="Sin cambios" />;
+    if (c.tipo === 'nuevo') return <Chip tono="info">Nuevo</Chip>;
+    const precio = c.campos.find((x) => x.campo === 'precioBase');
+    if (precio && precio.antes && precio.despues) {
+      const pct = ((precio.despues - precio.antes) / precio.antes) * 100;
+      return <Chip tono={pct > 0 ? 'exito' : 'peligro'}>{pct > 0 ? 'Subió' : 'Bajó'} {numero(Math.abs(pct), 1)} %</Chip>;
+    }
+    if (p.vigencias?.length) return <Chip tono="corregido">{plural(p.vigencias.length + 1, 'precio', 'precios')} en el periodo</Chip>;
+    return <Chip tono="corregido">{c.campos.some((x) => /^(comision|sinComision)/.test(x.campo)) ? 'Cambió la comisión' : 'Cambió el precio'}</Chip>;
+  };
+  const comision = (campo, prioridad) => {
+    const n = campo === 'comision1' ? 1 : 2;
+    return { id: campo, prioridad, titulo: `Comisión ${n}`, alinear: 'fin', valor: (p) => (ver(p).sinComision ? -1 : ver(p)[campo]),
+      celda: (p) => { const v = ver(p); return v.sinComision ? (n === 1 ? 'No paga' : <SinDato texto="No paga" />) : v[campo] === null || v[campo] === undefined ? <SinDato texto={`Sin comisión ${n}`} /> : <Monto centimos={v[campo]} />; } };
+  };
+
+  const columnas = [
+    {
+      id: 'producto', titulo: 'Producto', valor: (p) => p.descripcion,
+      celda: (p) => (
+        <span className="celda-doble">
+          <strong className="celda-producto">{p.descripcion}</strong>
+          <span className="nota">Código {p.codigo}, {ver(p).linea}</span>
+        </span>
+      ),
+    },
+    { id: 'real', titulo: 'Precio público', alinear: 'fin', valor: (p) => ver(p).precioBase,
+      celda: (p) => {
+        const v = ver(p);
+        if (v.precioBase === null || v.precioBase === undefined) return <SinDato texto="Sin precio" />;
+        const ultima = p.vigencias?.at(-1);
+        return ultima ? (
+          <span className="celda-doble celda-doble--fin">
+            <Monto centimos={v.precioBase} />
+            <span className="nota">Desde el {fechaCorta(ultima.desde)}</span>
+          </span>
+        ) : <Monto centimos={v.precioBase} />;
+      } },
+    { id: 'min', prioridad: 2, titulo: 'Precio mínimo', alinear: 'fin', valor: (p) => ver(p).precioMinimo,
+      celda: (p) => { const v = ver(p); return v.precioMinimo === null || v.precioMinimo === undefined ? <SinDato texto="Sin precio mínimo" /> : <Monto centimos={v.precioMinimo} />; } },
+    comision('comision1'),
+    comision('comision2', 2),
+    { id: 'ventas', prioridad: 2, titulo: 'Ventas', alinear: 'fin', valor: vendidas, celda: (p) => (vendidas(p) ? numero(vendidas(p), 0) : <SinDato texto="Sin ventas" />) },
+    ...(anterior ? [{ id: 'cambio', prioridad: 3, titulo: 'Cambio', valor: (p) => (cambioDe.has(p.codigo) ? 1 : 0), celda: textoCambio }] : []),
+    { id: 'estado', titulo: 'Datos', valor: (p) => ver(p).pendientes.length,
+      celda: (p) => { const [primero] = ver(p).pendientes; return primero ? <Chip tono="advertencia">{NOMBRE_PENDIENTE[primero]}</Chip> : <span className="nota">Completo</span>; } },
+  ];
+
+  // Con la ficha abierta la lista solo sirve para elegir: los demás datos están en la ficha.
+  const columnasVisibles = abierto ? columnas.filter((c) => ['producto', 'real', 'estado'].includes(c.id)) : columnas;
+
+  // Lo que falta completar empieza por lo más vendido. Lo demás, en orden alfabético.
+  const orden = ordenElegido ?? (activo.pendiente ? { id: 'ventas', desc: true } : { id: 'producto', desc: false });
+  const filas = ordenarFilas(buscarProductos(productos, q).filter((p) => activo.cumple(p) && (!linea || ver(p).linea === linea)), columnas, orden);
+  const quitarFiltros = () => cambiar({ q: '', filtro: '', linea: '' });
+
+  const elegido = abierto ? productos.find((p) => p.codigo === abierto) : null;
+  const lugarEnLista = filas.findIndex((p) => p.codigo === abierto);
+  const irA = (p) => cambiar({ producto: p?.codigo ?? '', editar: '', nuevo: '', codigo: '' });
+  /** Si el producto ya no pertenece a la lista de pendientes que se ve, se abre el siguiente. */
+  const seguir = () => irA(filas[lugarEnLista + 1] ?? filas[lugarEnLista - 1]);
+
+  const original = editar ? productos.find((p) => p.codigo === editar) : null;
+  const panelAbierto = Boolean(original || nuevo);
+  const pendiente = nuevo && params.get('codigo') ? sinRegistrar.find((x) => x.codigo === params.get('codigo')) : null;
+  const inicial = borradorDe(original ?? (pendiente ? { codigo: pendiente.codigo, descripcion: pendiente.descripcion, unidad: pendiente.unidad, linea: pendiente.linea } : null));
+  const ultimaClave = useRef('');
+  if (panelAbierto) ultimaClave.current = `${editar ?? ''}|${nuevo ?? ''}|${params.get('codigo') ?? ''}|${lugar.state?.id ?? ''}`;
+  const alGuardar = (guardado) => {
+    if (lugar.state?.volver) navegar(lugar.state.volver);
+    else if (activo.pendiente && lugarEnLista >= 0 && !activoCumple(guardado)) seguir();
+    else irA(guardado);
+  };
+  const activoCumple = (p) => pendientesDeProducto(alCierre(p)).includes(activo.id);
+
+  const origenes = [...new Set(productos.map((p) => p.origen).filter(Boolean))];
+
+  return (
+    <div className="pagina pagina--workbench">
+      <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Catálogo de productos"
+        acciones={!cerrado && <Boton variante="primario" icono={IconProducto} onClick={() => cambiar({ nuevo: '1', codigo: '', editar: '' })}>Agregar producto</Boton>} />
+      <div className="lista-cabecera lista-cabecera--compacta">
+        <div>
+          <p>
+            {anterior ? `Lista de precios basada en la del periodo anterior: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.` : productos.length ? 'Primera lista de precios registrada.' : 'Sin lista de precios.'}
+            {origenes.length > 0 && ` Actualizada con ${origenes.join(' y ')}.`}
+          </p>
+          {listasConFecha.length > 0 && (
+            <details data-recorrido="listas-con-fecha">
+              <summary>{plural(listasConFecha.length, 'lista empezó', 'listas empezaron')} a regir durante el periodo</summary>
+              <ul className="listas-con-fecha" aria-label="Listas que cambian dentro del periodo">
+                {listasConFecha.map((l) => (
+                  <li key={`${l.desde}-${l.lista}`}>
+                    <strong>{l.lista}</strong> <span>Desde el {fecha(l.desde)}</span> <span>{plural(l.productos, 'producto', 'productos')}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+        {cerrado ? <Chip>Periodo cerrado, solo lectura</Chip> : (
+          <div className="lista-cabecera__acciones">
+            <Boton onClick={() => cambiar({ inicial: '1', editar: '', nuevo: '' })}>Completar con el Excel de comisiones</Boton>
+            <Boton icono={IconCargar} data-recorrido="actualizar-lista" onClick={() => cambiar({ actualizar: '1', editar: '', nuevo: '' })}>Actualizar con archivo de logística</Boton>
+          </div>
+        )}
+      </div>
+
+      {!cerrado && productos.length > 0 && sinRegistrar.slice(0, 3).map((x) => (
+        <Banner key={x.codigo} accion={<Boton onClick={() => cambiar({ nuevo: '1', codigo: x.codigo, editar: '' })}>Registrar producto</Boton>}>
+          <strong>El producto {x.codigo} no está en la lista.</strong> {x.descripcion} aparece en {plural(x.ventas, 'venta', 'ventas')} de este periodo.
+        </Banner>
+      ))}
+      {!cerrado && productos.length > 0 && sinRegistrar.length > 3 && <p className="nota">Y {plural(sinRegistrar.length - 3, 'producto más', 'productos más')} sin registrar.</p>}
+
+      <BarraLista etiqueta="Filtros de productos" visibles={filas.length} total={productos.length} unidad={['producto', 'productos']}
+        filtrada={Boolean(q || filtro || linea)} onQuitar={quitarFiltros}>
+        <Busqueda etiqueta="Buscar producto" ejemplo="Código, SAP, descripción o marca" valor={q} onCambio={(texto) => cambiar({ q: texto })} />
+        <FiltroLista etiqueta="Línea de producto" valor={linea} onCambio={(id) => cambiar({ linea: id })} opciones={opcionesLinea} />
+        <FiltroLista etiqueta="Mostrar" valor={filtro} onCambio={(id) => { setOrden(null); cambiar({ filtro: id }); }} data-recorrido="filtros"
+          opciones={FILTROS.map(({ id, nombre, grupo, cumple }) => ({ id, nombre, grupo, cantidad: productos.filter(cumple).length }))} />
+      </BarraLista>
+
+      <div className={`area ${elegido ? 'area--con-inspector area--ficha' : ''}`}>
+        <Region desplazable data-recorrido="tabla-productos">
+          <DataTable etiqueta="Productos" columnas={columnasVisibles} filas={filas} idFila={(p) => p.codigo} orden={orden} onOrden={setOrden}
+            seleccion={abierto} onSeleccionar={(codigo) => cambiar({ producto: codigo, editar: '', nuevo: '' })} accion="Ver"
+            vacio={(
+              <EmptyState icono={productos.length ? IconBuscar : IconProducto} titulo={productos.length ? 'Ningún producto coincide con la búsqueda y los filtros' : 'La lista de precios no tiene productos'}
+                accion={productos.length > 0 ? <Boton onClick={quitarFiltros}>Ver todos los productos</Boton>
+                  : !cerrado && <Boton variante="primario" onClick={() => cambiar({ inicial: '1', editar: '', nuevo: '' })}>Completar con el Excel de comisiones</Boton>}>
+                {!productos.length && !cerrado && `Para empezar, usa el Excel de comisiones: trae el precio real y la comisión de cada producto vendido.${sinRegistrar.length ? ` Las ventas del periodo tienen ${plural(sinRegistrar.length, 'producto', 'productos')} sin registrar.` : ''}`}
+                {productos.length > 0 && q && 'Busca con una parte del código o de la descripción.'}
+              </EmptyState>
+            )} />
+        </Region>
+        {elegido && (
+          <FichaProducto producto={elegido} periodo={periodo} calculo={calculo} soloLectura={cerrado}
+            posicion={lugarEnLista >= 0 ? { actual: lugarEnLista + 1, total: filas.length } : null}
+            onAnterior={lugarEnLista > 0 ? () => irA(filas[lugarEnLista - 1]) : undefined}
+            onSiguiente={lugarEnLista >= 0 && filas[lugarEnLista + 1] ? () => irA(filas[lugarEnLista + 1]) : undefined}
+            onEditar={() => cambiar({ editar: elegido.codigo })}
+            onConfirmado={() => { if (activo.id === 'por-confirmar' && lugarEnLista >= 0) seguir(); }}
+            onCerrar={() => irA(null)} />
+        )}
+      </div>
+
+      <PanelProducto key={ultimaClave.current} abierto={panelAbierto} original={original?.codigo ?? null} inicial={inicial} previo={original} recuperado={lugar.state?.borrador} urlPanel={`${lugar.pathname}${lugar.search}`} calculo={calculo}
+        porConfirmar={original?.porConfirmar ? original : null} productos={productos} recargo={recargo} lineas={lineasSieerp} periodo={periodo} soloLectura={cerrado} onGuardado={alGuardar}
+        onCerrar={() => (lugar.state?.volver ? navegar(lugar.state.volver) : cambiar({ editar: '', nuevo: '', codigo: '' }))} />
+      <ListaInicial key={inicialAbierta ? 'lista-abierta' : 'lista-cerrada'} abierto={inicialAbierta} periodo={periodo} productos={productos} onCerrar={() => cambiar({ inicial: '' })} />
+      <ActualizarLista key={actualizando ? 'abierto' : 'cerrado'} abierto={actualizando} periodo={periodo} productos={productos}
+        onCerrar={() => cambiar({ actualizar: '' })} />
+    </div>
+  );
+}

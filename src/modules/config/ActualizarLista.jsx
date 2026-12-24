@@ -1,0 +1,205 @@
+import { useMemo, useRef, useState } from 'react';
+import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigencia, leerHojasDePrecios, preciosEnFecha, resumenCambios } from '../../domain/listasPrecios.js';
+import { fechaEnPeriodo, nombrePeriodo } from '../../domain/periodo.js';
+import { fecha, plural, soles } from '../../lib/formato.js';
+import { useDatos, usePeriodo } from '../../store/DatosContext.jsx';
+import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
+import { ACEPTA_EXCEL, CampoFecha, CampoTexto, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
+import { Boton } from '../../ui/ui.jsx';
+
+const NOMBRE_CAMPO = {
+  precioBase: 'Precio público (P3)',
+  precioTienda: 'Precio de tienda (P2)',
+  precioMinimo: 'Precio mínimo (P1)',
+  comision1: 'Comisión 1',
+  comision2: 'Comisión 2',
+  sinComision: 'No paga comisión',
+};
+
+function valorCampo(campo, v) {
+  if (campo === 'sinComision') return v ? 'Sí' : 'No';
+  return v === null || v === undefined ? 'Sin dato' : soles(v);
+}
+
+function variacion(antes, despues) {
+  if (!antes || despues === null || despues === undefined) return null;
+  const pct = ((despues - antes) / antes) * 100;
+  if (Math.abs(pct) < 0.05) return null;
+  return `${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1).replace('.', ',')} %`;
+}
+
+/** Actualiza la lista de precios del periodo con el archivo que envía logística. */
+export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
+  const { mutate } = useDatos();
+  const { calculo } = usePeriodo();
+  const [archivo, setArchivo] = useState(null);
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState('');
+  const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
+  const [leyendo, setLeyendo] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [desde, setDesde] = useState(periodo.desde);
+  // Lo que dice el comunicado: número, lista que reemplaza y fecha desde la que rige.
+  const [comunicado, setComunicado] = useState(null);
+  const fechaValida = Boolean(desde) && fechaEnPeriodo(desde, periodo);
+  const vigente = fechaValida ? desde : periodo.desde;
+  const conFecha = vigente > periodo.desde;
+
+  const leer = async (file) => {
+    if (!file) return;
+    setError('');
+    setLista(null);
+    setArchivo(file.name);
+    if (!/\.xlsx$/i.test(file.name)) { setError('El archivo debe ser un Excel con extensión .xlsx.'); return; }
+    const turno = lectura.current += 1;
+    setLeyendo(true);
+    try {
+      const { default: leerExcel } = await import('read-excel-file/browser');
+      const l = leerHojasDePrecios(await leerExcel(file));
+      if (turno !== lectura.current) return;
+      if (!l.items.length) setError(l.errores[0]?.mensaje ?? 'No se encontraron productos con precio en el archivo.');
+      else {
+        const c = datosDelComunicado([l.titulo, ...l.detalle], file.name);
+        const vigente = fechaDeVigencia(c.vigente, periodo);
+        setLista(l);
+        setComunicado({ ...c, fecha: vigente });
+        setNombre(c.numero ? `Lista ${c.numero}` : l.titulo);
+        setDesde(vigente && vigente > periodo.desde ? vigente : periodo.desde);
+      }
+    } catch {
+      if (turno === lectura.current) setError('No se pudo leer el archivo. Revisa que sea el Excel de la lista de precios.');
+    } finally {
+      if (turno === lectura.current) setLeyendo(false);
+    }
+  };
+
+  const origen = nombre.trim() || lista?.titulo || '';
+  const resultado = useMemo(
+    () => (lista ? aplicarListaPrecios(productos, lista, { origen, desde: vigente, inicioPeriodo: periodo.desde }) : null),
+    [lista, productos, origen, vigente, periodo.desde],
+  );
+  // Se compara lo que regía en la fecha de vigencia con lo que regirá desde ella.
+  const diferencias = useMemo(() => {
+    if (!resultado) return null;
+    const en = (lista) => lista.map((p) => preciosEnFecha(p, vigente));
+    return compararListas(en(productos), en(resultado.productos));
+  }, [resultado, productos, vigente]);
+  const hayCambios = fechaValida && Boolean(diferencias && (diferencias.cambios.length || diferencias.nuevos.length));
+
+  const aplicar = () => {
+    if (!hayCambios) return;
+    const pasos = [reemplazarProductos(periodo.id, resultado.productos)];
+    pasos.push(registrar({ accion: 'aplicar-lista-precios', periodo: periodo.id, lista: origen, desde: vigente, archivo }));
+    mutate(todos(...pasos), {
+      mensaje: `Aplicaste ${origen}${conFecha ? ` desde el ${fecha(vigente)}` : ''}: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.`,
+      pagos: { periodo, calculo },
+    });
+    onCerrar();
+  };
+
+  const cambiosVisibles = diferencias ? diferencias.cambios.slice(0, 60) : [];
+
+  return (
+    <PanelLateral abierto={abierto} onCerrar={onCerrar} hayCambios={Boolean(lista)} ancho="amplio"
+      antetitulo={`Periodo del ${nombrePeriodo(periodo).replace(/^Del /, '')}`} titulo="Actualizar la lista de precios"
+      pie={(
+        <>
+          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <Boton variante="primario" onClick={aplicar} disabled={!hayCambios}
+            motivo={!lista ? 'Primero elige el archivo' : !fechaValida ? 'La fecha debe estar dentro del periodo' : 'El archivo no tiene cambios'}>
+            {conFecha ? `Aplicar desde el ${fecha(vigente)}` : 'Aplicar a este periodo'}
+          </Boton>
+        </>
+      )}>
+      <div className="formulario-panel">
+        <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(lista)} onArchivo={leer}
+          titulo={leyendo ? 'Leyendo el archivo' : archivo ? archivo : 'Elige o arrastra el Excel que envió logística'}
+          detalle={archivo ? 'Haz clic para elegir otro archivo' : 'Por ejemplo, el comunicado con la lista de un proveedor'} />
+        {error && <p className="error" role="alert">{error}</p>}
+
+        {lista && diferencias && (
+          <>
+            <div className="lista-origen">
+              <strong>{lista.titulo}</strong>
+              {lista.detalle.map((d) => <span key={d} className="nota">{d}</span>)}
+            </div>
+
+            <div className="seccion-form__campos seccion-form__campos--dos">
+              <CampoTexto etiqueta="Nombre de la lista" valor={nombre} onCambio={setNombre} placeholder="Lista 53" maxLength={60} />
+              <CampoFecha etiqueta="Rige desde" valor={desde} onCambio={setDesde} min={periodo.desde} max={periodo.hasta}
+                error={fechaValida ? undefined : desde > periodo.hasta
+                  ? `Rige después de este periodo. Aplícala en el periodo siguiente o elige una fecha hasta el ${fecha(periodo.hasta)}.`
+                  : `Elige una fecha del ${fecha(periodo.desde)} al ${fecha(periodo.hasta)}.`} />
+            </div>
+            <p className="nota">
+              {comunicado?.fecha && comunicado.fecha < periodo.desde && !conFecha
+                ? `El archivo dice que rige desde el ${fecha(comunicado.fecha)}, antes de este periodo. Se aplica a todo el periodo.`
+                : conFecha
+                ? `Las ventas desde el ${fecha(vigente)} usarán estos precios. Las anteriores conservan los que tenían.`
+                : 'Rige para todo el periodo.'}
+            </p>
+
+            <div className="resumen-cambios">
+              <div><strong>{diferencias.cambios.length}</strong><span>Con cambios</span></div>
+              <div><strong>{diferencias.nuevos.length}</strong><span>Nuevos</span></div>
+              <div><strong>{diferencias.sinCambio}</strong><span>Sin cambios</span></div>
+              <div className={resultado.sinEmparejar.length ? 'resumen-cambios--alerta' : ''}>
+                <strong>{resultado.sinEmparejar.length}</strong><span>Sin identificar</span>
+              </div>
+            </div>
+
+            {cambiosVisibles.length > 0 && (
+              <section aria-label="Productos con cambios">
+                <h3 className="seccion-form__titulo">Productos con cambios</h3>
+                <table className="tabla-cambios">
+                  <thead>
+                    <tr><th scope="col">Producto</th><th scope="col">Dato</th><th scope="col" className="fin">Antes</th><th scope="col" className="fin">Ahora</th><th scope="col" className="fin">Variación</th></tr>
+                  </thead>
+                  <tbody>
+                    {cambiosVisibles.flatMap((c) => c.campos.map((campo, i) => (
+                      <tr key={`${c.codigo}-${campo.campo}`}>
+                        {i === 0 && <td rowSpan={c.campos.length} className="tabla-cambios__producto"><strong>{c.descripcion}</strong><span className="nota">Código {c.codigo}</span></td>}
+                        <td>{NOMBRE_CAMPO[campo.campo]}</td>
+                        <td className="fin">{valorCampo(campo.campo, campo.antes)}</td>
+                        <td className="fin"><strong>{valorCampo(campo.campo, campo.despues)}</strong></td>
+                        <td className="fin">{campo.campo === 'sinComision' ? '' : variacion(campo.antes, campo.despues)}</td>
+                      </tr>
+                    )))}
+                  </tbody>
+                </table>
+                {diferencias.cambios.length > cambiosVisibles.length && (
+                  <p className="nota">Y {plural(diferencias.cambios.length - cambiosVisibles.length, 'producto más', 'productos más')}.</p>
+                )}
+              </section>
+            )}
+
+            {diferencias.nuevos.length > 0 && (
+              <details className="detalle-plegable">
+                <summary>{plural(diferencias.nuevos.length, 'producto nuevo', 'productos nuevos')} en la lista</summary>
+                <ul>{diferencias.nuevos.map((p) => <li key={p.codigo}><strong>{p.descripcion}</strong> <span className="nota">Código {p.codigo}, precio público {valorCampo('precioBase', p.precioBase)}</span></li>)}</ul>
+              </details>
+            )}
+
+            {lista.errores.length > 0 && (
+              <details className="detalle-plegable detalle-plegable--alerta" open>
+                <summary>{plural(lista.errores.length, 'producto no se aplica', 'productos no se aplican')}</summary>
+                <p className="nota">Conservan el precio que tenían. Corrige esas filas en el Excel y vuelve a elegirlo, o completa el precio en la ficha del producto.</p>
+                <ul>{lista.errores.slice(0, 80).map((e) => <li key={e.fila}>{e.mensaje} <span className="nota">Fila {e.fila}</span></li>)}</ul>
+              </details>
+            )}
+
+            {resultado.sinEmparejar.length > 0 && (
+              <details className="detalle-plegable detalle-plegable--alerta">
+                <summary>{plural(resultado.sinEmparejar.length, 'fila sin producto identificado', 'filas sin producto identificado')}</summary>
+                <p className="nota">No tienen código interno y su código SAP no está registrado en ningún producto. Registra el código SAP en el producto que corresponda y vuelve a cargar el archivo.</p>
+                <ul>{resultado.sinEmparejar.slice(0, 80).map((i) => <li key={i.fila}><strong>{i.descripcion}</strong> <span className="nota">SAP {i.sap ?? 'sin dato'}, fila {i.fila}</span></li>)}</ul>
+              </details>
+            )}
+
+            {!hayCambios && <p className="estado-ok">La lista del periodo ya tiene los precios de este archivo.</p>}
+          </>
+        )}
+      </div>
+    </PanelLateral>
+  );
+}

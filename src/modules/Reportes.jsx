@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import roboto400 from '@fontsource/roboto/files/roboto-latin-400-normal.woff?url';
+import roboto500 from '@fontsource/roboto/files/roboto-latin-500-normal.woff?url';
+import roboto700 from '@fontsource/roboto/files/roboto-latin-700-normal.woff?url';
+import serif400 from '@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff?url';
+import serif400i from '@fontsource/source-serif-4/files/source-serif-4-latin-400-italic.woff?url';
+import serif600 from '@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff?url';
+import { armarReporte, nombreArchivo, VENTAS_POR_PAGINA } from '../domain/reporte.js';
+import { nombrePeriodo } from '../domain/periodo.js';
+import { plural } from '../lib/formato.js';
+import { IconExcel, IconExportar, IconPdf, IconRevisar } from '../lib/icons.js';
+import { leerColores } from '../lib/tokens.js';
+import { rutaDe } from '../navigation.js';
+import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
+import { usePerfil } from '../store/PerfilContext.jsx';
+import { Banner, CampoSelect, Interruptor } from '../ui/formulario.jsx';
+import { Boton, EmptyState, PageHeader } from '../ui/ui.jsx';
+import { ReglasPorConfirmar } from './comun.jsx';
+
+const FUENTES = { sans: { 400: roboto400, 500: roboto500, 700: roboto700 }, serif: { 400: serif400, '400i': serif400i, 600: serif600 } };
+
+function descargar(blob, nombre) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function Reportes() {
+  const { datos } = useDatos();
+  const { periodo, calculo } = usePeriodo();
+  const { perfil } = usePerfil();
+  const navegar = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const codigo = params.get('vendedor') ?? '';
+  const [conDetalle, setConDetalle] = useState(false);
+  const [preparando, setPreparando] = useState(null);
+  const [resultado, setResultado] = useState(null);
+
+  const elegido = calculo.liquidaciones.find((l) => l.codigoVendedor === codigo) ?? null;
+  const porRevisar = elegido ? elegido.porRevisar : calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
+  const borrador = porRevisar > 0 && periodo.estado !== 'cerrado';
+  const ventasIncluidas = elegido ? elegido.lineas : calculo.lineas.length;
+  const hojasDetalle = (elegido ? [elegido] : calculo.liquidaciones).reduce((a, l) => a + Math.ceil(l.lineas / VENTAS_POR_PAGINA), 0);
+  const opciones = [['', 'Todos los vendedores'], ...calculo.liquidaciones.map((l) => [l.codigoVendedor, `${l.vendedor.nombre} (código ${l.codigoVendedor})`])];
+
+  const elegir = (valor) => setParams((p) => {
+    const n = new URLSearchParams(p);
+    if (valor) n.set('vendedor', valor); else n.delete('vendedor');
+    return n;
+  }, { replace: true });
+
+  const exportar = async (tipo) => {
+    setPreparando(tipo);
+    setResultado(null);
+    // Deja que el botón muestre «Preparando» antes del trabajo pesado.
+    await new Promise((r) => { setTimeout(r, 50); });
+    try {
+      const reporte = armarReporte({ datos, periodo, calculo, codigos: elegido ? [elegido.codigoVendedor] : null, elaboradoPor: perfil.nombre });
+      const nombre = nombreArchivo('Liquidación', periodo.id, elegido?.vendedor.nombre, reporte.borrador && 'borrador', reporte.provisional && 'provisional');
+      const colores = leerColores();
+      if (tipo === 'excel') {
+        const { libroExcel } = await import('../reportes/excel.js');
+        descargar(await libroExcel(reporte, colores), `${nombre}.xlsx`);
+        setResultado({ tono: 'exito', texto: `Se descargó el archivo "${nombre}.xlsx".` });
+      } else {
+        const { documentoPdf } = await import('../reportes/pdf.jsx');
+        descargar(await documentoPdf({ reporte, colores, fuentes: FUENTES, conDetalle }), `${nombre}.pdf`);
+        setResultado({ tono: 'exito', texto: `Se descargó el archivo "${nombre}.pdf".` });
+      }
+    } catch (error) {
+      console.error(error);
+      setResultado({ tono: 'peligro', texto: 'No se pudo preparar el documento. Vuelve a intentarlo.' });
+    } finally {
+      setPreparando(null);
+    }
+  };
+
+  const encabezado = (
+    <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Reportes" estado={<ReglasPorConfirmar periodo={periodo} />} />
+  );
+  if (!calculo.liquidaciones.length) {
+    return (
+      <div className="pagina pagina--documento">
+        {encabezado}
+        <section className="tarjeta tarjeta--vacia">
+          <EmptyState icono={IconExportar} titulo="El periodo no tiene ventas"
+            accion={<Boton onClick={() => navegar(rutaDe('carga', { periodo: periodo.id }))}>Ir a Carga de ventas</Boton>} />
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pagina pagina--documento">
+      {encabezado}
+
+      {borrador && (
+        <Banner accion={<Boton icono={IconRevisar} onClick={() => navegar(rutaDe('revisar', { periodo: periodo.id }))}>Revisar ventas</Boton>}>
+          <strong>Quedan {plural(porRevisar, 'venta', 'ventas')} por revisar.</strong> El documento saldrá marcado como borrador.
+        </Banner>
+      )}
+
+      <section className="tarjeta reporte-opciones" aria-label="Contenido del reporte" data-recorrido="reporte-opciones">
+        <CampoSelect etiqueta="Vendedores" valor={codigo} onCambio={elegir} opciones={opciones} ancho />
+        <Interruptor etiqueta="Incluir el detalle de ventas en el PDF" activo={conDetalle} onCambio={setConDetalle}
+          detalle={`${plural(ventasIncluidas, 'venta', 'ventas')}, aproximadamente ${plural(hojasDetalle, 'hoja adicional', 'hojas adicionales')}${hojasDetalle > 40 ? '. Puede tardar unos segundos' : ''}`} />
+      </section>
+
+      <div className="reporte-formatos" data-recorrido="reporte-formatos">
+        <section className="tarjeta reporte-formato" aria-labelledby="formato-pdf">
+          <IconPdf className="reporte-formato__icono" aria-hidden="true" />
+          <h2 id="formato-pdf" className="reporte-formato__titulo">PDF para imprimir y firmar</h2>
+          <p className="reporte-formato__texto">
+            {elegido ? 'Liquidación, cuota y cálculo paso a paso del vendedor, con espacio para su visto bueno.'
+              : 'Portada, resumen del periodo y una página por vendedor, con espacio para su visto bueno.'}
+          </p>
+          <Boton variante="primario" icono={IconPdf} onClick={() => exportar('pdf')} disabled={Boolean(preparando)}
+            motivo="Espera a que termine el otro documento">
+            {preparando === 'pdf' ? 'Preparando el PDF' : 'Exportar a PDF'}
+          </Boton>
+        </section>
+        <section className="tarjeta reporte-formato" aria-labelledby="formato-excel">
+          <IconExcel className="reporte-formato__icono" aria-hidden="true" />
+          <h2 id="formato-excel" className="reporte-formato__titulo">Excel para revisar y filtrar</h2>
+          <p className="reporte-formato__texto">
+            {elegido ? 'Una hoja con la liquidación, el cálculo y las ventas del vendedor. Los totales se recalculan al filtrar.'
+              : 'Un resumen, una hoja por vendedor con sus ventas y una hoja con todas las ventas.'}
+          </p>
+          <Boton icono={IconExcel} onClick={() => exportar('excel')} disabled={Boolean(preparando)}
+            motivo="Espera a que termine el otro documento">
+            {preparando === 'excel' ? 'Preparando el Excel' : 'Exportar a Excel'}
+          </Boton>
+        </section>
+      </div>
+
+      <p className={`reporte-resultado reporte-resultado--${resultado?.tono ?? 'vacio'}`} role="status">{resultado?.texto ?? ''}</p>
+    </div>
+  );
+}

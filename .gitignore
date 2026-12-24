@@ -1,0 +1,31 @@
+# macOS
+.DS_Store
+
+# Archivos temporales de Office
+~$*
+
+# Dependencias y builds
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+
+# Reportes de ejemplo (npm run reportes:ejemplo)
+/reportes-ejemplo/
+
+# Instalador de Windows
+escritorio/salida/
+
+# Datos reales: nunca en el repositorio
+/interno/
+/referencias/
+*.xls
+*.xlsx
+*.xlsm
+*.csv
+*.doc
+*.docx
+*.pdf
+*.bundle

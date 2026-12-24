@@ -1,0 +1,71 @@
+// Motivos por los que una línea de venta queda «Por revisar».
+// El código es fijo (se filtra, se cuenta y se testea); el texto es el de la interfaz.
+
+export const OBS = Object.freeze({
+  EN_CONSULTA: 'EN_CONSULTA',
+  CAMBIO_EN_SIEERP: 'CAMBIO_EN_SIEERP',
+  FUERA_DE_PERIODO: 'FUERA_DE_PERIODO',
+  VENDEDOR_DESCONOCIDO: 'VENDEDOR_DESCONOCIDO',
+  POSTERIOR_A_SALIDA: 'POSTERIOR_A_SALIDA',
+  PRODUCTO_DESCONOCIDO: 'PRODUCTO_DESCONOCIDO',
+  SIN_PRECIO_REAL: 'SIN_PRECIO_REAL',
+  SIN_COMISION_CONFIGURADA: 'SIN_COMISION_CONFIGURADA',
+  SIN_COMISION_1: 'SIN_COMISION_1',
+  BAJO_PRECIO_MINIMO: 'BAJO_PRECIO_MINIMO',
+  SOBREPRECIO_NEGATIVO: 'SOBREPRECIO_NEGATIVO',
+  PRECIO_CERO: 'PRECIO_CERO',
+  NOTA_DE_CREDITO: 'NOTA_DE_CREDITO',
+  ANULADA: 'ANULADA',
+});
+
+export const TEXTO_OBS = Object.freeze({
+  EN_CONSULTA: { nombre: 'En consulta', ayuda: 'La venta tiene una pregunta sin resolver. Sigue por revisar hasta que decidas.' },
+  CAMBIO_EN_SIEERP: { nombre: 'Cambio posterior a la revisión', ayuda: 'La venta ya estaba revisada o corregida y una carga posterior trajo otros datos.' },
+  FUERA_DE_PERIODO: { nombre: 'Fuera del periodo', ayuda: 'La fecha de la venta no está entre el 22 y el 21 de este periodo.' },
+  VENDEDOR_DESCONOCIDO: { nombre: 'Vendedor sin registrar', ayuda: 'El código de vendedor no está en la lista de vendedores.' },
+  POSTERIOR_A_SALIDA: { nombre: 'Posterior a la salida del vendedor', ayuda: 'La venta es posterior a la fecha de salida del vendedor. Solo cuentan las ventas hasta ese día.' },
+  PRODUCTO_DESCONOCIDO: { nombre: 'Producto sin registrar', ayuda: 'El código de producto no está en el catálogo de productos.' },
+  SIN_PRECIO_REAL: { nombre: 'Sin precio real', ayuda: 'El producto no tiene precio real para este periodo.' },
+  SIN_COMISION_CONFIGURADA: { nombre: 'Sin comisión configurada', ayuda: 'El producto no tiene Comisión 1 ni Comisión 2, ni está marcado como "No paga comisión".' },
+  SIN_COMISION_1: { nombre: 'Sin Comisión 1', ayuda: 'Al vendedor le corresponde la Comisión 1 por su cuota y el Excel de comisiones solo muestra la Comisión 2 de este producto. Hasta completarla, la venta suma S/ 0.' },
+  BAJO_PRECIO_MINIMO: { nombre: 'Bajo el precio mínimo', ayuda: 'El precio de venta es menor que el precio mínimo (P1). Requiere aprobación de gerencia y no lleva comisión.' },
+  SOBREPRECIO_NEGATIVO: { nombre: 'Bajo el precio real', ayuda: 'El precio de venta es menor que el precio real. Se compensa con el sobreprecio de otras ventas. Si el saldo del periodo es negativo, se descuenta al vendedor.' },
+  PRECIO_CERO: { nombre: 'Precio de venta cero', ayuda: 'Se vendió a S/ 0. Puede ser un producto Provis, un obsequio o un error de digitación.' },
+  NOTA_DE_CREDITO: { nombre: 'Nota de crédito', ayuda: 'Es una devolución y resta comisión. Si la venta es de un periodo anterior, se resta con la comisión del nivel que se pagó entonces.' },
+  ANULADA: { nombre: 'Documento anulado', ayuda: 'SIEERP marca el documento como anulado. No debería contar para la comisión.' },
+});
+
+export const LISTA_OBS = Object.keys(OBS);
+
+/** Los motivos agrupados por lo que piden a la persona, para el filtro de «Por revisar». */
+const GRUPO_DE_ACCION = { vendedor: 'Datos por completar', producto: 'Datos por completar', corregir: 'Datos por completar', revisada: 'Confirmación pendiente', excluir: 'Posible exclusión' };
+export const grupoObs = (codigo) => (codigo === OBS.EN_CONSULTA ? 'Respuesta pendiente' : GRUPO_DE_ACCION[SUGERENCIA_OBS[codigo].accion]);
+export const GRUPOS_OBS = ['Respuesta pendiente', 'Datos por completar', 'Confirmación pendiente', 'Posible exclusión'];
+
+/**
+ * Qué puede hacer la persona ante cada observación, y cuál es la acción recomendada:
+ * corregir | revisada | excluir | vendedor | producto
+ */
+export const SUGERENCIA_OBS = Object.freeze({
+  EN_CONSULTA: { accion: 'revisada', texto: 'Cuando te respondan, anota la respuesta y elige qué hacer con la venta.' },
+  CAMBIO_EN_SIEERP: { accion: 'revisada', texto: 'Compara los datos de antes y de ahora. Si la revisión anterior sigue siendo válida, márcala como revisada. Si no, corrige los montos.' },
+  FUERA_DE_PERIODO: { accion: 'excluir', texto: 'Si la venta es de otro periodo, exclúyela. Si corresponde a este, márcala como revisada.' },
+  VENDEDOR_DESCONOCIDO: { accion: 'vendedor', texto: 'Registra al vendedor con su código. La venta se calculará con ese dato.' },
+  POSTERIOR_A_SALIDA: { accion: 'excluir', texto: 'Si no le corresponde comisión, excluye la venta. Si le corresponde, márcala como revisada.' },
+  PRODUCTO_DESCONOCIDO: { accion: 'producto', texto: 'Agrega el producto a la lista de precios del periodo. Sus ventas se calcularán con esos datos.' },
+  SIN_PRECIO_REAL: { accion: 'corregir', texto: 'Escribe el precio real. Se puede guardar en la lista de precios, para todas las ventas del producto, o solo en esta venta.' },
+  SIN_COMISION_CONFIGURADA: { accion: 'corregir', texto: 'Escribe la comisión. Se puede guardar en la lista de precios, para todas las ventas del producto, o solo en esta venta.' },
+  SIN_COMISION_1: { accion: 'corregir', texto: 'Escribe la Comisión 1. Se puede guardar en la lista de precios, para todas las ventas del producto, o solo en esta venta.' },
+  BAJO_PRECIO_MINIMO: { accion: 'revisada', texto: 'Confirma que gerencia lo aprobó y márcala como revisada. Si el precio real está mal, corrígelo.' },
+  SOBREPRECIO_NEGATIVO: { accion: 'revisada', texto: 'Pide al vendedor la boleta que lo justifica y márcala como revisada. Si el precio real está mal, corrígelo.' },
+  PRECIO_CERO: { accion: 'revisada', texto: 'Si es un producto Provis, márcala como revisada. Si fue un obsequio que el vendedor compensa con su sobreprecio, corrige el precio real.' },
+  NOTA_DE_CREDITO: { accion: 'revisada', texto: 'Verifica que la devolución corresponde a una venta de este vendedor y márcala como revisada.' },
+  ANULADA: { accion: 'excluir', texto: 'Exclúyela para que no sume comisión.' },
+});
+
+/** Acción recomendada para un conjunto de observaciones (la más importante manda). */
+export function accionRecomendada(codigos) {
+  const orden = ['vendedor', 'producto', 'excluir', 'corregir', 'revisada'];
+  const acciones = codigos.map((c) => SUGERENCIA_OBS[c]?.accion).filter(Boolean);
+  return orden.find((a) => acciones.includes(a)) ?? 'revisada';
+}

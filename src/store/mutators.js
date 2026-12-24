@@ -1,0 +1,188 @@
+// Cada cambio al estado es una función pura (datos) => datos.
+// La interfaz solo llama a mutate(mutador(...)).
+
+import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
+import { configPredeterminada } from '../domain/reglas.js';
+
+function conLinea(datos, idPeriodo, idLinea, cambio) {
+  return {
+    ...datos,
+    periodos: datos.periodos.map((p) => (p.id !== idPeriodo ? p : {
+      ...p,
+      lineas: p.lineas.map((l) => (l.id === idLinea ? cambio(l) : l)),
+    })),
+  };
+}
+
+/** Decidir sobre una venta cierra su consulta y confirma el cambio que trajo una carga. Ambos quedan como registro. */
+const decidida = (l) => ({
+  ...l,
+  ...(l.consulta ? { consulta: { ...l.consulta, cerrada: true } } : {}),
+  ...(l.cambio ? { cambio: { ...l.cambio, porConfirmar: false } } : {}),
+});
+
+export const marcarRevisada = (idPeriodo, idLinea, revisada = true) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, (l) => ({ ...decidida(l), revisada }));
+
+/** consulta: { a, pregunta, persona, fecha }. Reemplaza a la anterior, si la había. */
+export const consultarLinea = (idPeriodo, idLinea, consulta) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, (l) => ({ ...l, consulta }));
+
+export const responderConsulta = (idPeriodo, idLinea, respuesta) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, (l) => ({ ...l, consulta: { ...l.consulta, respuesta } }));
+
+export const quitarConsulta = (idPeriodo, idLinea) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, ({ consulta: _, ...l }) => l);
+
+export const excluirLinea = (idPeriodo, idLinea, excluida = true) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, ({ ausente: _, ...l }) => ({ ...(excluida ? decidida(l) : l), excluida }));
+
+/**
+ * correccion: { precioReal?, comision1?, comision2? } en céntimos; null quita ese campo.
+ * detalle: { motivo?, persona?, fecha? } queda junto a la corrección para entenderla después.
+ */
+export const corregirLinea = (idPeriodo, idLinea, correccion, detalle = null) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, (l) => {
+    const c = { ...(l.correccion ?? {}), ...correccion };
+    for (const k of Object.keys(c)) if (c[k] === null || c[k] === undefined) delete c[k];
+    const { correccion: _, detalleCorreccion: previo, ...resto } = decidida(l);
+    if (!Object.keys(c).length) return resto;
+    const d = detalle ?? previo;
+    return { ...resto, correccion: c, ...(d ? { detalleCorreccion: d } : {}) };
+  });
+
+/**
+ * Completa o cambia montos de un producto en la lista del periodo, sin tocar lo demás.
+ * desde: fecha de la lista que rige para la venta, si no es la del inicio del periodo.
+ */
+export const completarProducto = (idPeriodo, codigo, campos, desde = null) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => (p.id !== idPeriodo ? p : {
+    ...p,
+    productos: (p.productos ?? datos.productos ?? []).map((x) => (x.codigo !== codigo ? x : desde
+      ? { ...x, vigencias: x.vigencias.map((v) => (v.desde === desde ? { ...v, ...campos } : v)) }
+      : { ...x, ...campos })),
+  })),
+});
+
+export const quitarCorreccion = (idPeriodo, idLinea) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, ({ correccion: _, detalleCorreccion: __, ...resto }) => resto);
+
+/** Monto de un concepto de la liquidación para un vendedor (ej. CELULAR). */
+export const fijarMonto = (idPeriodo, codigoVendedor, codigoConcepto, centimos) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => (p.id !== idPeriodo ? p : {
+    ...p,
+    montos: { ...p.montos, [codigoVendedor]: { ...(p.montos?.[codigoVendedor] ?? {}), [codigoConcepto]: centimos } },
+  })),
+});
+
+/** Agrega una entrada al historial de cambios. */
+export const registrar = (entrada, ahora = new Date().toISOString()) => (datos) => ({
+  ...datos,
+  historial: [...(datos.historial ?? []), { fecha: ahora, ...entrada }],
+});
+
+/** Compone varios mutadores en uno. */
+export const todos = (...fns) => (datos) => fns.reduce((d, f) => f(d), datos);
+
+/** Crea o actualiza un vendedor. Si cambia el código, se reemplaza el anterior. */
+export const guardarVendedor = (vendedor, codigoOriginal = null) => (datos) => {
+  const limpio = {
+    codigo: String(vendedor.codigo).trim(),
+    nombre: String(vendedor.nombre).trim(),
+    estado: vendedor.estado === 'retirado' ? 'retirado' : 'activo',
+    ...(vendedor.fechaIngreso ? { fechaIngreso: vendedor.fechaIngreso } : {}),
+    ...(vendedor.estado === 'retirado' && vendedor.fechaSalida ? { fechaSalida: vendedor.fechaSalida } : {}),
+  };
+  const clave = codigoOriginal ?? limpio.codigo;
+  const existe = datos.vendedores.some((v) => v.codigo === clave);
+  return {
+    ...datos,
+    vendedores: existe ? datos.vendedores.map((v) => (v.codigo === clave ? limpio : v)) : [...datos.vendedores, limpio],
+  };
+};
+
+/** Cuotas de un vendedor en un periodo: [nivel1, nivel2] en céntimos; vacío las quita. */
+export const fijarCuotas = (idPeriodo, codigo, cuotas) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => {
+    if (p.id !== idPeriodo) return p;
+    const { [codigo]: _, ...resto } = p.config.cuotas;
+    const lista = cuotas.filter((c) => c !== null && c !== undefined);
+    return { ...p, config: { ...p.config, cuotas: lista.length ? { ...resto, [codigo]: lista } : resto } };
+  }),
+});
+
+/** Crea o actualiza un producto en la lista de precios de un periodo. No toca otros periodos. */
+export const guardarProducto = (idPeriodo, producto, codigoOriginal = null) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => {
+    if (p.id !== idPeriodo) return p;
+    const lista = p.productos ?? [];
+    const clave = codigoOriginal ?? producto.codigo;
+    const limpio = { ...producto, codigo: String(producto.codigo).trim(), descripcion: String(producto.descripcion).trim(), sinComision: Boolean(producto.sinComision) };
+    delete limpio.porConfirmar; // guardar un producto es darlo por revisado
+    const existe = lista.some((x) => x.codigo === clave);
+    return { ...p, productos: existe ? lista.map((x) => (x.codigo === clave ? limpio : x)) : [...lista, limpio] };
+  }),
+});
+
+/** Reemplaza la lista de precios de un periodo (por ejemplo, al aplicar el archivo de logística). */
+export const reemplazarProductos = (idPeriodo, productos) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => (p.id !== idPeriodo ? p : { ...p, productos })),
+});
+
+/** Reglas del periodo: recargo por forma de pago y porcentaje de retención. */
+export const guardarReglas = (idPeriodo, { recargos, retencion }) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => (p.id !== idPeriodo ? p : {
+    ...p,
+    config: {
+      ...p.config,
+      recargos,
+      conceptos: p.config.conceptos.map((c) => (c.tipo === 'porcentaje' && c.codigo === 'RETENCION' ? { ...c, porcentaje: retencion } : c)),
+    },
+  })),
+});
+
+/** Deja constancia de que la persona responsable confirmó las reglas del periodo. */
+export const confirmarReglas = (idPeriodo) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => (p.id !== idPeriodo ? p : { ...p, config: { ...p.config, porConfirmar: false } })),
+});
+
+/** Abre un periodo con las reglas y la lista de precios del anterior más cercano. No hace nada si ya existe. */
+export const abrirPeriodo = (idPeriodo) => (datos) => {
+  if (datos.periodos.some((p) => p.id === idPeriodo)) return datos;
+  const anterior = datos.periodos.filter((p) => p.id < idPeriodo).at(-1) ?? datos.periodos[0];
+  const nuevo = nuevoPeriodoDesde(anterior ?? { config: configPredeterminada() }, idPeriodo);
+  return { ...datos, periodos: [...datos.periodos, nuevo].sort((a, b) => a.id.localeCompare(b.id)) };
+};
+
+export const cambiarEstadoPeriodo = (idPeriodo, estado) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => (p.id === idPeriodo ? { ...p, estado } : p)),
+});
+
+/** Reemplaza todos los datos por un conjunto propio y vacío, con un periodo en carga. */
+export const empezarConDatosPropios = (idPeriodo) => () =>
+  abrirPeriodo(idPeriodo)({ version: VERSION_DATOS, demo: false, vendedores: [], periodos: [], historial: [] });
+
+export const reemplazarDatos = (nuevos) => () => nuevos;
+
+/**
+ * Ajustes de la cuota de un vendedor en un periodo: días trabajados y nivel concedido.
+ * cambios: { dias?, motivoDias?, nivel?, motivoNivel? }; null quita ese dato.
+ */
+export const fijarAjusteCuota = (idPeriodo, codigo, cambios) => (datos) => ({
+  ...datos,
+  periodos: datos.periodos.map((p) => {
+    if (p.id !== idPeriodo) return p;
+    const a = { ...(p.ajustesCuota?.[codigo] ?? {}), ...cambios };
+    for (const k of Object.keys(a)) if (a[k] === null || a[k] === undefined || a[k] === '') delete a[k];
+    const { [codigo]: _, ...resto } = p.ajustesCuota ?? {};
+    return { ...p, ajustesCuota: Object.keys(a).length ? { ...resto, [codigo]: a } : resto };
+  }),
+});
