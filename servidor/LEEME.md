@@ -16,7 +16,7 @@ Abre `http://localhost:8787`. Funciona con el servidor real y sin cuenta de Clou
 npm run web:publicar
 ```
 
-Muestra las cuentas de Cloudflare disponibles y pide elegir una. Va en una cuenta propia, separada de otras apps. La primera vez entrega el código de alta, que sirve una sola vez.
+Muestra las cuentas de Cloudflare disponibles y pide elegir una. Va en una cuenta propia, separada de otras apps, y el ingreso a esa cuenta se guarda aparte. La primera vez entrega el código de alta, que sirve una sola vez.
 
 **Antes de subir datos reales hace falta la aprobación escrita de la empresa**, porque la app guarda documentos de clientes, ventas y pagos.
 
