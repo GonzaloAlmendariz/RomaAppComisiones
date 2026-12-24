@@ -19,7 +19,15 @@ test('un punto de venta es el mismo con otras mayúsculas, tildes o espacios', (
   assert.deepEqual(puntosDeVenta([{ lineas: [...v('01', 'TIENDA JUPITER', 2), ...v('01', 'Tienda Júpiter'), ...v('01', '')] }]).map((p) => p.ventas), [3]);
 });
 
-test('la propuesta sugiere un local desde el 10 % de las ventas y no incluye a los retirados', () => {
+test('la propuesta marca el local principal y otro solo con ventas habituales', () => {
+  const marcados = (...lineas) => proponerLocales(base(lineas.flat())).filter((g) => g.vendedores[0].sugerido).map((g) => g.punto);
+  assert.deepEqual(marcados(v('01', 'A', 95), v('01', 'B', 5)), ['A']);
+  assert.deepEqual(marcados(v('01', 'A', 85), v('01', 'B', 15)), ['A'], 'un 15 % se muestra sin marcar');
+  assert.deepEqual(marcados(v('01', 'A', 4), v('01', 'B', 2)), ['A'], 'dos ventas sueltas, aunque sean un tercio');
+  assert.deepEqual(marcados(v('01', 'A', 70), v('01', 'B', 30)), ['A', 'B']);
+});
+
+test('la propuesta muestra las ventas aisladas sin marcar y no incluye a los retirados', () => {
   const [a, b] = proponerLocales(base([...v('01', 'A', 19), ...v('01', 'B'), ...v('02', 'B', 5), ...v('03', 'A', 4)]));
   assert.deepEqual([a.punto, a.local, a.vendedores.map((x) => [x.codigo, x.ventas, x.total, x.sugerido])], ['A', null, [['01', 19, 20, true]]]);
   assert.deepEqual(b.vendedores.map((x) => [x.codigo, x.sugerido]), [['02', true], ['01', false]]);

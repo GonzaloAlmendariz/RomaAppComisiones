@@ -162,7 +162,7 @@ function PanelPropuesta({ abierto, propuesta, locales, vendedores, recuperado, u
       )}>
       <form id="form-propuesta" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
-        <p className="nota">Quedan marcados los vendedores con al menos el 10 % de sus ventas en el local, según su periodo más reciente con ventas.</p>
+        <p className="nota">Cada vendedor queda marcado en su local principal, y en otro si reúne ahí al menos el 25 % de sus ventas y cinco o más. Las demás se muestran sin marcar. Las cantidades son de su periodo más reciente con ventas.</p>
         {propuesta.map((g) => {
           const registra = g.local || b[campoRegistrar(g)] === SI;
           return (

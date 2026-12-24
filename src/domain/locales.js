@@ -74,8 +74,12 @@ export function ventasEnLocal(deVendedor, local) {
   return { ventas: [...claves].reduce((s, c) => s + (deVendedor.porPunto.get(c) ?? 0), 0), total: deVendedor.total };
 }
 
-/** Parte de las ventas de un vendedor desde la que se propone un local. Con menos, suele ser un reemplazo de un día. */
-export const PARTE_HABITUAL = 0.1;
+/**
+ * Además de su local principal, a un vendedor se le marca otro si reúne esta parte de sus ventas y esta cantidad.
+ * Con menos pueden ser ventas aisladas: se muestran sin marcar, para que se decida.
+ */
+export const PARTE_HABITUAL = 0.25;
+export const VENTAS_HABITUALES = 5;
 
 /**
  * Locales que se pueden registrar y asignar con lo que dicen las ventas. Nada se aplica sin confirmarlo.
@@ -96,12 +100,15 @@ export function proponerLocales(datos) {
     g.ventas += ventas;
     g.claves.push(clave);
   }
+  const ventasEn = (codigo, claves) => claves.reduce((s, c) => s + (porVendedor.get(codigo)?.porPunto.get(c) ?? 0), 0);
+  const principal = new Map(activos.map((v) => [v.codigo, Math.max(0, ...[...grupos.values()].map((g) => ventasEn(v.codigo, g.claves)))]));
+  const habitual = (codigo, ventas, total) => ventas === principal.get(codigo) || (ventas >= VENTAS_HABITUALES && ventas / total >= PARTE_HABITUAL);
   return [...grupos.values()].map(({ claves, ...g }) => ({
     ...g,
     vendedores: activos.filter((v) => !g.local || !v.locales?.length).flatMap((v) => {
-      const x = porVendedor.get(v.codigo);
-      const ventas = claves.reduce((s, c) => s + (x?.porPunto.get(c) ?? 0), 0);
-      return ventas ? [{ codigo: v.codigo, nombre: v.nombre, ventas, total: x.total, sugerido: ventas / x.total >= PARTE_HABITUAL }] : [];
+      const ventas = ventasEn(v.codigo, claves);
+      const { total } = porVendedor.get(v.codigo) ?? {};
+      return ventas ? [{ codigo: v.codigo, nombre: v.nombre, ventas, total, sugerido: habitual(v.codigo, ventas, total) }] : [];
     }).sort((a, b) => b.ventas - a.ventas || a.codigo.localeCompare(b.codigo)),
   })).filter((g) => !g.local || g.vendedores.some((v) => v.sugerido));
 }

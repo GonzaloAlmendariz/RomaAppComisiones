@@ -183,9 +183,10 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   guarda los suyos (`vendedor.locales`, lista de `id`) y es el único lugar donde se eligen, además de la propuesta.
 - **Sin efecto en el pago:** el local no entra en el cálculo, las cuotas ni los reportes. Rige para todos los
   periodos y también se puede cambiar con un periodo cerrado.
-- **Propuesta:** sale del punto de venta de las ventas cargadas (`src/domain/locales.js`). Un vendedor queda
-  marcado desde el 10 % de sus ventas en ese punto. Nada se registra sin "Guardar locales". A un vendedor que ya
-  tiene locales solo se le proponen los de un punto de venta nuevo. El límite se eligió sin datos reales.
+- **Propuesta:** sale del punto de venta de las ventas cargadas (`src/domain/locales.js`). Cada
+  vendedor queda marcado en su local principal, y en otro si reúne ahí al menos el 25 % de sus ventas y cinco o
+  más. Las ventas aisladas se muestran con su cantidad y sin marcar. Nada se registra sin "Guardar locales". A un
+  vendedor que ya tiene locales solo se le proponen los de un punto de venta nuevo.
 - Un punto de venta pertenece a un solo local y se reconoce sin distinguir mayúsculas, tildes ni espacios.
 - Al quitar un local, los vendedores dejan de tenerlo y su nombre queda en el historial de cambios.
 - Los locales van en las copias. Una copia anterior a esta función se abre sin locales.
