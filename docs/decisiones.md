@@ -117,6 +117,7 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Celda sin dato | Una raya con su texto para lectores de pantalla | `SinDato` |
 | Bordes | Título de la página, pestañas, tarjetas y tablas empiezan en la misma vertical. El contenido de una tarjeta empieza donde su título | `src/styles/orden.css` |
 | Tarjetas en fila | Cifra, gráfico y botón a la misma altura | `Heroe` y `subgrid` |
+| Monitor grande | Las tarjetas llegan al mismo borde derecho que el encabezado, a cualquier ancho. Desde unos 1 750 px de ventana, Configuración pasa a dos columnas. Los formularios, los resultados y los párrafos no se estiran | `src/styles/ancho.css` |
 | Tarjetas de una página | La misma junta de 8 px entre ellas y el título sin raya debajo | `src/styles/orden.css` |
 | Cifra protagonista | Una por pantalla, en azul: el total a pagar. Las demás van en tinta | `src/styles/orden.css` |
 | Barras comparables | En una lista, todas las pistas miden lo mismo. En una liquidación con saldo negativo, el cero se marca dentro del gráfico | `GraficoBarras`, `escalaCascada` |
