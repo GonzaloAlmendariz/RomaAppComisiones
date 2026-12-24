@@ -65,6 +65,11 @@ export function moduloDeRuta(pathname) {
   return candidatos.sort((a, b) => b.ruta.length - a.ruta.length)[0] ?? null;
 }
 
+/** Pantalla de una ruta. El detalle de un vendedor es una sola: al pasar a otro se conservan el foco y el desplazamiento. */
+export function pantallaDe(pathname) {
+  return pathname.replace(/^\/vendedores\/[^/]+$/, '/vendedores/:codigo');
+}
+
 /** Arma una ruta conservando el periodo: rutaDe('vendedores', { codigo: '01', periodo: '2026-01' }). */
 export function rutaDe(idModulo, { codigo, periodo, ...consulta } = {}) {
   const m = MODULOS.find((x) => x.id === idModulo);
