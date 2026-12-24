@@ -22,7 +22,7 @@ const hayCambios = (e) => Object.keys(e.sucias).length + Object.keys(e.borradas)
 const hastaRevision = (marcas, hasta) => Object.fromEntries(Object.entries(marcas).filter(([, r]) => r > hasta));
 const enTurno = (fn) => (globalThis.navigator?.locks ? navigator.locks.request('romaapp-web:envio', fn) : fn());
 
-export function crearAlmacenNube({ llave, deposito, canal, espera = 1200, automatico = true, avisar = globalThis.BroadcastChannel && new BroadcastChannel('romaapp-web:datos'), idNuevo = () => crypto.randomUUID() }) {
+export function crearAlmacenNube({ llave, deposito, canal, copias = null, espera = 1200, automatico = true, avisar = globalThis.BroadcastChannel && new BroadcastChannel('romaapp-web:datos'), idNuevo = () => crypto.randomUUID() }) {
   const oyentes = new Set();
   const enLinea = new Set();
   let ultimo = VACIO; // Respaldo por si el navegador borra lo guardado con la app abierta.
@@ -56,6 +56,9 @@ export function crearAlmacenNube({ llave, deposito, canal, espera = 1200, automa
     if (listo) { ultimo = siguiente; avisarCambio(siguiente.local); }
     return listo;
   }
+
+  /** Piezas legibles → datos de la app. */
+  const datosDe = (valores) => unir(Object.fromEntries(valores)[GENERAL], valores.filter(([n]) => n !== GENERAL).map(([, v]) => v));
 
   async function subir(estado) {
     const envio = { id: idNuevo(), hasta: estado.local };
@@ -194,7 +197,18 @@ export function crearAlmacenNube({ llave, deposito, canal, espera = 1200, automa
       async verServidor() {
         const indice = await canal.indice();
         const valores = await Promise.all(indice.piezas.map(async (p) => [p.nombre, await descifrar(llave, p.nombre, await canal.bajar(p.nombre, p.revision))]));
-        return { guardado: indice.guardado, datos: unir(Object.fromEntries(valores)[GENERAL], valores.filter(([n]) => n !== GENERAL).map(([, v]) => v)) };
+        return { guardado: indice.guardado, datos: datosDe(valores) };
+      },
+      /** Copias que el servidor conserva, de la más reciente a la más antigua: [{ id, fecha, tipo }]. */
+      copias: () => copias.listar(),
+      async abrirCopia(id) {
+        return datosDe(await Promise.all((await copias.piezas(id)).map(async (n) => [n, await descifrar(llave, n, await copias.bajar(id, n))])));
+      },
+      /** Antes de restaurar: envía lo pendiente y conserva una copia de lo actual. */
+      async conservarActuales() {
+        await sincronizar();
+        if (actual.estado !== 'enviado' || actual.sinConexion) throw new SinConexion();
+        await copias.crear();
       },
       /** Conflicto: queda lo que está en línea y se deja lo de esta laptop. */
       async usarEnLinea() {

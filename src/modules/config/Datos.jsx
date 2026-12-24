@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CARPETA_CARGADOS, CARPETA_COPIAS, CARPETA_REPORTES } from '../../domain/archivos.js';
-import { abrirCopia, bytesDeCopia, COMPRIME, COPIAS_CONSERVADAS, nombreAutomatica, resumenDatos } from '../../domain/copia.js';
+import { abrirCopia, bytesDeCopia, COMPRIME, crearCopia, COPIAS_CONSERVADAS, nombreAutomatica, resumenDatos } from '../../domain/copia.js';
 import { hoyIso, periodoDeFecha } from '../../domain/periodo.js';
 import { descargar } from '../../lib/descarga.js';
 import { fechaCorta, fechaHora, numero, plural } from '../../lib/formato.js';
@@ -27,14 +27,18 @@ const ESTADO_COPIA = {
   error: 'No se pudo escribir en la carpeta. Comprueba que exista y que tenga espacio',
 };
 
+const WEB = import.meta.env.MODE === 'web';
+const SIN_COPIAS = 'En la práctica no se guardan copias';
+
 const rotuloCopia = ({ dia, hora, tipo }) => (hora ? `${fechaCorta(dia)}, ${tipo} a las ${hora.slice(0, 5).replace('-', ':')}` : [fechaCorta(dia), tipo].filter(Boolean).join(', '));
 
 function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
   const { mutate } = useDatos();
   const { perfil, reponer } = usePerfil();
   const { copias, carpeta } = useCopias();
+  const { enLinea } = useDatos();
   const [, setParams] = useSearchParams();
-  const [enCarpeta, setEnCarpeta] = useState([]);
+  const [anteriores, setAnteriores] = useState([]); // [valor, rótulo]
   const [elegida, setElegida] = useState('');
   const [archivo, setArchivo] = useState('');
   const [copia, setCopia] = useState(null);
@@ -42,11 +46,13 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
   const [conservando, setConservando] = useState(false);
 
   useEffect(() => {
-    if (!abierto || !carpeta) return undefined;
+    if (!abierto || !(carpeta || enLinea)) return undefined;
     let vigente = true;
-    copias.listar().catch(() => []).then((l) => { if (vigente) setEnCarpeta(l); });
+    const lista = enLinea ? enLinea.copias().then((l) => l.map((c) => [c.id, [fechaHora(c.fecha), c.tipo === 'diaria' ? '' : c.tipo].filter(Boolean).join(', ')]))
+      : copias.listar().then((l) => l.map((c) => [c.nombre, rotuloCopia(c)]));
+    lista.catch(() => []).then((l) => { if (vigente) setAnteriores(l); });
     return () => { vigente = false; };
-  }, [abierto, carpeta, copias]);
+  }, [abierto, carpeta, copias, enLinea]);
 
   const cerrar = () => { setElegida(''); setArchivo(''); setCopia(null); setSinConservar(false); onCerrar(); };
   const leer = async (file) => {
@@ -58,14 +64,20 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
   const elegir = async (nombre) => {
     setElegida(nombre);
     setArchivo('');
-    setCopia(nombre ? await copias.abrir(nombre).then(abrirCopia, () => ({ error: 'No se pudo leer la copia. Comprueba que la carpeta esté disponible.' })) : null);
+    const abrir = async () => {
+      if (!enLinea) return abrirCopia(await copias.abrir(nombre));
+      // Pasa por las mismas comprobaciones que un archivo.
+      const { fecha } = (await enLinea.copias()).find((c) => c.id === nombre);
+      return abrirCopia(new Blob([crearCopia(await enLinea.abrirCopia(nombre), new Date(fecha))]));
+    };
+    setCopia(nombre ? await abrir().catch(() => ({ error: enLinea ? 'No se pudo leer la copia. Comprueba el internet y vuelve a elegirla.' : 'No se pudo leer la copia. Comprueba que la carpeta esté disponible.' })) : null);
   };
   const nueva = copia?.datos ? resumenDatos(copia.datos) : null;
   const restaurar = async () => {
     // Lo actual se conserva primero. Si no se puede, se dice y la persona decide.
     if (!sinConservar) {
       setConservando(true);
-      const bien = await (carpeta || actuales.demo ? copias.conservarActuales() : onDescargar()).then(() => true, () => false);
+      const bien = await (enLinea && !actuales.demo ? enLinea.conservarActuales() : carpeta || actuales.demo ? copias.conservarActuales() : onDescargar()).then(() => true, () => false);
       setConservando(false);
       if (!bien) { setSinConservar(true); return; }
     }
@@ -86,9 +98,9 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
         </>
       )}>
       <div className="formulario-panel">
-        {enCarpeta.length > 0 && (
-          <CampoSelect etiqueta={`Copias en la carpeta ${carpeta}`} valor={elegida} onCambio={elegir}
-            opciones={[['', 'Elige una fecha'], ...enCarpeta.map((c) => [c.nombre, rotuloCopia(c)])]} />
+        {anteriores.length > 0 && (
+          <CampoSelect etiqueta={enLinea ? 'Copias en línea' : `Copias en la carpeta ${carpeta}`} valor={elegida} onCambio={elegir}
+            opciones={[['', 'Elige una fecha'], ...anteriores]} />
         )}
         <ZonaArchivo accept={ACEPTA_COPIA} lista={Boolean(nueva && archivo)} onArchivo={leer} titulo={archivo || 'Elige o arrastra el archivo de la copia'}
           detalle={nueva && archivo ? `Copia del ${fechaHora(copia.creada)}` : 'Su nombre empieza con "Copia de comisiones"'} />
@@ -105,7 +117,7 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
             </table>
             <p>
               La copia reemplaza todos los datos actuales, con sus correcciones. Los borradores de los dos se conservan.
-              {!actuales.demo && (carpeta ? ' Antes se guarda en la carpeta una copia de los actuales.' : ' Antes se descarga una copia de los actuales.')}
+              {!actuales.demo && (enLinea ? ' Antes se guarda en línea una copia de los actuales.' : carpeta ? ' Antes se guarda en la carpeta una copia de los actuales.' : ' Antes se descarga una copia de los actuales.')}
             </p>
           </>
         )}
@@ -115,20 +127,39 @@ function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
   );
 }
 
+function CopiasEnLinea({ practica, onRestaurar, onDescargar }) {
+  const enLinea = useEnLinea();
+  const [ultima, setUltima] = useState(null);
+  const enviado = enLinea?.enviado;
+  useEffect(() => { enLinea?.copias().then((l) => setUltima(l[0]?.fecha ?? null), () => {}); }, [enviado]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Region titulo="Copias de seguridad" data-recorrido="copia-archivo" subtitulo={ultima ? `Última copia: ${fechaHora(ultima)}` : undefined}>
+      <p>{`Se guardan en línea, sin hacer nada: una por cada día con cambios. Quedan las ${COPIAS_CONSERVADAS} más recientes y la última de cada mes.`}</p>
+      <p className="nota datos__nota">El archivo que se descarga incluye nombres de clientes. Guárdalo en un lugar privado.</p>
+      <div className="formulario__acciones datos__acciones">
+        {practica && <span id="sin-copias" className="boton__motivo">{SIN_COPIAS}</span>}
+        <Boton icono={IconCargar} onClick={onRestaurar} disabled={practica} aria-describedby={practica ? 'sin-copias' : undefined}>Restaurar una copia</Boton>
+        <Boton icono={IconExportar} onClick={onDescargar} disabled={practica} aria-describedby={practica ? 'sin-copias' : undefined}>Descargar copia</Boton>
+      </div>
+    </Region>
+  );
+}
+
 function CopiaAutomatica() {
   const { estado, carpeta, ultima, disponible, copias } = useCopias();
   const [falla, setFalla] = useState(false);
+  const { datos } = useDatos();
   const elegir = () => copias.elegir().then(() => setFalla(false), () => setFalla(true));
 
-  if (!disponible) {
+  if (!disponible && !datos.practica) {
     return (
-      <Region titulo="Carpeta de copias y archivos">
+      <Region titulo="Carpeta de copias y archivos" data-recorrido="copia-automatica">
         <p>Este navegador no permite la copia automática. Funciona en Chrome y en Edge.</p>
       </Region>
     );
   }
   return (
-    <Region titulo="Carpeta de copias y archivos">
+    <Region titulo="Carpeta de copias y archivos" data-recorrido="copia-automatica">
       <Ficha filas={[
         carpeta && ['Carpeta', carpeta],
         carpeta && ['Estado de la copia', ESTADO_COPIA[estado]],
@@ -143,7 +174,7 @@ function CopiaAutomatica() {
       <div className="formulario__acciones datos__acciones">
         {estado === 'sin-permiso' && <Boton variante="primario" onClick={copias.permitir}>Permitir</Boton>}
         {estado === 'error' && <Boton variante="primario" onClick={copias.copiarAhora}>Reintentar</Boton>}
-        <Boton variante={carpeta ? undefined : 'primario'} onClick={elegir}>{carpeta ? 'Cambiar carpeta' : 'Elegir carpeta'}</Boton>
+        <Boton variante={carpeta ? undefined : 'primario'} onClick={elegir} disabled={datos.practica} motivo={SIN_COPIAS}>{carpeta ? 'Cambiar carpeta' : 'Elegir carpeta'}</Boton>
       </div>
     </Region>
   );
@@ -162,7 +193,7 @@ export default function Datos() {
   const enLinea = useEnLinea();
   const [params, setParams] = useSearchParams();
   const actuales = useMemo(() => resumenDatos(datos), [datos]);
-  const restaurando = params.get('restaurar') === '1';
+  const restaurando = !datos.practica && params.get('restaurar') === '1';
   const poner = (abierto) => setParams((p) => { const n = new URLSearchParams(p); if (abierto) n.set('restaurar', '1'); else n.delete('restaurar'); return n; });
 
   const descargarCopia = async () => {
@@ -181,29 +212,33 @@ export default function Datos() {
     <div className="config__documento">
       <Region titulo="Guardado">
         <Ficha filas={[
-          ['Estado', datos.demo && !guardado && estado === 'guardado' ? 'Datos de demostración, sin cambios' : ESTADO[estado]],
+          ['Estado', datos.practica ? 'Mes de práctica, no se guarda' : datos.demo && !guardado && estado === 'guardado' ? 'Datos de demostración, sin cambios' : ESTADO[estado]],
           guardado && ['Último guardado', fechaHora(guardado)],
-          ['Lugar', enLinea ? 'En línea, con una copia de trabajo en esta laptop' : 'Este equipo'],
-          enLinea && ['Envío', EN_LINEA[enLinea.estado]],
+          !datos.practica && ['Lugar', enLinea ? 'En línea, con una copia de trabajo en esta laptop' : 'Este equipo'],
+          enLinea && !datos.practica && ['Envío', EN_LINEA[enLinea.estado]],
           ['Contenido', `${plural(actuales.periodos, 'periodo', 'periodos')}, ${plural(actuales.ventas, 'venta', 'ventas')} y ${plural(actuales.vendedores, 'vendedor', 'vendedores')}`],
         ]} />
-        <p className="nota datos__nota">
-          {enLinea ? 'Los datos se cifran en la laptop antes de enviarse. Si se pierden la clave y el código de recuperación, solo se recuperan con una copia.'
+        {!datos.practica && <p className="nota datos__nota">
+          {enLinea ? 'Los datos se cifran en la laptop antes de enviarse. Si se pierden la clave y el código de recuperación, solo se recuperan con una copia descargada.'
             : 'Los datos no se ven desde otro equipo. Se pierden si el equipo se daña o se borran los datos de la app, salvo que exista una copia.'}
-        </p>
+        </p>}
       </Region>
 
-      {!datos.demo && <CopiaAutomatica />}
+      {WEB && (!datos.demo || datos.practica) && <CopiasEnLinea practica={datos.practica} onRestaurar={() => poner(true)} onDescargar={descargarCopia} />}
+      {!WEB && (!datos.demo || datos.practica) && <CopiaAutomatica />}
 
-      <Region titulo="Archivo de copia" subtitulo={ultima?.medio === 'descarga' ? `Última descarga: ${fechaHora(ultima.fecha)}` : undefined}>
-        <p>La copia incluye todo lo guardado: ventas, precios, correcciones, consultas, cierres, historial, borradores y nombres de clientes. Guárdala en un lugar privado.</p>
-        <div className="formulario__acciones datos__acciones">
-          <Boton icono={IconExportar} onClick={descargarCopia}>Descargar copia</Boton>
-          <Boton icono={IconCargar} onClick={() => poner(true)}>Restaurar una copia</Boton>
-        </div>
-      </Region>
+      {(!WEB || (datos.demo && !datos.practica)) && (
+        <Region titulo="Archivo de copia" data-recorrido="copia-archivo" subtitulo={ultima?.medio === 'descarga' ? `Última descarga: ${fechaHora(ultima.fecha)}` : undefined}>
+          <p>La copia incluye todo lo guardado: ventas, precios, correcciones, consultas, cierres, historial, borradores y nombres de clientes. Guárdala en un lugar privado.</p>
+          <div className="formulario__acciones datos__acciones">
+            {datos.practica && <span id="sin-copias" className="boton__motivo">{SIN_COPIAS}</span>}
+            <Boton icono={IconExportar} onClick={descargarCopia} disabled={datos.practica} aria-describedby={datos.practica ? 'sin-copias' : undefined}>Descargar copia</Boton>
+            <Boton icono={IconCargar} onClick={() => poner(true)} disabled={datos.practica} aria-describedby={datos.practica ? 'sin-copias' : undefined}>Restaurar una copia</Boton>
+          </div>
+        </Region>
+      )}
 
-      {datos.demo && (
+      {datos.demo && !datos.practica && (
         <Region titulo="Datos de demostración">
           <p>Al empezar con datos propios se quitan los vendedores, precios y ventas de ejemplo, y queda abierto el periodo actual.</p>
           <div className="formulario__acciones datos__acciones">

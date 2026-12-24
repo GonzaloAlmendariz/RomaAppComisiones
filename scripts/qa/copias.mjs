@@ -102,6 +102,14 @@ try {
   comprobar('un Excel de dos periodos queda en los dos', orden.some((n) => n.startsWith('2026-10 del 22 de setiembre al 21 de octubre/Archivos cargados/')), orden);
   comprobar('un reporte no reemplaza al anterior', orden.filter((n) => n.startsWith(`${PERIODO}/Reportes/Liquidación 2026-09`)).length === 2, orden);
 
+  // La práctica de la guía no deja archivos en la carpeta: sus reportes se descargan.
+  await pagina.evaluate(() => sessionStorage.setItem('romaapp:practica', JSON.stringify({ regreso: '/inicio' })));
+  await pagina.goto(`${BASE}/reportes?periodo=2026-09`);
+  await pagina.getByRole('button', { name: 'Exportar a Excel' }).click();
+  await ver('Se descargó el archivo', 'en la práctica el reporte se descarga');
+  comprobar('la práctica no escribe en la carpeta', JSON.stringify(await arbol()) === JSON.stringify(orden), await arbol());
+  await pagina.evaluate(() => sessionStorage.removeItem('romaapp:practica'));
+
   // Lo que se escribía al cerrar no se pierde: reglas, montos y una pregunta a medias.
   await pagina.goto(`${BASE}/configuracion/reglas?periodo=2026-09`);
   await pagina.getByLabel('Retención sobre el subtotal (%)').fill('9');

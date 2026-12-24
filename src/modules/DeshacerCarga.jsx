@@ -52,7 +52,7 @@ function Impedimento({ r, onElegir }) {
 function VistaPrevia({ r, efecto, origen }) {
   const { salen, decididas, vuelven, incluidas, vendedores } = r;
   return (
-    <div className="formulario-panel">
+    <div className="formulario-panel" data-recorrido="deshacer-carga">
       {origen}
       <div className="resumen-cambios">
         <div><strong>{numero(salen.length, 0)}</strong><span>Salen</span></div>
@@ -135,7 +135,7 @@ export function DeshacerCarga({ carga, onElegir }) {
       </>}>
       {r && (posible
         ? <VistaPrevia r={r} efecto={efecto} origen={origen} />
-        : <div className="formulario-panel">{origen}<Impedimento r={r} onElegir={onElegir} /></div>)}
+        : <div className="formulario-panel" data-recorrido="deshacer-carga">{origen}<Impedimento r={r} onElegir={onElegir} /></div>)}
     </PanelLateral>
   );
 }

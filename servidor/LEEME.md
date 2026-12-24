@@ -40,9 +40,10 @@ Muestra las cuentas de Cloudflare disponibles y pide elegir una. Va en una cuent
 - **Cifrado:** los datos se cifran en la laptop con AES-256. El servidor guarda piezas ilegibles y no recibe el DNI, la clave ni el código. Sí ve qué periodos existen, cuándo cambian y su tamaño.
 - **Intentos:** desde una laptop desconocida, 8 cada 15 minutos por red y 60 entre todas. En una que ya ingresó, tras 5 claves equivocadas hay una espera de 30 segundos que se duplica hasta 30 minutos.
 - **Clave:** mínimo 8 caracteres con letras, sin el DNI ni las combinaciones más comunes.
+- **Copias:** una por día con cambios, en línea y cifradas. Quedan las 30 más recientes y la última de cada mes.
 - **Sesión:** se cierra a los 30 minutos sin uso y a las 12 horas en el servidor.
 - **Registro:** los accesos se conservan 760 días.
-- **Código de recuperación perdido:** con la sesión abierta se crea otro en Configuración, Acceso. Si además se olvidó la clave, los datos solo se recuperan con una copia de seguridad.
+- **Código de recuperación perdido:** con la sesión abierta se crea otro en Configuración, Acceso. Si además se olvidó la clave, los datos solo se recuperan con una copia descargada.
 
 ## Pruebas
 

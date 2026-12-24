@@ -10,6 +10,8 @@ export const SECCIONES = Object.freeze([
 export const MODULOS = Object.freeze([
   { id: 'inicio', seccion: 'general', nombre: 'Inicio', ruta: '/inicio', icono: 'inicio',
     alias: ['pendientes', 'hoy', 'bienvenida', 'tareas'] },
+  { id: 'guia', seccion: 'general', nombre: 'Guía de uso', ruta: '/guia', icono: 'guia',
+    alias: ['ayuda', 'manual', 'practicar', 'cómo se hace', 'pasos'] },
   { id: 'resumen', seccion: 'periodo', nombre: 'Resumen del periodo', ruta: '/resumen', icono: 'resumen',
     alias: ['dashboard', 'tablero', 'total', 'gráficos'] },
   { id: 'revisar', seccion: 'periodo', nombre: 'Por revisar', ruta: '/revisar', icono: 'revisar',

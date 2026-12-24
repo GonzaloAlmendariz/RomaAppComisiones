@@ -75,7 +75,7 @@ function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, perio
           </Boton>
         </>
       )}>
-      <form id="form-vendedor" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-vendedor" data-recorrido="datos-vendedor" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         <Seccion titulo="Datos del vendedor" columnas={2}>
           <CampoTexto etiqueta="Código en SIEERP" valor={b.codigo} onCambio={cambiar('codigo')} error={errores.codigo} mostrar={intentado} maxLength={6} />

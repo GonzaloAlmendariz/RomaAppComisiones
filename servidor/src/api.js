@@ -15,6 +15,7 @@ const json = (cuerpo, estado = 200, cookies = []) => {
   for (const c of cookies) r.headers.append('set-cookie', c);
   return r;
 };
+const piezaEn = (trozos) => new Response(new Blob(trozos), { headers: { ...CABECERAS, 'content-type': 'application/octet-stream' } });
 const ESTADO_DE = { espera: 429, conflicto: 409, 'ya-existe': 409, incompleto: 409, envio: 409, laptop: 404 };
 const fallo = (r) => json({ error: r.error, ...(r.espera ? { espera: Math.ceil(r.espera / 1000) } : {}) }, ESTADO_DE[r.error] ?? 403);
 
@@ -118,12 +119,21 @@ export async function atender(request, nucleo, env) {
     return r.error ? fallo(r) : json(r);
   }
 
+  if (ruta === 'GET /copias') return json(nucleo.copias());
+  if (ruta === 'POST /copias') return json(nucleo.copiarAhora());
+  const [, copia, deCopia] = url.pathname.match(/^\/api\/copias\/([0-9a-f-]{36})(?:\/(.+))?$/) ?? [];
+  if (copia && request.method === 'GET') {
+    if (!deCopia) return json(nucleo.piezasDeCopia(copia));
+    const trozos = nucleo.piezaDeCopia(copia, decodeURIComponent(deCopia));
+    return trozos ? piezaEn(trozos) : json({ error: 'ruta' }, 404);
+  }
+
   const [, canal, resto] = url.pathname.match(/^\/api\/datos\/([a-z]+)(?:\/(.+))?$/) ?? [];
   if (!CANALES.includes(canal)) return json({ error: 'ruta' }, 404);
   if (request.method === 'GET' && !resto) return json(nucleo.indice(canal));
   if (request.method === 'GET') {
     const trozos = nucleo.pieza(canal, decodeURIComponent(resto), Number(url.searchParams.get('revision')));
-    return trozos ? new Response(new Blob(trozos), { headers: { ...CABECERAS, 'content-type': 'application/octet-stream' } }) : json({ error: 'cambio' }, 409);
+    return trozos ? piezaEn(trozos) : json({ error: 'cambio' }, 409);
   }
   const [envio, nombre] = (resto ?? '').split('/').map(decodeURIComponent);
   if (!ID.test(envio)) return json({ error: 'ruta' }, 404);

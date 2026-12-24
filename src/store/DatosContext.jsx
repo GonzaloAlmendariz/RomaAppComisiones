@@ -18,7 +18,7 @@ import { usePerfil } from './PerfilContext.jsx';
 // guardado se muestran los de demostración. Un servidor reemplazará el almacén sin cambiar
 // esta interfaz: { datos, mutate }.
 
-const DatosCtx = createContext(null);
+export const DatosCtx = createContext(null);
 
 /**
  * Carga inicial: se llama antes de montar la app. Devuelve los datos y su guardado automático.
@@ -60,29 +60,18 @@ export async function abrirDatos({ almacen: deLaCuenta = null, enLinea = null } 
   };
 }
 
-export function DatosProvider({ inicial, children }) {
-  const { guardado, enLinea } = inicial;
+/** Los datos en pantalla y sus cambios, con «Deshacer». alCambiar(datos) recibe cada cambio. */
+export function useCambios(inicial, alCambiar) {
   const { perfil } = usePerfil();
-  const [datos, setDatos] = useState(inicial.datos);
+  const [datos, setDatos] = useState(inicial);
   const actual = useRef(datos);
   const [aviso, setAviso] = useState(null);
-  const quien = useRef(perfil);
-  quien.current = perfil;
-  const [copias] = useState(() => crearCopias({
-    memoria: inicial.memoria ?? { leer: async () => null, guardar: async () => {} },
-    elegirCarpeta: inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
-    // Solo lo que ya está guardado: con una escritura pendiente se copia después.
-    leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : {
-      datos: actual.current, revision: guardado.revision(),
-      extras: { borradores: borradores.propios(), perfil: { nombre: quien.current.nombre, cargo: quien.current.cargo } },
-    }),
-  }));
 
   const poner = useCallback((nuevos) => {
     actual.current = nuevos;
     setDatos(nuevos);
-    guardado.guardar(nuevos);
-  }, [guardado]);
+    alCambiar?.(nuevos);
+  }, [alCambiar]);
 
   // Se calcula fuera del actualizador de estado para que StrictMode no lo duplique.
   // «volver» ({ url, borrador }) dice a dónde regresa «Deshacer» y qué se había escrito ahí.
@@ -107,17 +96,38 @@ export function DatosProvider({ inicial, children }) {
 
   const cerrarAviso = useCallback(() => setAviso(null), []);
 
+  /** Pone otros datos en pantalla sin tratarlos como un cambio de la persona. */
+  const reemplazar = useCallback((nuevos) => { actual.current = nuevos; setDatos(nuevos); setAviso(null); }, []);
+
   /** Agrega una frase al aviso que está a la vista, sin quitarle «Deshacer». */
   const ampliarAviso = useCallback((texto) => setAviso((a) => a && { ...a, mensaje: `${a.mensaje} ${texto}` }), []);
+
+  return { datos, actual, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, reemplazar };
+}
+
+export function DatosProvider({ inicial, children }) {
+  const { guardado, enLinea } = inicial;
+  const { datos, actual, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, reemplazar } = useCambios(inicial.datos, guardado.guardar);
+  const { perfil } = usePerfil();
+  const quien = useRef(perfil);
+  quien.current = perfil;
+  const [copias] = useState(() => crearCopias({
+    memoria: inicial.memoria ?? { leer: async () => null, guardar: async () => {} },
+    // En la versión web las copias quedan en línea y no se pide una carpeta.
+    elegirCarpeta: !enLinea && inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
+    // Solo lo que ya está guardado: con una escritura pendiente se copia después.
+    leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : {
+      datos: actual.current, revision: guardado.revision(),
+      extras: { borradores: borradores.propios(), perfil: { nombre: quien.current.nombre, cargo: quien.current.cargo } },
+    }),
+  }));
 
   /** Trae lo último que se guardó, por ejemplo desde otra ventana. */
   const recargar = useCallback(async () => {
     const nuevos = await guardado.recargar();
     if (!nuevos) return;
-    actual.current = migrarDatos(nuevos);
-    setDatos(actual.current);
-    setAviso(null);
-  }, [guardado]);
+    reemplazar(migrarDatos(nuevos));
+  }, [guardado, reemplazar]);
 
   useEffect(() => guardado.alCambiarFuera((revision) => {
     // Si lo que llegó es de una versión más reciente de la app, al volver a cargar se abre esa versión.
@@ -172,10 +182,10 @@ export function useEnLinea() {
 
 /** Copia automática: { estado, carpeta, ultima, disponible, copias (acciones), aviso (avisoDeCopia) }. */
 export function useCopias() {
-  const { datos, copias, guardado } = useDatos();
+  const { datos, copias, guardado, enLinea } = useDatos();
   const e = useSyncExternalStore(copias.suscribir, copias.estado);
   useSyncExternalStore(guardado.suscribir, guardado.estado);
-  return { ...e, copias, aviso: avisoDeCopia({ datos, copia: e, revision: guardado.revision() }) };
+  return { ...e, copias, aviso: enLinea ? null : avisoDeCopia({ datos, copia: e, revision: guardado.revision() }) };
 }
 
 /**

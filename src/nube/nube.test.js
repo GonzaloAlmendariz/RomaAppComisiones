@@ -171,6 +171,52 @@ describe('datos en dos laptops', () => {
     assert.equal(leido.guardado, r.guardado);
   });
 
+  it('conserva en línea una copia por día, y restaurar guarda antes lo actual', async () => {
+    const { servidor, a } = await conDos();
+    const dia = (n) => `2026-10-${String(n).padStart(2, '0')}T15:00:00.000Z`;
+    // El guardado lleva la fecha de la laptop: aquí se confirma cada día a mano, como lo haría ella.
+    const enviar = async (n, valor) => {
+      const envio = crypto.randomUUID();
+      servidor.nucleo.recibir(envio, 'general', new TextEncoder().encode(valor));
+      const { revision } = servidor.nucleo.indice('datos');
+      assert.equal(servidor.nucleo.confirmar('datos', envio, { base: revision, nombres: ['general'], borrar: [], guardado: dia(n) }).revision, revision + 1);
+    };
+    await enviar(1, 'uno'); await enviar(1, 'uno, corregido'); await enviar(2, 'dos'); await enviar(5, 'cinco');
+    const copias = servidor.nucleo.copias();
+    assert.deepEqual(copias.map((c) => c.fecha), [dia(2), dia(1)]);
+    const texto = (id) => new TextDecoder().decode(servidor.nucleo.piezaDeCopia(id, 'general')[0]);
+    assert.equal(texto(copias[1].id), 'uno, corregido');
+    // Lo reemplazado el mismo día no ocupa espacio: quedan dos copias y lo vigente.
+    assert.equal(servidor.exec('SELECT COUNT(*) AS n FROM trozos').toArray()[0].n, 3);
+    assert.equal(a.enLinea.estado().estado, 'enviado');
+  });
+
+  it('una copia en línea se abre y devuelve los datos completos', async () => {
+    const { a, b } = await conDos();
+    const datos = demo();
+    const r = await a.guardar(datos);
+    await a.enLinea.conservarActuales();
+    await a.guardar(cambiar(datos, '2026-09', 'en-revision'), { anterior: datos, revision: r.revision });
+    await a.enLinea.sincronizar();
+    const [copia] = await b.enLinea.copias();
+    assert.equal(copia.tipo, 'antes de restaurar');
+    assert.deepEqual(await b.enLinea.abrirCopia(copia.id), JSON.parse(JSON.stringify(datos)));
+  });
+
+  it('de las copias quedan 30 y la última de cada mes, sin restos', async () => {
+    const { servidor } = await conDos();
+    let base = 0;
+    for (let i = 0; i < 100; i += 1) {
+      const envio = crypto.randomUUID();
+      servidor.nucleo.recibir(envio, 'general', new TextEncoder().encode(`dia ${i}`));
+      base = servidor.nucleo.confirmar('datos', envio, { base, nombres: ['general'], borrar: [], guardado: new Date(Date.UTC(2026, 0, 1 + i, 15)).toISOString() }).revision;
+    }
+    const dias = servidor.nucleo.copias().map((c) => c.fecha.slice(0, 10));
+    assert.equal(dias[0], '2026-04-09');
+    assert.deepEqual(dias.slice(30), ['2026-02-28', '2026-01-31']);
+    assert.equal(servidor.exec('SELECT COUNT(*) AS n FROM trozos').toArray()[0].n, 33);
+  });
+
   it('solo viaja el periodo que cambió, y un periodo borrado desaparece', async () => {
     const { servidor, a, b } = await conDos();
     const datos = demo();

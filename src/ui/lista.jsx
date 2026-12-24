@@ -7,9 +7,9 @@ import { plural } from '../lib/formato.js';
 import { Boton, ViewToolbar } from './ui.jsx';
 
 /** «filtrada» enciende «Quitar filtros»; «total» y «visibles» dicen cuántas filas hay. */
-export function BarraLista({ children, etiqueta, visibles, total, unidad, filtrada = false, onQuitar, accion }) {
+export function BarraLista({ children, etiqueta, visibles, total, unidad, filtrada = false, onQuitar, accion, ...resto }) {
   return (
-    <ViewToolbar etiqueta={etiqueta}>
+    <ViewToolbar etiqueta={etiqueta} {...resto}>
       {children}
       {filtrada && <Boton variante="fantasma" className="barra-vista__quitar" onClick={onQuitar}>Quitar filtros</Boton>}
       {unidad && (

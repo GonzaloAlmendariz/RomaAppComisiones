@@ -177,7 +177,7 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
             motivo={!valido ? 'Revisa los montos marcados' : 'No hay cambios por guardar'}>Guardar cambios</Boton>
         </>
       )}>
-      <form id="form-descuentos" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-descuentos" data-recorrido="form-descuentos" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         {grupo(-1, 'Descuentos')}
         {grupo(1, 'Montos a favor')}
@@ -262,7 +262,7 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
             motivo="No hay cambios por guardar">{concedeNuevo ? `Conceder nivel ${nivel}` : 'Guardar cambios'}</Boton>
         </>
       )}>
-      <form id="form-cuota" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-cuota" data-recorrido="form-cuota" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         <Seccion titulo="Días trabajados" columnas={2}>
           <CampoTexto etiqueta={`Días trabajados de ${diasPeriodo}`} valor={b.dias} onCambio={cambiar('dias')} error={err('dias')}
@@ -521,14 +521,14 @@ export function DetalleVendedor() {
         </div>
       ) : (
         <>
-          <BarraLista etiqueta="Filtros de las ventas" visibles={filas.length} total={lineas.length} unidad={['venta', 'ventas']}
+          <BarraLista data-recorrido="filtros-ventas" etiqueta="Filtros de las ventas" visibles={filas.length} total={lineas.length} unidad={['venta', 'ventas']}
             filtrada={Boolean(q)} onQuitar={() => cambiar({ q: '', estado: '' })}>
             <Busqueda etiqueta="Buscar una venta" ejemplo="Documento, producto o cliente" valor={q} onCambio={(texto) => cambiar({ q: texto, linea: '' })} />
             <FiltroSegmentos etiqueta="Filtrar por estado" valor={estado} onCambio={(id) => cambiar({ estado: id, linea: '' })}
               opciones={FILTROS.filter(([id, , n]) => !id || n > 0 || id === estado).map(([id, nombre, cantidadVentas]) => ({ id, nombre, cantidad: cantidadVentas }))} />
           </BarraLista>
           <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
-            <Region key={codigo} desplazable>
+            <Region key={codigo} desplazable data-recorrido="ventas-vendedor">
               <DataTable etiqueta={`Ventas de ${nombrePropio(liq.vendedor.nombre)}`} columnas={columnas} filas={filas} seleccion={idLinea}
                 onSeleccionar={(id) => cambiar({ linea: id })} accion={(l) => (l.estado === 'por-revisar' ? 'Revisar' : 'Ver')} orden={orden} onOrden={setOrden}
                 vacio={(

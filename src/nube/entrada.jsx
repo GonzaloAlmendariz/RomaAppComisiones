@@ -29,7 +29,7 @@ export async function entrar(raiz) {
 
 async function abrirApp(raiz, { servicio, deposito, cuenta, llave }) {
   raiz.render(<Ingreso paso="abriendo" />);
-  const almacen = crearAlmacenNube({ llave, deposito, canal: servicio.canal('datos') });
+  const almacen = crearAlmacenNube({ llave, deposito, canal: servicio.canal('datos'), copias: servicio.copias });
   const memoria = await crearMemoriaNube({ llave, deposito, canal: servicio.canal('extras') });
   // Con una conexión lenta se abre con lo que hay en la laptop, y lo demás llega después.
   const primera = Promise.all([almacen.enLinea.sincronizar(), memoria.sincronizar()]);

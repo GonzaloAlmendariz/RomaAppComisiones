@@ -136,6 +136,26 @@ try {
     await b.locator('tbody tr[data-index="0"]').click();
     await b.locator('.inspector').getByText(/borrador/i).first().waitFor();
   });
+  await paso('restaura una copia en línea, sin carpeta, y conserva antes lo actual', async () => {
+    await a.goto(`${BASE}/configuracion/datos?periodo=2026-09`);
+    if (await a.getByText(/Elegir carpeta|Este equipo/).count()) return false;
+    await a.evaluate(() => fetch('/api/copias', { method: 'POST' }));
+    await revisar(a);
+    await estado(a, 'Guardado en línea');
+    const pendientes = () => a.locator('.riel').getByRole('link', { name: /Por revisar/ }).innerText();
+    const antes = await pendientes();
+    await a.goto(`${BASE}/configuracion/datos?periodo=2026-09`);
+    await a.getByRole('button', { name: 'Restaurar una copia' }).click();
+    const panel = a.getByRole('dialog');
+    await panel.getByLabel('Copias en línea').selectOption({ index: 1 });
+    await panel.locator('.tabla-cambios').waitFor();
+    await foto(a, '9-restaurar');
+    await panel.getByRole('button', { name: 'Restaurar copia' }).click();
+    await panel.waitFor({ state: 'detached' });
+    await estado(a, 'Guardado en línea');
+    const copias = await a.evaluate(() => fetch('/api/copias').then((r) => r.json()));
+    return copias.length === 2 && await pendientes() !== antes;
+  });
   await paso('exporta los reportes con las reglas de seguridad de la página', async () => {
     await a.goto(`${BASE}/reportes?periodo=2026-09`);
     for (const formato of ['Excel', 'PDF']) await Promise.all([a.waitForEvent('download', { timeout: 30000 }), a.getByRole('button', { name: `Exportar a ${formato}` }).first().click()]);

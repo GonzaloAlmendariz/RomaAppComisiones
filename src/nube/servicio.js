@@ -30,6 +30,12 @@ export function crearServicio({ buscar = (...a) => fetch(...a), tope = 30000 } =
     estado: () => leerJson(pedir('GET', '/estado', { limite: 8000 })),
     enviar: (ruta, cuerpo = {}) => leerJson(pedir('POST', ruta, { cuerpo })),
     accesos: () => leerJson(pedir('GET', '/accesos')),
+    copias: {
+      listar: () => leerJson(pedir('GET', '/copias')),
+      piezas: (id) => leerJson(pedir('GET', `/copias/${id}`)),
+      bajar: async (id, nombre) => new Uint8Array(await (await pedir('GET', `/copias/${id}/${encodeURIComponent(nombre)}`)).arrayBuffer()),
+      crear: () => leerJson(pedir('POST', '/copias')),
+    },
     /** Un canal guarda un conjunto de piezas con su propia revisión. */
     canal: (canal) => ({
       indice: () => leerJson(pedir('GET', `/datos/${canal}`, { limite: 12000 })),

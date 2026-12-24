@@ -6,9 +6,10 @@ import { Boton } from './ui.jsx';
 
 /** En el Inicio: recuerda la copia de los datos cuando falta algo de la persona, y dónde restaurarla. */
 export function AvisoCopia({ onDatos }) {
-  const { datos, enLinea } = useDatos();
+  const { datos } = useDatos();
   const { aviso, carpeta, ultima, copias } = useCopias();
 
+  if (datos.practica) return null;
   // Si se borraron los datos del navegador, la app abre con los de demostración: aquí se sale de esa duda.
   if (datos.demo) {
     return (
@@ -21,8 +22,7 @@ export function AvisoCopia({ onDatos }) {
   const [texto, accion, nombre] = {
     permiso: [`La copia automática está en pausa. Falta dar permiso otra vez para usar la carpeta ${carpeta}.`, copias.permitir, 'Permitir'],
     error: [`No se pudo guardar la copia automática en la carpeta ${carpeta}.`, () => onDatos({}), 'Revisar la copia'],
-    nunca: [enLinea ? 'Los datos están en línea y no hay ninguna copia aparte. Sin una copia, se pierden si se pierden la clave y el código de recuperación.'
-      : 'No hay ninguna copia de los datos. Si este equipo se daña o se borran los datos de la app, se pierden.', () => onDatos({}), 'Configurar la copia'],
+    nunca: ['No hay ninguna copia de los datos. Si este equipo se daña o se borran los datos de la app, se pierden.', () => onDatos({}), 'Configurar la copia'],
     atrasada: [ultima && `Hay cambios desde la última copia, del ${fechaHora(ultima.fecha)}.`, () => onDatos({}), 'Hacer una copia'],
   }[aviso];
   return <Banner accion={<Boton onClick={accion}>{nombre}</Boton>}>{texto}</Banner>;

@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AUSENTES, ausentesDe, cargasRecientes, esDeCarga, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, tratoSugerido, ventasQueCambian } from '../domain/carga.js';
+import { ARCHIVOS_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
 import { cambiosDentroDelPeriodo, productosDelPeriodo } from '../domain/listasPrecios.js';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
@@ -105,7 +106,7 @@ function Reparto({ reparto, vista, incluido, onVer, onCargar }) {
     )) },
   ];
   return (
-    <Region titulo="Periodos del archivo" subtitulo="Cada venta se carga en el periodo de su fecha. Elige una fila para ver su comparación.">
+    <Region titulo="Periodos del archivo" subtitulo="Cada venta se carga en el periodo de su fecha. Elige una fila para ver su comparación." data-recorrido="carga-periodos">
       <DataTable etiqueta="Periodos del archivo" columnas={columnas} filas={reparto} virtual={false} seleccion={vista} onSeleccionar={onVer} />
     </Region>
   );
@@ -123,7 +124,7 @@ function Ausentes({ comparacion, ventas, opciones, onCambio }) {
   return (
     <>
       {ventas.length > 0 && (
-        <>
+        <div className="formulario-panel" data-recorrido="carga-ausentes">
           {parcial && comparacion.ausentes.length > 0 && (
             <Banner><strong>No {comparacion.ausentes.length === 1 ? 'figura' : 'figuran'} {numero(comparacion.ausentes.length, 0)} de {plural(comparacion.comparables, 'venta cargada', 'ventas cargadas')} de esas fechas y vendedores.</strong> Es posible que el archivo esté incompleto. Compruébalo en SIEERP antes de señalarlas o excluirlas.</Banner>
           )}
@@ -131,7 +132,7 @@ function Ausentes({ comparacion, ventas, opciones, onCambio }) {
           <Segmentado etiqueta="Ventas ausentes" valor={opciones.ausentes} onCambio={(v) => onCambio({ ausentes: v })}
             opciones={[[AUSENTES.CONSERVAR, 'Dejar como están'], [AUSENTES.REVISAR, 'Pasar a Por revisar'], [AUSENTES.EXCLUIR, 'Excluir']]} />
           <p className="nota">{TRATO_AUSENTES[opciones.ausentes]}</p>
-        </>
+        </div>
       )}
       {deSinVendedor.length > 0 && (
         <Interruptor etiqueta="El archivo es de todos los vendedores" activo={Boolean(opciones.todosLosVendedores)} onCambio={(v) => onCambio({ todosLosVendedores: v })}
@@ -191,7 +192,20 @@ export default function Carga() {
   const [registrarVendedores, setRegistrarVendedores] = useState(true);
   const cerrado = periodo.estado === 'cerrado';
 
-  const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
+  const ejemplo = datos.practica && !cerrado ? params.get('ejemplo') : null;
+  const verEjemplo = (tipo) => setParams((p) => { const n = new URLSearchParams(p); if (tipo) n.set('ejemplo', tipo); else n.delete('ejemplo'); return n; });
+
+  const vaciar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
+  const limpiar = () => { vaciar(); if (ejemplo) verEjemplo(null); };
+
+  // Los archivos de ejemplo solo existen en la práctica.
+  useEffect(() => {
+    const hojas = ejemplo && ARCHIVOS_EJEMPLO[ejemplo] ? hojasDeEjemplo(periodo, ejemplo) : null;
+    if (!hojas) return;
+    vaciar();
+    setArchivo(ARCHIVOS_EJEMPLO[ejemplo]);
+    setLeido(leerHojasSieerp(hojas));
+  }, [ejemplo, periodo.id]);
 
   const leer = async (file) => {
     if (!file) return;
@@ -330,7 +344,7 @@ export default function Carga() {
           <Boton variante="primario" onClick={pasarARevision}>Pasar a revisión</Boton>
         )} />
 
-      {datos.demo && (
+      {datos.demo && !datos.practica && (
         <Banner tono="info" icono={IconInfo} accion={<Boton onClick={empezar} disabled={leyendo} motivo="Leyendo el archivo">Empezar con datos propios</Boton>}>
           Los datos actuales son de demostración. Al empezar con datos propios se quitan los vendedores, precios y ventas de ejemplo.
         </Banner>
@@ -351,6 +365,10 @@ export default function Carga() {
               detalle={lineas
                 ? `${plural(lineas.length, 'venta', 'ventas')} del ${comparacion.desde === comparacion.hasta ? '' : `${fecha(comparacion.desde)} al `}${fecha(comparacion.hasta)}, ${soles(sumar(lineas.map((l) => l.total)))}`
                 : leido?.errores.length ? 'Elige otro archivo o suéltalo aquí' : 'Las ventas que ya están cargadas no se repiten'} />
+            {datos.practica && !lineas && <div className="formulario__acciones">
+              <Boton onClick={() => verEjemplo('1')}>Usar un archivo de ejemplo</Boton>
+              <Boton onClick={() => verEjemplo('2')}>Usar un ejemplo con dos periodos</Boton>
+            </div>}
             {leido?.errores.length > 0 && <Errores errores={leido.errores} />}
             {!lineas && (
               <details className="detalle-plegable" open={!cargas.length}>
@@ -381,7 +399,7 @@ export default function Carga() {
       {comparacion && (
         <Region titulo="Comparación con el periodo" subtitulo={nombrePeriodo(suPeriodo)} data-recorrido="carga-comparacion">
           <div className="formulario-panel">
-            <div className="resumen-cambios">
+            <div className="resumen-cambios" data-recorrido="carga-resumen">
               <div><strong>{numero(comparacion.nuevas.length, 0)}</strong><span>Nuevas</span></div>
               <div><strong>{numero(comparacion.cambiadas.length, 0)}</strong><span>Con cambios</span></div>
               <div><strong>{numero(comparacion.iguales, 0)}</strong><span>Ya cargadas</span></div>
@@ -452,7 +470,7 @@ export default function Carga() {
               ]} />
             )}
 
-            <div className="formulario__acciones carga__acciones">
+            <div className="formulario__acciones carga__acciones" data-recorrido="carga-guardar">
               <Boton onClick={limpiar}>Cancelar</Boton>
               <Boton variante="primario" onClick={aplicar} disabled={!cambian && !informativas} motivo={!partes.length ? (varios ? 'No hay ningún periodo elegido' : 'El periodo está cerrado') : varios ? 'Los periodos elegidos ya tienen sus ventas del archivo' : 'El periodo ya tiene todas las ventas del archivo'}>
                 {cambian ? `Cargar ${plural(cambian, 'venta', 'ventas')}${partes.filter((p) => p.cambian).length > 1 ? ` en ${partes.filter((p) => p.cambian).length} periodos` : ''}` : informativas ? `Actualizar ${plural(informativas, 'venta', 'ventas')}` : 'Cargar ventas'}
@@ -477,7 +495,7 @@ export default function Carga() {
           {historial.length
             ? <DataTable etiqueta="Historial de cargas" columnas={columnasCargas} filas={historial} virtual={false} accion="Revisar"
                 onSeleccionar={(id) => navegar(rutaDe('revisar', { periodo: historial.find((c) => c.id === id).periodo, carga: id }))} />
-            : <p className="nota">{datos.demo && periodo.lineas.length ? 'Las ventas de demostración no vienen de un archivo.' : 'No hay archivos cargados.'}</p>}
+            : <p className="nota">{datos.demo && periodo.lineas.length ? `Las ventas ${datos.practica ? 'de la práctica' : 'de demostración'} no vienen de un archivo.` : 'No hay archivos cargados.'}</p>}
         </Region>
       )}
 

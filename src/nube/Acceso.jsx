@@ -74,6 +74,11 @@ function PanelCodigo({ abierto, onCerrar, onHecho }) {
 /** Laptops con acceso, clave, código y registro de accesos. */
 export default function Acceso() {
   const enLinea = useEnLinea();
+  if (!enLinea) return <Region titulo="Acceso"><p>En el mes de práctica no se muestra. Al salir se vuelve a ver.</p></Region>;
+  return <AccesoDeLaCuenta enLinea={enLinea} />;
+}
+
+function AccesoDeLaCuenta({ enLinea }) {
   const { accesos, retirar, salir } = enLinea;
   const [datos, setDatos] = useState(null);
   const [falla, setFalla] = useState('');
