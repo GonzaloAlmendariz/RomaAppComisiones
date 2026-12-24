@@ -172,10 +172,51 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   puesta después se pierde, porque se puso viendo otros datos.
 - **Ventas que excluyó por ausentes:** se incluyen otra vez, salvo que se haya decidido sobre ellas.
 - **Vendedores que agregó:** se quitan si nadie completó su ficha y no tienen ventas, cuota ni descuentos.
-- **Límites:** el periodo no puede estar cerrado y se deshace primero la carga más reciente del periodo,
-  porque cada una se compara con la anterior. Los precios completados después se conservan.
+- **Límites:** el periodo no puede estar cerrado. Si dos cargas traen ventas de un mismo vendedor, se
+  deshace primero la más reciente, porque se comparó con la anterior. Las de vendedores distintos se
+  deshacen en cualquier orden. Los precios completados después se conservan.
 - Cada carga guarda solo las diferencias (`carga.deshacer`). Las cargas hechas antes de esta función no
   las tienen y no se pueden deshacer.
+
+### Formato de los archivos (2026-12-24)
+
+- `src/domain/formatos.js` es la única definición de las columnas de cada archivo: qué dato es, para qué
+  sirve, cómo se escribe, un ejemplo inventado y los nombres equivalentes. De ahí salen "Ver formato", la
+  plantilla y la lectura, y una prueba comprueba que el ejemplo y la plantilla se leen.
+- El nombre propio de una columna vale sobre un equivalente. Con dos equivalentes para un dato no se
+  elige: se pide dejar uno.
+- Lo que no se entiende se señala con su celda, el motivo y la corrección. Las demás ventas se cargan solo
+  si la persona lo confirma, y la fila señalada no se cuenta como venta ausente. A un documento sin tipo se
+  le propone uno por su serie, y no se completa solo.
+
+### Ventas descargadas vendedor por vendedor (2026-12-24)
+
+- Sirven un archivo con todos los vendedores, uno por vendedor, varios a la vez o un libro con una hoja por
+  vendedor. Varios archivos elegidos juntos son una sola carga.
+- Un archivo se compara solo con las ventas de sus vendedores y sus fechas. También el aviso de días sin
+  ventas y el de archivo anterior al último cargado.
+- Una venta que está en dos hojas o archivos se cuenta una vez, como las copias de una misma hoja.
+- Las columnas que no se usan se nombran. Las ventas de filas u hojas ocultas se cuentan, se avisa y se
+  pueden dejar fuera (`src/lib/libro.js`).
+- Un archivo con más de tres periodos es un histórico: no se propone abrir los anteriores al primero que
+  se usa en la app.
+
+### Listas de precios con promociones (2026-12-24)
+
+- Cada encabezado abre un bloque con sus propias columnas. Los bloques anunciados como promoción, combo o
+  paquete se muestran y no se aplican, porque sus precios valen dentro del paquete.
+- Una comisión vacía conserva la registrada, y también la marca "No paga comisión". Se decide por fila.
+- Una celda combinada hacia abajo vale para todas sus filas. En la columna SAP solo se aceptan valores con
+  cifras y sin espacios.
+- Un producto repetido con precios distintos no se aplica, porque el archivo no dice cuál rige.
+
+### Precio de un solo producto (2026-12-24)
+
+- Al editar un producto se elige el motivo. "El precio registrado está mal" corrige un precio desde que
+  empezó a regir. "El precio cambió desde una fecha" agrega otro y las ventas anteriores conservan el suyo.
+- Antes de guardar se ven las ventas afectadas y el cambio en las comisiones. En el historial quedan como
+  "Precio corregido" y "Precio nuevo desde una fecha", con el valor anterior y el nuevo.
+- Si el periodo siguiente ya está abierto, se avisa que tiene su propia lista.
 
 ### Paso entre vendedores (2026-12-24)
 

@@ -7,6 +7,7 @@ import { useDatos } from '../store/DatosContext.jsx';
 import { fijarCuotas, fijarMonto, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CifraAnimada, Region } from '../ui/ui.jsx';
+import { BotonFormato, BotonPlantilla, PanelFormato } from './FormatoArchivo.jsx';
 
 const clave = (codigo, columna) => `${codigo}|${columna}`;
 const aTexto = (c) => (c === null || c === undefined ? '' : numero(c / 100, c % 100 ? 2 : 0));
@@ -24,6 +25,7 @@ export function MontosVendedores({ periodo, calculo }) {
   const [borrador, setBorrador] = useState({}); // { «código|columna»: texto } sin guardar
   const [activa, setActiva] = useState(null);
   const [aviso, setAviso] = useState('');
+  const [formato, setFormato] = useState(null);
   const tabla = useRef(null);
   const cerrado = periodo.estado === 'cerrado';
 
@@ -91,12 +93,12 @@ export function MontosVendedores({ periodo, calculo }) {
     const texto = e.clipboardData.getData('text/plain');
     if (!/[\t\n]/.test(texto.replace(/\r?\n$/, ''))) return; // un solo valor se pega como siempre
     e.preventDefault();
-    const { celdas, porCodigo, desconocidos, sobran, error: motivo } = leerPegado(texto, filas, columnas, { fila, columna });
+    const { celdas, porCodigo, desconocidos, sobran, ignoradas, error: motivo } = leerPegado(texto, filas, columnas, { fila, columna });
     if (motivo) { setAviso(motivo); return; }
     const origen = { ...borrador, ...Object.fromEntries(celdas.map((c) => [clave(c.codigo, c.columna), c.texto])) };
     const codigos = new Set(celdas.map((c) => c.codigo));
     guardar(origen, codigos, (cambios) => `Pegaste ${plural(cambios.length, 'monto', 'montos')} de ${plural(new Set(cambios.map((x) => x.vendedor)).size, 'vendedor', 'vendedores')}${porCodigo ? ', según su código' : ''}.`);
-    setAviso(desconocidos.length ? `No se pegaron los montos de ${desconocidos.length === 1 ? 'un código que no está' : 'los códigos que no están'} en la tabla: ${desconocidos.join(', ')}.` : sobran ? `${plural(sobran, 'dato pegado quedó', 'datos pegados quedaron')} fuera de la tabla y no se ${sobran === 1 ? 'guardó' : 'guardaron'}.` : '');
+    setAviso(desconocidos.length ? `No se pegaron los montos de ${desconocidos.length === 1 ? 'un código que no está' : 'los códigos que no están'} en la tabla: ${desconocidos.join(', ')}.` : sobran ? `${plural(sobran, 'dato pegado quedó', 'datos pegados quedaron')} fuera de la tabla y no se ${sobran === 1 ? 'guardó' : 'guardaron'}.` : ignoradas.length ? `Columnas que no son de esta tabla y no se pegaron: ${ignoradas.join(', ')}.` : '');
   };
 
   const ir = (fila, columna) => {
@@ -120,7 +122,10 @@ export function MontosVendedores({ periodo, calculo }) {
 
   return (
     <>
-      <p className="nota">{cerrado ? 'El periodo está cerrado. Los montos no se pueden cambiar.' : 'Cada monto se guarda al salir de su celda. También se puede pegar un bloque copiado de Excel, con o sin la columna de códigos.'}</p>
+      <div className="montos__cabecera">
+        <p className="nota">{cerrado ? 'El periodo está cerrado. Los montos no se pueden cambiar.' : 'Cada monto se guarda al salir de su celda. También se puede pegar una tabla copiada de Excel. Con sus encabezados y la columna de códigos, cada monto va a su vendedor y a su columna.'}</p>
+        {!cerrado && <div className="informacion__acciones"><BotonFormato de="cuotas por vendedor" onClick={() => setFormato('cuotas')} /><BotonPlantilla id="cuotas" /></div>}
+      </div>
       {pendientes.length > 0 && (
         <div className="error" role="alert" id="montos-errores">
           {pendientes.slice(0, 3).map((p) => <p key={p.id}><strong>{p.nombre}, {p.columna}:</strong> sin guardar. {p.mensaje}</p>)}
@@ -162,6 +167,7 @@ export function MontosVendedores({ periodo, calculo }) {
           </table>
         </div>
       </Region>
+      <PanelFormato id={formato} onCerrar={() => setFormato(null)} />
     </>
   );
 }

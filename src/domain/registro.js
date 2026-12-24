@@ -3,6 +3,7 @@
 
 import { calcularPeriodo, ESTADO_LINEA } from './calculo.js';
 import { leerMonto, redondear, sumar } from './dinero.js';
+import { reconocerColumnas, simple } from './formatos.js';
 import { recargoDe } from './reglas.js';
 
 /**
@@ -70,28 +71,73 @@ export function ventasEquivalentes(lineas, linea) {
 
 const sinCeros = (codigo) => String(codigo).trim().toUpperCase().replace(/^0+(?=.)/, '');
 
+/** En el Excel los descuentos van en negativo; en la tabla, la columna ya dice que restan. */
+const sinSigno = (texto, columna) => (columna.signo === -1 ? texto.replace(/^[-−]\s*/, '').replace(/^\((.*)\)$/, '$1') : texto);
+
+/** Entre el código y los montos puede venir el nombre del vendedor: una columna sin ninguna cifra. */
+function quitarNombres(filas) {
+  const conCodigo = filas.length > 0 && filas.every((f) => f.length > 2 && /^\s*\d{1,6}\s*$/.test(f[0]));
+  return conCodigo && filas.every((f) => /^[^\d]*\p{L}[^\d]*$/u.test(f[1])) ? filas.map((f) => [f[0], ...f.slice(2)]) : filas;
+}
+
+const REPETIDO = 'Hay un código repetido en los datos copiados. No se pegó ningún monto.';
+
+/** El bloque trae sus encabezados: cada columna se ubica por su nombre. null si la primera fila no los tiene. */
+function pegadoConEncabezado(bloque, indice, filas, columnas) {
+  const inicio = bloque.findIndex((f) => f.some((c) => c.trim() !== ''));
+  if (inicio < 0) return null;
+  const { campos, dudosas } = reconocerColumnas('cuotas', bloque[inicio]);
+  const propias = new Map(columnas.flatMap((c) => [c.nombre, c.corto].filter(Boolean).map((n) => [simple(n), c])));
+  const deTabla = bloque[inicio].map((c, i) => columnas.find((x) => x.id === campos[i]) ?? (campos[i] ? undefined : propias.get(simple(c))));
+  if (!campos.includes('codigo') && !deTabla.some(Boolean)) return null;
+  const nada = (error) => ({ celdas: [], porCodigo: true, desconocidos: [], sobran: 0, ignoradas: [], error });
+  if (dudosas.length || new Set(deTabla.filter(Boolean)).size !== deTabla.filter(Boolean).length) return nada('Los datos copiados tienen dos columnas para el mismo dato. Deja una sola y cópialos otra vez. No se pegó ningún monto.');
+  if (!campos.includes('codigo')) return nada('Falta la columna "Código", que dice de qué vendedor es cada fila. No se pegó ningún monto.');
+  if (!deTabla.some(Boolean)) return nada('Los encabezados copiados no son de esta tabla. Usa, por ejemplo, "Código", "Cuota nivel 1" y "Cuota nivel 2". No se pegó ningún monto.');
+  const lugar = campos.indexOf('codigo');
+  const datos = bloque.slice(inicio + 1).filter((f) => f.some((c, i) => c.trim() !== '' && (i === lugar || deTabla[i])));
+  const codigos = datos.map((f) => sinCeros(f[lugar] ?? ''));
+  const llenos = codigos.filter(Boolean);
+  if (new Set(llenos).size !== llenos.length) return nada(REPETIDO);
+  const celdas = [];
+  const desconocidos = [];
+  let sobran = 0;
+  datos.forEach((f, i) => {
+    const fila = indice.get(codigos[i]);
+    if (typeof fila !== 'number') { if (codigos[i]) desconocidos.push(f[lugar].trim()); else sobran += 1; return; }
+    f.forEach((crudo, j) => {
+      if (deTabla[j] && crudo.trim()) celdas.push({ codigo: filas[fila].codigo, columna: deTabla[j].id, texto: sinSigno(crudo.trim(), deTabla[j]) });
+    });
+  });
+  const ignoradas = bloque[inicio].map((c) => c.trim()).filter((c, i) => c && !campos[i] && !deTabla[i] && datos.some((f) => f[i]?.trim()));
+  return { celdas, porCodigo: true, desconocidos, sobran, ignoradas, error: null };
+}
+
 /**
  * Lee un bloque copiado de Excel para una tabla de montos.
- * Si su primera columna trae el código de cada vendedor, cada fila va a su vendedor; si no, se
- * llena desde la celda elegida hacia abajo y hacia la derecha. Una celda vacía no borra nada.
+ * Si trae sus encabezados, cada dato va a su columna y a su vendedor. Sin ellos, si la primera columna es el
+ * código de cada vendedor, cada fila va al suyo; si no, se llena desde la celda elegida hacia abajo y hacia la
+ * derecha. Una celda vacía no borra nada.
  * @param filas    [{ codigo }] en el orden de la tabla
- * @param columnas [{ id, signo? }]
+ * @param columnas [{ id, signo?, nombre?, corto? }]
  * @param desde    { fila, columna } celda elegida
  * @returns { celdas: [{ codigo, columna, texto }], porCodigo, desconocidos: códigos que no están en la tabla,
- *            sobran: filas o datos sin lugar, error: motivo por el que no se pega nada, o null }
+ *            sobran: filas o datos sin lugar, ignoradas: encabezados que no son de la tabla, error: motivo por el que no se pega nada, o null }
  */
 export function leerPegado(texto, filas, columnas, desde) {
   const bloque = String(texto).replace(/\r/g, '').replace(/\n+$/, '').split('\n').map((f) => f.split('\t'));
   const indice = new Map();
   filas.forEach((f, i) => { const c = sinCeros(f.codigo); indice.set(c, indice.has(c) ? null : i); });
-  const conDatos = bloque.filter((f) => f.some((c) => c.trim() !== ''));
+  const conEncabezado = pegadoConEncabezado(bloque, indice, filas, columnas);
+  if (conEncabezado) return conEncabezado;
+  const conDatos = quitarNombres(bloque.filter((f) => f.some((c) => c.trim() !== '')));
   const codigos = conDatos.map((f) => sinCeros(f[0]));
   const conocidos = codigos.filter((c) => typeof indice.get(c) === 'number').length;
   const distintos = new Set(codigos).size === codigos.length;
   // Un código con cero a la izquierda («01») no es un monto. Sin ceros, se reconoce si la mayoría está en la tabla.
   const porCodigo = conDatos.length > 1 && conDatos.every((f) => f.length > 1 && /^\s*[0-9A-Za-z]{1,6}\s*$/.test(f[0]))
     && (conDatos.some((f) => /^\s*0\d/.test(f[0])) || (distintos && conocidos >= codigos.length / 2));
-  if (porCodigo && !distintos) return { celdas: [], porCodigo, desconocidos: [], sobran: 0, error: 'Hay un código repetido en los datos copiados. No se pegó ningún monto.' };
+  if (porCodigo && !distintos) return { celdas: [], porCodigo, desconocidos: [], sobran: 0, ignoradas: [], error: REPETIDO };
   const desconocidos = porCodigo ? codigos.map((c, i) => (typeof indice.get(c) === 'number' ? null : conDatos[i][0].trim())).filter(Boolean) : [];
 
   const celdas = [];
@@ -104,12 +150,10 @@ export function leerPegado(texto, filas, columnas, desde) {
       if (!limpio) return;
       const columna = columnas[desde.columna + j];
       if (!columna) { sobran += 1; return; }
-      // En el Excel los descuentos van en negativo; aquí la columna ya dice que restan.
-      const texto = columna.signo === -1 ? limpio.replace(/^[-−]\s*/, '').replace(/^\((.*)\)$/, '$1') : limpio;
-      celdas.push({ codigo: filas[fila].codigo, columna: columna.id, texto });
+      celdas.push({ codigo: filas[fila].codigo, columna: columna.id, texto: sinSigno(limpio, columna) });
     });
   });
-  return { celdas, porCodigo, desconocidos, sobran, error: null };
+  return { celdas, porCodigo, desconocidos, sobran, ignoradas: [], error: null };
 }
 
 const noEsMonto = (v) => typeof v === 'number' && Number.isNaN(v);

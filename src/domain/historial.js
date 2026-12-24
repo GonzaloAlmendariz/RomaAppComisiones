@@ -3,7 +3,7 @@
 // datos (sin persona, periodo ni montos anteriores): se muestran con lo que tienen. Funciones puras.
 
 import { buscar } from './catalogo.js';
-import { alCierre, CAMPOS_VIGENCIA, productosDelPeriodo } from './listasPrecios.js';
+import { CAMPOS_VIGENCIA, preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 
 export const GRUPOS = Object.freeze([
   { id: 'ventas', nombre: 'Ventas' },
@@ -32,6 +32,8 @@ const ACCIONES = {
   'completar-producto': ['productos', 'Producto completado'],
   'registrar-producto': ['productos', 'Producto registrado'],
   'editar-producto': ['productos', 'Producto editado'],
+  'corregir-precio': ['productos', 'Precio corregido'],
+  'cambiar-precio': ['productos', 'Precio nuevo desde una fecha'],
   'confirmar-producto': ['productos', 'Producto confirmado'],
   'quitar-vigencia': ['productos', 'Lista de precios quitada de un producto'],
   'aplicar-lista-precios': ['productos', 'Lista de precios aplicada'],
@@ -101,8 +103,14 @@ function cambiosDeProducto(anterior, nuevos, idPeriodo, codigo) {
   const [antes, ahora] = [anterior, nuevos].map((d) => productosDelPeriodo(d, periodoCon(d, idPeriodo)));
   const [a, b] = [previo(antes, ahora, codigo), ahora.find((p) => p.codigo === codigo)];
   const cambios = diferencias(a, b, PRODUCTO);
-  // Un cambio en una lista con fecha no toca los valores del inicio del periodo: se comparan los del final.
-  return cambios.length || !a || !b ? cambios : diferencias(alCierre(a), alCierre(b), CAMPOS_VIGENCIA);
+  if (!a || !b || cambios.some((c) => CAMPOS_VIGENCIA.includes(c.dato))) return cambios;
+  // Un cambio en un precio con fecha no toca los del inicio del periodo: se compara desde la primera fecha en que difieren.
+  const fechas = [...new Set([a, b].flatMap((p) => (p.vigencias ?? []).map((v) => v.desde)))].sort();
+  for (const f of fechas) {
+    const conFecha = diferencias(preciosEnFecha(a, f), preciosEnFecha(b, f), CAMPOS_VIGENCIA);
+    if (conFecha.length) return [...cambios, ...conFecha];
+  }
+  return cambios;
 }
 
 function cambiosDeVendedor(anterior, nuevos, idPeriodo, codigo) {
@@ -203,6 +211,7 @@ function notasDe(e) {
   if (e.accion === 'lista-inicial') return [e.archivo && `Archivo ${e.archivo}.`, e.nuevos !== undefined && `${plural(e.nuevos, 'producto nuevo', 'productos nuevos')}.`];
   if (e.accion === 'aplicar-lista-precios') return [e.archivo && `Archivo ${e.archivo}.`];
   if (e.accion === 'quitar-vigencia') return [e.lista && `Lista quitada: ${e.lista}`];
+  if (e.accion === 'cambiar-precio') return [e.lista && `Comunicado o lista: ${e.lista}`];
   if (e.accion === 'registrar-visto-bueno') return [{ recibido: 'Dio su visto bueno.', consulta: 'Tiene una consulta.', 'sin-respuesta': 'No respondió.' }[e.respuesta], e.nota];
   if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos.'];
   if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
@@ -263,7 +272,7 @@ export function leerHistorial(datos) {
       }];
     }
     if (e.producto) {
-      return [{ ...fila, sobre: { nombre: productos.get(e.producto) ?? `Producto ${e.producto}`, detalle: `Código ${e.producto}` },
+      return [{ ...fila, sobre: { nombre: productos.get(e.producto) ?? `Producto ${e.producto}`, detalle: `Código ${e.producto}`, ...(['corregir-precio', 'cambiar-precio'].includes(e.accion) && e.desde ? { desde: e.desde } : {}) },
         destino: { modulo: 'productos', periodo, ...(productos.has(e.producto) ? { producto: e.producto } : {}) } }];
     }
     if (e.vendedor) {

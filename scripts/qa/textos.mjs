@@ -44,7 +44,8 @@ function recoger() {
     if (!t || !n.parentElement || !visible(n.parentElement)) continue;
     if (n.parentElement.closest('script, style')) continue;
     if (n.parentElement.closest('svg text')) continue; // se lee entero más abajo
-    textos.push({ t, oculto: Boolean(n.parentElement.closest('[aria-hidden="true"]')), donde: 'texto' });
+    // Los nombres de columna y los ejemplos se escriben como en el archivo de la empresa, no como en el glosario.
+    textos.push({ t, oculto: Boolean(n.parentElement.closest('[aria-hidden="true"]')), donde: 'texto', deArchivo: Boolean(n.parentElement.closest('[data-dato-archivo]')) });
   }
   // Las etiquetas de gráficos pueden venir partidas en líneas: se leen completas.
   for (const el of raiz.querySelectorAll('svg text')) {
@@ -74,8 +75,9 @@ for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
   if (textos.length < (ruta.dialogo ? 5 : 15)) hallazgos.push({ tipo: 'sin medición', ruta: ruta.id, detalle: `solo ${textos.length} textos` });
   const vistos = new Set();
   const agregar = (tipo, detalle) => { if (!vistos.has(detalle)) { vistos.add(detalle); hallazgos.push({ tipo, ruta: ruta.id, detalle }); } };
-  for (const { t, oculto, donde } of textos) {
+  for (const { t, oculto, donde, deArchivo } of textos) {
     if (modo === 'jerga') {
+      if (deArchivo) continue;
       for (const [re, reemplazo] of VETADAS) {
         const m = t.match(re);
         if (m) agregar('jerga', `«${m[0]}» en ${donde} («${t.slice(0, 60)}»). Usar: ${reemplazo}`);

@@ -81,6 +81,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
 | Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
 | Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
+| Mostrar qué columnas lleva un archivo | Ver formato | Especificación, Estructura |
+| Bajar un Excel con las columnas listas | Descargar plantilla | Template, Modelo |
 | Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona, Tutorial |
 | Revertir una corrección | Quitar corrección | Resetear, Revertir |
 | Enviar a vendedores | Enviar a visto bueno | Publicar, Compartir, Submit |

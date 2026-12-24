@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AUSENTES, ausentesDe, cargasRecientes, esDeCarga, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, tratoSugerido, ventasQueCambian } from '../domain/carga.js';
+import { AUSENTES, ausentesDe, buscarRepetidas, cargasRecientes, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, tratoSugerido, ventasQueCambian } from '../domain/carga.js';
 import { sumar } from '../domain/dinero.js';
+import { columnasVisibles } from '../domain/formatos.js';
 import { cambiosDentroDelPeriodo, productosDelPeriodo } from '../domain/listasPrecios.js';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
 import { aplicarReparto, repartirCarga } from '../domain/repartirCarga.js';
 import { hoyIso, nombrePeriodo, periodoDeFecha, periodoPorId } from '../domain/periodo.js';
 import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
-import { IconCargar, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
+import { IconCargar, IconCuota, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
 import { useConsulta } from '../lib/consulta.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
@@ -16,9 +17,11 @@ import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
 import { Boton, DataTable, Monto, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { Cambios, ListaVentas } from './apoyoCarga.jsx';
+import { BotonFormato, PanelFormato } from './FormatoArchivo.jsx';
 import { DeshacerCarga } from './DeshacerCarga.jsx';
 
 const TOPE_ERRORES = 40;
+const TOPE_COLUMNAS = 20;
 
 const enFrase = (p) => nombrePeriodo(p).replace(/^Del/, 'del');
 
@@ -31,19 +34,27 @@ function resumenCarga({ nuevas, cambiadas, excluidas, senaladas }) {
   ].filter(Boolean).join(', ');
 }
 
-function Errores({ errores }) {
+/** Lo que no se pudo leer. Si son datos de algunas filas, las demás ventas se pueden cargar. */
+function Errores({ errores, leidas, omitir, onOmitir }) {
   const deFila = errores.filter((e) => e.fila > 0);
-  if (!deFila.length) return errores.map((e) => <p key={e.mensaje} className="error" role="alert">{e.mensaje}</p>);
+  const generales = errores.filter((e) => !(e.fila > 0)).map((e) => <p key={e.mensaje} className="error" role="alert">{e.mensaje}</p>);
+  if (!deFila.length) return generales;
+  const filas = new Set(deFila.map((e) => `${e.lugar}|${e.fila}`)).size;
   return (
-    <section aria-label="Datos por corregir en el archivo">
+    <section className="formulario-panel" aria-label="Datos por corregir en el archivo">
+      {generales}
       <p className="error" role="alert">
-        No se cargó ninguna venta: {plural(deFila.length, 'dato impide', 'datos impiden')} leer el archivo completo. Corrígelo en SIEERP o en el Excel y vuelve a elegirlo.
+        {plural(filas, 'fila tiene un dato', 'filas tienen datos')} que no se {filas === 1 ? 'entiende' : 'entienden'}. Corrige cada celda en el Excel, guárdalo y vuelve a elegirlo{leidas > 0 && !generales.length ? ', o carga solo las demás ventas' : ''}.
       </p>
+      {leidas > 0 && !generales.length && (
+        <Interruptor etiqueta={leidas === 1 ? 'Cargar la otra venta' : `Cargar las otras ${numero(leidas, 0)} ventas`} activo={omitir} onCambio={onOmitir}
+          detalle={`${filas === 1 ? 'La fila de abajo queda' : `Las ${filas} filas de abajo quedan`} sin cargar hasta que ${filas === 1 ? 'la corrijas' : 'las corrijas'} y vuelvas a elegir el archivo.`} />
+      )}
       <table className="tabla-cambios">
-        <thead><tr><th scope="col">Fila del Excel</th><th scope="col">Columna</th><th scope="col">Motivo</th></tr></thead>
+        <thead><tr><th scope="col">Celda</th><th scope="col">Columna</th><th scope="col">Motivo y corrección</th></tr></thead>
         <tbody>
           {deFila.slice(0, TOPE_ERRORES).map((e) => (
-            <tr key={`${e.fila}-${e.columna}`}><td>{numero(e.fila, 0)}</td><td>{e.columna}</td><td>{e.mensaje}</td></tr>
+            <tr key={`${e.lugar}-${e.fila}-${e.columna}`}><td><span className="celda-doble"><span>{e.celda ?? `Fila ${e.fila}`}</span>{e.lugar && <span className="nota">{e.lugar}</span>}</span></td><td>{e.columna}</td><td>{e.mensaje}</td></tr>
           ))}
         </tbody>
       </table>
@@ -141,31 +152,56 @@ function Ausentes({ comparacion, ventas, opciones, onCambio }) {
   );
 }
 
-/** Hasta qué fecha llegan las ventas y qué lista de precios rige: lo que hay que actualizar cada cierto tiempo. */
-function Informacion({ periodo, productos, cargas, onRevisar, onLista }) {
+/** Los tres datos que necesita el cálculo, hasta dónde llegan y el formato del archivo de cada uno. */
+function Informacion({ periodo, productos, vendedores, cargas, onRevisar, onLista, onCuotas, onFormato }) {
   const ultima = cargas[0];
   const hasta = periodo.lineas.reduce((m, l) => (l.fecha > m ? l.fecha : m), '');
   const listas = cambiosDentroDelPeriodo(productos);
   const reciente = listas.at(-1);
   const cerrado = periodo.estado === 'cerrado';
+  const conVentas = new Set(periodo.lineas.map((l) => l.codigoVendedor));
+  const delPeriodo = [...new Set([...vendedores.filter((v) => v.estado !== 'retirado').map((v) => v.codigo), ...conVentas])];
+  const sinVentas = conVentas.size ? vendedores.filter((v) => v.estado !== 'retirado' && !conVentas.has(v.codigo)) : [];
+  const conCuota = delPeriodo.filter((c) => periodo.config.cuotas?.[c]?.length).length;
   return (
-    <div className="informacion" data-recorrido="carga-informacion">
-      <section className="tarjeta" aria-label="Ventas de SIEERP">
-        <p className="heroe__etiqueta">Ventas de SIEERP</p>
-        <p className="informacion__dato">{hasta ? `Hasta el ${fecha(hasta)}` : 'Sin ventas cargadas'}</p>
-        <p className="nota">{hasta ? `${plural(periodo.lineas.length, 'venta cargada', 'ventas cargadas')}.` : 'Elige el archivo aquí abajo.'}
-          {ultima && ` Última carga: ${fechaHora(ultima.fecha)}, ${plural(ultima.nuevas, 'venta nueva', 'ventas nuevas')} y ${numero(ultima.cambiadas, 0)} con cambios.`}</p>
-        {!cerrado && ultima?.pendientes > 0 && <Boton icono={IconRevisar} onClick={() => onRevisar(ultima.id)}>Revisar {plural(ultima.pendientes, 'venta', 'ventas')} de esta carga</Boton>}
-      </section>
-      <section className="tarjeta" aria-label="Lista de precios">
-        <p className="heroe__etiqueta">Lista de precios</p>
-        <p className="informacion__dato">{reciente ? `${reciente.lista}, desde el ${fecha(reciente.desde)}` : productos.length ? 'La del inicio del periodo' : 'Sin productos'}</p>
-        <p className="nota">{listas.length > 1
-          ? `${listas.length} listas entraron en este periodo. Cada venta usa la que regía en su fecha.`
-          : 'Cuando llegue una lista nueva, las ventas anteriores a su fecha conservan su precio.'}</p>
-        {!cerrado && <Boton icono={IconCargar} onClick={onLista}>Actualizar lista de precios</Boton>}
-      </section>
-    </div>
+    <section aria-label="Información para el cálculo">
+      <h2 className="informacion__titulo">Información para el cálculo</h2>
+      <div className="informacion" data-recorrido="carga-informacion">
+        <section className="tarjeta" aria-label="Ventas de SIEERP">
+          <p className="heroe__etiqueta">Ventas de SIEERP</p>
+          <p className="informacion__dato">{hasta ? `Hasta el ${fecha(hasta)}` : 'Sin ventas cargadas'}</p>
+          <p className="nota">{hasta ? `${plural(periodo.lineas.length, 'venta cargada', 'ventas cargadas')}.` : 'Elige el archivo aquí abajo.'}
+            {ultima && ` Última carga: ${fechaHora(ultima.fecha)}, ${plural(ultima.nuevas, 'venta nueva', 'ventas nuevas')} y ${numero(ultima.cambiadas, 0)} con cambios.`}
+            {sinVentas.length > 0 && ` Sin ventas en el periodo: ${sinVentas.slice(0, 4).map((v) => v.nombre).join(', ')}${sinVentas.length > 4 ? ` y ${sinVentas.length - 4} más` : ''}.`}</p>
+          <div className="informacion__acciones">
+            {!cerrado && ultima?.pendientes > 0 && <Boton icono={IconRevisar} onClick={() => onRevisar(ultima.id)}>Revisar {plural(ultima.pendientes, 'venta', 'ventas')} de esta carga</Boton>}
+            <BotonFormato de="ventas de SIEERP" onClick={() => onFormato('ventas')} />
+          </div>
+        </section>
+        <section className="tarjeta" aria-label="Lista de precios">
+          <p className="heroe__etiqueta">Lista de precios</p>
+          <p className="informacion__dato">{reciente ? `${reciente.lista}, desde el ${fecha(reciente.desde)}` : productos.length ? 'La del inicio del periodo' : 'Sin productos'}</p>
+          <p className="nota">{listas.length > 1
+            ? `${listas.length} listas entraron en este periodo. Cada venta usa la que regía en su fecha.`
+            : 'Cuando llegue una lista nueva, las ventas anteriores a su fecha conservan su precio.'}</p>
+          <div className="informacion__acciones">
+            {!cerrado && <Boton icono={IconCargar} onClick={onLista}>Actualizar lista</Boton>}
+            <BotonFormato de="lista de precios" onClick={() => onFormato('precios')} />
+          </div>
+        </section>
+        <section className="tarjeta" aria-label="Cuotas por vendedor">
+          <p className="heroe__etiqueta">Cuotas por vendedor</p>
+          <p className="informacion__dato">{!delPeriodo.length ? 'Sin vendedores' : conCuota === delPeriodo.length ? 'Cuotas completas' : conCuota ? `${delPeriodo.length - conCuota === 1 ? 'Falta' : 'Faltan'} ${numero(delPeriodo.length - conCuota, 0)} de ${numero(delPeriodo.length, 0)}` : 'Sin cuotas'}</p>
+          <p className="nota">{!delPeriodo.length ? 'Los vendedores se agregan al cargar las ventas.' : conCuota === delPeriodo.length
+            ? `${plural(conCuota, 'vendedor tiene', 'vendedores tienen')} su cuota registrada.`
+            : 'Sin cuota no se sabe qué comisión corresponde a sus ventas.'}</p>
+          <div className="informacion__acciones">
+            {!cerrado && delPeriodo.length > 0 && <Boton icono={IconCuota} onClick={onCuotas}>{conCuota === delPeriodo.length ? 'Ver cuotas' : 'Registrar cuotas'}</Boton>}
+            <BotonFormato de="cuotas por vendedor" onClick={() => onFormato('cuotas')} />
+          </div>
+        </section>
+      </div>
+    </section>
   );
 }
 
@@ -175,7 +211,7 @@ export default function Carga() {
   const { periodo, calculo } = usePeriodo();
   const navegar = useNavigate();
   const [, setParams] = useSearchParams();
-  const [params, cambiar] = useConsulta(['deshacer']);
+  const [params, cambiar] = useConsulta(['deshacer', 'formato']);
   const pagina = useRef(null);
   const [archivo, setArchivo] = useState('');
   const [modificado, setModificado] = useState(null);
@@ -185,39 +221,51 @@ export default function Carga() {
   const [elegido, setElegido] = useState({});
   const [idVista, setIdVista] = useState(null);
   const [unaVez, setUnaVez] = useState(true);
+  const [conOcultas, setConOcultas] = useState(true);
+  const [omitir, setOmitir] = useState(false); // cargar sin las filas que no se entienden
   const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
   const [registrarVendedores, setRegistrarVendedores] = useState(true);
   const cerrado = periodo.estado === 'cerrado';
 
-  const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
+  const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setConOcultas(true); setOmitir(false); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
 
-  const leer = async (file) => {
-    if (!file) return;
+  const leer = async (files) => {
     limpiar();
-    setArchivo(file.name);
-    if (!/\.xlsx$/i.test(file.name)) {
-      setLeido({ lineas: [], errores: [{ fila: 0, mensaje: 'El archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.' }] });
+    const orden = [...files].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+    setArchivo(orden.length > 1 ? `${orden[0].name} y ${plural(orden.length - 1, 'archivo más', 'archivos más')}` : orden[0].name);
+    const otros = orden.filter((f) => !/\.xlsx$/i.test(f.name));
+    if (otros.length) {
+      setLeido({ lineas: [], errores: otros.map((f) => ({ fila: 0, mensaje: `${orden.length > 1 ? `${f.name}: el` : 'El'} archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.` })) });
       return;
     }
-    if (file.lastModified) setModificado(new Date(file.lastModified).toISOString());
+    const fechas = orden.map((f) => f.lastModified).filter(Boolean).sort((a, b) => a - b);
+    if (fechas.length) setModificado(new Date(fechas[0]).toISOString());
     const turno = lectura.current;
     setLeyendo(true);
+    let enLectura = '';
     try {
-      const { default: leerExcel } = await import('read-excel-file/browser');
-      const hojas = await leerExcel(file);
+      const { leerLibro } = await import('../lib/libro.js');
+      const hojas = [];
+      for (const file of orden) {
+        enLectura = file.name;
+        hojas.push(...await leerLibro(file));
+      }
       if (turno === lectura.current) setLeido(leerHojasSieerp(hojas));
     } catch {
-      if (turno === lectura.current) setLeido({ lineas: [], errores: [{ fila: 0, mensaje: 'No se pudo leer el archivo. Ábrelo en Excel, guárdalo otra vez y vuelve a elegirlo.' }] });
+      if (turno === lectura.current) setLeido({ lineas: [], errores: [{ fila: 0, mensaje: `No se pudo leer ${orden.length > 1 ? enLectura : 'el archivo'}. Ábrelo en Excel, guárdalo otra vez y vuelve a elegirlo.` }] });
     } finally {
       if (turno === lectura.current) setLeyendo(false);
     }
   };
 
   const lineas = useMemo(() => {
-    if (!leido || leido.errores.length || cerrado) return null;
-    const fuera = new Set(unaVez ? leido.repetidas : []);
-    return fuera.size ? leido.lineas.filter((l) => !fuera.has(l)) : leido.lineas;
-  }, [leido, unaVez, cerrado]);
+    if (!leido || !leido.lineas.length || cerrado || leido.errores.some((e) => !omitir || !(e.fila > 0))) return null;
+    const ocultas = new Set(conOcultas ? [] : leido.ocultas);
+    const visibles = ocultas.size ? leido.lineas.filter((l) => !ocultas.has(l)) : leido.lineas;
+    // Sin las ocultas, la copia que queda a la vista es la que cuenta.
+    const copias = new Set(!unaVez ? [] : ocultas.size ? buscarRepetidas(visibles, leido.inicios).repetidas : leido.repetidas);
+    return copias.size ? visibles.filter((l) => !copias.has(l)) : visibles;
+  }, [leido, unaVez, conOcultas, omitir, cerrado]);
   const totales = useMemo(() => (lineas ? totalesPorVendedor(reconocerCodigos(datos, periodo, lineas)) : []), [lineas, datos, periodo]);
 
   // El archivo se compara con cada periodo del que trae ventas. Los que faltan se abren aparte para verlos, y se guardan al cargar.
@@ -225,8 +273,9 @@ export default function Carga() {
     if (!lineas) return { abiertos: datos, reparto: [] };
     const nuevos = periodosDeVentas(lineas).map((p) => p.id).filter((id) => !datos.periodos.some((p) => p.id === id)).sort();
     const conNuevos = todos(...nuevos.map((id) => abrirPeriodo(id)))(datos);
-    return { abiertos: conNuevos, reparto: repartirCarga(conNuevos, lineas, { nuevos: new Set(nuevos), hoy: hoyIso() }) };
-  }, [datos, lineas]);
+    return { abiertos: conNuevos, reparto: repartirCarga(conNuevos, lineas, { nuevos: new Set(nuevos), hoy: hoyIso(), sinCargar: [...leido.errores.map((e) => e.venta), ...(conOcultas ? [] : leido.ocultas)] }) };
+  }, [datos, lineas, leido, conOcultas]);
+  const archivosLeidos = new Set(leido?.tablas?.map((t) => t.archivo)).size;
   const varios = reparto.length > 1;
   const incluido = (x) => x.estado !== 'cerrado' && (elegido[x.id]?.cargar ?? (x.propuesto || !varios));
   const incluidos = reparto.filter(incluido);
@@ -248,13 +297,13 @@ export default function Carga() {
   const comunes = { registrarVendedores, nombreVendedor: nombrePropio };
   const porAbrir = (lista) => lista.filter((x) => x.estado === 'nuevo').map((x) => x.id);
   const cambio = parte && incluido(parte) ? todos(...porAbrir([parte]).map((id) => abrirPeriodo(id)), aplicarReparto([parte], comunes)) : null;
-  const efecto = useEfecto(suCalculo, parte?.id, cambio, JSON.stringify([archivo, unaVez, leido?.lineas.length, parte?.id, parte?.opciones, partes.map((p) => p.id), registrarVendedores]));
+  const efecto = useEfecto(suCalculo, parte?.id, cambio, JSON.stringify([archivo, unaVez, conOcultas, omitir, leido?.lineas.length, parte?.id, parte?.opciones, partes.map((p) => p.id), registrarVendedores]));
   const cambian = partes.reduce((n, p) => n + p.cambian, 0);
   const informativas = partes.reduce((n, p) => n + p.comparacion.informativas.length, 0);
   const ausentes = parte ? ausentesDe(comparacion, parte.opciones) : [];
   const futuras = lineas?.filter((l) => l.fecha > hoyIso()) ?? [];
   // Un archivo descargado antes que el último cargado trae datos viejos: sus cambios desharían los recientes.
-  const masReciente = (suPeriodo?.cargas ?? []).filter((c) => c.modificado).sort((a, b) => a.modificado.localeCompare(b.modificado)).at(-1);
+  const masReciente = (suPeriodo?.cargas ?? []).filter((c) => c.modificado && (!c.vendedores || c.vendedores.some((v) => comparacion?.vendedores.includes(v)))).sort((a, b) => a.modificado.localeCompare(b.modificado)).at(-1);
   const anterior = Boolean(comparacion && modificado && masReciente && modificado < masReciente.modificado && comparacion.cambiadas.length);
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
 
@@ -333,9 +382,10 @@ export default function Carga() {
       )}
 
       {!comparacion && (
-        <Informacion periodo={periodo} productos={productosDelPeriodo(datos, periodo)} cargas={cargas}
+        <Informacion periodo={periodo} productos={productosDelPeriodo(datos, periodo)} vendedores={datos.vendedores} cargas={cargas}
           onRevisar={(carga) => navegar(rutaDe('revisar', { periodo: periodo.id, carga }))}
-          onLista={() => navegar(rutaDe('productos', { periodo: periodo.id, actualizar: '1' }))} />
+          onLista={() => navegar(rutaDe('productos', { periodo: periodo.id, actualizar: '1' }))}
+          onCuotas={() => navegar(rutaDe('vendedores', { periodo: periodo.id, vista: 'montos' }))} onFormato={(formato) => cambiar({ formato })} />
       )}
 
       <Region titulo="Archivo de SIEERP" data-recorrido="carga-archivo">
@@ -343,17 +393,18 @@ export default function Carga() {
           <p>El periodo está cerrado y no admite más ventas. Elige otro periodo en la barra lateral.</p>
         ) : (
           <div className="formulario-panel" aria-busy={leyendo}>
-            <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(lineas)} onArchivo={leer} titulo={leyendo ? 'Leyendo el archivo' : archivo || 'Elige o arrastra el Excel de ventas'}
+            <ZonaArchivo varios accept={ACEPTA_EXCEL} lista={Boolean(lineas)} onArchivo={leer} titulo={leyendo ? 'Leyendo el archivo' : archivo || 'Elige o arrastra uno o varios Excel de ventas'}
               detalle={lineas
                 ? `${plural(lineas.length, 'venta', 'ventas')} del ${comparacion.desde === comparacion.hasta ? '' : `${fecha(comparacion.desde)} al `}${fecha(comparacion.hasta)}, ${soles(sumar(lineas.map((l) => l.total)))}`
-                : leido?.errores.length ? 'Elige otro archivo o suéltalo aquí' : 'Las ventas que ya están cargadas no se repiten'} />
-            {leido?.errores.length > 0 && <Errores errores={leido.errores} />}
+                : leido?.errores.length ? 'Elige otro archivo o suéltalo aquí' : 'De todos los vendedores, uno por vendedor o un libro con una hoja por vendedor'} />
+            {leido?.errores.length > 0 && <Errores errores={leido.errores} leidas={leido.lineas.length} omitir={omitir} onOmitir={setOmitir} />}
+            {!lineas && <p className="nota">Columnas obligatorias: {columnasVisibles('ventas').filter((c) => c.obligatoria).map((c) => c.columna).join(', ')}.</p>}
             {!lineas && (
               <details className="detalle-plegable" open={!cargas.length}>
                 <summary>Pasos para actualizar las ventas</summary>
                 <ol>
                   <li>En SIEERP, descarga las ventas desde el {fecha(periodo.desde)} hasta {periodo.hasta < hoyIso() ? `el ${fecha(periodo.hasta)}` : 'hoy'}. Así también se detecta lo que cambió o se anuló. Si descargas solo las nuevas, se suman a las que ya están.</li>
-                  <li>Elige el archivo aquí. Verás qué es nuevo, qué cambió y cómo queda el total, antes de guardar.</li>
+                  <li>Elige aquí el archivo. Si descargas vendedor por vendedor, elige todos los archivos a la vez o cárgalos uno por uno: cada archivo se compara solo con las ventas de sus vendedores. Verás qué es nuevo, qué cambió y cómo queda el total, antes de guardar.</li>
                   <li>Revisa lo que llegó. Tus correcciones, exclusiones y consultas se conservan. Si una venta que ya revisaste cambió en SIEERP, vuelve a Por revisar con el dato de antes y el de ahora.</li>
                 </ol>
               </details>
@@ -390,6 +441,19 @@ export default function Carga() {
             {comparacion.salto && (
               <Banner><strong>No hay ventas {comparacion.salto.desde === comparacion.salto.hasta ? `del ${fecha(comparacion.salto.desde)}` : `del ${fecha(comparacion.salto.desde)} al ${fecha(comparacion.salto.hasta)}`}.</strong> Ni en la app ni en este archivo. Si las hubo, descarga también esos días.</Banner>
             )}
+            {esExcelDeComisiones(leido) && (
+              <Banner tono="info" icono={IconInfo}><strong>Parece el Excel de comisiones, y no la descarga de SIEERP.</strong> Se leen sus ventas. Los cálculos y descuentos que tiene escritos no se usan, porque la app los calcula. Una venta corregida a mano en ese Excel se carga con la corrección.</Banner>
+            )}
+            {leido.sinLeer.length > 0 && (
+              <Banner><strong>{leido.sinLeer.length === 1 ? 'No se leyó una hoja' : `No se leyeron ${leido.sinLeer.length} hojas`}.</strong> {leido.sinLeer.map((h) => `${h.hoja}: ${h.motivo}`).join(' ')}</Banner>
+            )}
+            {leido.ocultas.length > 0 && (
+              <>
+                <ListaVentas titulo={`${plural(leido.ocultas.length, 'venta está en una fila u hoja oculta', 'ventas están en filas u hojas ocultas')} del Excel`} ventas={leido.ocultas}
+                  detalle="Una fila queda oculta al filtrar la hoja o al ocultarla a mano, y sigue en el archivo." />
+                <Interruptor etiqueta="Contar las ventas ocultas" detalle="Si lo desactivas, no se cargan." activo={conOcultas} onCambio={setConOcultas} />
+              </>
+            )}
             {futuras.length > 0 && (
               <Banner><strong>{plural(futuras.length, 'venta tiene', 'ventas tienen')} fecha posterior a hoy.</strong> La primera es del {fecha(futuras.map((l) => l.fecha).sort()[0])}. Revisa en SIEERP si el día y el mes están cambiados.</Banner>
             )}
@@ -405,6 +469,15 @@ export default function Carga() {
                 detalle="Se cuentan las dos. Si el archivo une una descarga antigua y una reciente, borra en Excel la fila antigua y vuelve a elegirlo." />
             )}
 
+            {leido.tablas.length > 1 && (
+              <p className="nota">Ventas leídas: {leido.tablas.map((t) => `${archivosLeidos > 1 ? t.archivo : ''}${archivosLeidos > 1 && leido.tablas.some((x) => x !== t && x.archivo === t.archivo) ? ', ' : ''}${archivosLeidos === 1 || leido.tablas.some((x) => x !== t && x.archivo === t.archivo) ? `hoja ${t.hoja}` : ''} (${numero(t.ventas, 0)})`).join(', ')}.</p>
+            )}
+            {leido.sobran.length > 0 && (
+              <p className="nota">Columnas del archivo que no se usan: {leido.sobran.slice(0, TOPE_COLUMNAS).join(', ')}{leido.sobran.length > TOPE_COLUMNAS ? ` y ${leido.sobran.length - TOPE_COLUMNAS} más` : ''}.</p>
+            )}
+            {leido.equivalentes?.length > 0 && (
+              <p className="nota">Columnas reconocidas con otro nombre: {leido.equivalentes.map((c) => `"${c.nombre}" es ${c.campo}`).join(', ')}.</p>
+            )}
             {leido.seguidas > 0 && (
               <p className="nota">{plural(leido.seguidas, 'fila es idéntica', 'filas son idénticas')} a otra seguida del mismo documento. Se cuentan todas, porque un producto puede anotarse dos veces en una venta.</p>
             )}
@@ -477,6 +550,7 @@ export default function Carga() {
         </Region>
       )}
 
+      <PanelFormato id={params.get('formato')} onCerrar={() => cambiar({ formato: '' })} />
       <DeshacerCarga carga={historial.find((c) => c.id === params.get('deshacer'))} onElegir={(id) => cambiar({ deshacer: id })} />
     </div>
   );

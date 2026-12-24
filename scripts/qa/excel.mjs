@@ -1,5 +1,6 @@
 // Escribe un .xlsx mínimo con ventas inventadas, con la forma del que se descarga de SIEERP:
 // textos, números y fechas como celdas de fecha de Excel.
+import ExcelJS from 'exceljs';
 import { strToU8, zipSync } from 'fflate';
 
 const COLUMNAS = ['Emp', 'PUNTO_DE_VENTA', 'Tdoc', 'Serie', 'NroDoc', 'Fecha', 'Codigo', 'Descripcion del Articulo', 'Unidad', 'Cantidad', 'Precio', 'Total', 'FPago',
@@ -44,6 +45,40 @@ export function excelDeVentas(ventas, columnas = COLUMNAS) {
 
 export const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const archivo = (name, ventas, columnas) => ({ name, mimeType: MIME, buffer: excelDeVentas(ventas, columnas) });
+
+/** Libro con varias hojas: [{ nombre, filas, ocultas: [n], oculta, combinadas: ['A1:A2'] }]. */
+export async function libro(name, hojas) {
+  const l = new ExcelJS.Workbook();
+  for (const { nombre, filas, ocultas = [], oculta, combinadas = [] } of hojas) {
+    const h = l.addWorksheet(nombre, oculta ? { state: 'hidden' } : {});
+    filas.forEach((f) => h.addRow(f));
+    ocultas.forEach((n) => { h.getRow(n).hidden = true; });
+    combinadas.forEach((r) => h.mergeCells(r));
+  }
+  return { name, mimeType: MIME, buffer: Buffer.from(await l.xlsx.writeBuffer()) };
+}
+/** Filas de una hoja de ventas, con columnas propias de quien la usa. */
+export const filasDeVentas = (ventas, propias = []) => [[...COLUMNAS, ...propias], ...ventas.map((v) => [...COLUMNAS.map((c) => v[c]), ...propias.map(() => 'x')])];
+
+/** Las ventas descargadas vendedor por vendedor, en un libro con una hoja por vendedor. */
+const ANA = [venta({ NroDoc: '0000201' }), venta({ NroDoc: '0000202', Fecha: '2026-09-05' })];
+const ELENA = [venta({ NroDoc: '0000203', cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' })];
+export const porHoja = () => libro('por-vendedor.xlsx', [
+  { nombre: 'Ana', filas: filasDeVentas(ANA, ['Mi comisión', 'Pagado']), ocultas: [3] }, { nombre: 'Elena', filas: filasDeVentas(ELENA) }, { nombre: 'Notas', filas: [['Pendientes']] },
+]);
+export const porArchivo = () => [archivo('ana.xlsx', ANA), archivo('elena.xlsx', ELENA)];
+
+/** Un comunicado con promociones antes de la lista, la primera columna vacía y una comisión combinada. */
+export const comunicadoConPromociones = () => libro('comunicado-97.xlsx', [{ nombre: 'Hoja1', combinadas: ['I16:I17', 'B1:H1'], filas: [
+  [null, 'COMUNICADO N° 97 - 2026'], [null, 'REEMPLAZA COMUNICADO 96 / VIGENTE DESDE EL 10 SETIEMBRE DEL 2026'], [],
+  [null, 'PROMOCIÓN 1'], [null, 'DESCRIPCIÓN', null, null, 'P1', 'P2', 'P3'], [null, 'COMBO DEMO: PEGAMENTO Y FRAGUA', null, null, 30, 31, 32],
+  [null, 'CÓDIGO', 'SAP', 'DESCRIPCION POR FACTURAR'], [null, '9100009', 110000009, 'PEGAMENTO 25KG DEMO GRIS'],
+  [null, 'PROMOCIÓN 2'], [null, 'CÓDIGO', 'SAP', 'DESCRIPCIÓN', 'P1', 'P2', 'P3'], [null, '9100009', 110000009, 'PEGAMENTO 25KG DEMO GRIS', 15, 16, 17],
+  [null, '*SE VENDE TODO EL PAQUETE, NO POR SEPARADO.', null, null, 15, 16, 17], [],
+  [null, 'CÓDIGO', 'SAP', 'DESCRIPCIÓN', 'P1', 'P2', 'P3', null, 'COMI '],
+  [null, '9100009', 110000009, 'PEGAMENTO 25KG DEMO GRIS', 19, 20, 22], [null, '9100004', 'MARCA DEMO', 'CERAMICA 45X45 DEMO BEIGE 2.03', 18, 19, 21, null, 1.5],
+  [null, '9100001', null, 'PORCELANATO DEMO', 40, 42, 45], [null, 'P3: PRECIO PÚBLICO'],
+] }]);
 
 /** Primera semana y la siguiente: la segunda repite, cambia, agrega y deja de traer ventas. */
 export const SEMANA_1 = [

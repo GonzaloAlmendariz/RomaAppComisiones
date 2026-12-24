@@ -85,9 +85,33 @@ try {
   p = await leerPeriodo();
   comprobar('deshacer la carga', p.lineas.length === 4 && p.cargas.length === 1, p.lineas.length);
 
-  // Archivo con datos ilegibles: no se carga nada.
+  // Archivo con datos ilegibles: no se carga nada sin confirmarlo.
   await elegir(archivo('con-errores.xlsx', [SEMANA_1[0], { ...SEMANA_1[1], Cantidad: 'veinte' }]));
-  comprobar('errores con fila y columna', /3\s+Cantidad/.test(await cuerpo()));
+  comprobar('errores con celda, columna y corrección', /[A-Z]3\s+Cantidad\s+La cantidad no es un número: "veinte"\. Escribe solo la cifra/.test(await cuerpo()), await pagina.locator('.tabla-cambios').innerText());
+
+  comprobar('una fila ilegible no carga el resto por su cuenta', !(await pagina.locator('.resumen-cambios').count()));
+  await pagina.getByRole('switch', { name: 'Cargar la otra venta' }).click();
+  await pagina.locator('.resumen-cambios').waitFor();
+  comprobar('las demás ventas se cargan al confirmarlo', (await cuenta('Ya cargadas')) === 1 && (await cuenta('Ausentes')) === 1, await cuenta('Ausentes')); // la 0000004; la ilegible no se cuenta como ausente
+
+  // Encabezados con otro nombre: se leen igual y se dice cuáles.
+  const otros = { cdVend: 'Código de vendedor', FPago: 'Forma de pago', NroDoc: 'Número de documento' };
+  const renombrar = (v) => Object.fromEntries(Object.entries(v).map(([c, x]) => [otros[c] ?? c, x]));
+  await elegir(archivo('otros-nombres.xlsx', SEMANA_1.map(renombrar), Object.keys(renombrar(SEMANA_1[0]))));
+  comprobar('nombres equivalentes: las mismas ventas', (await cuenta('Ya cargadas')) === 4 && (await cuenta('Nuevas')) === 0, await cuenta('Nuevas'));
+  comprobar('nombres equivalentes: se informan', (await cuerpo()).includes('"Forma de pago" es FPago'));
+
+  // Plantilla de cuotas: se descarga con los vendedores y se pega tal cual en la tabla.
+  await pagina.goto(`${BASE}/vendedores?periodo=2026-09&vista=montos`);
+  const [plantilla] = await Promise.all([pagina.waitForEvent('download'), pagina.getByRole('button', { name: 'Descargar plantilla' }).click()]);
+  const [hojaCuotas] = await leerExcel(await plantilla.path());
+  comprobar('plantilla de cuotas: vendedores del periodo', hojaCuotas.data[0].join() === 'Código,Vendedor,Cuota nivel 1,Cuota nivel 2' && hojaCuotas.data.some((f) => f[0] === '02'), JSON.stringify(hojaCuotas.data.slice(0, 3)));
+  const copiado = hojaCuotas.data.filter((f) => f[0]).map((f, i) => (i ? [f[0], f[1], 100000 + i, '200,000.50'] : f).join('\t')).join('\n');
+  await pagina.locator('.celda-monto').nth(3).evaluate((el, t) => { const d = new DataTransfer(); d.setData('text/plain', t); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, copiado);
+  await guardado();
+  const cuotas = (await leerPeriodo()).config.cuotas['02'];
+  comprobar('plantilla de cuotas pegada: cada monto en su lugar', cuotas?.[0] > 10000000 && cuotas?.[1] === 20000050, JSON.stringify(cuotas));
+  await pagina.goto(`${BASE}/carga?periodo=2026-09`);
 
   // Dos ventanas: lo que guarda una se ve en la otra.
   const otra = await contexto.newPage();

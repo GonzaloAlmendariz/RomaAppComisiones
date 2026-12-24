@@ -59,6 +59,9 @@ export function useBorrador(lugar, inicial, { recuperado, activo = true, secunda
   };
 }
 
+/** Si un formulario tiene un borrador, sin abrirlo. */
+export const tieneBorrador = (datos, lugar) => Boolean(borradores.leer(claveBorrador({ demo: datos.demo, ...lugar })));
+
 /** Ventas del periodo con algo escrito y sin guardar: Map de id a { pregunta?, respuesta?, correccion? }. */
 export function useBorradoresDeVentas(periodo) {
   const { datos } = useDatos();

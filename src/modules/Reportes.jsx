@@ -12,6 +12,7 @@ import { plural } from '../lib/formato.js';
 import { IconExcel, IconExportar, IconPdf, IconRevisar } from '../lib/icons.js';
 import { leerColores } from '../lib/tokens.js';
 import { rutaDe } from '../navigation.js';
+import { descargar } from '../lib/descargar.js';
 import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { Banner, CampoSelect, Interruptor } from '../ui/formulario.jsx';
@@ -20,17 +21,6 @@ import { CierreDelPeriodo } from './CierrePeriodo.jsx';
 import { ReglasPorConfirmar } from './comun.jsx';
 
 const FUENTES = { sans: { 400: roboto400, 500: roboto500, 700: roboto700 }, serif: { 400: serif400, '400i': serif400i, 600: serif600 } };
-
-function descargar(blob, nombre) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nombre;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export default function Reportes() {
   const { datos } = useDatos();
