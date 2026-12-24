@@ -557,13 +557,19 @@ const historialCambios = () => flujo('historial de cambios', '/historial', async
   await filas.first().waitFor();
   comprobar('el cambio dice qué se hizo y quién', /Marta Rojas[\s\S]*Venta excluida/.test(await filas.first().innerText()), await filas.first().innerText());
   await deshacer(p);
-  await p.goto(`${new URL(p.url()).origin}/vendedores/02?periodo=2026-09&editar=descuentos`);
+  await p.waitForURL(/\/revisar/);
+  // Sin recargar la página: lo deshecho puede seguir escribiéndose.
+  await ir('Historial de cambios');
+  comprobar('deshacer retira el cambio del historial', await p.getByText('Sin cambios en el periodo').waitFor().then(() => true, () => false));
+  await ir('Vendedores');
+  await p.getByRole('table', { name: 'Vendedores del periodo' }).locator('tbody tr', { hasText: 'Ana Torres Ruiz' }).click();
+  await p.getByRole('button', { name: 'Editar descuentos' }).click();
   await p.getByLabel('Préstamo u otros gastos').fill('150');
   await p.getByRole('button', { name: 'Guardar cambios' }).click();
   await p.getByRole('link', { name: 'Ver cambios' }).click();
   await filas.first().waitFor();
   const texto = (await filas.first().innerText()).replace(/\s/g, ' ');
-  comprobar('deshacer retira el cambio del historial', (await filas.count()) === 1, await filas.count());
+  comprobar('la ficha del vendedor abre solo sus cambios', (await filas.count()) === 1, await filas.count());
   comprobar('un descuento muestra el valor y cuánto movió el pago', /Préstamo u otros gastos: S\/ 150,00/.test(texto) && /−S\/ 150,00/.test(texto), texto);
   await filas.first().click();
   comprobar('la fila abre lo que se cambió', new URL(p.url()).pathname === '/vendedores/02', p.url());
