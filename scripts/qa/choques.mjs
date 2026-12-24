@@ -161,7 +161,8 @@ function medir() {
     const relleno = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
     const lineas = Math.round((r.height - relleno) / alto);
     const texto = (el.textContent || '').trim();
-    if (!el.matches('button, input, select') && lineas >= 3 && texto.length / lineas < 14 && texto.length > 20) {
+    // El alto de un campo de varias líneas lo fijan sus filas, no lo escrito.
+    if (!el.matches('button, input, select, textarea') && lineas >= 3 && texto.length / lineas < 14 && texto.length > 20) {
       hallazgos.push({ tipo: 'estrujado', detalle: `${describir(el)} ocupa ${lineas} líneas de menos de 14 caracteres` });
     }
   }

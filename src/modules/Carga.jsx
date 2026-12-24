@@ -158,12 +158,12 @@ export default function Carga() {
   const [registrarVendedores, setRegistrarVendedores] = useState(true);
   const cerrado = periodo.estado === 'cerrado';
 
-  const ejemplo = datos.demo && !cerrado && params.get('ejemplo') === '1';
+  const ejemplo = datos.practica && !cerrado && params.get('ejemplo') === '1';
   const verEjemplo = (si) => setParams((p) => { const n = new URLSearchParams(p); if (si) n.set('ejemplo', '1'); else n.delete('ejemplo'); return n; });
 
   const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setOtrasFechas(false); setExcluirAusentes(false); setRegistrarVendedores(true); if (ejemplo) verEjemplo(false); };
 
-  // El archivo de ejemplo solo existe con los datos de demostración, para practicar la carga.
+  // El archivo de ejemplo solo existe en la práctica del tutorial.
   useEffect(() => {
     const hojas = ejemplo ? hojasDeEjemplo(periodo) : null;
     if (!hojas) return;
@@ -265,7 +265,7 @@ export default function Carga() {
           <Boton variante="primario" onClick={pasarARevision}>Pasar a revisión</Boton>
         )} />
 
-      {datos.demo && (
+      {datos.demo && !datos.practica && (
         <Banner tono="info" icono={IconInfo} accion={<Boton onClick={empezar} disabled={leyendo} motivo="Leyendo el archivo">Empezar con datos propios</Boton>}>
           Los datos actuales son de demostración. Al empezar con datos propios se quitan los vendedores, precios y ventas de ejemplo.
         </Banner>
@@ -286,7 +286,7 @@ export default function Carga() {
               detalle={lineas
                 ? `${plural(lineas.length, 'venta', 'ventas')} del ${comparacion.desde === comparacion.hasta ? '' : `${fecha(comparacion.desde)} al `}${fecha(comparacion.hasta)}, ${soles(sumar(lineas.map((l) => l.total)))}`
                 : leido?.errores.length ? 'Elige otro archivo o suéltalo aquí' : 'Las ventas que ya están cargadas no se repiten'} />
-            {datos.demo && !lineas && <div><Boton onClick={() => verEjemplo(true)}>Usar un archivo de ejemplo</Boton></div>}
+            {datos.practica && !lineas && <div><Boton onClick={() => verEjemplo(true)}>Usar un archivo de ejemplo</Boton></div>}
             {leido?.errores.length > 0 && <Errores errores={leido.errores} />}
             {!lineas && (
               <details className="detalle-plegable" open={!cargas.length}>
@@ -428,7 +428,7 @@ export default function Carga() {
           {historial.length
             ? <DataTable etiqueta="Historial de cargas" columnas={COLUMNAS_CARGAS} filas={historial} virtual={false} accion="Revisar"
                 onSeleccionar={(id) => navegar(rutaDe('revisar', { periodo: historial.find((c) => c.id === id).periodo, carga: id }))} />
-            : <p className="nota">{datos.demo && periodo.lineas.length ? 'Las ventas de demostración no vienen de un archivo.' : 'No hay archivos cargados.'}</p>}
+            : <p className="nota">{datos.demo && periodo.lineas.length ? `Las ventas ${datos.practica ? 'de la práctica' : 'de demostración'} no vienen de un archivo.` : 'No hay archivos cargados.'}</p>}
         </Region>
       )}
     </div>

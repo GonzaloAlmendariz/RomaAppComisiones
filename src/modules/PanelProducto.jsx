@@ -7,6 +7,8 @@ import { validarProducto } from '../domain/validacion.js';
 import { fecha, numero, plural, soles } from '../lib/formato.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
 import { guardarProducto, registrar, todos } from '../store/mutators.js';
+import { useBorrador } from '../store/useBorrador.js';
+import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { avisoInusual, Banner, CampoMonto, CampoSelect, CampoTexto, Efecto, Interruptor, PanelLateral, Seccion } from '../ui/formulario.jsx';
 import { Boton } from '../ui/ui.jsx';
 
@@ -32,7 +34,8 @@ export function borradorDe(p) {
 
 export function PanelProducto({ abierto, original, previo, porConfirmar, inicial, recuperado, urlPanel, calculo, productos, recargo, lineas, onCerrar, onGuardado, periodo, soloLectura }) {
   const { mutate } = useDatos();
-  const [b, setB] = useState(recuperado ?? inicial);
+  const borrador = useBorrador({ tipo: 'producto', periodo: periodo.id, id: original ?? `nuevo|${inicial.codigo}` }, inicial, { recuperado, activo: abierto && !soloLectura });
+  const { b, setB } = borrador;
   const [intentado, setIntentado] = useState(false);
   const cambiar = (campo) => (valor) => setB((x) => ({ ...x, [campo]: valor }));
 
@@ -71,18 +74,20 @@ export function PanelProducto({ abierto, original, previo, porConfirmar, inicial
     e.preventDefault();
     setIntentado(true);
     if (Object.keys(errores).length) return;
-    mutate(todos(guardarProducto(periodo.id, limpio, original), registrar({ accion: original ? 'editar-producto' : 'registrar-producto', producto: valores.codigo })),
+    borrador.terminar();
+    mutate(todos(guardarProducto(periodo.id, limpio, original), registrar({ accion: !original ? 'registrar-producto' : hayCambios ? 'editar-producto' : 'confirmar-producto', producto: valores.codigo })),
       { mensaje: original ? `Guardaste los cambios de ${valores.descripcion.trim()}.` : `Registraste ${valores.descripcion.trim()}.`, volver: { url: urlPanel, borrador: b }, pagos: { periodo, calculo } });
     onGuardado({ ...limpio, codigo: valores.codigo.trim() });
   };
 
   return (
-    <PanelLateral abierto={abierto} onCerrar={onCerrar} hayCambios={hayCambios}
+    <PanelLateral abierto={abierto} onCerrar={onCerrar}
       antetitulo={original ? `Código ${original}` : 'Nuevo producto'}
       titulo={original ? (b.descripcion.trim() || 'Producto') : 'Registrar producto'}
       pie={(
         <>
-          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <EstadoBorrador borrador={borrador} onDescartado={onCerrar} />
+          <Boton onClick={onCerrar}>Cerrar</Boton>
           <Boton variante="primario" type="submit" form="form-producto" disabled={soloLectura || (original && !hayCambios && !porConfirmar)}
             motivo={soloLectura ? 'El periodo está cerrado' : 'No hay cambios por guardar'}>
             {original ? (porConfirmar && !hayCambios ? 'Confirmar producto' : 'Guardar cambios') : 'Registrar producto'}
@@ -90,6 +95,7 @@ export function PanelProducto({ abierto, original, previo, porConfirmar, inicial
         </>
       )}>
       <form id="form-producto" className="formulario-panel" onSubmit={guardar} noValidate>
+        <BorradorRecuperado borrador={borrador} />
         <fieldset className="sin-borde" disabled={soloLectura}>
         <div className="formulario-panel">
         {porConfirmar && (

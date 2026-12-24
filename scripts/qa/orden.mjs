@@ -78,7 +78,8 @@ async function medir(tol) {
   }
 
   const ayuda = document.querySelector('.encabezado .boton--ayuda');
-  return { fallas: [...new Set(fallas)], ayuda: ayuda && [Math.round(caja(ayuda).right), Math.round(caja(ayuda).top)] };
+  const arriba = caja(document.querySelector('.principal')).top; // en la práctica hay una franja encima
+  return { fallas: [...new Set(fallas)], ayuda: ayuda && [Math.round(caja(ayuda).right), Math.round(caja(ayuda).top - arriba)] };
 }
 
 const lista = rutas().filter((r) => !r.dialogo);

@@ -4,16 +4,18 @@ import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
 import { datosDemoPorPartes } from '../domain/demo.js';
 import { avisoDeCopia } from '../domain/copia.js';
 import { migrarDatos } from '../domain/listasPrecios.js';
+import { completarRegistros } from '../domain/historial.js';
 import { compararEfecto, efectoEnPagos } from '../domain/registro.js';
 import { crearAlmacenNavegador, DatosIlegibles } from './almacen.js';
 import { crearCopias, crearMemoriaCopias } from './copias.js';
 import { crearGuardado } from './guardado.js';
+import { usePerfil } from './PerfilContext.jsx';
 
 // Los datos se guardan en este navegador con cada cambio (almacen.js). Mientras no haya nada
 // guardado se muestran los de demostración. Un servidor reemplazará el almacén sin cambiar
 // esta interfaz: { datos, mutate }.
 
-const DatosCtx = createContext(null);
+export const DatosCtx = createContext(null);
 
 /**
  * Carga inicial: se llama antes de montar la app. Devuelve los datos y su guardado automático.
@@ -54,35 +56,34 @@ export async function abrirDatos() {
   };
 }
 
-export function DatosProvider({ inicial, children }) {
-  const { guardado } = inicial;
-  const [datos, setDatos] = useState(inicial.datos);
+/** Los datos en pantalla y sus cambios, con «Deshacer». alCambiar(datos) recibe cada cambio. */
+export function useCambios(inicial, alCambiar) {
+  const { perfil } = usePerfil();
+  const [datos, setDatos] = useState(inicial);
   const actual = useRef(datos);
   const [aviso, setAviso] = useState(null);
-  const [copias] = useState(() => crearCopias({
-    memoria: inicial.memoria ?? { leer: async () => null, guardar: async () => {} },
-    elegirCarpeta: inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
-    // Solo lo que ya está guardado: con una escritura pendiente se copia después.
-    leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : { datos: actual.current, revision: guardado.revision() }),
-  }));
 
   const poner = useCallback((nuevos) => {
     actual.current = nuevos;
     setDatos(nuevos);
-    guardado.guardar(nuevos);
-  }, [guardado]);
+    alCambiar?.(nuevos);
+  }, [alCambiar]);
 
   // Se calcula fuera del actualizador de estado para que StrictMode no lo duplique.
   // «volver» ({ url, borrador }) dice a dónde regresa «Deshacer» y qué se había escrito ahí.
-  // «pagos» ({ periodo, calculo, vendedor? }) agrega al aviso cuánto cambió lo que se paga.
-  const mutate = useCallback((fn, { mensaje, volver, pagos } = {}) => {
+  // «pagos» ({ periodo, calculo, vendedor? }) agrega al aviso y al historial cuánto cambió lo que se paga.
+  // «completar: false» deja los registros del historial como vienen, por ejemplo al restaurar una copia.
+  const mutate = useCallback((fn, { mensaje, volver, pagos, completar = true } = {}) => {
     const anterior = actual.current;
     const nuevos = fn(anterior);
-    poner(nuevos);
-    if (!mensaje) return;
-    const efecto = pagos && efectoEnPagos(compararEfecto(anterior, pagos.periodo.id, pagos.calculo, () => nuevos), { vendedor: pagos.vendedor, nombreTotal: nombreTotal(pagos.periodo) });
-    setAviso({ id: Date.now(), mensaje, efecto, anterior, volver });
-  }, [poner]);
+    const cambio = pagos && compararEfecto(anterior, pagos.periodo.id, pagos.calculo, () => nuevos);
+    const efecto = cambio && efectoEnPagos(cambio, { vendedor: pagos.vendedor, nombreTotal: nombreTotal(pagos.periodo) });
+    poner(!completar ? nuevos : completarRegistros(anterior, nuevos, {
+      persona: perfil.nombre, idPeriodo: pagos?.periodo.id, efecto, vendedor: pagos?.vendedor?.codigo,
+      lineasAntes: pagos && new Map(pagos.calculo.lineas.map((l) => [l.id, l])), lineasAhora: cambio?.lineas, vendedores: cambio?.vendedores,
+    }));
+    if (mensaje) setAviso({ id: Date.now(), mensaje, efecto, anterior, volver });
+  }, [poner, perfil.nombre]);
 
   const deshacer = useCallback(() => {
     if (aviso) poner(aviso.anterior);
@@ -91,14 +92,28 @@ export function DatosProvider({ inicial, children }) {
 
   const cerrarAviso = useCallback(() => setAviso(null), []);
 
+  /** Pone otros datos en pantalla sin tratarlos como un cambio de la persona. */
+  const reemplazar = useCallback((nuevos) => { actual.current = nuevos; setDatos(nuevos); setAviso(null); }, []);
+
+  return { datos, actual, mutate, aviso, deshacer, cerrarAviso, reemplazar };
+}
+
+export function DatosProvider({ inicial, children }) {
+  const { guardado } = inicial;
+  const { datos, actual, mutate, aviso, deshacer, cerrarAviso, reemplazar } = useCambios(inicial.datos, guardado.guardar);
+  const [copias] = useState(() => crearCopias({
+    memoria: inicial.memoria ?? { leer: async () => null, guardar: async () => {} },
+    elegirCarpeta: inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
+    // Solo lo que ya está guardado: con una escritura pendiente se copia después.
+    leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : { datos: actual.current, revision: guardado.revision() }),
+  }));
+
   /** Trae lo último que se guardó, por ejemplo desde otra ventana. */
   const recargar = useCallback(async () => {
     const nuevos = await guardado.recargar();
     if (!nuevos) return;
-    actual.current = migrarDatos(nuevos);
-    setDatos(actual.current);
-    setAviso(null);
-  }, [guardado]);
+    reemplazar(migrarDatos(nuevos));
+  }, [guardado, reemplazar]);
 
   useEffect(() => guardado.alCambiarFuera((revision) => {
     if (!guardado.hayPendientes() && revision > guardado.revision()) recargar();

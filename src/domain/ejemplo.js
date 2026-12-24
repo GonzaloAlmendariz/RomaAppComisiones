@@ -1,8 +1,10 @@
-// Archivo de ventas de ejemplo para practicar la carga con los datos de demostración.
+// Archivo de ventas de ejemplo para practicar la carga con el mes del tutorial.
 // Tiene la forma del Excel de SIEERP: los últimos días del periodo, con ventas nuevas y una que cambió.
 
 import { COLUMNAS_SIEERP } from './sieerp.js';
 
+/** Las ventas nuevas del archivo llevan esta serie, que no existe en el mes de práctica. */
+export const SERIE_EJEMPLO = 'B009';
 export const ARCHIVO_EJEMPLO = 'Ventas de ejemplo.xlsx';
 const DIAS = 3;
 const NUEVAS = 4;
@@ -18,6 +20,6 @@ export function hojasDeEjemplo(periodo) {
   const modelos = ultimas.filter((l) => l.tipoDoc !== 'NC');
   if (!modelos.length) return null;
   const recibidas = ultimas.map((l) => (l === modelos[0] ? conPrecio(l, l.precioVenta + 100) : l));
-  const nuevas = Array.from({ length: NUEVAS }, (_, i) => ({ ...modelos[(i + 1) % modelos.length], tipoDoc: 'BV', serie: 'B009', numero: `000900${i + 1}`, fecha: fechas.at(-1) }));
+  const nuevas = Array.from({ length: NUEVAS }, (_, i) => ({ ...modelos[(i + 1) % modelos.length], tipoDoc: 'BV', serie: SERIE_EJEMPLO, numero: `000900${i + 1}`, fecha: fechas.at(-1) }));
   return [{ sheet: 'Ventas', data: [Object.keys(COLUMNAS_SIEERP), ...[...recibidas, ...nuevas].map(fila)] }];
 }

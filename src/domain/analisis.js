@@ -1,5 +1,6 @@
 // Agregados para las visualizaciones. Funciones puras sobre líneas ya calculadas.
 
+import { situacionDelCierre } from './cierre.js';
 import { ESTADO_LINEA, nivelDeCuota } from './calculo.js';
 import { LISTA_OBS } from './observaciones.js';
 import { productosDelPeriodo } from './listasPrecios.js';
@@ -155,7 +156,19 @@ export function tareasPendientes({ datos, periodo, calculo }) {
     { id: 'carga', modulo: 'carga', cantidad: cerrado || calculo.lineas.length ? 0 : 1, ventas: 0 },
     ...datosQueFaltan,
     { id: 'revisar', modulo: 'revisar', cantidad: porRevisar.length, ventas: 0 },
+    ...tareasDelCierre(periodo, calculo),
   ].sort((a, b) => (b.cantidad > 0) - (a.cantidad > 0));
+}
+
+/** Lo que falta para cerrar. Aparece cuando ya no quedan ventas por revisar. */
+function tareasDelCierre(periodo, calculo) {
+  const s = situacionDelCierre(periodo, calculo);
+  if (periodo.estado === 'cerrado' || !s.revisado) return [];
+  return [
+    { id: 'reglas', modulo: 'reglas', cantidad: s.reglasPorConfirmar ? 1 : 0, ventas: 0 },
+    { id: 'visto-bueno', modulo: 'reportes', cantidad: s.faltan, ventas: 0, enviado: periodo.estado === 'en-visto-bueno' },
+    ...(s.listo ? [{ id: 'cierre', modulo: 'reportes', cantidad: 1, ventas: 0 }] : []),
+  ];
 }
 
 /** Códigos de vendedor que aparecen en las ventas y no están registrados, con su nombre de SIEERP. */
@@ -204,6 +217,23 @@ export function situacionCuota(ventas, cuotas = [], nivelConcedido = null) {
 
 const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 
+/** Con qué comisión se pagan las ventas de un vendedor, según el nivel de su cuota. */
+export function explicarNivel(liq) {
+  const { cuota } = liq;
+  const pasos = [];
+  if (cuota?.nivelConcedido && liq.nivelCuota > liq.nivelAlcanzado) {
+    pasos.push(`Se le concede el nivel ${cuota.nivelConcedido} por consideración${cuota.motivoNivel ? `: ${minuscula(cuota.motivoNivel.replace(/\.$/, ''))}` : ''}.`);
+  }
+  if (liq.cuotas?.length) {
+    pasos.push(liq.nivelCuota === 0
+      ? 'No alcanzó el nivel 1 de la cuota. Sus ventas no llevan comisión.'
+      : liq.nivelCuota === 1
+        ? 'Le corresponde el nivel 1 de la cuota. Cada venta lleva la Comisión 1.'
+        : 'Le corresponde el nivel 2 de la cuota. Cada venta lleva la Comisión 2, o la Comisión 1 si el producto no tiene Comisión 2.');
+  }
+  return pasos;
+}
+
 /**
  * La liquidación contada paso a paso, con los números del vendedor.
  * Devuelve frases; los conceptos en cero se omiten.
@@ -216,16 +246,7 @@ export function explicarLiquidacion(liq, formato) {
     const niveles = cuota.cuotas.map((c, i) => `${formato(c)} para el nivel ${i + 1}`).join(' y ');
     pasos.push(`Trabajó ${cuota.dias} de ${cuota.diasPeriodo} días${cuota.motivoDias ? ` (${minuscula(cuota.motivoDias)})` : ''}. Su cuota baja en la misma proporción, a ${niveles}.`);
   }
-  if (cuota?.nivelConcedido && liq.nivelCuota > liq.nivelAlcanzado) {
-    pasos.push(`Se le concede el nivel ${cuota.nivelConcedido} por consideración${cuota.motivoNivel ? `: ${minuscula(cuota.motivoNivel.replace(/\.$/, ''))}` : ''}.`);
-  }
-  if (liq.cuotas?.length) {
-    pasos.push(liq.nivelCuota === 0
-      ? 'No alcanzó el nivel 1 de la cuota. Sus ventas no llevan comisión.'
-      : liq.nivelCuota === 1
-        ? 'Le corresponde el nivel 1 de la cuota. Cada venta lleva la Comisión 1.'
-        : 'Le corresponde el nivel 2 de la cuota. Cada venta lleva la Comisión 2, o la Comisión 1 si el producto no tiene Comisión 2.');
-  }
+  pasos.push(...explicarNivel(liq));
   for (const f of liq.filas) {
     if (f.tipo === 'comisiones') pasos.push(`Se suma la comisión de ${ventas === 1 ? 'su venta' : `sus ${ventas} ventas`}: ${formato(f.monto)}.`);
     else if (f.tipo === 'monto' && f.monto !== 0) pasos.push(`${f.monto < 0 ? 'Se resta' : 'Se suma'} ${formato(Math.abs(f.monto))} por el concepto "${f.nombre}".`);

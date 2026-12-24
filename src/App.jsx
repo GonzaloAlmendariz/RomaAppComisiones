@@ -15,6 +15,8 @@ import { ErrorDePantalla, LimiteDeError } from './ui/ErrorDeDatos.jsx';
 import { Bienvenida } from './ui/Bienvenida.jsx';
 import { TutorialCtx, useGuiaTareas } from './ui/Tutorial.jsx';
 import { TAREAS_TUTORIAL } from './lib/tutorial.js';
+import { usePractica } from './store/PracticaContext.jsx';
+import { FranjaPractica } from './ui/FranjaPractica.jsx';
 import { Presentacion } from './ui/Presentacion.jsx';
 import { Avatar, Insignia } from './ui/viz.jsx';
 import { CARGOS, usePerfil } from './store/PerfilContext.jsx';
@@ -36,6 +38,7 @@ const Reglas = lazy(() => import('./modules/config/Reglas.jsx'));
 const Carga = lazy(() => import('./modules/Carga.jsx'));
 const Datos = lazy(() => import('./modules/config/Datos.jsx'));
 const Reportes = lazy(() => import('./modules/Reportes.jsx'));
+const Historial = lazy(() => import('./modules/Historial.jsx'));
 
 /** Redirección que conserva la consulta (?periodo, ?filtro...). */
 function Redirigir({ a }) {
@@ -134,7 +137,8 @@ function Shell() {
   const contenido = useRef(null);
   const contador = useRef(null);
   const { idPeriodo, periodo, calculo } = usePeriodo();
-  const guiar = useGuiaTareas({ datos, periodo, calculo });
+  const { activa: practica } = usePractica();
+  const guiar = useGuiaTareas();
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
   useOnda();
   // Un periodo posterior entra desde la derecha y uno anterior, desde la izquierda.
@@ -158,7 +162,8 @@ function Shell() {
   }, []);
   return (
     <TutorialCtx.Provider value={guiar}>
-    <div className={completa ? 'shell shell--completa' : 'shell'}>
+    <div className={`shell ${completa ? 'shell--completa' : ''} ${practica ? 'shell--practica' : ''}`}>
+      {practica && <FranjaPractica />}
       <nav className="riel" hidden={completa} aria-label="Navegación principal">
         <div className="riel__marca">
           <Marca className="riel__logo" etapa={ETAPAS.indexOf(periodo.estado) + 1} />
@@ -196,7 +201,7 @@ function Shell() {
           </div>
         ))}
         <div className="riel__pie">
-          {datos.demo && <p className="riel__demo"><IconInfo className="icono" aria-hidden="true" /><span>Datos de demostración. Ningún nombre ni monto es real.</span></p>}
+          {datos.demo && !practica && <p className="riel__demo"><IconInfo className="icono" aria-hidden="true" /><span>Datos de demostración. Ningún nombre ni monto es real.</span></p>}
           <EstadoGuardado />
           <div className="riel__persona" data-recorrido="persona">
             <NavLink className="riel__persona-enlace" to={`/configuracion/perfil?periodo=${idPeriodo}`}>
@@ -245,6 +250,7 @@ export default function App() {
         <Route path="/productos" element={<Productos />} />
         <Route path="/carga" element={<Carga />} />
         <Route path="/reportes" element={<Reportes />} />
+        <Route path="/historial" element={<Historial />} />
         <Route path="/configuracion" element={<ConfiguracionLayout />}>
           <Route path="vendedores" element={<VendedoresConfig />} />
           <Route path="datos" element={<Datos />} />

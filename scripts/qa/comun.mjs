@@ -3,7 +3,11 @@
 
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { calcularPeriodo } from '../../src/domain/calculo.js';
+import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
+import { separar } from '../../src/store/almacen.js';
+import * as m from '../../src/store/mutators.js';
 import { archivo, archivoDeComisiones, archivoDeLista, DIFICIL, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
@@ -20,6 +24,47 @@ export function opciones(argv = process.argv.slice(2)) {
   }
   return o;
 }
+
+/**
+ * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Los datos se preparan aquí y se
+ * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
+ * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
+ */
+export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
+  const inicial = datosDemo(PERIODO);
+  const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
+  let datos = m.todos(
+    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
+    ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
+  )(inicial);
+  for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
+    const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
+    if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
+  }
+  const { general, periodos } = separar(datos);
+  await p.evaluate(([generales, lista]) => new Promise((ok, no) => {
+    const r = indexedDB.open('romaapp', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('piezas');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => {
+      const t = r.result.transaction('piezas', 'readwrite');
+      const piezas = t.objectStore('piezas');
+      const previa = piezas.get('general');
+      previa.onsuccess = () => {
+        const revision = (previa.result?.revision ?? 0) + 1;
+        piezas.clear();
+        piezas.put({ datos: generales, revision, guardado: new Date().toISOString() }, 'general');
+        for (const x of lista) piezas.put(x, `periodo:${x.id}`);
+      };
+      t.oncomplete = () => { r.result.close(); ok(); };
+      t.onabort = () => no(t.error);
+    };
+  }), [general, [...periodos.values()]]);
+  await p.reload({ waitUntil: 'networkidle' });
+}
+
+/** Abre la app en la práctica del tutorial. */
+const practicando = () => sessionStorage.setItem('romaapp:practica', '{}');
 
 /**
  * Rutas del contrato de navegación más escenarios que solo existen al interactuar.
@@ -50,6 +95,27 @@ export function rutas() {
         await p.getByRole('button', { name: 'Quitar revisión' }).waitFor();
       },
     },
+    {
+      id: 'historial-con-cambios', url: '/revisar?obs=SIN_PRECIO_REAL',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Corregir montos' }).click();
+        await p.getByLabel('Precio real', { exact: true }).fill('41,50');
+        await p.getByRole('radio', { name: 'Solo en esta venta' }).check();
+        await p.getByLabel('Motivo (opcional)').fill('Precio autorizado por jefatura');
+        await p.getByRole('button', { name: 'Guardar corrección' }).click();
+        await p.locator('.aviso').waitFor();
+        await p.getByRole('button', { name: 'Excluir venta' }).click();
+        await p.locator('.riel').getByRole('link', { name: 'Vendedores' }).click();
+        await p.getByRole('tab', { name: 'Cuotas y descuentos' }).click();
+        for (const [celda, monto] of [['0-3', '55'], ['1-3', '60'], ['1-0', '90000']]) await p.locator(`[data-celda="${celda}"]`).fill(monto);
+        await p.locator('[data-celda="2-3"]').focus();
+        await p.locator('.riel').getByRole('link', { name: 'Historial de cambios' }).click();
+        await p.locator('tbody tr[data-index="3"]').waitFor();
+        await p.getByRole('button', { name: 'Cerrar aviso' }).click().catch(() => {});
+      },
+    },
+    { id: 'historial-sin-resultados', url: '/historial?q=zzz' },
     { id: 'vendedor-calculo', url: '/vendedores/21?vista=calculo' },
     { id: 'vendedor-calculo-negativo', url: '/vendedores/02?vista=calculo' },
     { id: 'vendedor-calculo-un-paso', url: '/vendedores/21?vista=calculo&paso=4' },
@@ -59,6 +125,26 @@ export function rutas() {
     },
     { id: 'vendedor-retirado', url: '/vendedores/30' },
     { id: 'reportes-vendedor', url: '/reportes?vendedor=21' },
+    { id: 'reportes-cerrado', url: '/reportes', periodo: '2026-08' },
+    { id: 'reportes-revisado', url: '/reportes', preparar: (p) => dejarRevisado(p) },
+    { id: 'reportes-visto-bueno', url: '/reportes', preparar: (p) => dejarRevisado(p, { enviado: true, respuestas: { '02': 'consulta', '05': 'recibido', 14: 'sin-respuesta' } }) },
+    { id: 'inicio-visto-bueno', url: '/inicio', preparar: (p) => dejarRevisado(p, { enviado: true, respuestas: { '05': 'recibido' } }) },
+    {
+      id: 'panel-respuesta', url: '/reportes', dialogo: true,
+      preparar: async (p) => {
+        await dejarRevisado(p, { enviado: true });
+        await p.getByRole('button', { name: /^Otra respuesta de/ }).first().click();
+        await p.getByRole('dialog').waitFor();
+      },
+    },
+    {
+      id: 'panel-cierre', url: '/reportes', dialogo: true,
+      preparar: async (p) => {
+        await dejarRevisado(p, { enviado: true, respuestas: { todos: 'recibido' }, reglas: true });
+        await p.getByRole('button', { name: 'Cerrar periodo' }).click();
+        await p.getByRole('dialog').waitFor();
+      },
+    },
     {
       id: 'revisar-detalle', url: '/revisar',
       preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); },
@@ -69,6 +155,33 @@ export function rutas() {
         await p.locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Corregir montos' }).click();
         await p.getByLabel('Precio real', { exact: true }).fill('4095');
+      },
+    },
+    {
+      id: 'revisar-borrador', url: '/revisar',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿La boleta se corrigió después del 9 de setiembre?');
+        await p.keyboard.press('Escape');
+        await p.locator('.borrador').waitFor();
+      },
+    },
+    {
+      id: 'completa-borrador', url: '/revisar',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿La boleta se corrigió después del 9 de setiembre?');
+        await p.getByRole('button', { name: 'Ver en pantalla completa' }).click();
+        await p.locator('.caso .borrador').waitFor();
+      },
+    },
+    {
+      id: 'completa-escribiendo', url: '/revisar?vista=completa',
+      preparar: async (p) => {
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿Quién aprobó este precio?');
       },
     },
     { id: 'completa', url: '/revisar?vista=completa' },
@@ -103,14 +216,22 @@ export function rutas() {
     { id: 'periodo-cerrado', url: '/resumen', periodo: '2026-08' },
     { id: 'inicio-cerrado', url: '/inicio', periodo: '2026-08' },
     { id: 'inicio-sin-nombre', url: '/inicio', antes: () => localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: '', presentacion: false })) },
-    { id: 'tutorial-cerrado', url: '/tutorial', periodo: '2026-08' },
-    { id: 'carga-ejemplo', url: '/carga?ejemplo=1' },
+    { id: 'practica-tutorial', url: '/tutorial', antes: practicando },
+    { id: 'practica-inicio', url: '/inicio', antes: practicando },
+    { id: 'practica-revisar', url: '/revisar', antes: practicando },
+    { id: 'practica-completa', url: '/revisar?vista=completa', antes: practicando },
+    { id: 'practica-carga', url: '/carga?ejemplo=1', antes: practicando },
+    { id: 'practica-datos', url: '/configuracion/datos', antes: practicando },
     { id: 'bienvenida', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida') },
     {
       id: 'bienvenida-tutorial', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
       preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Empezar el tutorial' }).waitFor(); },
     },
     { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
+    {
+      id: 'panel-borrador', url: '/vendedores/02?editar=descuentos', dialogo: true,
+      preparar: async (p) => { await p.locator('.panel input').first().fill('42'); await p.reload(); await p.locator('.borrador-aviso').waitFor(); },
+    },
     { id: 'panel-cuota', url: '/vendedores/14?editar=cuota', dialogo: true },
     { id: 'panel-cuota-vacaciones', url: '/vendedores/21?editar=cuota', dialogo: true },
     { id: 'panel-vendedor', url: '/configuracion/vendedores?editar=05', dialogo: true },

@@ -9,7 +9,8 @@ const falta = (v) => v === null || v === undefined;
 
 const normalizar = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-function buscar(filas, texto, datosDe) {
+/** Filas que contienen todas las palabras, en cualquier orden y sin tildes. datosDe(fila): los textos donde se busca. */
+export function buscar(filas, texto, datosDe) {
   const palabras = normalizar(texto).split(/\s+/).filter(Boolean);
   if (!palabras.length) return filas;
   return filas.filter((f) => {

@@ -135,19 +135,60 @@ quien la usa ya conoce el trabajo y lo que necesita es ver cómo se hace en la a
 - **Por tareas, no por pantallas.** El tutorial (`src/lib/tutorial.js`) reemplaza el recorrido
   general, que presentaba las pantallas. Cada tarea lleva el nombre del trabajo ("Cargar las
   ventas de SIEERP") y de dos a cuatro pasos que dicen qué hacer y en qué botón.
-- **Sobre la app real.** Cada paso señala el control verdadero. La persona puede hacer lo que
-  dice el paso, y el tutorial avanza al ver el resultado, o usar "Siguiente", que abre lo que
-  sigue y nunca guarda datos.
-- **Práctica de la carga.** Con los datos de demostración, Carga de ventas ofrece un archivo de
-  ejemplo (`src/domain/ejemplo.js`) con cuatro ventas nuevas y una que cambió.
+- **Sobre un mes inventado.** Gonzalo pidió hacerlo con datos ficticios. El tutorial ocurre en las
+  pantallas reales con un mes de práctica completo (`src/domain/practica.js`): unas 250 ventas, 9 por
+  revisar, cada una con su motivo, y cuotas con niveles alcanzados y uno por poco.
+- **Separado de los datos propios.** `PracticaProvider` pone esos datos en lugar de los de la persona,
+  que siguen abiertos y guardándose por debajo. La práctica vive en la memoria: no se escribe en el
+  equipo, no entra en las copias ni en el historial, y sus borradores tampoco se guardan. Entrar y salir
+  vuelven a montar la app, para que ningún panel pase de unos datos a otros.
+- **Siempre a la vista.** Una franja en todas las pantallas dice que es una práctica y ofrece "Volver a
+  empezar" y "Salir de la práctica". Al recargar la página se sigue en la práctica, con el mes desde el
+  inicio, para no volver a los datos propios sin aviso. Los reportes salen marcados como demostración y
+  las copias quedan apagadas.
+- **Todas las tareas se pueden hacer siempre.** Cada una dice si el mes, como está, le sirve (`sirve`).
+  Si no, se prepara uno nuevo en el momento que necesita (`momento`): por revisar, revisado o con todas
+  las respuestas.
+- La persona puede hacer lo que dice el paso, y el tutorial avanza al ver el resultado, o usar "Siguiente".
+- **Archivo de ejemplo.** En la práctica, Carga de ventas ofrece uno (`src/domain/ejemplo.js`) con
+  cuatro ventas nuevas y una que cambió.
 - **Dónde está.** En la bienvenida, en un aviso del Inicio que se puede ocultar y en la barra
   lateral, siempre. Guarda qué tareas ya se vieron (`romaapp:tutorial`), fuera de los datos y de las copias.
-- Una tarea que no se puede hacer ahora, por ejemplo en un periodo cerrado, queda apagada con su motivo.
-- **Para sumar una tarea** (visto bueno, historial de cambios) se agrega un objeto a `TAREAS_TUTORIAL`.
-  Si el elemento no tiene marca, se le pone `data-recorrido`. `qa:tutorial` recorre todas las de la lista.
+- **Para sumar una tarea** se agrega un objeto a `TAREAS_TUTORIAL`. Si el elemento no tiene marca, se le
+  pone `data-recorrido`. `qa:tutorial` recorre todas las de la lista y un mes completo.
 - Los recorridos de cada pantalla siguen el mismo criterio: cada paso empieza por la acción.
 - Reemplaza la invitación que aparecía en el Inicio. La presentación breve de cada
   sesión se mantiene.
+
+### Historial de cambios (2026-12-24)
+
+- Muestra el periodo abierto, del cambio más reciente al más antiguo. Un registro sin periodo se
+  muestra en todos. "Ver cambios", en la ficha de un vendedor, abre los suyos.
+- Cada fila dice cuándo, quién, qué se cambió, el valor anterior y el nuevo, y cuánto movió el pago.
+  Solo se lee: al hacer clic se abre la venta, el vendedor o el producto.
+- `mutate` completa cada registro al guardar (`completarRegistros`, en `src/domain/historial.js`). Una
+  pantalla solo indica la acción y a qué se aplica. Una acción nueva necesita su nombre en `ACCIONES`,
+  y una prueba lo exige.
+- Los registros anteriores a esta pantalla se muestran con lo que tienen y no se modifican.
+- "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
+- En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
+
+### Borradores (2026-12-24)
+
+Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
+
+- **Dónde:** la pregunta, la respuesta y la corrección de una venta, y los paneles de producto,
+  vendedor, descuentos y cuota (`useBorrador`). Las reglas, la carga de archivos y la tabla de cuotas y
+  descuentos no lo usan: la tabla guarda cada celda al salir de ella.
+- **Cuándo:** se escribe con cada tecla en este equipo (`borradores.js`, localStorage).
+- **Salida:** solo se quita al guardar o con "Descartar borrador", la única acción que pide
+  confirmación. Estos formularios dicen "Cerrar" y no "Cancelar", porque cerrar no descarta.
+- **A la vista:** bloque en la venta con lo escrito, su fecha y "Continuar"; "Con borrador" en la
+  lista y como filtro de motivo; un punto en la pieza del caso a pantalla completa.
+- **Sin efecto en los datos:** no cambia montos ni estados y no va en las copias de seguridad.
+- Solo guarda los campos que cambiaron. Si una carga cambia los demás, el formulario usa los vigentes.
+- Una respuesta a medias se guarda con la venta al marcarla como revisada o excluirla.
+- Los borradores de los datos de demostración van aparte de los propios.
 
 ## 10. Temas
 

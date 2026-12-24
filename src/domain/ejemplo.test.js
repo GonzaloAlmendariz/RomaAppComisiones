@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compararCarga, leerHojasSieerp } from './carga.js';
-import { datosDemo } from './demo.js';
+import { datosPractica } from './practica.js';
 import { hojasDeEjemplo } from './ejemplo.js';
 
 test('el archivo de ejemplo se lee como uno de SIEERP y trae ventas nuevas, una con cambios y otras ya cargadas', () => {
-  const datos = datosDemo();
+  const datos = datosPractica();
   const periodo = datos.periodos.at(-1);
   const { lineas, errores } = leerHojasSieerp(hojasDeEjemplo(periodo));
   assert.deepEqual(errores, []);

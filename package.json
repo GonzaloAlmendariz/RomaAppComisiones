@@ -25,6 +25,7 @@
     "qa:recuperacion": "node scripts/qa/recuperacion.mjs",
     "qa:registro": "node scripts/qa/registro.mjs",
     "qa:tutorial": "node scripts/qa/tutorial.mjs",
+    "qa:cierre": "node scripts/qa/cierre.mjs",
     "qa:movimiento": "node scripts/qa/movimiento.mjs",
     "qa:orden": "node scripts/qa/orden.mjs",
     "qa:carga": "vite build && node scripts/qa/carga.mjs",

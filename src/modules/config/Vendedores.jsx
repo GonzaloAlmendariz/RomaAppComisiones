@@ -9,6 +9,8 @@ import { fecha, fechaCorta, nombrePropio, numero, plural } from '../../lib/forma
 import { IconBuscar, IconVendedor } from '../../lib/icons.js';
 import { useDatos, usePeriodo } from '../../store/DatosContext.jsx';
 import { fijarCuotas, guardarVendedor, registrar, todos } from '../../store/mutators.js';
+import { useBorrador } from '../../store/useBorrador.js';
+import { BorradorRecuperado, EstadoBorrador } from '../../ui/borrador.jsx';
 import { avisoInusual, Banner, CampoFecha, CampoMonto, CampoTexto, PanelLateral, Seccion, Segmentado } from '../../ui/formulario.jsx';
 import { Boton, Chip, DataTable, EmptyState, Monto, Region, SinDato } from '../../ui/ui.jsx';
 import { BarraLista, Busqueda, FiltroSegmentos } from '../../ui/lista.jsx';
@@ -31,7 +33,8 @@ function borradorDe(v, cuotas) {
 
 function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, periodo, calculo, vendedores, onCerrar }) {
   const { mutate } = useDatos();
-  const [b, setB] = useState(recuperado ?? inicial);
+  const borrador = useBorrador({ tipo: 'vendedor', periodo: periodo.id, id: original ?? `nuevo|${inicial.codigo}` }, inicial, { recuperado, activo: abierto });
+  const { b, setB } = borrador;
   const [intentado, setIntentado] = useState(false);
   const cambiar = (campo) => (valor) => setB((x) => ({ ...x, [campo]: valor }));
   const cerrado = periodo.estado === 'cerrado';
@@ -53,24 +56,27 @@ function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, perio
       pasos.push(fijarCuotas(periodo.id, codigo, [valores.cuota1, valores.cuota2]));
     }
     pasos.push(registrar({ accion: original ? 'editar-vendedor' : 'registrar-vendedor', vendedor: codigo }));
+    borrador.terminar();
     mutate(todos(...pasos), { mensaje: original ? `Guardaste los cambios de ${b.nombre.trim()}.` : `Registraste a ${b.nombre.trim()}.`,
       volver: { url: urlPanel, borrador: b }, pagos: { periodo, calculo, vendedor: original === codigo ? { codigo, nombre: b.nombre.trim() } : undefined } });
     onCerrar();
   };
 
   return (
-    <PanelLateral abierto={abierto} onCerrar={onCerrar} hayCambios={hayCambios}
+    <PanelLateral abierto={abierto} onCerrar={onCerrar}
       antetitulo={original ? `Código ${original}` : 'Nuevo vendedor'}
       titulo={original ? (b.nombre.trim() || 'Vendedor') : 'Registrar vendedor'}
       pie={(
         <>
-          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <EstadoBorrador borrador={borrador} onDescartado={onCerrar} />
+          <Boton onClick={onCerrar}>Cerrar</Boton>
           <Boton variante="primario" type="submit" form="form-vendedor" disabled={original && !hayCambios} motivo="No hay cambios por guardar">
             {original ? 'Guardar cambios' : 'Registrar vendedor'}
           </Boton>
         </>
       )}>
       <form id="form-vendedor" data-recorrido="datos-vendedor" className="formulario-panel" onSubmit={guardar} noValidate>
+        <BorradorRecuperado borrador={borrador} />
         <Seccion titulo="Datos del vendedor" columnas={2}>
           <CampoTexto etiqueta="Código en SIEERP" valor={b.codigo} onCambio={cambiar('codigo')} error={errores.codigo} mostrar={intentado} maxLength={6} />
           <CampoFecha etiqueta="Fecha de ingreso" valor={b.fechaIngreso} onCambio={cambiar('fechaIngreso')} />

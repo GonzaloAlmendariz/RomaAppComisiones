@@ -42,6 +42,8 @@
 .caso-pieza--listo { background: var(--color-exito-fondo); color: var(--color-exito-texto); }
 .caso-pieza--corregido { background: var(--color-corregido-fondo); color: var(--color-corregido-texto); }
 .caso-pieza--excluido { background: var(--color-superficie-3); color: var(--color-neutro-texto); }
+.caso-pieza--borrador { position: relative; }
+.caso-pieza--borrador::after { content: ''; position: absolute; inset-block-start: 0; inset-inline-end: 0; inline-size: var(--espacio-2); block-size: var(--espacio-2); border-radius: 50%; background: var(--color-primario); }
 .caso-pieza[aria-current] { border-color: var(--color-primario); }
 
 /* ───────── El caso ───────── */

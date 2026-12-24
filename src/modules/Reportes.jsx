@@ -16,6 +16,7 @@ import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { Banner, CampoSelect, Interruptor } from '../ui/formulario.jsx';
 import { Boton, EmptyState, PageHeader } from '../ui/ui.jsx';
+import { CierreDelPeriodo } from './CierrePeriodo.jsx';
 import { ReglasPorConfirmar } from './comun.jsx';
 
 const FUENTES = { sans: { 400: roboto400, 500: roboto500, 700: roboto700 }, serif: { 400: serif400, '400i': serif400i, 600: serif600 } };
@@ -106,6 +107,8 @@ export default function Reportes() {
         </Banner>
       )}
 
+      <CierreDelPeriodo periodo={periodo} calculo={calculo} />
+
       <section className="tarjeta reporte-opciones" aria-label="Contenido del reporte" data-recorrido="reporte-opciones">
         <CampoSelect etiqueta="Vendedores" valor={codigo} onCambio={elegir} opciones={opciones} ancho />
         <Interruptor etiqueta="Incluir el detalle de ventas en el PDF" activo={conDetalle} onCambio={setConDetalle}
@@ -127,10 +130,10 @@ export default function Reportes() {
         </section>
         <section className="tarjeta reporte-formato" aria-labelledby="formato-excel">
           <IconExcel className="reporte-formato__icono" aria-hidden="true" />
-          <h2 id="formato-excel" className="reporte-formato__titulo">Excel para revisar y filtrar</h2>
+          <h2 id="formato-excel" className="reporte-formato__titulo">Excel con fórmulas</h2>
           <p className="reporte-formato__texto">
-            {elegido ? 'Una hoja con la liquidación, el cálculo y las ventas del vendedor. Los totales se recalculan al filtrar.'
-              : 'Un resumen, una hoja por vendedor con sus ventas y una hoja con todas las ventas.'}
+            {elegido ? 'Una hoja con la liquidación y las ventas del vendedor. Cada monto calculado lleva su fórmula.'
+              : 'Un resumen, una hoja por vendedor y una con todas las ventas. Cada monto calculado lleva su fórmula.'}
           </p>
           <Boton icono={IconExcel} onClick={() => exportar('excel')} disabled={Boolean(preparando)}
             motivo="Espera a que termine el otro documento">

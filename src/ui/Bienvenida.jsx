@@ -68,7 +68,7 @@ export function Bienvenida({ onCerrar }) {
           ) : (
             <div key="recorrido" className="intro__paso" ref={principal}>
               <h2 id="bienvenida-titulo">{quien ? `Mucho gusto, ${quien}` : 'Tutorial'}</h2>
-              <p>Ya conoces el trabajo. El tutorial te muestra cómo hacer aquí cada tarea, sobre la misma pantalla en la que la harás.</p>
+              <p>Ya conoces el trabajo. El tutorial te muestra cómo hacer aquí cada tarea. Practicas en las mismas pantallas, con un mes inventado, sin tocar tus datos.</p>
               <ul className="intro__pantallas">
                 {DESTACADAS.map((t, i) => <li key={t.id} style={{ '--i': i }}><IconAlDia className="icono" aria-hidden="true" />{t.titulo}</li>)}
               </ul>

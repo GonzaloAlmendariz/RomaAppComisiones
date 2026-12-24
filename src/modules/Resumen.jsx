@@ -1,4 +1,5 @@
 import { nombreTotal } from '../domain/calculo.js';
+import { situacionDelCierre } from '../domain/cierre.js';
 import { useNavigate } from 'react-router-dom';
 import { principalesYResto, comisionPorLineaProducto, liquidacionAgregada, pendientesPorMotivo, progresoRevision, situacionCuota, ventasPorDia } from '../domain/analisis.js';
 import { sumar } from '../domain/dinero.js';
@@ -13,11 +14,12 @@ import { GraficoBarras, GraficoCuotas, GraficoVentasDia } from '../ui/charts.jsx
 import { BarraSegmentada, EstadoLiquidacion, Heroe, Pano, Pasos } from '../ui/viz.jsx';
 import { ReglasPorConfirmar } from './comun.jsx';
 
-export function pasosDelPeriodo(pendientes, ventas) {
+/** respuestas: { faltan, total } de los vendedores, si ya se les envió su liquidación. */
+export function pasosDelPeriodo(pendientes, ventas, respuestas = null) {
   return [
     { id: 'en-carga', nombre: 'Carga de ventas', detalle: ventas ? plural(ventas, 'venta cargada', 'ventas cargadas') : 'Archivos de SIEERP por cargar' },
     { id: 'en-revision', nombre: 'Revisión', detalle: pendientes ? plural(pendientes, 'venta por revisar', 'ventas por revisar') : 'Sin ventas por revisar' },
-    { id: 'en-visto-bueno', nombre: 'Visto bueno', detalle: 'Respuesta de los vendedores' },
+    { id: 'en-visto-bueno', nombre: 'Visto bueno', detalle: respuestas?.faltan ? `${respuestas.faltan === 1 ? 'Falta' : 'Faltan'} ${plural(respuestas.faltan, 'respuesta', 'respuestas')}` : respuestas ? 'Todos los vendedores respondieron' : 'Respuesta de los vendedores' },
     { id: 'cerrado', nombre: 'Cierre y pago', detalle: 'Listo para Finanzas' },
   ];
 }
@@ -52,7 +54,7 @@ export default function Resumen() {
       <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Resumen del periodo" estado={<ReglasPorConfirmar periodo={periodo} />} />
 
       <section className="tarjeta tarjeta--pasos" aria-label="Etapas del periodo" data-recorrido="etapas">
-        <Pasos pasos={pasosDelPeriodo(progreso.pendientes, calculo.lineas.length)} actual={periodo.estado} />
+        <Pasos pasos={pasosDelPeriodo(progreso.pendientes, calculo.lineas.length, situacionDelCierre(periodo, calculo))} actual={periodo.estado} />
       </section>
 
       <div className="tablero tablero--tres" data-recorrido="cifras">

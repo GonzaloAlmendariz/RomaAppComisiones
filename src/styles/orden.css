@@ -175,6 +175,16 @@
 /* ───────── Apoyo para revisar una venta ───────── */
 .campo__control textarea { flex: 1; inline-size: 100%; border: 0; outline: 0; background: transparent; padding-block: var(--espacio-2); font: inherit; color: inherit; resize: vertical; }
 .consulta { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-primario-suave); }
+/* Borrador: lo escrito que todavía no se guarda. */
+.borrador { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-info-fondo); }
+:is(.borrador, .caso .borrador) h3 { display: flex; align-items: center; gap: var(--espacio-2); margin: 0; font-size: var(--texto-nota); font-weight: var(--peso-fuerte); color: var(--color-info-texto); }
+.borrador__texto { overflow-wrap: anywhere; white-space: pre-line; max-block-size: calc(var(--alto-fila) * 3); overflow-y: auto; }
+.borrador__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); }
+.borrador-aviso { display: flex; align-items: center; gap: var(--espacio-2); color: var(--color-info-texto); font-size: var(--texto-nota); }
+.borrador-estado { display: grid; justify-items: start; gap: var(--espacio-1); }
+/* En el pie de un panel ocupa su propia fila, sobre las acciones. */
+.panel__pie { flex-wrap: wrap; }
+.panel__pie .borrador-estado { flex: 0 0 100%; display: flex; align-items: center; justify-content: space-between; }
 .comparaciones { display: grid; gap: var(--espacio-2); }
 /* Dos columnas por venta: qué es y su nota a la izquierda, sus montos a la derecha. */
 .detalle-plegable .comparar { list-style: none; padding: 0; gap: 0; max-block-size: none; }
@@ -300,4 +310,23 @@
 .tutorial__avance { display: grid; gap: var(--espacio-3); }
 .tutorial__numero { font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; }
 .tutorial__pasos { color: var(--color-tinta-3); font-size: var(--texto-nota); font-variant-numeric: tabular-nums; }
-.tutorial__tareas .tarea__boton:disabled { cursor: default; box-shadow: none; transform: none; background: var(--color-superficie-2); }
+/* Franja de la práctica: a la vista en todas las pantallas, con el color de acento, que no se usa en ningún estado. */
+.shell--practica { grid-template-rows: auto minmax(0, 1fr); }
+.franja-practica {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-1) var(--espacio-3);
+  padding: var(--espacio-1) var(--espacio-4); background: var(--color-acento); color: var(--color-tinta-1);
+}
+.franja-practica__texto { flex: 1 1 auto; margin: 0; }
+.franja-practica__acciones { display: flex; gap: var(--espacio-2); }
+
+/* ───────── Historial de cambios ───────── */
+/* Aquí la primera columna es la fecha: el ancho es para lo que cambió. */
+.historial .tabla:not(.tabla--montos) :is(td, th):first-child:has(~ .fin) { inline-size: auto; }
+.historial .tabla :is(td, th):nth-child(2) { inline-size: 34%; }
+.celda-cambio { white-space: normal; min-inline-size: calc(var(--espacio-9) * 3); }
+
+/* En una ventana baja el menú se compacta para que quepan todas las pantallas y la persona. */
+@media (max-height: 50rem) {
+  .riel { gap: var(--espacio-3); padding-block: var(--espacio-3); }
+  .riel__enlace { min-block-size: var(--alto-control); }
+}

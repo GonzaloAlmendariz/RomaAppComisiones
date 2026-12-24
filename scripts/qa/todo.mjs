@@ -13,6 +13,7 @@ const GATES = [
   ['qa:recuperacion', ['scripts/qa/recuperacion.mjs']],
   ['qa:registro', ['scripts/qa/registro.mjs']],
   ['qa:tutorial', ['scripts/qa/tutorial.mjs']],
+  ['qa:cierre', ['scripts/qa/cierre.mjs']],
   ['qa:movimiento', ['scripts/qa/movimiento.mjs']],
   ['qa:orden', ['scripts/qa/orden.mjs']],
 ];

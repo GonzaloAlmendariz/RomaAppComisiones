@@ -58,8 +58,14 @@ export const RECORRIDOS = {
     { en: 'uno-por-uno', titulo: 'Muéstralo al vendedor', texto: 'Activa esta vista para avanzar paso por paso y revisar el cálculo juntos.' },
   ],
   reportes: [
+    { en: 'vistos-buenos', titulo: 'Registra la respuesta de cada vendedor', texto: 'Haz clic en "Registrar visto bueno" o anota su consulta. Si después cambia su total, vuelve a quedar pendiente.' },
+    { en: 'cerrar-periodo', titulo: 'Cierra el periodo', texto: 'Haz clic aquí cuando todos hayan respondido. Los montos quedan fijos. Se puede reabrir si hace falta corregir algo.' },
     { en: 'reporte-opciones', titulo: 'Elige de quién y con qué detalle', texto: 'Deja todos los vendedores o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
-    { en: 'reporte-formatos', titulo: 'Exporta en PDF o en Excel', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para filtrar. Si quedan ventas por revisar, salen marcados como borrador.' },
+    { en: 'reporte-formatos', titulo: 'Exporta en PDF o en Excel', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, salen marcados como borrador.' },
+  ],
+  historial: [
+    { en: 'historial-filtros', titulo: 'Búsqueda y filtros', texto: 'Busca por documento, producto, vendedor o motivo. Los filtros separan un tipo de cambio o un vendedor.' },
+    { en: 'historial-tabla', titulo: 'Cambios del periodo', texto: 'Primero va el más reciente. Cada fila dice quién hizo el cambio, el valor anterior, el nuevo y cuánto movió el pago. Haz clic en una para abrir lo que se cambió.' },
   ],
   equipo: [
     { en: 'pestanas-config', titulo: 'Elige qué configurar', texto: 'Cambia de pestaña para ver los vendedores, las reglas de cálculo, las copias de los datos o tu perfil.' },

@@ -1,10 +1,12 @@
-import { createContext, useContext, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { contextoTutorial, pasosDe, tareaSiguiente, TAREAS_TUTORIAL, textoDePaso } from '../lib/tutorial.js';
+import { prepararTarea, tareaSiguiente, TAREAS_TUTORIAL } from '../lib/tutorial.js';
 import { IconIr } from '../lib/icons.js';
 import { moduloDeRuta, rutaDe } from '../navigation.js';
 import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
+import { usePractica } from '../store/PracticaContext.jsx';
 import { marcarVista, ocultarAviso, tareasVistas, useTutorial } from '../store/tutorial.js';
+import { vaciarBorradoresDePractica } from '../store/useBorrador.js';
 import { aLaVista, crearGuia } from './Recorrido.jsx';
 import { Boton } from './ui.jsx';
 
@@ -12,6 +14,7 @@ import { Boton } from './ui.jsx';
 export const TutorialCtx = createContext(() => {});
 export const useGuiar = () => useContext(TutorialCtx);
 
+const VOLVER = 'Para volver a tus datos, haz clic en "Salir de la práctica", arriba.';
 const PLAZO = 3000;
 const CADA = 200;
 const espera = (ms) => new Promise((listo) => { setTimeout(listo, ms); });
@@ -53,11 +56,11 @@ async function abrirPaso(paso, c, navegar) {
 }
 
 /**
- * Guía una tarea sobre la app. "Siguiente" abre lo que muestra el paso siguiente y nunca guarda datos.
+ * Guía una tarea sobre la app. "Siguiente" abre lo que muestra el paso siguiente.
  * La persona también puede hacer lo que dice el paso: el tutorial avanza al ver el resultado.
  */
 async function guiarTarea({ tarea, c, navegar, siguiente, onSiguiente }) {
-  const pasos = pasosDe(tarea, c);
+  const { pasos } = tarea;
   let elemento;
   let actual = -1;
   let ocupado = false;
@@ -115,13 +118,13 @@ async function guiarTarea({ tarea, c, navegar, siguiente, onSiguiente }) {
     steps: [
       ...pasos.map((p, i) => ({
         element: () => elemento,
-        popover: { title: p.titulo, description: textoDePaso(p, c), progressText: `Paso ${i + 1} de ${pasos.length}`, nextBtnText: 'Siguiente', showButtons: i ? ['previous', 'next', 'close'] : ['next', 'close'] },
+        popover: { title: p.titulo, description: p.texto, progressText: `Paso ${i + 1} de ${pasos.length}`, nextBtnText: 'Siguiente', showButtons: i ? ['previous', 'next', 'close'] : ['next', 'close'] },
       })),
       {
         popover: {
           title: `Ya viste "${tarea.titulo}"`,
-          description: siguiente ? `Puedes repetirla cuando quieras desde Tutorial, en la barra lateral. La que sigue es "${siguiente.titulo}".`
-            : 'Con esta ya viste todas las tareas disponibles. Puedes repetirlas cuando quieras desde Tutorial, en la barra lateral.',
+          description: siguiente ? `Puedes repetirla cuando quieras desde Tutorial, en la barra lateral. La que sigue es "${siguiente.titulo}". ${VOLVER}`
+            : `Con esta ya viste todas las tareas. Puedes repetirlas cuando quieras desde Tutorial, en la barra lateral. ${VOLVER}`,
           popoverClass: 'recorrido recorrido--fin',
           showButtons: siguiente ? ['previous', 'next', 'close'] : ['next', 'close'],
           prevBtnText: 'Terminar', doneBtnText: siguiente ? 'Ver la siguiente' : 'Terminar',
@@ -153,35 +156,52 @@ async function guiarTarea({ tarea, c, navegar, siguiente, onSiguiente }) {
   return guia;
 }
 
-/** Función que inicia una tarea con los datos vigentes. Se usa una sola vez, en la estructura de la app. */
-export function useGuiaTareas({ datos, periodo, calculo }) {
+/**
+ * Función que inicia una tarea sobre el mes de práctica. Fuera de la práctica, primero entra: la app se
+ * monta con el mes inventado y la tarea empieza ahí. Se usa una sola vez, en la estructura de la app.
+ */
+export function useGuiaTareas() {
   const navegar = useNavigate();
+  const practica = usePractica();
+  const { datos, mutate, cerrarAviso } = useDatos();
+  const { idPeriodo } = usePeriodo();
   const vigente = useRef(null);
-  vigente.current = { datos, periodo, calculo, navegar };
+  vigente.current = { navegar, practica, datos, mutate, cerrarAviso, idPeriodo };
+  const abierta = useRef(null);
   const guiar = useRef(null);
-  guiar.current ??= (id) => {
+  guiar.current ??= async (id) => {
     const tarea = TAREAS_TUTORIAL.find((t) => t.id === id);
-    const c = contextoTutorial(vigente.current);
-    if (!tarea || tarea.requiere?.(c)) return;
-    guiarTarea({ tarea, c, navegar: (ruta) => vigente.current.navegar(ruta), siguiente: tareaSiguiente(tareasVistas(), c, id), onSiguiente: (otra) => guiar.current(otra) });
+    const v = vigente.current;
+    if (!tarea) return;
+    if (!v.practica.activa) { v.practica.entrar(id); return; }
+    const { c, nuevos } = prepararTarea(tarea, v.datos, v.idPeriodo);
+    if (nuevos) { vaciarBorradoresDePractica(); v.mutate(() => nuevos, { completar: false }); v.cerrarAviso(); }
+    const [primero] = tarea.pasos;
+    if (nuevos || c.periodo !== v.idPeriodo) v.navegar(rutaDe(primero.modulo, { periodo: c.periodo, ...primero.consulta?.(c) }));
+    abierta.current = await guiarTarea({ tarea, c, navegar: (ruta) => vigente.current.navegar(ruta), siguiente: tareaSiguiente(tareasVistas(), id), onSiguiente: (otra) => guiar.current(otra) });
   };
+
+  const primera = useRef(practica.tarea);
+  useEffect(() => {
+    if (primera.current) guiar.current(primera.current);
+    primera.current = null;
+    return () => abierta.current?.destroy();
+  }, []);
   return guiar.current;
 }
 
 /** Aviso del Inicio: cuántas tareas del tutorial faltan ver y cuál sigue. Desaparece al verlas todas. */
 export function AvisoTutorial({ onVerTodas }) {
-  const { datos } = useDatos();
-  const { periodo, calculo } = usePeriodo();
   const { vistas, oculto } = useTutorial();
   const guiar = useGuiar();
-  const siguiente = tareaSiguiente(vistas, contextoTutorial({ datos, periodo, calculo }));
+  const siguiente = tareaSiguiente(vistas);
   if (oculto || !siguiente) return null;
   const cuantas = TAREAS_TUTORIAL.filter((t) => vistas.includes(t.id)).length;
   return (
     <section className="tarjeta aviso-tutorial" aria-label="Tutorial">
       <div className="aviso-tutorial__texto">
         <h2 className="region__titulo">Cómo hacer aquí cada tarea</h2>
-        <p className="nota">{cuantas ? `Viste ${cuantas} de ${TAREAS_TUTORIAL.length} tareas del tutorial. ` : ''}Paso a paso, sobre la misma pantalla en la que trabajas.</p>
+        <p className="nota">{cuantas ? `Viste ${cuantas} de ${TAREAS_TUTORIAL.length} tareas del tutorial. ` : ''}Practica paso a paso con un mes inventado. Tus datos no cambian.</p>
       </div>
       <div className="aviso-tutorial__acciones">
         <Boton variante="fantasma" onClick={ocultarAviso}>Ocultar</Boton>

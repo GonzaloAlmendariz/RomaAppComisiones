@@ -11,6 +11,8 @@ import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import { IconCopiar } from '../lib/icons.js';
 import { useDatos } from '../store/DatosContext.jsx';
+import { useBorrador } from '../store/useBorrador.js';
+import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { CampoParrafo, CampoSelect } from '../ui/formulario.jsx';
 import { Boton, Ficha, Monto } from '../ui/ui.jsx';
 
@@ -151,32 +153,36 @@ export function BotonCopiar({ texto, children }) {
   return <Boton icono={IconCopiar} onClick={copiar} aria-live="polite">{estado || children}</Boton>;
 }
 
-export function FormularioConsulta({ linea, onGuardar, onCerrar }) {
+export function FormularioConsulta({ linea, periodo, onGuardar, onCerrar }) {
   const previa = linea.consulta && !linea.consulta.cerrada ? linea.consulta : consultaSugerida(linea.observaciones);
-  const [a, setA] = useState(previa.a);
-  const [pregunta, setPregunta] = useState(previa.pregunta);
+  const borrador = useBorrador({ tipo: 'pregunta', periodo: periodo.id, id: linea.id }, { a: previa.a, pregunta: previa.pregunta }, { secundarios: ['a'] });
+  const { b: { a, pregunta }, setB } = borrador;
   const [intentado, setIntentado] = useState(false);
   const falta = !pregunta.trim();
   return (
     <motion.form className="formulario" data-recorrido="consulta" noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar(); } }}
-      onSubmit={(e) => { e.preventDefault(); setIntentado(true); if (!falta) onGuardar({ a, pregunta: pregunta.trim() }); }}>
+      onSubmit={(e) => { e.preventDefault(); setIntentado(true); if (falta) return; borrador.terminar(); onGuardar({ a, pregunta: pregunta.trim() }); }}>
       <h3 className="region__titulo">Dejar en consulta</h3>
-      <CampoSelect etiqueta="A quién le preguntas" valor={a} onCambio={setA} opciones={DESTINATARIOS.map((d) => [d, d])} />
-      <CampoParrafo etiqueta="Pregunta" valor={pregunta} onCambio={setPregunta} error={falta ? 'Escribe la pregunta.' : undefined} mostrar={intentado} autoFocus />
+      <BorradorRecuperado borrador={borrador} />
+      <CampoSelect etiqueta="A quién le preguntas" valor={a} onCambio={(v) => setB((x) => ({ ...x, a: v }))} opciones={DESTINATARIOS.map((d) => [d, d])} />
+      <CampoParrafo etiqueta="Pregunta" valor={pregunta} onCambio={(v) => setB((x) => ({ ...x, pregunta: v }))} error={falta ? 'Escribe la pregunta.' : undefined} mostrar={intentado} autoFocus />
       <p className="nota">La app no envía la pregunta. La venta sigue por revisar y puedes copiar el texto con sus datos.</p>
       <div className="formulario__acciones">
         <Boton variante="primario" type="submit">Guardar consulta</Boton>
-        <Boton onClick={onCerrar}>Cancelar</Boton>
+        <Boton onClick={onCerrar}>Cerrar</Boton>
       </div>
+      <EstadoBorrador borrador={borrador} onDescartado={onCerrar} />
     </motion.form>
   );
 }
 
 /** Consulta de una venta: abierta, con su respuesta por anotar; cerrada, como registro. */
-export function ConsultaVenta({ linea, editable, onResponder, onQuitar }) {
+export function ConsultaVenta({ linea, periodo, editable, onResponder, onQuitar }) {
   const { a, pregunta, respuesta = '', persona, fecha: cuando, cerrada } = linea.consulta;
-  const [texto, setTexto] = useState(respuesta);
+  const borrador = useBorrador({ tipo: 'respuesta', periodo: periodo.id, id: linea.id }, { respuesta }, { activo: editable && !cerrada });
+  const texto = borrador.b.respuesta;
+  const guardar = () => { if (texto.trim() !== respuesta) { borrador.terminar(); onResponder(texto.trim()); } };
   return (
     <section className="consulta" aria-label="Consulta">
       <h3 className="region__titulo">Consulta a {a === 'Vendedor' ? nombrePropio(linea.nombreVendedor) : a}</h3>
@@ -187,10 +193,12 @@ export function ConsultaVenta({ linea, editable, onResponder, onQuitar }) {
         : (
           <>
             <p className="nota">{SUGERENCIA_OBS.EN_CONSULTA.texto}</p>
-            <CampoParrafo etiqueta="Respuesta" valor={texto} onCambio={setTexto} onSalir={() => { if (texto.trim() !== respuesta) onResponder(texto.trim()); }} />
+            <CampoParrafo etiqueta="Respuesta" valor={texto} onCambio={(v) => borrador.setB({ respuesta: v })} onSalir={guardar} />
+            <BorradorRecuperado borrador={borrador} />
             <div className="formulario__acciones">
               <BotonCopiar texto={() => [...datosParaConsulta(linea), pregunta].join('\n')}>Copiar pregunta</BotonCopiar>
               <Boton variante="fantasma" onClick={onQuitar}>Quitar consulta</Boton>
+              {borrador.desde && <Boton variante="primario" onClick={guardar}>Guardar respuesta</Boton>}
             </div>
           </>
         )}

@@ -54,11 +54,16 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
 | Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
+| Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |
 | Venta que no cuenta para la comisión | Excluida | ignorada, descartada, eliminada |
 | Periodo recién abierto | En carga | draft, borrador |
 | Periodo con ventas por revisar | En revisión | pendiente, abierto |
 | Periodo enviado a los vendedores | En visto bueno | en aprobación |
+| Vendedor que todavía no responde | Pendiente | en espera |
+| Vendedor que dio su visto bueno | Recibido | aprobado, firmado |
+| Vendedor con una pregunta sobre su liquidación | Con consulta | observado, rechazado |
+| Vendedor que no respondió, con su motivo | Sin respuesta | omitido |
 | Periodo terminado | Cerrado | finalizado, bloqueado, archivado |
 | Vendedor que ya no trabaja | Retirado | inactivo, eliminado, dado de baja |
 
@@ -80,7 +85,9 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Revertir una corrección | Quitar corrección | Resetear, Revertir |
 | Enviar a vendedores | Enviar a visto bueno | Publicar, Compartir, Submit |
 | Aprobar (vendedor) | Dar visto bueno | Aprobar, Aceptar, OK |
+| Anotar que un vendedor dio su visto bueno | Registrar visto bueno | Aprobar, Validar |
 | Terminar el periodo | Cerrar periodo | Finalizar, Bloquear |
+| Devolver un periodo cerrado a revisión | Reabrir periodo | Desbloquear, Restaurar |
 | Guardar todos los datos en un archivo | Descargar copia | Exportar, Backup, Respaldar |
 | Volver a una copia | Restaurar copia | Importar, Recuperar |
 | Elegir dónde se guarda la copia automática | Elegir carpeta | Vincular, Sincronizar |
