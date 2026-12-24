@@ -2,7 +2,7 @@ import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, use
 import { AnimatePresence, motion } from 'motion/react';
 import { desplazarPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
 import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo } from './lib/icons.js';
-import { modulosDeSeccion, REDIRECCIONES, SECCIONES } from './navigation.js';
+import { modulosDeSeccion, pantallaDe, REDIRECCIONES, SECCIONES } from './navigation.js';
 import { useDatos, usePeriodo } from './store/DatosContext.jsx';
 import { abrirPeriodo, registrar, todos } from './store/mutators.js';
 import { EstadoGuardado } from './ui/EstadoGuardado.jsx';
@@ -211,7 +211,7 @@ function Shell() {
         </div>
       </nav>
       <main className="principal" ref={contenido}>
-        <LimiteDeError key={pathname} respaldo={<ErrorDePantalla />}>
+        <LimiteDeError key={pantallaDe(pathname)} respaldo={<ErrorDePantalla />}>
           <Suspense fallback={<Esqueleto />}>
             <Outlet />
           </Suspense>

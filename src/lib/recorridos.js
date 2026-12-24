@@ -47,6 +47,7 @@ export const RECORRIDOS = {
     { en: 'pestanas-lista', titulo: 'Cuotas y descuentos', texto: 'Esta pestaña reúne las cuotas y los descuentos de todos los vendedores en una sola tabla. Los montos se pueden pegar desde Excel.' },
     { en: 'montos', titulo: 'Tabla de montos', texto: 'Escribe en la celda y pasa a la siguiente con Enter o con las flechas. El total a pagar se actualiza al salir de la celda.' },
     { en: 'pestanas-vendedor', titulo: 'Vistas del vendedor', texto: '"Liquidación" muestra el total a pagar y sus conceptos. "Ventas" muestra cada venta. "Cálculo paso a paso" muestra todas las operaciones.' },
+    { en: 'paso-vendedor', titulo: 'Paso entre vendedores', texto: 'Abre el vendedor anterior o el siguiente en la misma vista, como al cambiar de hoja en Excel.' },
     { en: 'franja-vendedor', titulo: 'Total, cuota y revisión', texto: 'Muestra el total a pagar, el avance de cuota y las ventas por revisar. El nivel de cuota alcanzado determina la comisión de las ventas.', visual: 'niveles' },
     { en: 'ajustar-cuota', titulo: 'Ajuste de la cuota', texto: 'Si el vendedor tuvo vacaciones o ingresó a mitad del periodo, indica los días que trabajó y la cuota baja en la misma proporción. Si quedó cerca de un nivel, aquí se le puede conceder por consideración.', visual: 'cuotaProporcional' },
     { en: 'liquidacion', titulo: 'Liquidación', texto: 'Se lee de arriba hacia abajo, como en el Excel de comisiones. Cada concepto suma o resta hasta llegar al total a pagar.', visual: 'cascada' },

@@ -575,10 +575,52 @@ const historialCambios = () => flujo('historial de cambios', '/historial', async
   comprobar('la fila abre lo que se cambió', new URL(p.url()).pathname === '/vendedores/02', p.url());
 });
 
+const pasoEntreVendedores = () => flujo('paso entre vendedores', '/vendedores/02?vista=lineas&estado=calculada&q=porcelanato', async (p) => {
+  const paso = p.getByRole('group', { name: 'Paso entre vendedores' });
+  const anterior = paso.getByRole('button', { name: /^Vendedor anterior/ });
+  const siguiente = paso.getByRole('button', { name: /^Vendedor siguiente/ });
+  const lugar = () => new URL(p.url());
+  await paso.waitFor();
+  const total = Number((await paso.innerText()).match(/de (\d+)/)[1]);
+  const primero = await p.getByRole('heading', { level: 1 }).innerText();
+  await pasar(siguiente);
+  const consulta = lugar().searchParams;
+  comprobar('conserva la vista y el filtro por estado', consulta.get('vista') === 'lineas' && consulta.get('estado') === 'calculada', p.url());
+  comprobar('limpia la búsqueda del vendedor anterior', !consulta.get('q'), p.url());
+  comprobar('muestra otro vendedor', (await p.getByRole('heading', { level: 1 }).innerText()) !== primero, primero);
+  comprobar('el foco sigue en el botón', await siguiente.evaluate((b) => b === document.activeElement), 'sin foco');
+  await p.goBack();
+  await p.getByRole('heading', { level: 1, name: primero }).waitFor();
+  comprobar('retroceder vuelve al vendedor anterior', lugar().pathname === '/vendedores/02', p.url());
+  while (await anterior.isEnabled()) await pasar(anterior);
+  const vistos = new Set([lugar().pathname]);
+  while (await siguiente.isEnabled()) { await pasar(siguiente); vistos.add(lugar().pathname); }
+  comprobar('recorre a todos los vendedores', vistos.size === total, `${vistos.size} de ${total}`);
+  comprobar('en el último, el foco pasa al botón anterior', await anterior.evaluate((b) => b === document.activeElement), 'sin foco');
+
+  // Lo escrito para un vendedor no aparece en otro.
+  await p.getByRole('tab', { name: 'Liquidación' }).click();
+  await p.getByRole('button', { name: 'Editar descuentos' }).click();
+  await p.getByLabel('Préstamo u otros gastos').fill('77');
+  await p.keyboard.press('Escape');
+  await p.getByRole('dialog').waitFor({ state: 'detached' });
+  await pasar(anterior);
+  await p.getByRole('button', { name: 'Editar descuentos' }).click();
+  const otro = await p.getByLabel('Préstamo u otros gastos').inputValue();
+  comprobar('el borrador de un vendedor no pasa a otro', !otro.startsWith('77'), otro);
+
+  async function pasar(boton) {
+    // La dirección cambia antes que la pantalla: se espera al número del vendedor.
+    const antes = await paso.locator('strong').innerText();
+    await boton.click();
+    await p.waitForFunction((v) => document.querySelector('.paso-vendedor strong')?.innerText !== v, antes);
+  }
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
-await Promise.all([pantallaCompleta(), borradores()]);
+await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });
