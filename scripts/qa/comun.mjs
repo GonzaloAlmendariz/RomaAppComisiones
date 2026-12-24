@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
+import { separar } from '../../src/store/almacen.js';
 import * as m from '../../src/store/mutators.js';
 import { archivo, archivoDeComisiones, archivoDeLista, DIFICIL, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
@@ -25,8 +26,8 @@ export function opciones(argv = process.argv.slice(2)) {
 }
 
 /**
- * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Escribe en la base del navegador
- * y no usa módulos servidos, así que también sirve sobre el build (qa:carga).
+ * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Los datos se preparan aquí y se
+ * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
  * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
  */
 export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
@@ -40,9 +41,8 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
     const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
     if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
   }
-  const { periodos, ...general } = datos;
-  // La misma forma que src/store/almacen.js: una pieza general y una por periodo.
-  await p.evaluate(({ general: g, periodos: ps }) => new Promise((ok, no) => {
+  const { general, periodos } = separar(datos);
+  await p.evaluate(([generales, lista]) => new Promise((ok, no) => {
     const r = indexedDB.open('romaapp', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('piezas');
     r.onerror = () => no(r.error);
@@ -51,14 +51,15 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
       const piezas = t.objectStore('piezas');
       const previa = piezas.get('general');
       previa.onsuccess = () => {
+        const revision = (previa.result?.revision ?? 0) + 1;
         piezas.clear();
-        piezas.put({ datos: g, revision: (previa.result?.revision ?? 0) + 1, guardado: new Date().toISOString() }, 'general');
-        for (const x of ps) piezas.put(x, `periodo:${x.id}`);
+        piezas.put({ datos: generales, revision, guardado: new Date().toISOString() }, 'general');
+        for (const x of lista) piezas.put(x, `periodo:${x.id}`);
       };
       t.oncomplete = () => { r.result.close(); ok(); };
       t.onabort = () => no(t.error);
     };
-  }), { general, periodos });
+  }), [general, [...periodos.values()]]);
   await p.reload({ waitUntil: 'networkidle' });
 }
 
