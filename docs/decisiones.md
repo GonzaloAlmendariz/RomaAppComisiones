@@ -137,6 +137,27 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 - "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
 - En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
 
+### Archivos de varios periodos y ventas ausentes (2026-12-24)
+
+- **Reparto:** un archivo con ventas de varios periodos se carga una sola vez. Cada venta nueva va al
+  periodo de su fecha y una ya cargada sigue en el suyo (`src/domain/repartirCarga.js`). "Periodos del
+  archivo" muestra cada uno, permite dejarlo fuera y, al elegir su fila, muestra su comparación.
+- Un periodo cerrado se muestra y no cambia. Uno sin abrir se abre al cargar. Si es futuro o tiene menos
+  del 5 % del archivo, aparece desactivado, porque suele ser una fecha mal escrita.
+- Cada periodo guarda su propia carga y se deshace por separado. En el historial, el archivo cuenta una
+  sola vez para el tope de cinco (`carga.grupo`).
+- **Ausentes:** una venta ya cargada que el archivo no trae puede ser un documento anulado o un archivo
+  incompleto. La app nunca la excluye por su cuenta. Las opciones son "Dejar como están", "Pasar a Por
+  revisar" y "Excluir".
+- Se propone "Pasar a Por revisar" si faltan pocas: hasta el 10 % de lo cargado en esas fechas y
+  vendedores, o hasta cinco si no son más de la mitad. Con más, se propone "Dejar como están" y se avisa
+  que el archivo puede estar incompleto.
+- La venta señalada (`linea.falta`) sigue contando y lleva la observación "Ausente en el archivo". Si se
+  marca como revisada, no se vuelve a señalar. Si reaparece, la señal se quita y recupera su revisión. Si
+  se había excluido, se incluye y pide confirmación.
+- Las ventas de un vendedor que el archivo no menciona solo cuentan como ausentes al activar "El archivo
+  es de todos los vendedores".
+
 ### Deshacer una carga (2026-12-24)
 
 "Deshacer", en el historial de cargas, abre una vista previa. Nada cambia hasta "Deshacer carga", y el

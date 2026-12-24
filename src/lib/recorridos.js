@@ -39,7 +39,7 @@ export const RECORRIDOS = {
   carga: [
     { en: 'carga-informacion', titulo: 'Estado de la información', texto: 'Hasta qué fecha llegan las ventas y qué lista de precios rige. Son los dos archivos que se actualizan durante el periodo, cada uno cuando llega.' },
     { en: 'carga-archivo', titulo: 'Archivo de SIEERP', texto: 'Elige el Excel descargado de SIEERP. Si incluye ventas que ya cargaste, no se repiten.' },
-    { en: 'carga-comparacion', titulo: 'Comparación con el periodo', texto: 'Muestra las ventas nuevas, las que cambiaron y las ausentes, que se cargaron antes y ya no están en el archivo. Los cambios se guardan al presionar el botón de cargar.' },
+    { en: 'carga-comparacion', titulo: 'Comparación con el periodo', texto: 'Muestra las ventas nuevas, las que cambiaron y las ausentes, que se cargaron antes y ya no están en el archivo. Si el archivo trae ventas de varios periodos, cada una va al suyo. Los cambios se guardan al presionar el botón de cargar.' },
     { en: 'carga-anteriores', titulo: 'Historial de cargas', texto: 'Los cinco archivos más recientes: cuándo se cargó cada uno, de qué fechas son sus ventas, en qué periodo entraron y cuántas faltan revisar. Haz clic en uno para ver esas ventas. "Deshacer" muestra qué ventas salen o vuelven a sus datos anteriores antes de aplicarlo.' },
   ],
   vendedores: [
