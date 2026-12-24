@@ -161,7 +161,7 @@ export default function Productos() {
   return (
     <div className="pagina pagina--workbench">
       <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Catálogo de productos"
-        acciones={!cerrado && <Boton variante="primario" icono={IconProducto} onClick={() => cambiar({ nuevo: '1', codigo: '', editar: '' })}>Agregar producto</Boton>} />
+        acciones={!cerrado && <Boton variante="primario" icono={IconProducto} data-recorrido="agregar-producto" onClick={() => cambiar({ nuevo: '1', codigo: '', editar: '' })}>Agregar producto</Boton>} />
       <div className="lista-cabecera lista-cabecera--compacta">
         <div>
           <p>
@@ -183,7 +183,7 @@ export default function Productos() {
         </div>
         {cerrado ? <Chip>Periodo cerrado, solo lectura</Chip> : (
           <div className="lista-cabecera__acciones">
-            <Boton onClick={() => cambiar({ inicial: '1', editar: '', nuevo: '' })}>Completar con el Excel de comisiones</Boton>
+            <Boton data-recorrido="completar-excel" onClick={() => cambiar({ inicial: '1', editar: '', nuevo: '' })}>Completar con el Excel de comisiones</Boton>
             <Boton icono={IconCargar} data-recorrido="actualizar-lista" onClick={() => cambiar({ actualizar: '1', editar: '', nuevo: '' })}>Actualizar con archivo de logística</Boton>
           </div>
         )}

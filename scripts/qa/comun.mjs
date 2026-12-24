@@ -63,6 +63,9 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
   await p.reload({ waitUntil: 'networkidle' });
 }
 
+/** Abre la app en la práctica. */
+const practicando = () => sessionStorage.setItem('romaapp:practica', '{}');
+
 /**
  * Rutas del contrato de navegación más escenarios que solo existen al interactuar.
  * «preparar» se ejecuta en la página después de cargar; «antes», al empezar a cargarla.
@@ -213,10 +216,21 @@ export function rutas() {
     { id: 'periodo-cerrado', url: '/resumen', periodo: '2026-08' },
     { id: 'inicio-cerrado', url: '/inicio', periodo: '2026-08' },
     { id: 'inicio-sin-nombre', url: '/inicio', antes: () => localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: '', presentacion: false })) },
+    { id: 'practica-guia', url: '/guia', antes: practicando },
+    { id: 'guia-tarea', url: '/guia?tarea=revisar-venta' },
+    { id: 'guia-sin-resultados', url: '/guia?q=zzz' },
+    { id: 'guia-clara', url: '/guia?q=salió de vacaciones' },
+    { id: 'guia-duda', url: '/guia?q=cambiar mi nombre&desde=/productos' },
+    { id: 'guia-no-se-puede', url: '/guia?tarea=cerrar-periodo&desde=/reportes' },
+    { id: 'practica-inicio', url: '/inicio', antes: practicando },
+    { id: 'practica-revisar', url: '/revisar', antes: practicando },
+    { id: 'practica-completa', url: '/revisar?vista=completa', antes: practicando },
+    { id: 'practica-carga', url: '/carga?ejemplo=1', antes: practicando },
+    { id: 'practica-datos', url: '/configuracion/datos', antes: practicando },
     { id: 'bienvenida', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida') },
     {
-      id: 'bienvenida-recorrido', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
-      preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Iniciar recorrido' }).waitFor(); },
+      id: 'bienvenida-guia', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
+      preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Ver la guía de uso' }).waitFor(); },
     },
     { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
     {

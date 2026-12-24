@@ -74,7 +74,7 @@ function PanelCierre({ reabrir, periodo, s, onAceptar, onCerrar }) {
           <Boton variante="primario" onClick={onAceptar}>{reabrir ? 'Reabrir periodo' : 'Cerrar periodo'}</Boton>
         </>
       )}>
-      <div className="formulario-panel">
+      <div className="formulario-panel" data-recorrido="confirmar-cierre">
         <Ficha filas={[
           [nombreTotal(periodo), soles(sumar(s.respuestas.map((r) => r.total)))],
           ['Vendedores', s.respuestas.length],
@@ -106,7 +106,7 @@ export function CierreDelPeriodo({ periodo, calculo }) {
     if (!s.revisado) return null;
     return (
       <Banner tono="info" icono={IconAlDia} accion={(
-        <Boton variante="primario" onClick={() => mutate(todos(cambiarEstadoPeriodo(periodo.id, 'en-visto-bueno'), anotar('enviar-a-visto-bueno')), { mensaje: 'El periodo pasó a visto bueno.' })}>
+        <Boton data-recorrido="enviar-visto-bueno" variante="primario" onClick={() => mutate(todos(cambiarEstadoPeriodo(periodo.id, 'en-visto-bueno'), anotar('enviar-a-visto-bueno')), { mensaje: 'El periodo pasó a visto bueno.' })}>
           Enviar a visto bueno
         </Boton>
       )}>

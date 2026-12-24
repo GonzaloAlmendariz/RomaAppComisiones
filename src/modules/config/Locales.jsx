@@ -64,7 +64,7 @@ function PanelLocal({ abierto, original, locales, vendedores, puntos, recuperado
           </Boton>
         </>
       )}>
-      <form id="form-local" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-local" data-recorrido="datos-local" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         <Seccion titulo="Datos del local">
           <CampoTexto etiqueta="Nombre" valor={b.nombre} onCambio={(v) => setB((x) => ({ ...x, nombre: v }))} error={errores.nombre} mostrar={intentado} maxLength={60} />
@@ -236,7 +236,7 @@ export default function LocalesConfig() {
   return (
     <div className="config__workbench">
       {propuesta.length > 0 && (
-        <Banner tono="info" icono={IconLocal} accion={verPropuesta}>
+        <Banner tono="info" icono={IconLocal} data-recorrido="propuesta-locales" accion={verPropuesta}>
           {nuevos.length > 0 && <><strong>{plural(nuevos.length, 'punto de venta sin local', 'puntos de venta sin local')}.</strong> Las ventas cargadas traen {enLista(nuevos.map((g) => g.punto))}. </>}
           {sinLocal.size > 0 && <><strong>{plural(sinLocal.size, 'vendedor sin local', 'vendedores sin local')}.</strong> Se pueden asignar según sus ventas.</>}
         </Banner>
@@ -255,7 +255,7 @@ export default function LocalesConfig() {
           vacio={locales.length
             ? <EmptyState icono={IconBuscar} titulo={`Ningún local coincide con "${q}"`} accion={<Boton onClick={() => cambiar({ q: '' })}>Ver todos los locales</Boton>} />
             : (
-              <EmptyState icono={IconLocal} titulo="Sin locales registrados" accion={<Boton variante="primario" icono={IconLocal} onClick={agregar}>Agregar local</Boton>}>
+              <EmptyState icono={IconLocal} titulo="Sin locales registrados" accion={<Boton variante="primario" icono={IconLocal} data-recorrido="agregar-local" onClick={agregar}>Agregar local</Boton>}>
                 Después de registrarlos se eligen en la ficha de cada vendedor.
               </EmptyState>
             )} />

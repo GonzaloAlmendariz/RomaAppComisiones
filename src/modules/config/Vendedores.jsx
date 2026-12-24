@@ -89,7 +89,7 @@ function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, perio
           </Boton>
         </>
       )}>
-      <form id="form-vendedor" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-vendedor" data-recorrido="datos-vendedor" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         <Seccion titulo="Datos del vendedor" columnas={2}>
           <CampoTexto etiqueta="Código en SIEERP" valor={b.codigo} onCambio={cambiar('codigo')} error={errores.codigo} mostrar={intentado} maxLength={6} />
@@ -97,7 +97,7 @@ function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, perio
           <CampoTexto etiqueta="Nombre completo" valor={b.nombre} onCambio={cambiar('nombre')} error={errores.nombre} mostrar={intentado} ancho maxLength={80} />
         </Seccion>
 
-        <Seccion titulo="Locales">
+        <Seccion titulo="Locales" data-recorrido="locales-vendedor">
           {locales.length
             ? <Casillas opciones={locales.map((l) => ({ id: l.id, nombre: l.nombre, detalle: enEseLocal(l) }))} elegidas={elegidos} onCambio={elegirLocal} />
             : <p className="nota">Todavía no hay locales. <Link className="enlace" to={rutaDe('locales', { periodo: periodo.id })}>Registrar locales</Link></p>}

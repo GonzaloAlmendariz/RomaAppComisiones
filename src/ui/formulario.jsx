@@ -78,9 +78,9 @@ export function PanelLateral({ abierto, antetitulo, titulo, onCerrar, hayCambios
 }
 
 /** Grupo de campos con título. */
-export function Seccion({ titulo, children, columnas = 1 }) {
+export function Seccion({ titulo, children, columnas = 1, ...resto }) {
   return (
-    <fieldset className="seccion-form">
+    <fieldset className="seccion-form" {...resto}>
       <legend className="seccion-form__titulo">{titulo}</legend>
       <div className={cx('seccion-form__campos', columnas === 2 && 'seccion-form__campos--dos')}>{children}</div>
     </fieldset>
@@ -299,9 +299,9 @@ export function Segmentado({ etiqueta, valor, onCambio, opciones }) {
 }
 
 /** Aviso con una acción, para situaciones que piden algo (un código sin registrar, etc.). */
-export function Banner({ tono = 'advertencia', icono: Icono = IconObservacion, children, accion }) {
+export function Banner({ tono = 'advertencia', icono: Icono = IconObservacion, children, accion, ...resto }) {
   return (
-    <div className={`banner banner--${tono}`} role="status">
+    <div className={`banner banner--${tono}`} role="status" {...resto}>
       <Icono className="icono banner__icono" aria-hidden="true" />
       <div className="banner__texto">{children}</div>
       {accion}
