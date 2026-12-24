@@ -16,9 +16,9 @@ const CODIGOS = ['empresa', 'serie', 'numero', 'codigoProducto', 'codigoVendedor
 /** Si el archivo no trae este dato, queda el que ya estaba. */
 const CONSERVA_SI_VACIO = Object.values(COLUMNAS_SIEERP).filter((c) => !CAMPOS_DE_CALCULO.includes(c));
 /** Lo que la persona decidió sobre una venta: ninguna carga lo reemplaza. */
-const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'consulta'];
+export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'consulta'];
 /** De qué carga vino la venta y qué le cambió la última que la modificó. */
-const CAMPOS_DE_CARGA = ['carga', 'cambio'];
+export const CAMPOS_DE_CARGA = ['carga', 'cambio'];
 
 const texto = (v) => String(v ?? '').replace(/\u00a0/g, ' ').trim();
 const falla = (mensaje) => ({ lineas: [], errores: [{ fila: 0, columna: '', mensaje }] });
@@ -215,6 +215,7 @@ const DIAS_SIN_VENTAS = 2;
  * - cambiadasEnOtro: las de enOtroPeriodo que ahora traen otros datos: [{ id, ventas }] por periodo.
  * - ausentes: estaban, son de las fechas y vendedores del archivo, y el archivo ya no las trae.
  * - sinVendedor: vendedores con ventas en esas fechas que el archivo no menciona: [{ codigo, nombre, ventas }].
+ * - recuperadas: Map(venta nueva → la que se retiró al deshacer su carga, con lo que se había decidido).
  * - salto: días sin ventas entre lo cargado y el archivo: { desde, hasta } o null.
  */
 export function compararCarga(datos, periodo, delArchivo) {
@@ -226,7 +227,8 @@ export function compararCarga(datos, periodo, delArchivo) {
     for (const [clave, previas] of agrupar(p.lineas)) if (!enOtros.has(clave)) enOtros.set(clave, { p, previas });
   }
   const existentes = agrupar(periodo.lineas);
-  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [] };
+  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map() };
+  const retiradas = agrupar(periodo.retiradas ?? []);
   const encontradas = new Set();
   const cambiadasEnOtro = new Map();
 
@@ -245,10 +247,14 @@ export function compararCarga(datos, periodo, delArchivo) {
     }
     const pares = emparejar(previas, recibidas);
     let ultimo = Math.max(0, ...previas.map((l) => numeroDeId(l.id)));
+    const decididas = emparejar(retiradas.get(clave) ?? [], recibidas.filter((x) => !pares.has(x)));
     for (const recibida of recibidas) {
       const antes = pares.get(recibida);
       if (!antes) {
-        const venta = previas.length ? { ...recibida, id: `${recibida.id.slice(0, recibida.id.lastIndexOf('|'))}|${ultimo += 1}` } : recibida;
+        const decidida = decididas.get(recibida);
+        const llega = decidida ? { ...sobre(decidida, recibida), id: recibida.id } : recibida;
+        const venta = previas.length ? { ...llega, id: `${recibida.id.slice(0, recibida.id.lastIndexOf('|'))}|${ultimo += 1}` } : llega;
+        if (decidida) r.recuperadas.set(venta, decidida);
         (fechaEnPeriodo(venta.fecha, periodo) ? r.nuevas : r.otrasFechas).push(venta);
         continue;
       }
@@ -312,7 +318,7 @@ function cambiosSinConfirmar(cambio, campos, previa, despues) {
   return quedan.length ? quedan : campos.map((campo) => ({ campo, antes: previa[campo] ?? null, despues: despues[campo] ?? null }));
 }
 
-const propios = (l) => Object.fromEntries([...CAMPOS_PROPIOS, ...CAMPOS_DE_CARGA].filter((k) => l[k] !== undefined).map((k) => [k, l[k]]));
+export const propios = (l) => Object.fromEntries([...CAMPOS_PROPIOS, ...CAMPOS_DE_CARGA].filter((k) => l[k] !== undefined).map((k) => [k, l[k]]));
 
 /** Cargas que se conservan en el historial, sumando todos los periodos. */
 export const TOPE_CARGAS = 5;
@@ -333,6 +339,33 @@ function conCargasRecientes(periodos) {
 /** Una venta llegó o cambió con esa carga. */
 export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga;
 
+/** La venta con sus datos nuevos y lo que la persona había decidido. Si cambió el pago, vuelve a revisión. */
+function conservarDecision(antes, { previa, despues, campos, regresa = false }, ahora) {
+  const { revisada, excluida, ...resto } = propios(antes);
+  return {
+    ...despues, ...resto,
+    ...(excluida && !regresa ? { excluida } : {}),
+    ...(revisada && !campos.length ? { revisada } : {}),
+    ...(campos.length || regresa ? {
+      cambio: {
+        carga: ahora,
+        campos: cambiosSinConfirmar(resto.cambio, campos, previa, despues),
+        porConfirmar: Boolean(!(excluida && !regresa) && (revisada || resto.correccion || resto.cambio?.porConfirmar)),
+      },
+    } : {}),
+  };
+}
+
+/** Lo que hace falta para devolver una venta a como estaba antes de una carga (deshacerCarga.js). */
+function comoEstaba(antes, despues, { campos = [], regresa = false } = {}) {
+  const ajenos = new Set([...CAMPOS_PROPIOS, ...CAMPOS_DE_CARGA, 'ausente', 'filaOrigen']);
+  const datos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter((c) => !ajenos.has(c) && antes[c] !== despues[c]);
+  return {
+    datos: Object.fromEntries(datos.map((c) => [c, antes[c] ?? null])),
+    ...(campos.length || regresa ? { campos, regresa, propios: { ...propios(antes), ...(antes.ausente ? { ausente: true } : {}) } } : {}),
+  };
+}
+
 /**
  * Aplica la comparación al periodo. Las correcciones y exclusiones hechas a mano se conservan;
  * una venta que cambió en SIEERP deja de figurar como revisada, y si ya se había revisado o corregido
@@ -341,43 +374,51 @@ export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.ca
 export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new Date().toISOString()) => (datos) => {
   if (datos.periodos.find((p) => p.id === idPeriodo)?.estado === 'cerrado') return datos;
   const { incluirOtrasFechas = false, excluirAusentes = false, registrarVendedores = false, nombreVendedor = (n) => n, archivo = '', persona = '', modificado = null } = opciones;
+  const actual = datos.periodos.find((p) => p.id === idPeriodo);
   const reemplazos = new Map();
+  const detalle = new Map();
   for (const l of comparacion.informativas) reemplazos.set(l.id, (antes) => ({ ...l, ...propios(antes) }));
   for (const { antes: previa, despues, campos, regresa } of comparacion.cambiadas) {
-    reemplazos.set(despues.id, (antes) => {
-      const { revisada, excluida, ...resto } = propios(antes);
-      return {
-        ...despues, ...resto,
-        ...(excluida && !regresa ? { excluida } : {}),
-        ...(revisada && !campos.length ? { revisada } : {}),
-        ...(campos.length || regresa ? {
-          cambio: {
-            carga: ahora,
-            campos: cambiosSinConfirmar(resto.cambio, campos, previa, despues),
-            porConfirmar: Boolean(!(excluida && !regresa) && (revisada || resto.correccion || resto.cambio?.porConfirmar)),
-          },
-        } : {}),
-      };
-    });
+    detalle.set(despues.id, { campos, regresa });
+    reemplazos.set(despues.id, (antes) => conservarDecision(antes, { previa, despues, campos, regresa }, ahora));
   }
-  if (excluirAusentes) for (const l of comparacion.ausentes) reemplazos.set(l.id, (antes) => ({ ...antes, excluida: true, ausente: true }));
-  const agregadas = [...comparacion.nuevas, ...(incluirOtrasFechas ? comparacion.otrasFechas : [])].map((l) => ({ ...l, carga: ahora }));
+  const ausentes = excluirAusentes ? comparacion.ausentes : [];
+  for (const l of ausentes) reemplazos.set(l.id, (antes) => ({ ...antes, excluida: true, ausente: true }));
+  const agregadas = [...comparacion.nuevas, ...(incluirOtrasFechas ? comparacion.otrasFechas : [])].map((l) => {
+    const decidida = comparacion.recuperadas.get(l);
+    if (!decidida) return { ...l, carga: ahora };
+    const campos = cambiosDeCalculo(decidida, l, actual.config?.recargos);
+    return { ...conservarDecision(decidida, { previa: decidida, despues: l, campos }, ahora), carga: ahora };
+  });
+  const usadas = new Set(agregadas.map((l) => l.id));
+  const recuperadas = new Set([...comparacion.recuperadas].filter(([l]) => usadas.has(l.id)).map(([, decidida]) => decidida));
+  const vendedoresNuevos = registrarVendedores
+    ? comparacion.vendedoresNuevos.map((v) => ({ codigo: v.codigo, nombre: nombreVendedor(v.nombre) || v.codigo, estado: 'activo' })) : [];
+
+  // Se guarda solo lo que cambió, para poder deshacer la carga mientras siga en el historial.
+  const previas = {};
+  const lineas = actual.lineas.map((l) => {
+    const nueva = reemplazos.get(l.id)?.(l);
+    if (!nueva) return l;
+    if (!nueva.ausente) previas[l.id] = comoEstaba(l, nueva, detalle.get(l.id));
+    return nueva;
+  });
 
   const carga = {
     id: ahora, fecha: ahora, archivo, persona, ...(modificado ? { modificado } : {}),
     desde: comparacion.desde, hasta: comparacion.hasta,
     nuevas: agregadas.length, cambiadas: comparacion.cambiadas.length, iguales: comparacion.iguales,
-    excluidas: excluirAusentes ? comparacion.ausentes.length : 0,
+    excluidas: ausentes.length,
+    deshacer: { previas, ausentes: ausentes.map((l) => l.id), vendedores: vendedoresNuevos },
   };
   return {
     ...datos,
-    vendedores: registrarVendedores
-      ? [...datos.vendedores, ...comparacion.vendedoresNuevos.map((v) => ({ codigo: v.codigo, nombre: nombreVendedor(v.nombre) || v.codigo, estado: 'activo' }))]
-      : datos.vendedores,
+    vendedores: vendedoresNuevos.length ? [...datos.vendedores, ...vendedoresNuevos] : datos.vendedores,
     periodos: conCargasRecientes(datos.periodos.map((p) => (p.id !== idPeriodo ? p : {
       ...p,
-      lineas: [...p.lineas.map((l) => reemplazos.get(l.id)?.(l) ?? l), ...agregadas],
+      lineas: [...lineas, ...agregadas],
       cargas: [...(p.cargas ?? []), carga],
+      ...(recuperadas.size ? { retiradas: p.retiradas.filter((l) => !recuperadas.has(l)) } : {}),
     }))),
     historial: [...(datos.historial ?? []), { fecha: ahora, accion: 'cargar-ventas', periodo: idPeriodo, archivo, persona, nuevas: carga.nuevas, cambiadas: carga.cambiadas, excluidas: carga.excluidas }],
   };

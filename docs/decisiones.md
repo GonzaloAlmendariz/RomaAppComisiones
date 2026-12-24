@@ -137,6 +137,24 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 - "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
 - En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
 
+### Deshacer una carga (2026-12-24)
+
+"Deshacer", en el historial de cargas, abre una vista previa. Nada cambia hasta "Deshacer carga", y el
+aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
+
+- **Ventas que trajo la carga:** salen. Si ya estaban revisadas, corregidas, excluidas o en consulta, ese
+  trabajo se guarda en `periodo.retiradas` y vuelve cuando la venta llega en otra carga del periodo. Si
+  llega con otros datos de cálculo, pasa a Por revisar.
+- **Ventas que cambió:** recuperan sus datos y su estado anteriores. Una corrección, exclusión o consulta
+  hecha después de la carga se conserva. La corrección y la consulta se confirman en Por revisar. Una marca de revisada
+  puesta después se pierde, porque se puso viendo otros datos.
+- **Ventas que excluyó por ausentes:** se incluyen otra vez, salvo que se haya decidido sobre ellas.
+- **Vendedores que agregó:** se quitan si nadie completó su ficha y no tienen ventas, cuota ni descuentos.
+- **Límites:** el periodo no puede estar cerrado y se deshace primero la carga más reciente del periodo,
+  porque cada una se compara con la anterior. Los precios completados después se conservan.
+- Cada carga guarda solo las diferencias (`carga.deshacer`). Las cargas hechas antes de esta función no
+  las tienen y no se pueden deshacer.
+
 ### Borradores (2026-12-24)
 
 Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
