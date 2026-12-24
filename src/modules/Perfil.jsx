@@ -22,7 +22,7 @@ export default function Perfil() {
     <div className="config__documento">
       <div className="perfil">
         <Region titulo="Datos personales">
-          <form className="formulario formulario--plano" onSubmit={enviar}>
+          <form className="formulario formulario--plano" data-recorrido="form-perfil" onSubmit={enviar}>
             <label className="campo" htmlFor="perfil-nombre">
               <span className="campo__etiqueta">Nombre</span>
               <span className="campo__control">
@@ -44,9 +44,9 @@ export default function Perfil() {
             </div>
           </form>
         </Region>
-        <Region titulo="Bienvenida y recorrido">
+        <Region titulo="Bienvenida">
           <div className="perfil__bienvenida">
-            <p>Muestra otra vez la bienvenida, con el recorrido por las pantallas principales.</p>
+            <p>Muestra otra vez la bienvenida, con el acceso a la guía de uso.</p>
             <Boton onClick={abrirBienvenida}>Ver la bienvenida</Boton>
           </div>
         </Region>

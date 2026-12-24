@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigencia, leerHojasDePrecios, preciosEnFecha, resumenCambios } from '../../domain/listasPrecios.js';
+import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigencia, leerHojasDePrecios, paquetesConLista, preciosEnFecha, resumenCambios } from '../../domain/listasPrecios.js';
 import { FORMATOS } from '../../domain/formatos.js';
 import { fechaEnPeriodo, nombrePeriodo } from '../../domain/periodo.js';
 import { fecha, plural, soles } from '../../lib/formato.js';
 import { useDatos, usePeriodo } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
-import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
+import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, Interruptor, PanelLateral, Segmentado, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
 import { BotonPlantilla, FormatoArchivo } from '../FormatoArchivo.jsx';
 
@@ -39,6 +39,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const [archivo, setArchivo] = useState(null);
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
+  const [vaciaNoPaga, setVaciaNoPaga] = useState(true);
+  const [filaElegida, setFilaElegida] = useState({}); // de un producto repetido: { [primera fila]: fila que rige }
   const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
   const [leyendo, setLeyendo] = useState(false);
   const [nombre, setNombre] = useState('');
@@ -53,15 +55,17 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
     if (!file) return;
     setError('');
     setLista(null);
+    setVaciaNoPaga(true);
+    setFilaElegida({});
     setArchivo(file.name);
     if (!/\.xlsx$/i.test(file.name)) { setError('El archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.'); return; }
     const turno = lectura.current += 1;
     setLeyendo(true);
     try {
       const { leerLibro } = await import('../../lib/libro.js');
-      const l = leerHojasDePrecios(await leerLibro(file));
+      const l = leerHojasDePrecios(await leerLibro(file, (await import('read-excel-file/browser')).default));
       if (turno !== lectura.current) return;
-      if (!l.items.length) setError(l.errores[0]?.mensaje ?? 'No se encontraron productos con precio en el archivo.');
+      if (!l.items.length && !l.repetidos?.length) setError(l.errores[0]?.mensaje ?? 'No se encontraron productos con precio en el archivo.');
       else {
         const c = datosDelComunicado([l.titulo, ...l.detalle], file.name);
         const vigente = fechaDeVigencia(c.vigente, periodo);
@@ -78,9 +82,12 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   };
 
   const origen = nombre.trim() || lista?.titulo || '';
+  // La lista con las filas que se eligieron de los productos repetidos.
+  const elegida = useMemo(() => lista && { ...lista, items: [...lista.items, ...lista.repetidos.flatMap((g) => g.filter((it) => String(it.fila) === filaElegida[g[0].fila]))] }, [lista, filaElegida]);
+  const vacias = elegida?.items.filter((it) => it.comisionVacia).length ?? 0;
   const resultado = useMemo(
-    () => (lista ? aplicarListaPrecios(productos, lista, { origen, desde: vigente, inicioPeriodo: periodo.desde }) : null),
-    [lista, productos, origen, vigente, periodo.desde],
+    () => (elegida ? aplicarListaPrecios(productos, elegida, { origen, desde: vigente, inicioPeriodo: periodo.desde, vaciaNoPaga }) : null),
+    [elegida, productos, origen, vigente, periodo.desde, vaciaNoPaga],
   );
   // Se compara lo que regía en la fecha de vigencia con lo que regirá desde ella.
   const diferencias = useMemo(() => {
@@ -88,11 +95,13 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
     const en = (lista) => lista.map((p) => preciosEnFecha(p, vigente));
     return compararListas(en(productos), en(resultado.productos));
   }, [resultado, productos, vigente]);
-  const hayCambios = fechaValida && Boolean(diferencias && (diferencias.cambios.length || diferencias.nuevos.length));
+  const paquetes = resultado && paquetesConLista(periodo.paquetes, resultado, { origen, desde: vigente });
+  const cambianPaquetes = Boolean(paquetes) && JSON.stringify(paquetes) !== JSON.stringify(periodo.paquetes ?? []);
+  const hayCambios = fechaValida && Boolean(diferencias && (diferencias.cambios.length || diferencias.nuevos.length || cambianPaquetes));
 
   const aplicar = () => {
     if (!hayCambios) return;
-    const pasos = [reemplazarProductos(periodo.id, resultado.productos)];
+    const pasos = [reemplazarProductos(periodo.id, resultado.productos, paquetes)];
     pasos.push(registrar({ accion: 'aplicar-lista-precios', periodo: periodo.id, lista: origen, desde: vigente, archivo }));
     mutate(todos(...pasos), {
       mensaje: `Aplicaste ${origen}${conFecha ? ` desde el ${fecha(vigente)}` : ''}: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.`,
@@ -115,7 +124,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
           </Boton>
         </>
       )}>
-      <div className="formulario-panel">
+      <div className="formulario-panel" data-recorrido="lista-archivo">
         <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(lista)} onArchivo={leer}
           titulo={leyendo ? 'Leyendo el archivo' : archivo ? archivo : 'Elige o arrastra el Excel que envió logística'}
           detalle={archivo ? 'Haz clic para elegir otro archivo' : 'Por ejemplo, el comunicado con la lista de un proveedor'} />
@@ -160,9 +169,40 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
               </div>
             </div>
 
-            {resultado.comisionConservada.length > 0 && (
-              <p className="nota">{lista.conComision ? `${plural(resultado.comisionConservada.length, 'producto tiene', 'productos tienen')} la comisión vacía en el archivo` : 'El archivo no trae comisiones'}. {resultado.comisionConservada.length === 1 ? 'Conserva' : 'Conservan'} la comisión registrada. Para cambiarla, edita el producto en Catálogo de productos.</p>
+            {vacias > 0 && (
+              <section className="formulario-panel" aria-label="Productos con la comisión vacía">
+                <Interruptor etiqueta={vacias === 1 ? 'No pagar comisión por el producto con la celda vacía' : `No pagar comisión por los ${vacias} productos con la celda vacía`} activo={vaciaNoPaga} onCambio={setVaciaNoPaga}
+                  detalle={vaciaNoPaga ? 'Si lo desactivas, conservan la comisión registrada.' : 'Conservan la comisión registrada.'} />
+                {resultado.sinComisionNueva.length > 0 && (
+                  <details className="detalle-plegable detalle-plegable--alerta" open>
+                    <summary>{plural(resultado.sinComisionNueva.length, 'producto deja de pagar comisión', 'productos dejan de pagar comisión')}</summary>
+                    <ul>{resultado.sinComisionNueva.map((p) => <li key={p.codigo}><strong>{p.descripcion}</strong> <span className="nota">Código {p.codigo}, {[['Comisión 1', p.comision1], ['Comisión 2', p.comision2]].filter(([, m]) => m).map(([n, m]) => `${n} de ${soles(m)}`).join(' y ')}</span></li>)}</ul>
+                  </details>
+                )}
+              </section>
             )}
+            {!lista.conComision && resultado.comisionConservada.length > 0 && <p className="nota">El archivo no trae comisiones. Los productos conservan la registrada.</p>}
+            {resultado.comisionParcial.length > 0 && (
+              <p className="nota">El archivo cambia una sola comisión en {plural(resultado.comisionParcial.length, 'producto que tiene', 'productos que tienen')} dos. La otra se conserva: {resultado.comisionParcial.slice(0, 6).map((c) => `${c.descripcion}, ${NOMBRE_CAMPO[c.conservada]} de ${soles(c.monto)}`).join('. ')}{resultado.comisionParcial.length > 6 ? `. Y ${resultado.comisionParcial.length - 6} más` : ''}.</p>
+            )}
+            {lista.paquetes.length > 0 && (
+              <details className="detalle-plegable" open>
+                <summary>{plural(lista.paquetes.length, 'paquete con una sola comisión', 'paquetes con una sola comisión')}</summary>
+                <p className="nota">Sus filas comparten la celda de comisión. La comisión corresponde al paquete completo, y no a cada producto. Un producto que solo figura en un paquete toma ese precio y conserva su comisión. El paquete queda guardado, pero el cálculo todavía no suma su comisión.</p>
+                <ul>{lista.paquetes.map((p) => (
+                  <li key={p.filas[0].fila}><strong>Comisión de {soles(p.comision1)}</strong>{resultado.paquetesSinCodigo.some((x) => x.filas === p.filas) && <span className="nota"> No se aplica: un producto no tiene código interno y su código SAP no está registrado.</span>}
+                    <ul>{p.filas.map((f) => <li key={f.fila}>{f.descripcion} <span className="nota">Precio público {soles(f.p3)}, fila {f.fila}</span></li>)}</ul>
+                  </li>
+                ))}</ul>
+              </details>
+            )}
+            {lista.repetidos.length > 0 && (
+              <Banner><strong>{plural(lista.repetidos.length, 'producto está repetido', 'productos están repetidos')} con otro precio.</strong> Lo habitual es que la primera fila sea el precio del producto solo y las siguientes, el de un paquete. {lista.repetidos.length === 1 ? 'No se aplica' : 'Ninguno se aplica'} hasta que elijas la fila.</Banner>
+            )}
+            {lista.repetidos.map((grupo) => (
+              <Segmentado key={grupo[0].fila} etiqueta={`${grupo[0].descripcion}, precio que rige`} valor={filaElegida[grupo[0].fila] ?? ''} onCambio={(v) => setFilaElegida((e) => ({ ...e, [grupo[0].fila]: v }))}
+                opciones={[['', 'No aplicar'], ...grupo.map((it) => [String(it.fila), `Fila ${it.fila}, ${soles(it.p3)}${grupo.some((x) => x.comision1 !== it.comision1) ? `, ${it.comision1 === null ? 'sin comisión' : `comisión ${soles(it.comision1)}`}` : ''}`])]} />
+            ))}
             {lista.ocultas?.length > 0 && (
               <Banner><strong>{plural(lista.ocultas.length, 'producto está en una fila oculta', 'productos están en filas ocultas')} del Excel y también se aplica{lista.ocultas.length === 1 ? '' : 'n'}.</strong> {lista.ocultas.slice(0, 6).map((i) => `${i.descripcion} (fila ${i.fila})`).join(', ')}{lista.ocultas.length > 6 ? ` y ${lista.ocultas.length - 6} más` : ''}. Para dejarlos fuera, borra esas filas y vuelve a elegir el archivo.</Banner>
             )}

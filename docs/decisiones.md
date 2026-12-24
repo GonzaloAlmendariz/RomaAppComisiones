@@ -80,10 +80,12 @@ movimiento se limitaba a diálogos, avisos y lo que cambia al guardar.
 | Filtrar, ordenar o resolver | Cada fila se desliza desde su lugar anterior |
 | Pasar a otra venta o a otro paso del cálculo | El contenido entra desde el lado hacia el que se avanza |
 | Guardar | Se ilumina la fila que cambió, después el subtotal y el total. El aviso traza su marca |
+| Pasar de los datos propios a los inventados, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos inventados" y al retirarse ya están los otros datos |
 | Señalar un gráfico o su leyenda | Lo señalado queda en color y lo demás se atenúa |
 
 - Las respuestas duran entre 120 y 520 ms y ninguna impide seguir. La luz de una fila
-  que cambió dura cerca de 1 segundo.
+  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los inventados,
+  de unos 2 segundos: Gonzalo pidió que sea una transición elegante, y hay que alcanzar a leer cuáles se ven.
 - Las cifras no cuentan desde cero: al abrir una pantalla ya están completas.
 - Al guardar, primero se mueve la causa y después su consecuencia, en menos de 1 segundo
   (`src/lib/movimiento.js`).
@@ -124,6 +126,57 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Ejes | Marcas en números redondos y a la misma distancia | `marcasDeEje` |
 | Lista desplegable | Flecha propia, igual en toda la app | `Selector` |
 | Tabla junto a un panel | Los estados largos pasan a dos líneas, para que la acción quepa. Se comprueba también a 1366 px | `src/styles/orden.css` |
+
+### Bienvenida y guía de uso (2026-12-24)
+
+Gonzalo pidió una introducción animada y flotante que salude, pregunte el nombre y guíe a
+la persona. Después pidió enseñar "cómo hacer cada cosa": quien la usa ya conoce el trabajo y lo que
+necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "Más que tutoría es una guía de uso".
+
+- La bienvenida aparece la primera vez que se abre la app en el navegador (`romaapp:bienvenida`).
+  Se omite con un botón o con Esc, y lo escrito en el nombre se conserva. Se abre de nuevo desde el Perfil.
+- **Se consulta, no se completa.** La Guía de uso reúne todas las tareas de la app con el nombre del trabajo
+  ("Cargar las ventas de SIEERP"). No hay avance, orden ni tareas por completar.
+- **Se pregunta con palabras propias.** Gonzalo pidió que tenga "absolutamente todo" y que sea inteligente, y
+  señaló como referencia el anotador de notas de ArtTracker. Son reglas fijas, sin IA ni conexión
+  (`src/lib/buscarGuia.js`): raíces, sinónimos del oficio y una letra de tolerancia. Si una tarea destaca, se
+  muestran sus pasos. Con dudas se pregunta entre tres como máximo. Si no se entiende, se dice, se ofrece lo más
+  cercano y la persona puede anotar lo que falta (`romaapp:guia-anotadas`, solo en su equipo).
+- **Dar por entendido algo equivocado es peor que preguntar.** Una prueba lo exige con unas 170 preguntas
+  inventadas. No hay preguntas reales de la encargada: al tenerlas, se agregan ahí y a `dice`.
+- **Según lo que se está haciendo.** Al abrir la guía van primero las tareas de la venta que estaba abierta, de lo
+  pendiente y de la pantalla de la que se viene. Si algo todavía no se puede hacer, dice por qué.
+- **Pasos que se entienden al leerlos.** Cada uno nombra el botón y la pantalla, sin "aquí" ni "este botón".
+- **Dos formas de verlos en la app.** "Mostrar en la app" los señala sobre los datos propios y nunca pulsa nada
+  que los cambie (`cambia`). Sigue con la venta, el vendedor o el producto que la persona abra. Si no abrió
+  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos inventados" los hace sobre el mes de práctica.
+- **Sobre un mes inventado.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
+  pantallas reales con un mes de práctica completo (`src/domain/practica.js`): unas 250 ventas, 9 por
+  revisar, cada una con su motivo, y cuotas con niveles alcanzados y uno por poco.
+- **Separado de los datos propios.** `PracticaProvider` pone esos datos en lugar de los de la persona,
+  que siguen abiertos y guardándose por debajo. La práctica vive en la memoria: no se escribe en el
+  equipo, no entra en las copias ni en el historial, y sus borradores tampoco se guardan. Entrar y salir
+  vuelven a montar la app, para que ningún panel pase de unos datos a otros.
+- **Paso entre unos datos y otros.** Al entrar, un telón llega por la derecha. Al salir, por la izquierda. Los
+  datos se cambian mientras la pantalla está cubierta, y el primer paso de la tarea ya está listo al
+  descubrirla (`src/ui/CambioDeDatos.jsx`). Con movimiento reducido aparece y se va en su lugar.
+- **Siempre a la vista.** Una franja en todas las pantallas dice que es una práctica y ofrece "Volver a
+  empezar" y "Salir de la práctica". Al recargar la página se sigue en la práctica, con el mes desde el
+  inicio, para no volver a los datos propios sin aviso. Los reportes salen marcados como demostración y
+  las copias quedan apagadas.
+- **Todas las tareas se pueden hacer siempre.** Cada una dice si el mes, como está, le sirve (`falta` y `sirve`).
+  Si no, se prepara uno nuevo en el momento que necesita (`momento`): por revisar, revisado o con todas
+  las respuestas.
+- La persona puede hacer lo que dice el paso, y la práctica avanza al ver el resultado, o usar "Siguiente".
+- **Archivo de ejemplo.** En la práctica, Carga de ventas ofrece uno (`src/domain/ejemplo.js`) con
+  cuatro ventas nuevas y una que cambió.
+- **Dónde está.** En la barra lateral, en la bienvenida y en la pregunta "¿Qué quieres hacer?" del Inicio.
+- **Para sumar una tarea** se agrega un objeto a `TAREAS_GUIA` (`src/lib/guia.js`), con varias formas de pedirla en `dice`. Una función nueva
+  de la app no está completa sin su tarea. Si el elemento no tiene marca, se le
+  pone `data-recorrido`. `qa:guia` recorre todas las de la lista y un mes completo.
+- Los recorridos de cada pantalla siguen el mismo criterio: cada paso empieza por la acción.
+- Reemplaza la invitación que aparecía en el Inicio. La presentación breve de cada
+  sesión se mantiene.
 
 ### Historial de cambios (2026-12-24)
 
@@ -205,10 +258,16 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 
 - Cada encabezado abre un bloque con sus propias columnas. Los bloques anunciados como promoción, combo o
   paquete se muestran y no se aplican, porque sus precios valen dentro del paquete.
-- Una comisión vacía conserva la registrada, y también la marca "No paga comisión". Se decide por fila.
-- Una celda combinada hacia abajo vale para todas sus filas. En la columna SAP solo se aceptan valores con
+- Si la lista tiene columna de comisión y la celda está vacía, el producto no paga comisión. Antes de aplicar
+  se ven los que dejan de pagarla y se puede conservar la registrada. Una lista sin esa columna no la cambia.
+- COMI es la Comisión 1. La Comisión 2 conserva su monto y se avisa cuál es.
+- Las filas que comparten una celda de comisión combinada son un paquete: se venden juntas y la comisión es una
+  sola. El paquete se guarda en el periodo con sus productos y precios, y rige hasta que otra lista trae uno de
+  esos productos. Si el producto figura también solo, su precio es el de esa fila.
+- En las demás columnas, una celda combinada hacia abajo vale para todas sus filas. En la columna SAP solo se aceptan valores con
   cifras y sin espacios.
-- Un producto repetido con precios distintos no se aplica, porque el archivo no dice cuál rige.
+- Un producto repetido con precios distintos no se aplica hasta que la encargada elija la fila. Lo habitual es
+  que la primera sea el precio del producto solo y las siguientes, el de un paquete.
 
 ### Precio de un solo producto (2026-12-24)
 

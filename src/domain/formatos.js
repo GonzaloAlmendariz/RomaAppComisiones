@@ -64,7 +64,7 @@ export const FORMATOS = Object.freeze({
   precios: {
     nombre: 'Lista de precios', columnas: PRECIOS, plantilla: 'Plantilla lista de precios.xlsx',
     origen: 'Es el Excel que envía logística, en formato .xlsx, con un producto por fila. Puede ser de una sola marca: los demás productos conservan su precio.',
-    notas: ['Si la lista no trae comisiones, o la celda está vacía, se conserva la registrada. Una sola columna "COMI" se lee como Comisión 1.',
+    notas: ['Si la lista no tiene columnas de comisión, se conserva la registrada. Si las tiene y la celda está vacía, el producto no paga comisión. "COMI" es la Comisión 1.',
       'Puede traer promociones antes o después de la lista. Se muestran y no se aplican, porque sus precios valen dentro del paquete.',
       'Si el título dice "Vigente desde el 11 de setiembre", esa fecha se propone al aplicar la lista.'],
   },

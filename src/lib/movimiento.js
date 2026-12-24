@@ -12,3 +12,9 @@ export const ENTRE_CONCEPTOS = 0.05;
 
 /** Cifras de arriba que resumen la liquidación: cambian después de su última fila. */
 export const esperaDelTotal = (filas) => filas * ENTRE_CONCEPTOS + 0.05;
+
+/**
+ * Paso entre los datos propios y los inventados, en milisegundos: el telón cubre, muestra el cambio y se
+ * retira. Las mismas duraciones están en «.telon» (src/styles/orden.css).
+ */
+export const CAMBIO_DE_DATOS = { cubre: 440, muestra: 1200, descubre: 480 };

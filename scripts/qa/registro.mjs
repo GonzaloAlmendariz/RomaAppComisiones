@@ -2,7 +2,6 @@
 // vendedores y qué devuelve «Deshacer». Usa los datos de demostración.
 
 import { abrir, iniciar, terminar } from './comun.mjs';
-import { RECORRIDO_GENERAL } from '../../src/lib/recorridoGeneral.js';
 import { archivo, archivoDeComisiones, comunicadoConPromociones, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
@@ -241,17 +240,8 @@ const bienvenida = () => flujo('bienvenida', '/inicio', async (p) => {
   await p.getByLabel('¿Cómo te llamas?').fill('Rosa Medina');
   await p.keyboard.press('Enter');
   await p.getByRole('heading', { name: 'Mucho gusto, Rosa' }).waitFor();
-  await p.getByRole('button', { name: 'Iniciar recorrido' }).click();
-  const vistas = [];
-  for (let i = 1; i <= RECORRIDO_GENERAL.length; i += 1) {
-    await p.locator('.driver-popover-progress-text', { hasText: `Paso ${i} de ${RECORRIDO_GENERAL.length}` }).waitFor();
-    vistas.push(await p.locator('.driver-active-element').getAttribute('data-recorrido'));
-    await p.waitForTimeout(500); // el recorrido no atiende botones mientras se desplaza
-    await p.locator('.driver-popover-next-btn').click();
-  }
-  comprobar('cada parada del recorrido señala su elemento', vistas.join() === RECORRIDO_GENERAL.map((x) => x.en).join(), vistas.join());
-  await p.locator('.driver-popover').waitFor({ state: 'detached' });
-  comprobar('el recorrido termina en el Inicio', (await p.getByRole('heading', { level: 1 }).innerText()) === 'Te damos la bienvenida, Rosa');
+  await p.getByRole('button', { name: 'Ver la guía de uso' }).click();
+  await p.getByRole('heading', { level: 1, name: 'Guía de uso' }).waitFor();
   comprobar('la bienvenida queda como vista', (await p.evaluate(() => localStorage.getItem('romaapp:bienvenida'))) === 'vista');
   // Se vuelve a abrir desde el perfil y se omite con Esc sin perder el nombre escrito.
   await p.locator('.riel__persona-enlace').click();
@@ -584,7 +574,14 @@ const listaConPromociones = () => flujo('lista con promociones', '/productos?per
   const texto = await panel.innerText();
   comprobar('las promociones no se aplican y se muestran', /2 promociones no se aplican/.test(texto) && !/Sin precio/.test(texto), texto);
   comprobar('la fecha sale del comunicado', (await panel.getByLabel('Rige desde').inputValue()) === '2026-09-10');
-  comprobar('la comisión vacía conserva la registrada', /1 producto tiene la comisión vacía en el archivo/.test(texto), texto);
+  comprobar('una comisión vacía dice qué productos dejan de pagarla', /2 productos dejan de pagar comisión/.test(texto), texto);
+  await panel.getByRole('switch', { name: /No pagar comisión/ }).click();
+  comprobar('se puede conservar la comisión registrada', !/dejan? de pagar comisión/.test(await panel.innerText()));
+  comprobar('las filas que comparten la comisión son un paquete', /1 paquete con una sola comisión/.test(texto) && /Comisión de S\/\s?6/.test(texto), texto);
+  const cambian = () => panel.locator('.resumen-cambios').innerText();
+  const antes = await cambian();
+  await panel.getByText(/^Fila 18, /).click();
+  comprobar('un producto repetido se aplica al elegir su fila', (await cambian()) !== antes, antes);
 });
 
 const precioDeUnProducto = () => flujo('precio de un producto', '/productos?periodo=2026-09&producto=9100001', async (p) => {

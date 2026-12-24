@@ -34,10 +34,10 @@ function revisar() {
     if (!motivo) hallazgos.push({ tipo: 'deshabilitado sin motivo', detalle: `«${(b.textContent || b.getAttribute('aria-label') || '').trim()}» está apagado sin decir por qué` });
   }
 
-  // 3. Acciones destructivas con variante de peligro.
+  // 3. Acciones destructivas con variante de peligro. Un botón que solo despliega su explicación no ejecuta nada.
   for (const b of raiz.querySelectorAll('button')) {
     const t = b.textContent.trim();
-    if (/^(Excluir|Eliminar|Borrar)\b/i.test(t) && visible(b) && !/boton--peligro/.test(b.className)) {
+    if (/^(Excluir|Eliminar|Borrar)\b/i.test(t) && visible(b) && !b.hasAttribute('aria-expanded') && !/boton--peligro/.test(b.className)) {
       hallazgos.push({ tipo: 'destructivo sin peligro', detalle: `«${t}» no se distingue como acción destructiva` });
     }
   }

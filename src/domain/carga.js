@@ -44,7 +44,12 @@ function archivoSinVentas(hojas) {
 
 const claveDocumento = (l) => [l.empresa, l.tipoDoc, l.serie, l.numero].map(sinCeros).join('|');
 /** Una venta es la misma aunque Excel haya quitado los ceros a la izquierda de sus códigos. */
-const claveDe = (l) => `${claveDocumento(l)}|${sinCeros(l.codigoProducto)}`;
+const claveDe = (l) => {
+  if (!CLAVES.has(l)) CLAVES.set(l, `${claveDocumento(l)}|${sinCeros(l.codigoProducto)}`);
+  return CLAVES.get(l);
+};
+/** Una venta no cambia después de leída: su clave se calcula una vez aunque se compare con muchos periodos. */
+const CLAVES = new WeakMap();
 
 /**
  * Ventas que figuran dos veces porque el archivo une descargas con fechas en común. El mismo producto anotado
@@ -205,11 +210,13 @@ function cambiosDeCalculo(a, b, recargos) {
   return campos;
 }
 
+const SIN_PARES = new Map();
 /**
  * Empareja las ventas de un mismo documento y producto. Cuando el producto se repite en el
  * documento, primero se juntan las idénticas, para que un cambio de orden no parezca un cambio de monto.
  */
 function emparejar(existentes, recibidas) {
+  if (!existentes.length) return SIN_PARES;
   const libres = [...existentes];
   const pares = new Map();
   const mismoCodigo = (e, r) => e.codigoProducto === r.codigoProducto;
@@ -224,13 +231,44 @@ function emparejar(existentes, recibidas) {
   return pares;
 }
 
+const GRUPOS = new WeakMap();
+/** Las ventas por su clave. El mismo archivo se compara con varios periodos, y se agrupa una vez. */
 function agrupar(lineas) {
+  if (GRUPOS.has(lineas)) return GRUPOS.get(lineas);
   const m = new Map();
+  GRUPOS.set(lineas, m);
   for (const l of lineas) {
     const b = claveDe(l);
     if (m.has(b)) m.get(b).push(l); else m.set(b, [l]);
   }
   return m;
+}
+
+const INDICES = new WeakMap();
+/** Las ventas ya cargadas, por su clave: [{ p, previas }] en el orden de los periodos. Un archivo se compara con todos sobre el mismo índice. */
+function ventasCargadas(periodos) {
+  if (INDICES.has(periodos)) return INDICES.get(periodos);
+  const m = new Map();
+  for (const p of periodos) {
+    for (const [clave, previas] of agrupar(p.lineas)) {
+      if (m.has(clave)) m.get(clave).push({ p, previas }); else m.set(clave, [{ p, previas }]);
+    }
+  }
+  INDICES.set(periodos, m);
+  return m;
+}
+
+/** Cuántas ventas del archivo cambian el cálculo de otro periodo. El resultado se guarda para las comparaciones siguientes del mismo archivo. */
+function cambianEn(otro, recibidas) {
+  const { visto } = otro;
+  if (visto?.recibidas.length === recibidas.length && visto.recibidas.every((x, i) => x === recibidas[i])) return visto.cambian;
+  const pares = emparejar(otro.previas, recibidas);
+  const cambian = recibidas.filter((x) => {
+    const antes = pares.get(x);
+    return !antes || cambiosDeCalculo(antes, sobre(antes, x), otro.p.config?.recargos).length;
+  }).length;
+  otro.visto = { recibidas, cambian };
+  return cambian;
 }
 
 /** Código sin ceros → código registrado, o null si dos códigos solo difieren en los ceros. */
@@ -247,10 +285,14 @@ export function reconocerCodigos(datos, periodo, lineas) {
     codigoProducto: indiceDeCodigos(productosDelPeriodo(datos, periodo).map((p) => p.codigo)),
     empresa: indiceDeCodigos(periodo.lineas.map((l) => l.empresa)),
   };
-  return lineas.map((l) => {
+  let iguales = true;
+  const conCeros = lineas.map((l) => {
     const cambios = Object.entries(indices).map(([campo, indice]) => [campo, indice.get(sinCeros(l[campo]))]).filter(([campo, c]) => c && c !== l[campo]);
-    return cambios.length ? { ...l, ...Object.fromEntries(cambios) } : l;
+    if (!cambios.length) return l;
+    iguales = false;
+    return { ...l, ...Object.fromEntries(cambios) };
   });
+  return iguales ? lineas : conCeros;
 }
 
 /** La venta del archivo con la identidad de la que ya estaba: conserva sus ceros y no borra un dato con uno vacío. */
@@ -289,11 +331,7 @@ const DIAS_SIN_VENTAS = 2;
 export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {}) {
   const lineas = reconocerCodigos(datos, periodo, delArchivo);
   const recargos = periodo.config?.recargos;
-  const enOtros = new Map();
-  for (const p of datos.periodos) {
-    if (p.id === periodo.id) continue;
-    for (const [clave, previas] of agrupar(p.lineas)) if (!enOtros.has(clave)) enOtros.set(clave, { p, previas });
-  }
+  const cargadas = ventasCargadas(datos.periodos);
   const existentes = agrupar(periodo.lineas);
   const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map(), reaparecen: [] };
   const retiradas = agrupar(periodo.retiradas ?? []);
@@ -303,14 +341,10 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
 
   for (const [clave, recibidas] of agrupar(lineas)) {
     const previas = existentes.get(clave) ?? [];
-    const otro = enOtros.get(clave);
+    const otro = cargadas.get(clave)?.find((x) => x.p.id !== periodo.id);
     if (!previas.length && otro) {
       r.enOtroPeriodo.push(...recibidas);
-      const pares = emparejar(otro.previas, recibidas);
-      const cambian = recibidas.filter((x) => {
-        const antes = pares.get(x);
-        return !antes || cambiosDeCalculo(antes, sobre(antes, x), otro.p.config?.recargos).length;
-      }).length;
+      const cambian = cambianEn(otro, recibidas);
       if (cambian) cambiadasEnOtro.set(otro.p.id, (cambiadasEnOtro.get(otro.p.id) ?? 0) + cambian);
       continue;
     }
@@ -344,9 +378,8 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
   }
   r.cambiadasEnOtro = [...cambiadasEnOtro].map(([id, ventas]) => ({ id, ventas })).sort((a, b) => a.id.localeCompare(b.id));
 
-  const fechas = lineas.map((l) => l.fecha).sort();
-  r.desde = fechas[0] ?? null;
-  r.hasta = fechas.at(-1) ?? null;
+  r.desde = lineas.reduce((m, l) => (m === null || l.fecha < m ? l.fecha : m), null);
+  r.hasta = lineas.reduce((m, l) => (m === null || l.fecha > m ? l.fecha : m), null);
   deAqui.sort();
   r.rango = deAqui.length ? { desde: deAqui[0], hasta: deAqui.at(-1) } : null;
   // Un archivo de un solo vendedor no dice nada de las ventas de los demás.

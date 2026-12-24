@@ -132,7 +132,7 @@ export function PanelProducto({ abierto, original, previo: registrado, porConfir
           </Boton>
         </>
       )}>
-      <form id="form-producto" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-producto" data-recorrido="form-producto" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         <fieldset className="sin-borde" disabled={soloLectura}>
         <div className="formulario-panel">
@@ -154,7 +154,7 @@ export function PanelProducto({ abierto, original, previo: registrado, porConfir
         <Seccion titulo="Precios" columnas={2}>
           {original && (registrado.precioBase != null || vigencias.length > 0) && !soloLectura && (
             <>
-              <div className="campo--completo">
+              <div className="campo--completo" data-recorrido="motivo-precio">
                 <Segmentado etiqueta="Motivo del cambio" valor={nuevo ? NUEVO : 'corregir'} onCambio={(v) => setTramo(v === NUEVO ? NUEVO : ultimo.tramo)}
                   opciones={[['corregir', 'El precio registrado está mal'], [NUEVO, 'El precio cambió desde una fecha']]} />
               </div>

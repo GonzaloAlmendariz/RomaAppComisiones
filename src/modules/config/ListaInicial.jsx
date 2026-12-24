@@ -57,7 +57,7 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
           </Boton>
         </>
       )}>
-      <div className="formulario-panel" aria-busy={leyendo}>
+      <div className="formulario-panel" data-recorrido="lista-inicial" aria-busy={leyendo}>
         <p>Se toman el último precio y la última comisión de cada producto en el Excel de comisiones. Los datos que ya están en la lista no se reemplazan.</p>
         <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(resultado)} onArchivo={leer} titulo={leyendo ? 'Leyendo el archivo' : archivo || 'Elige o arrastra el Excel de comisiones'}
           detalle={resultado ? `${plural(leido.ventas, 'venta', 'ventas')} del ${fecha(leido.desde)} al ${fecha(leido.hasta)}` : 'Es el archivo con una hoja por vendedor. La lectura puede tardar unos segundos'} />

@@ -164,7 +164,7 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
   );
 
   return (
-    <motion.form ref={formulario} className="formulario" onSubmit={guardar} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+    <motion.form ref={formulario} className="formulario" data-recorrido="correccion" onSubmit={guardar} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar(); } }}>
       <h3 className="region__titulo">Corregir montos</h3>
       <BorradorRecuperado borrador={borrador} />
@@ -471,7 +471,7 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
       </div>
 
       {editable && !corrigiendo && !consultando && (
-        <div className="inspector__acciones">
+        <div className="inspector__acciones" data-recorrido="acciones-venta">
           {accionesDisponibles().map(({ id, boton }) => <span key={id} data-accion={id} className={id === recomendada ? 'accion-recomendada' : undefined}>{boton}</span>)}
         </div>
       )}

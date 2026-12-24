@@ -69,7 +69,7 @@ export const porHoja = () => libro('por-vendedor.xlsx', [
 export const porArchivo = () => [archivo('ana.xlsx', ANA), archivo('elena.xlsx', ELENA)];
 
 /** Un comunicado con promociones antes de la lista, la primera columna vacía y una comisión combinada. */
-export const comunicadoConPromociones = () => libro('comunicado-97.xlsx', [{ nombre: 'Hoja1', combinadas: ['I16:I17', 'B1:H1'], filas: [
+export const comunicadoConPromociones = () => libro('comunicado-97.xlsx', [{ nombre: 'Hoja1', combinadas: ['I20:I21', 'B1:H1'], filas: [
   [null, 'COMUNICADO N° 97 - 2026'], [null, 'REEMPLAZA COMUNICADO 96 / VIGENTE DESDE EL 10 SETIEMBRE DEL 2026'], [],
   [null, 'PROMOCIÓN 1'], [null, 'DESCRIPCIÓN', null, null, 'P1', 'P2', 'P3'], [null, 'COMBO DEMO: PEGAMENTO Y FRAGUA', null, null, 30, 31, 32],
   [null, 'CÓDIGO', 'SAP', 'DESCRIPCION POR FACTURAR'], [null, '9100009', 110000009, 'PEGAMENTO 25KG DEMO GRIS'],
@@ -77,7 +77,9 @@ export const comunicadoConPromociones = () => libro('comunicado-97.xlsx', [{ nom
   [null, '*SE VENDE TODO EL PAQUETE, NO POR SEPARADO.', null, null, 15, 16, 17], [],
   [null, 'CÓDIGO', 'SAP', 'DESCRIPCIÓN', 'P1', 'P2', 'P3', null, 'COMI '],
   [null, '9100009', 110000009, 'PEGAMENTO 25KG DEMO GRIS', 19, 20, 22], [null, '9100004', 'MARCA DEMO', 'CERAMICA 45X45 DEMO BEIGE 2.03', 18, 19, 21, null, 1.5],
-  [null, '9100001', null, 'PORCELANATO DEMO', 40, 42, 45], [null, 'P3: PRECIO PÚBLICO'],
+  [null, '9100001', null, 'PORCELANATO DEMO', 40, 42, 45],
+  [null, '9100005', null, 'PRODUCTO REPETIDO DEMO', 28, 29, 30], [null, '9100005', null, 'PRODUCTO REPETIDO DEMO', 10, 11, 12],
+  [null, '9100002', null, 'PRODUCTO EN PAQUETE DEMO', 60, 61, 62, null, 6], [null, '9100009', 110000009, 'PEGAMENTO 25KG DEMO GRIS', 5, 5, 5], [null, 'P3: PRECIO PÚBLICO'],
 ] }]);
 
 /** Primera semana y la siguiente: la segunda repite, cambia, agrega y deja de traer ventas. */

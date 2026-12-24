@@ -3,8 +3,12 @@ import { cambiosDe, CLAVE_BORRADORES, claveBorrador, crearBorradores } from './b
 import { useDatos } from './DatosContext.jsx';
 
 const memoria = () => { try { return window.localStorage; } catch { return null; } };
-const borradores = crearBorradores(memoria());
-window.addEventListener('storage', (e) => { if (e.key === CLAVE_BORRADORES) borradores.recargar(); });
+const guardados = crearBorradores(memoria());
+// Los de la práctica no se escriben en el equipo.
+let dePractica = crearBorradores(null);
+export const vaciarBorradoresDePractica = () => { dePractica = crearBorradores(null); };
+const borradoresDe = (datos) => (datos.practica ? dePractica : guardados);
+window.addEventListener('storage', (e) => { if (e.key === CLAVE_BORRADORES) guardados.recargar(); });
 
 /** Lo que se puede dejar escrito en una venta. */
 export const TIPOS_DE_VENTA = ['pregunta', 'respuesta', 'correccion'];
@@ -24,6 +28,7 @@ export const TIPOS_DE_VENTA = ['pregunta', 'respuesta', 'correccion'];
  */
 export function useBorrador(lugar, inicial, { recuperado, activo = true, secundarios = [] } = {}) {
   const { datos } = useDatos();
+  const borradores = borradoresDe(datos);
   const clave = claveBorrador({ demo: datos.demo, ...lugar });
   const abrir = () => {
     const previo = activo && !recuperado ? borradores.leer(clave) : undefined;
@@ -44,11 +49,11 @@ export function useBorrador(lugar, inicial, { recuperado, activo = true, secunda
     // Después de guardar, lo escrito puede diferir en formato de lo vigente y no es un borrador.
     if (!activo || terminado.current) return;
     if (texto) borradores.guardar(clave, JSON.parse(texto)); else borradores.quitar(clave);
-  }, [activo, clave, texto]);
+  }, [activo, borradores, clave, texto]);
 
   const terminar = () => { terminado.current = true; borradores.quitar(clave); };
   return {
-    b, hayBorrador: activo && vale, desde: vale ? actual.fecha : null, persiste: borradores.persiste(), terminar,
+    b, hayBorrador: activo && vale, desde: vale ? actual.fecha : null, persiste: datos.practica || borradores.persiste(), terminar,
     setB: (v) => { terminado.current = false; setAbierto((x) => ({ ...x, b: typeof v === 'function' ? v(x.b) : v })); },
     descartar() {
       if (!window.confirm('¿Descartar el borrador? Lo escrito se borra.')) return false;
@@ -60,16 +65,18 @@ export function useBorrador(lugar, inicial, { recuperado, activo = true, secunda
 }
 
 /** Si un formulario tiene un borrador, sin abrirlo. */
-export const tieneBorrador = (datos, lugar) => Boolean(borradores.leer(claveBorrador({ demo: datos.demo, ...lugar })));
+export const tieneBorrador = (datos, lugar) => Boolean(borradoresDe(datos).leer(claveBorrador({ demo: datos.demo, ...lugar })));
 
 /** Ventas del periodo con algo escrito y sin guardar: Map de id a { pregunta?, respuesta?, correccion? }. */
 export function useBorradoresDeVentas(periodo) {
   const { datos } = useDatos();
+  const borradores = borradoresDe(datos);
   const todos = useSyncExternalStore(borradores.suscribir, borradores.todos);
-  return useMemo(() => (periodo.estado === 'cerrado' ? new Map() : borradores.porVenta({ demo: datos.demo, periodo: periodo.id, tipos: TIPOS_DE_VENTA })), [todos, datos.demo, periodo.id, periodo.estado]);
+  return useMemo(() => (periodo.estado === 'cerrado' ? new Map() : borradores.porVenta({ demo: datos.demo, periodo: periodo.id, tipos: TIPOS_DE_VENTA })), [borradores, todos, datos.demo, periodo.id, periodo.estado]);
 }
 
 export function useQuitarBorrador() {
   const { datos } = useDatos();
+  const borradores = borradoresDe(datos);
   return (lugar) => borradores.quitar(claveBorrador({ demo: datos.demo, ...lugar }));
 }

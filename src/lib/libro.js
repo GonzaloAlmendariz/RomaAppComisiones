@@ -34,9 +34,8 @@ export function leerForma(bytes) {
   }
 }
 
-/** Hojas de un archivo elegido en el navegador: [{ archivo, sheet, data, oculta, filasOcultas, combinadas }]. */
-export async function leerLibro(file) {
-  const { default: leerExcel } = await import('read-excel-file/browser');
+/** Hojas de un archivo, con el lector de la pantalla (read-excel-file/browser) o el de segundo plano (/web-worker): [{ archivo, sheet, data, oculta, filasOcultas, combinadas }]. */
+export async function leerLibro(file, leerExcel) {
   const hojas = await leerExcel(file);
   const forma = leerForma(new Uint8Array(await file.arrayBuffer()));
   return hojas.map((h, i) => ({ ...h, archivo: file.name, ...forma[i] }));

@@ -29,10 +29,10 @@ function Ejemplo({ columnas }) {
   );
 }
 
-function Columnas({ titulo, columnas, nota }) {
+function Columnas({ titulo, columnas, nota, ...resto }) {
   if (!columnas.length) return null;
   return (
-    <section aria-label={titulo}>
+    <section aria-label={titulo} {...resto}>
       <h3 className="titulo-formato">{titulo}</h3>
       {nota && <p className="nota">{nota}</p>}
       <table className="tabla-cambios tabla-formato">
@@ -86,7 +86,7 @@ export function FormatoArchivo({ id }) {
     <div className="formulario-panel">
       <p>{formato.origen}</p>
       <Ejemplo columnas={columnas.filter((c) => c.ejemplo)} />
-      <Columnas titulo="Columnas obligatorias" columnas={columnas.filter((c) => c.obligatoria)}
+      <Columnas data-recorrido="formato-archivo" titulo="Columnas obligatorias" columnas={columnas.filter((c) => c.obligatoria)}
         nota="Pueden venir en cualquier orden. Las que no figuran aquí se ignoran." />
       <Columnas titulo="Columnas opcionales" columnas={columnas.filter((c) => !c.obligatoria)} />
       <section aria-label="Lectura del archivo">

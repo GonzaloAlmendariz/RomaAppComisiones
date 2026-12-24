@@ -31,7 +31,7 @@ test('leerListaPrecios encuentra el encabezado, el título y las filas de produc
   assert.equal(l.items.length, 3);
   assert.deepEqual(l.items[0], {
     fila: 6, codigo: '9000001', sap: '110000001', descripcion: 'PISO DEMO UNO', formato: '20X60',
-    p1: 2000, p2: 2050, p3: 2100, comision1: 100, comision2: null, traeComisiones: true,
+    p1: 2000, p2: 2050, p3: 2100, comision1: 100, comision2: null, traeComisiones: true, comisionVacia: false,
   });
   assert.equal(l.items[1].codigo, null, 'el código 0 significa sin código');
   assert.deepEqual(l.errores.map((e) => e.fila), [9]);
@@ -171,7 +171,8 @@ test('una lista con filas dudosas las informa y no las aplica', () => {
   assert.deepEqual(l.items.map((i) => i.codigo), ['1', '5', '6']);
   assert.equal(l.items[0].comision2, null);
   assert.deepEqual([l.items[2].p1, l.items[2].p2, l.items[2].p3], [125000, 130000, 135050]);
-  assert.deepEqual(l.errores.map((e) => e.fila), [3, 4, 6, 10]);
+  assert.deepEqual(l.errores.map((e) => e.fila), [3, 4, 10]);
+  assert.deepEqual(l.repetidos.map((g) => g.map((i) => i.fila)), [[5, 6]]);
 });
 
 test('una lista sin P3, con ventas de SIEERP o con precios en dos hojas dice qué hacer', () => {
@@ -252,11 +253,11 @@ test('un comunicado con promociones aplica solo la lista y muestra aparte las pr
   assert.deepEqual(l.items.map((i) => i.sap), ['110000001', 'AB-1234', null]);
   assert.deepEqual(l.promociones.map((p) => [p.titulo, p.filas.map((f) => f.p3)]), [['PROMOCIÓN 1', [22000]], ['PROMOCIÓN 2', [12000, 6000, 18000]]]);
   // Un producto repetido con precios distintos no se aplica, aunque una vez le falten los ceros.
-  assert.equal(l.errores.length, 1);
-  assert.match(l.errores[0].mensaje, /DUCHA DEMO.*Deja en el Excel solo la fila que rige/);
+  assert.equal(l.errores.length, 0);
+  assert.deepEqual(l.repetidos.map((g) => g.map((i) => i.p3)), [[3200, 3500]]);
 });
 
-test('una comisión vacía en la lista conserva la registrada y la marca de que no paga', () => {
+test('un producto con la comisión vacía en la lista no la paga, y se dice cuáles dejan de pagarla', () => {
   const productos = [
     { codigo: '0900001', descripcion: 'JUEGO', precioBase: 100, comision1: 500, comision2: 700, sinComision: false },
     { codigo: '9000002', descripcion: 'LAVATORIO', precioBase: 100, comision1: 100, comision2: null, sinComision: false },
@@ -265,11 +266,28 @@ test('una comisión vacía en la lista conserva la registrada y la marca de que 
   for (const opciones of [{}, { desde: '2026-12-25', inicioPeriodo: '2026-12-22' }]) {
     const r = aplicarListaPrecios(productos, leerListaPrecios(CON_PROMOCIONES), opciones);
     const [juego, lavatorio, grifo] = nuevoPeriodoDesde({ config: {}, productos: r.productos }, '2027-01').productos;
-    assert.deepEqual([juego.precioBase, juego.comision1, juego.comision2], [17050, 500, 700]);
+    // Los montos quedan guardados, por si se vuelve a activar su comisión.
+    assert.deepEqual([juego.precioBase, juego.sinComision, juego.comision1, juego.comision2], [17050, true, 500, 700]);
     assert.equal(lavatorio.comision1, 300);
     assert.deepEqual([grifo.precioBase, grifo.sinComision], [2200, true]);
-    assert.deepEqual(r.comisionConservada, ['0900001', '0900003']);
+    assert.deepEqual(r.comisionConservada, []);
+    assert.deepEqual(r.sinComisionNueva, [{ codigo: '0900001', descripcion: 'JUEGO', comision1: 500, comision2: 700 }]);
+    const conserva = aplicarListaPrecios(productos, leerListaPrecios(CON_PROMOCIONES), { ...opciones, vaciaNoPaga: false });
+    assert.deepEqual([conserva.sinComisionNueva, conserva.comisionConservada], [[], ['0900001', '0900003']]);
+    assert.equal(conserva.productos[0].sinComision, false);
     assert.equal(r.nuevos.length, 0, 'lo que figura solo en una promoción no se agrega');
+    assert.deepEqual(r.comisionParcial, []);
+  }
+});
+
+test('una lista con una sola comisión conserva la otra y dice cuál', async () => {
+  const { preciosEnFecha } = await import('./listasPrecios.js');
+  const productos = [{ codigo: '9000002', descripcion: 'LAVATORIO', precioBase: 100, comision1: 100, comision2: 400, sinComision: false }];
+  for (const opciones of [{}, { desde: '2026-12-25', inicioPeriodo: '2026-12-22' }]) {
+    const r = aplicarListaPrecios(productos, leerListaPrecios(CON_PROMOCIONES), opciones);
+    const p = preciosEnFecha(r.productos[0], '2026-12-31');
+    assert.deepEqual([p.comision1, p.comision2], [300, 400]);
+    assert.deepEqual(r.comisionParcial, [{ codigo: '9000002', descripcion: 'LAVATORIO', conservada: 'comision2', monto: 400 }]);
   }
 });
 
@@ -281,11 +299,38 @@ test('una segunda lista del mismo día no quita la comisión que puso la primera
   assert.deepEqual([dos.productos[0].vigencias.length, dos.productos[0].vigencias[0].precioBase, dos.productos[0].vigencias[0].comision1], [1, 130, 80]);
 });
 
-test('una comisión en una celda combinada vale para todas sus filas, y las filas ocultas se señalan', () => {
-  const data = [['Código', 'Producto', 'P1', 'P2', 'P3', 'COMI'], ['1', 'UNO', 10, 11, 12, 2], ['2', 'DOS', 10, 11, 12, null], ['3', 'TRES', 10, 11, 12, null]];
-  const l = leerHojasDePrecios([{ data, combinadas: ['F2:F3', 'A1:B1'], filasOcultas: new Set([4]) }]);
-  assert.deepEqual(l.items.map((i) => i.comision1), [200, 200, null]);
+const DE_PAQUETE = [['Código', 'Producto', 'P1', 'P2', 'P3', 'COMI'],
+  ['1', 'UNO', 10, 11, 12, 2], ['2', 'DOS', 10, 11, 12, null], ['3', 'TRES', 10, 11, 12, null], ['4', 'CUATRO', 50, 51, 52, 9], ['1', 'UNO', 5, 5, 5, null]];
+
+test('las filas que comparten una celda de comisión son un paquete, y las ocultas se señalan', async () => {
+  const { nuevoPeriodoDesde, paquetesConLista, paquetesEnFecha } = await import('./listasPrecios.js');
+  const l = leerHojasDePrecios([{ data: DE_PAQUETE, combinadas: ['F5:F6', 'A1:B1'], filasOcultas: new Set([4]) }]);
+  assert.deepEqual(l.paquetes.map((p) => [p.comision1, p.filas.map((i) => [i.codigo, i.p3])]), [[900, [['4', 5200], ['1', 500]]]]);
+  // El producto que figura también solo usa ese precio; el que está solo en el paquete no recibe la comisión del paquete.
+  assert.deepEqual(l.items.map((i) => [i.codigo, i.p3, i.comision1, i.comisionVacia]), [['1', 1200, 200, false], ['2', 1200, null, true], ['3', 1200, null, true], ['4', 5200, null, false]]);
+  assert.deepEqual([l.repetidos, l.errores], [[], []]);
   assert.deepEqual(l.ocultas.map((i) => i.codigo), ['3']);
+
+  const productos = [{ codigo: '4', descripcion: 'CUATRO', precioBase: 5000, comision1: 300, comision2: null, sinComision: false }];
+  const r = aplicarListaPrecios(productos, l, { desde: '2026-09-10', inicioPeriodo: '2026-08-22' });
+  assert.deepEqual([r.comisionConservada, r.sinComisionNueva], [['4'], []]);
+  const uno = paquetesConLista([], r, { origen: 'Lista 1', desde: '2026-09-10' });
+  assert.deepEqual(uno, [{ id: '2026-09-10|1+4', lista: 'Lista 1', desde: '2026-09-10', comision1: 900, comision2: null,
+    productos: [{ codigo: '4', precioBase: 5200, precioTienda: 5100, precioMinimo: 5000 }, { codigo: '1', precioBase: 500, precioTienda: 500, precioMinimo: 500 }] }]);
+  // Otra lista con uno de sus productos lo termina; una de otra marca, no.
+  const nada = { nuevos: [], paquetes: [] };
+  const dos = paquetesConLista(uno, { ...nada, actualizados: ['1'] }, { desde: '2026-09-15' });
+  assert.deepEqual([paquetesEnFecha({ paquetes: dos }, '2026-09-14').length, paquetesEnFecha({ paquetes: dos }, '2026-09-15').length], [1, 0]);
+  assert.deepEqual(paquetesConLista(uno, { ...nada, actualizados: ['9'] }, { desde: '2026-09-15' }), uno);
+  assert.equal(nuevoPeriodoDesde({ config: {}, productos: [], paquetes: uno }, '2026-10').paquetes[0].desde, '2026-09-22');
+  assert.equal('paquetes' in nuevoPeriodoDesde({ config: {}, productos: [], paquetes: dos }, '2026-10'), false);
+});
+
+test('un paquete con una fila ilegible no se aplica', () => {
+  const data = DE_PAQUETE.map((f, i) => (i === 5 ? ['1', 'UNO', 'consultar', 5, 5, null] : f));
+  const l = leerHojasDePrecios([{ data: [...data, ['7', 'SIETE', 1, 1, 1, null]], combinadas: ['F5:F7'] }]);
+  assert.equal(l.paquetes.length, 0);
+  assert.ok(l.errores.some((e) => /El paquete de las filas 5 a 7 no se aplica/.test(e.mensaje)));
 });
 
 test('un archivo solo con promociones lo dice', () => {
