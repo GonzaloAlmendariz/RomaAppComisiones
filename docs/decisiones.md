@@ -124,6 +124,19 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Lista desplegable | Flecha propia, igual en toda la app | `Selector` |
 | Tabla junto a un panel | Los estados largos pasan a dos líneas, para que la acción quepa. Se comprueba también a 1366 px | `src/styles/orden.css` |
 
+### Historial de cambios (2026-12-24)
+
+- Muestra el periodo abierto, del cambio más reciente al más antiguo. Un registro sin periodo se
+  muestra en todos. "Ver cambios", en la ficha de un vendedor, abre los suyos.
+- Cada fila dice cuándo, quién, qué se cambió, el valor anterior y el nuevo, y cuánto movió el pago.
+  Solo se lee: al hacer clic se abre la venta, el vendedor o el producto.
+- `mutate` completa cada registro al guardar (`completarRegistros`, en `src/domain/historial.js`). Una
+  pantalla solo indica la acción y a qué se aplica. Una acción nueva necesita su nombre en `ACCIONES`,
+  y una prueba lo exige.
+- Los registros anteriores a esta pantalla se muestran con lo que tienen y no se modifican.
+- "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
+- En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
+
 ## 10. Temas
 
 Estado: **tomada**. Solo tema claro en la etapa 1. Los tokens se nombran por

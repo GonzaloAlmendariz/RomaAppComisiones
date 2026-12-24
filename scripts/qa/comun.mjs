@@ -50,6 +50,27 @@ export function rutas() {
         await p.getByRole('button', { name: 'Quitar revisión' }).waitFor();
       },
     },
+    {
+      id: 'historial-con-cambios', url: '/revisar?obs=SIN_PRECIO_REAL',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Corregir montos' }).click();
+        await p.getByLabel('Precio real', { exact: true }).fill('41,50');
+        await p.getByRole('radio', { name: 'Solo en esta venta' }).check();
+        await p.getByLabel('Motivo (opcional)').fill('Precio autorizado por jefatura');
+        await p.getByRole('button', { name: 'Guardar corrección' }).click();
+        await p.locator('.aviso').waitFor();
+        await p.getByRole('button', { name: 'Excluir venta' }).click();
+        await p.locator('.riel').getByRole('link', { name: 'Vendedores' }).click();
+        await p.getByRole('tab', { name: 'Cuotas y descuentos' }).click();
+        for (const [celda, monto] of [['0-3', '55'], ['1-3', '60'], ['1-0', '90000']]) await p.locator(`[data-celda="${celda}"]`).fill(monto);
+        await p.locator('[data-celda="2-3"]').focus();
+        await p.locator('.riel').getByRole('link', { name: 'Historial de cambios' }).click();
+        await p.locator('tbody tr[data-index="3"]').waitFor();
+        await p.getByRole('button', { name: 'Cerrar aviso' }).click().catch(() => {});
+      },
+    },
+    { id: 'historial-sin-resultados', url: '/historial?q=zzz' },
     { id: 'vendedor-calculo', url: '/vendedores/21?vista=calculo' },
     { id: 'vendedor-calculo-negativo', url: '/vendedores/02?vista=calculo' },
     { id: 'vendedor-calculo-un-paso', url: '/vendedores/21?vista=calculo&paso=4' },

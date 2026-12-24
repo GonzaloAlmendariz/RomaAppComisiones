@@ -22,6 +22,8 @@ export const MODULOS = Object.freeze([
     alias: ['sieerp', 'importar', 'archivo', 'excel'] },
   { id: 'reportes', seccion: 'periodo', nombre: 'Reportes', ruta: '/reportes', icono: 'exportar',
     alias: ['exportar', 'excel', 'pdf', 'pago'] },
+  { id: 'historial', seccion: 'periodo', nombre: 'Historial de cambios', ruta: '/historial', icono: 'historial',
+    alias: ['cambios', 'correcciones', 'quién cambió'] },
   { id: 'configuracion', seccion: 'ajustes', nombre: 'Configuración', ruta: '/configuracion', icono: 'ajustes',
     alias: ['ajustes', 'preferencias'] },
   // Pestañas de Configuración: no van en el menú; se abren dentro de Configuración.

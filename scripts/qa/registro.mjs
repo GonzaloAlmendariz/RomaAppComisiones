@@ -462,10 +462,34 @@ const primerDia = () => flujo('primer día', '/carga', async (p) => {
   comprobar('un vendedor sin cuota lleva a la tabla donde se registra', await p.locator('.tabla--montos').waitFor().then(() => true, () => false));
 });
 
+const historialCambios = () => flujo('historial de cambios', '/historial', async (p) => {
+  await p.getByText('Sin cambios en el periodo').waitFor();
+  const ir = (nombre) => p.locator('.riel').getByRole('link', { name: nombre }).click();
+  await ir('Por revisar');
+  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('button', { name: 'Excluir venta' }).click();
+  await p.locator('.aviso').waitFor();
+  await ir('Historial de cambios');
+  const filas = p.getByRole('table', { name: 'Cambios del periodo' }).locator('tbody tr[data-index]');
+  await filas.first().waitFor();
+  comprobar('el cambio dice qué se hizo y quién', /Marta Rojas[\s\S]*Venta excluida/.test(await filas.first().innerText()), await filas.first().innerText());
+  await deshacer(p);
+  await p.goto(`${new URL(p.url()).origin}/vendedores/02?periodo=2026-09&editar=descuentos`);
+  await p.getByLabel('Préstamo u otros gastos').fill('150');
+  await p.getByRole('button', { name: 'Guardar cambios' }).click();
+  await p.getByRole('link', { name: 'Ver cambios' }).click();
+  await filas.first().waitFor();
+  const texto = (await filas.first().innerText()).replace(/\s/g, ' ');
+  comprobar('deshacer retira el cambio del historial', (await filas.count()) === 1, await filas.count());
+  comprobar('un descuento muestra el valor y cuánto movió el pago', /Préstamo u otros gastos: S\/ 150,00/.test(texto) && /−S\/ 150,00/.test(texto), texto);
+  await filas.first().click();
+  comprobar('la fila abre lo que se cambió', new URL(p.url()).pathname === '/vendedores/02', p.url());
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
-await Promise.all([devolverARevisar(), buscarVenta(), primerDia()]);
+await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await pantallaCompleta();
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

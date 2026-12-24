@@ -1,6 +1,6 @@
 // Registro único de iconos (Lucide). Las pantallas importan el concepto, nunca el glifo.
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ChevronDown, CircleHelp, Ban, CircleCheck, Hourglass, House, Settings, UserRoundPen, CalendarDays, CalendarRange, Coins, Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardCheck, Download,
+  ArrowDown, ArrowLeft, ArrowRight, ChevronDown, CircleHelp, Ban, CircleCheck, History, Hourglass, House, Settings, UserRoundPen, CalendarDays, CalendarRange, Coins, Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardCheck, Download,
   CloudOff, Copy, Database, FileSpreadsheet, FileText, LayoutDashboard, LoaderCircle, Maximize2, MessageCircleQuestionMark, Plus, Package, TrendingUp, Wallet, Target, Info, Pencil, Search, Tag, SlidersHorizontal, Undo2, Upload, UserRound, X,
 } from 'lucide-react';
 
@@ -9,6 +9,7 @@ export const IconRevisar = ClipboardCheck;
 export const IconVendedor = UserRound;
 export const IconCargar = Upload;
 export const IconExportar = Download;
+export const IconHistorial = History;
 export const IconProducto = Package;
 export const IconRegla = SlidersHorizontal;
 export const IconPeriodo = CalendarRange;
@@ -52,6 +53,7 @@ export const ICONO_MODULO = {
   vendedor: IconVendedor,
   cargar: IconCargar,
   exportar: IconExportar,
+  historial: IconHistorial,
   producto: IconProducto,
   regla: IconRegla,
   datos: IconDatos,

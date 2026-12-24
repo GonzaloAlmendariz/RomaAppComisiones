@@ -1,0 +1,266 @@
+// Historial de cambios: qué se agrega a cada registro al guardar y cómo se lee después.
+// Cada registro es { fecha, accion, ... }. Los que se guardaron antes de esta pantalla traen menos
+// datos (sin persona, periodo ni montos anteriores): se muestran con lo que tienen. Funciones puras.
+
+import { buscar } from './catalogo.js';
+import { alCierre, CAMPOS_VIGENCIA, productosDelPeriodo } from './listasPrecios.js';
+
+export const GRUPOS = Object.freeze([
+  { id: 'ventas', nombre: 'Ventas' },
+  { id: 'vendedores', nombre: 'Vendedores, cuotas y descuentos' },
+  { id: 'productos', nombre: 'Productos y precios' },
+  { id: 'carga', nombre: 'Carga y periodo' },
+  { id: 'reglas', nombre: 'Reglas de cálculo' },
+]);
+
+const ACCIONES = {
+  'corregir-linea': ['ventas', 'Venta corregida'],
+  'quitar-correccion': ['ventas', 'Corrección quitada'],
+  'marcar-revisada': ['ventas', 'Venta marcada como revisada'],
+  'marcar-revisadas': ['ventas', 'Ventas marcadas como revisadas'],
+  'quitar-revision': ['ventas', 'Revisión quitada'],
+  'excluir-linea': ['ventas', 'Venta excluida'],
+  'incluir-linea': ['ventas', 'Venta incluida de nuevo'],
+  'consultar-linea': ['ventas', 'Venta en consulta'],
+  'responder-consulta': ['ventas', 'Respuesta registrada'],
+  'quitar-consulta': ['ventas', 'Consulta quitada'],
+  'editar-montos': ['vendedores', 'Cuotas y descuentos cambiados'],
+  'editar-descuentos': ['vendedores', 'Descuentos cambiados'],
+  'ajustar-cuota': ['vendedores', 'Cuota ajustada'],
+  'registrar-vendedor': ['vendedores', 'Vendedor registrado'],
+  'editar-vendedor': ['vendedores', 'Vendedor editado'],
+  'completar-producto': ['productos', 'Producto completado'],
+  'registrar-producto': ['productos', 'Producto registrado'],
+  'editar-producto': ['productos', 'Producto editado'],
+  'confirmar-producto': ['productos', 'Producto confirmado'],
+  'quitar-vigencia': ['productos', 'Lista de precios quitada de un producto'],
+  'aplicar-lista-precios': ['productos', 'Lista de precios aplicada'],
+  'lista-inicial': ['productos', 'Lista de precios completada con el Excel de comisiones'],
+  'cargar-ventas': ['carga', 'Ventas cargadas'],
+  'abrir-periodo': ['carga', 'Periodo abierto'],
+  'pasar-a-revision': ['carga', 'Periodo pasado a revisión'],
+  'editar-reglas': ['reglas', 'Reglas cambiadas'],
+  'confirmar-reglas': ['reglas', 'Reglas confirmadas'],
+  'actualizar-reglas': ['reglas', 'Reglas actualizadas con el cuestionario'],
+};
+
+// Dato guardado → nombre en pantalla y tipo de valor. Los conceptos de la liquidación traen su propio nombre.
+const DATOS = {
+  precioReal: ['Precio real', 'monto'],
+  comision1: ['Comisión 1', 'monto'],
+  comision2: ['Comisión 2', 'monto'],
+  precioBase: ['Precio público', 'monto'],
+  precioTienda: ['Precio de tienda', 'monto'],
+  precioMinimo: ['Precio mínimo', 'monto'],
+  sinComision: ['No paga comisión', 'si-no'],
+  codigo: ['Código', 'texto'],
+  descripcion: ['Descripción', 'texto'],
+  unidad: ['Unidad', 'texto'],
+  linea: ['Línea de producto', 'texto'],
+  marca: ['Marca', 'texto'],
+  sap: ['Código SAP', 'texto'],
+  nombre: ['Nombre', 'texto'],
+  estado: ['Estado', 'texto'],
+  fechaIngreso: ['Fecha de ingreso', 'fecha'],
+  fechaSalida: ['Fecha de salida', 'fecha'],
+  cuota1: ['Cuota nivel 1', 'monto'],
+  cuota2: ['Cuota nivel 2', 'monto'],
+  dias: ['Días trabajados', 'numero'],
+  nivel: ['Nivel concedido', 'numero'],
+  retencion: ['Retención', 'porcentaje'],
+};
+const CORRECCION = ['precioReal', 'comision1', 'comision2'];
+const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', ...CAMPOS_VIGENCIA];
+const VENDEDOR = ['codigo', 'nombre', 'estado', 'fechaIngreso', 'fechaSalida', 'cuota1', 'cuota2'];
+
+const valor = (x) => (x === undefined || x === '' ? null : x);
+
+/** Datos que cambiaron entre dos objetos: [{ dato, antes, ahora }]. */
+function diferencias(antes, ahora, datos) {
+  return datos.map((dato) => ({ dato, antes: valor(antes?.[dato]), ahora: valor(ahora?.[dato]) }))
+    .filter((c) => c.antes !== c.ahora && !(c.dato === 'sinComision' && !c.antes && !c.ahora));
+}
+
+const periodoCon = (datos, id) => datos.periodos.find((p) => p.id === id);
+
+/** El elemento con ese código antes del cambio. Si el código cambió, es el que dejó de existir. */
+function previo(antes, ahora, codigo) {
+  const igual = antes.find((x) => x.codigo === codigo);
+  if (igual || antes.length !== ahora.length) return igual;
+  const vigentes = new Set(ahora.map((x) => x.codigo));
+  return antes.find((x) => !vigentes.has(x.codigo));
+}
+
+function cambiosDeProducto(anterior, nuevos, idPeriodo, codigo) {
+  const [antes, ahora] = [anterior, nuevos].map((d) => productosDelPeriodo(d, periodoCon(d, idPeriodo)));
+  const [a, b] = [previo(antes, ahora, codigo), ahora.find((p) => p.codigo === codigo)];
+  const cambios = diferencias(a, b, PRODUCTO);
+  // Un cambio en una lista con fecha no toca los valores del inicio del periodo: se comparan los del final.
+  return cambios.length || !a || !b ? cambios : diferencias(alCierre(a), alCierre(b), CAMPOS_VIGENCIA);
+}
+
+function cambiosDeVendedor(anterior, nuevos, idPeriodo, codigo) {
+  const con = (datos, v) => {
+    const [cuota1, cuota2] = periodoCon(datos, idPeriodo)?.config.cuotas?.[v?.codigo] ?? [];
+    return v && { ...v, cuota1, cuota2 };
+  };
+  return diferencias(con(anterior, previo(anterior.vendedores, nuevos.vendedores, codigo)),
+    con(nuevos, nuevos.vendedores.find((v) => v.codigo === codigo)), VENDEDOR);
+}
+
+function cambiosDeReglas(antes, ahora) {
+  const de = ({ config }) => ({
+    retencion: config.conceptos.find((c) => c.codigo === 'RETENCION')?.porcentaje,
+    ...Object.fromEntries((config.recargos ?? []).map((r) => [`recargo:${r.nombre}`, r.porcentaje])),
+  });
+  const [a, b] = [de(antes), de(ahora)];
+  return diferencias(a, b, [...new Set([...Object.keys(a), ...Object.keys(b)])]);
+}
+
+const idVenta = (e) => e.linea ?? e.lineas?.[0] ?? null;
+const periodoDeVenta = (datos, id) => datos.periodos.find((p) => p.lineas.some((l) => l.id === id))?.id;
+
+/**
+ * Agrega a los registros nuevos lo que hace falta para entenderlos después: quién hizo el cambio, en qué
+ * periodo, los valores anteriores y nuevos, y cuánto movió el pago.
+ * @param persona   quien usa la app
+ * @param idPeriodo periodo en el que se trabajaba
+ * @param lineasAntes, lineasAhora Map(id → venta calculada), si se recalculó
+ * @param efecto    { antes, despues } del total que se movió (efectoEnPagos), o null
+ * @param vendedor  código del vendedor de ese total. Sin él, es el total del periodo.
+ * @param vendedores Map(código → { antes, despues }) con el total a pagar de cada uno
+ */
+export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo = null, lineasAntes, lineasAhora, efecto = null, vendedor = null, vendedores } = {}) {
+  const previos = anterior.historial ?? [];
+  const todos = nuevos.historial ?? [];
+  // Solo se completa lo que se agregó al final.
+  if (todos.length <= previos.length || previos.some((e, i) => e !== todos[i])) return nuevos;
+
+  const completar = (e) => {
+    const venta = idVenta(e);
+    const id = e.periodo ?? (venta ? periodoDeVenta(nuevos, venta) : null) ?? idPeriodo;
+    const [pa, pn] = [periodoCon(anterior, id), periodoCon(nuevos, id)];
+    let cambios = e.cambios ?? [];
+    if (e.accion === 'corregir-linea' || e.accion === 'quitar-correccion') cambios = lineasAhora ? diferencias(lineasAntes?.get(venta), lineasAhora.get(venta), CORRECCION) : [];
+    else if (e.producto && pa && pn) cambios = cambiosDeProducto(anterior, nuevos, id, e.producto);
+    else if (e.accion === 'editar-vendedor' || e.accion === 'registrar-vendedor') cambios = cambiosDeVendedor(anterior, nuevos, id, e.vendedor);
+    else if (e.accion === 'editar-descuentos' && pn) cambios = diferencias(pa?.montos?.[e.vendedor], pn.montos?.[e.vendedor], Object.keys(e.montos)).filter((c) => (c.antes ?? 0) !== (c.ahora ?? 0));
+    else if (e.accion === 'ajustar-cuota' && pn) cambios = diferencias(pa?.ajustesCuota?.[e.vendedor], pn.ajustesCuota?.[e.vendedor], ['dias', 'nivel']);
+    else if (e.accion === 'editar-reglas' && pa && pn) cambios = cambiosDeReglas(pa, pn);
+
+    const consulta = ['consultar-linea', 'responder-consulta'].includes(e.accion) && pn?.lineas.find((l) => l.id === venta)?.consulta;
+    const nota = consulta && (e.accion === 'consultar-linea' ? consulta.pregunta : consulta.respuesta);
+    // En un cambio de varios vendedores, el total de cada uno va por separado.
+    const deCada = e.accion === 'editar-montos' && vendedores
+      ? Object.fromEntries([...new Set(cambios.map((c) => c.vendedor))].map((v) => [v, vendedores.get(v)]).filter(([, t]) => t && t.antes !== t.despues))
+      : null;
+    return {
+      ...e,
+      ...(id ? { periodo: id } : {}),
+      ...(e.persona || !persona ? {} : { persona }),
+      ...(cambios.length ? { cambios } : {}),
+      ...(nota ? { nota } : {}),
+      ...(efecto ? { efecto: { ...(vendedor ? { vendedor } : {}), antes: efecto.antes, despues: efecto.despues } } : {}),
+      ...(deCada && Object.keys(deCada).length ? { efectos: deCada } : {}),
+    };
+  };
+  return { ...nuevos, historial: [...previos, ...todos.slice(previos.length).map(completar)] };
+}
+
+/** Los datos cambiados con su nombre y el tipo de valor con que se muestran. */
+function conNombre(cambios, conceptos) {
+  return cambios.map(({ dato, antes = null, ahora = null }) => {
+    const [nombre, tipo] = dato.startsWith('recargo:') ? [`Recargo con ${dato.slice(8)}`, 'porcentaje'] : DATOS[dato] ?? [conceptos.get(dato) ?? dato, 'monto'];
+    return { dato, nombre, tipo, antes, ahora };
+  });
+}
+
+/** Lo que solo se guardó como valor nuevo, en registros anteriores a esta pantalla. */
+function cambiosAnteriores(e) {
+  const nuevos = e.correccion ?? e.campos ?? e.montos ?? null;
+  return nuevos ? Object.entries(nuevos).filter(([, v]) => v !== null && v !== undefined).map(([dato, ahora]) => ({ dato, ahora })) : [];
+}
+
+function notasDe(e) {
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  if (e.accion === 'cargar-ventas') {
+    return [e.archivo && `Archivo ${e.archivo}.`, `${[plural(e.nuevas ?? 0, 'venta nueva', 'ventas nuevas'), e.cambiadas && plural(e.cambiadas, 'cambiada', 'cambiadas'), e.excluidas && plural(e.excluidas, 'excluida', 'excluidas')].filter(Boolean).join(', ')}.`];
+  }
+  if (e.accion === 'lista-inicial') return [e.archivo && `Archivo ${e.archivo}.`, e.nuevos !== undefined && `${plural(e.nuevos, 'producto nuevo', 'productos nuevos')}.`];
+  if (e.accion === 'aplicar-lista-precios') return [e.archivo && `Archivo ${e.archivo}.`];
+  if (e.accion === 'quitar-vigencia') return [e.lista && `Lista quitada: ${e.lista}`];
+  if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
+  if (e.accion === 'responder-consulta') return [e.nota && `Respuesta: ${e.nota}`];
+  return [
+    e.motivo && `Motivo: ${e.motivo}`,
+    e.motivoDias && `Motivo de los días: ${e.motivoDias}`,
+    e.motivoNivel && `Motivo del nivel: ${e.motivoNivel}`,
+    e.autorizadoPor && `Confirmado por ${e.autorizadoPor}`,
+  ];
+}
+
+/**
+ * El historial listo para mostrarse, del cambio más reciente al más antiguo. Un cambio de cuotas y
+ * descuentos de varios vendedores se separa en una fila por vendedor.
+ * @returns {{ id, fecha, persona, periodo, grupo, titulo, sobre: { nombre, detalle }|null, vendedor: string|null,
+ *   cambios: { dato, nombre, tipo, antes, ahora }[], notas: string[],
+ *   efecto: { de: string|null, antes, despues }|null (de: de quién es el total, si no es el vendedor de la fila),
+ *   destino: { modulo, ...consulta } }[]}
+ */
+export function leerHistorial(datos) {
+  const ventas = new Map(datos.periodos.flatMap((p) => p.lineas.map((l) => [l.id, { ...l, periodo: p.id }])));
+  const vendedores = new Map(datos.vendedores.map((v) => [v.codigo, v.nombre]));
+  const conceptos = new Map(datos.periodos.flatMap((p) => p.config.conceptos.map((c) => [c.codigo, c.nombre])));
+  const productos = new Map(datos.periodos.flatMap((p) => productosDelPeriodo(datos, p).map((x) => [x.codigo, x.descripcion])));
+  const nombreVendedor = (codigo) => vendedores.get(codigo) ?? `Vendedor ${codigo}`;
+
+  const filas = (datos.historial ?? []).flatMap((e, i) => {
+    const [grupo, titulo] = ACCIONES[e.accion] ?? ['carga', 'Otro cambio'];
+    const venta = ventas.get(idVenta(e)) ?? null;
+    const base = {
+      id: `${i}`, orden: i, fecha: e.fecha ?? '', persona: e.persona ?? '', periodo: e.periodo ?? venta?.periodo ?? null, grupo, titulo,
+      sobre: null, vendedor: null, notas: notasDe(e).filter(Boolean), efecto: null,
+    };
+    const { periodo } = base;
+    const cambios = (lista) => conNombre(lista, conceptos);
+
+    if (e.accion === 'editar-montos') {
+      return [...new Set((e.cambios ?? []).map((c) => c.vendedor))].map((codigo, n) => ({
+        ...base, id: `${i}-${n}`, vendedor: codigo, sobre: { nombre: nombreVendedor(codigo), detalle: `Código ${codigo}` },
+        cambios: cambios(e.cambios.filter((c) => c.vendedor === codigo)),
+        efecto: e.efectos?.[codigo] ? { de: null, ...e.efectos[codigo] } : null,
+        destino: { modulo: 'vendedores', codigo, periodo },
+      }));
+    }
+    const deFila = e.vendedor ?? venta?.codigoVendedor;
+    const efecto = e.efecto && { de: !e.efecto.vendedor ? 'periodo' : e.efecto.vendedor === deFila ? null : nombreVendedor(e.efecto.vendedor), antes: e.efecto.antes, despues: e.efecto.despues };
+    const fila = { ...base, cambios: cambios(e.cambios ?? cambiosAnteriores(e)), efecto: efecto ?? null };
+    if (idVenta(e)) {
+      const varias = e.lineas?.length > 1;
+      return [{
+        ...fila,
+        vendedor: venta?.codigoVendedor ?? null,
+        sobre: venta
+          ? { nombre: venta.descripcion, detalle: varias ? `${e.lineas.length} ventas` : `Documento ${venta.serie}-${venta.numero}, ${nombreVendedor(venta.codigoVendedor)}` }
+          : { nombre: 'Venta que ya no está en los datos', detalle: '' },
+        destino: venta ? { modulo: 'vendedores', codigo: venta.codigoVendedor, periodo, vista: 'lineas', linea: varias ? '' : venta.id } : { modulo: 'revisar', periodo },
+      }];
+    }
+    if (e.producto) {
+      return [{ ...fila, sobre: { nombre: productos.get(e.producto) ?? `Producto ${e.producto}`, detalle: `Código ${e.producto}` },
+        destino: { modulo: 'productos', periodo, ...(productos.has(e.producto) ? { producto: e.producto } : {}) } }];
+    }
+    if (e.vendedor) {
+      const ficha = e.accion.endsWith('-vendedor');
+      return [{ ...fila, vendedor: e.vendedor, sobre: { nombre: nombreVendedor(e.vendedor), detalle: `Código ${e.vendedor}` },
+        destino: ficha ? { modulo: 'equipo', periodo, q: e.vendedor } : { modulo: 'vendedores', codigo: e.vendedor, periodo } }];
+    }
+    if (e.accion === 'aplicar-lista-precios') return [{ ...fila, sobre: { nombre: e.lista || 'Lista de precios', desde: e.desde ?? null }, destino: { modulo: 'productos', periodo } }];
+    return [{ ...fila, destino: { modulo: { productos: 'productos', reglas: 'reglas' }[grupo] ?? 'carga', periodo } }];
+  });
+  // La fecha decide. En el mismo instante, el último registrado va primero.
+  return filas.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
+}
+
+/** Busca por documento, producto, vendedor, persona, tipo de cambio o motivo. */
+export const buscarCambios = (filas, texto) => buscar(filas, texto, (f) => [f.titulo, f.sobre?.nombre, f.sobre?.detalle, f.persona, ...f.notas, ...f.cambios.map((c) => c.nombre)]);

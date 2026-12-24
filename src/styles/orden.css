@@ -291,3 +291,15 @@
   .area--ficha { grid-template-columns: minmax(0, 1fr); }
   .area--ficha > .inspector { inline-size: min(100%, var(--ancho-ficha)); }
 }
+
+/* ───────── Historial de cambios ───────── */
+/* Aquí la primera columna es la fecha: el ancho es para lo que cambió. */
+.historial .tabla:not(.tabla--montos) :is(td, th):first-child:has(~ .fin) { inline-size: auto; }
+.historial .tabla :is(td, th):nth-child(2) { inline-size: 34%; }
+.celda-cambio { white-space: normal; min-inline-size: calc(var(--espacio-9) * 3); }
+
+/* En una ventana baja el menú se compacta para que quepan todas las pantallas y la persona. */
+@media (max-height: 50rem) {
+  .riel { gap: var(--espacio-3); padding-block: var(--espacio-3); }
+  .riel__enlace { min-block-size: var(--alto-control); }
+}

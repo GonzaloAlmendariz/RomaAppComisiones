@@ -71,7 +71,7 @@ export function PanelProducto({ abierto, original, previo, porConfirmar, inicial
     e.preventDefault();
     setIntentado(true);
     if (Object.keys(errores).length) return;
-    mutate(todos(guardarProducto(periodo.id, limpio, original), registrar({ accion: original ? 'editar-producto' : 'registrar-producto', producto: valores.codigo })),
+    mutate(todos(guardarProducto(periodo.id, limpio, original), registrar({ accion: !original ? 'registrar-producto' : hayCambios ? 'editar-producto' : 'confirmar-producto', producto: valores.codigo })),
       { mensaje: original ? `Guardaste los cambios de ${valores.descripcion.trim()}.` : `Registraste ${valores.descripcion.trim()}.`, volver: { url: urlPanel, borrador: b }, pagos: { periodo, calculo } });
     onGuardado({ ...limpio, codigo: valores.codigo.trim() });
   };

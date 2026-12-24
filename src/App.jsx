@@ -34,6 +34,7 @@ const Reglas = lazy(() => import('./modules/config/Reglas.jsx'));
 const Carga = lazy(() => import('./modules/Carga.jsx'));
 const Datos = lazy(() => import('./modules/config/Datos.jsx'));
 const Reportes = lazy(() => import('./modules/Reportes.jsx'));
+const Historial = lazy(() => import('./modules/Historial.jsx'));
 
 /** Redirección que conserva la consulta (?periodo, ?filtro...). */
 function Redirigir({ a }) {
@@ -240,6 +241,7 @@ export default function App() {
         <Route path="/productos" element={<Productos />} />
         <Route path="/carga" element={<Carga />} />
         <Route path="/reportes" element={<Reportes />} />
+        <Route path="/historial" element={<Historial />} />
         <Route path="/configuracion" element={<ConfiguracionLayout />}>
           <Route path="vendedores" element={<VendedoresConfig />} />
           <Route path="datos" element={<Datos />} />

@@ -167,7 +167,7 @@ export function FichaProducto({ producto, periodo, calculo, soloLectura, posicio
   const confirmable = pendientes.length === 1 && pendientes[0] === 'por-confirmar';
 
   const confirmar = () => {
-    mutate(todos(guardarProducto(periodo.id, producto, producto.codigo), registrar({ accion: 'editar-producto', producto: producto.codigo })),
+    mutate(todos(guardarProducto(periodo.id, producto, producto.codigo), registrar({ accion: 'confirmar-producto', producto: producto.codigo })),
       { mensaje: `Confirmaste ${producto.descripcion}.`, volver: { url: `${lugar.pathname}${lugar.search}` }, pagos: { periodo, calculo } });
     onConfirmado();
   };

@@ -60,6 +60,10 @@ export const RECORRIDOS = {
     { en: 'reporte-opciones', titulo: 'Contenido del reporte', texto: 'Elige todos los vendedores o uno solo. El PDF puede incluir también el detalle de las ventas.' },
     { en: 'reporte-formatos', titulo: 'PDF y Excel', texto: 'El PDF es el documento para imprimir y firmar el visto bueno. El Excel sirve para revisar y filtrar, y recalcula los totales. Si quedan ventas por revisar, ambos se marcan como borrador.' },
   ],
+  historial: [
+    { en: 'historial-filtros', titulo: 'Búsqueda y filtros', texto: 'Busca por documento, producto, vendedor o motivo. Los filtros separan un tipo de cambio o un vendedor.' },
+    { en: 'historial-tabla', titulo: 'Cambios del periodo', texto: 'Primero va el más reciente. Cada fila dice quién hizo el cambio, el valor anterior, el nuevo y cuánto movió el pago. Haz clic en una para abrir lo que se cambió.' },
+  ],
   equipo: [
     { en: 'pestanas-config', titulo: 'Configuración', texto: 'Reúne los datos que usa el cálculo (vendedores, cuotas y reglas), las copias de los datos y el perfil.' },
     { en: 'agregar', titulo: 'Registro de un vendedor', texto: 'Registra a un vendedor nuevo con su código de SIEERP y su cuota.' },

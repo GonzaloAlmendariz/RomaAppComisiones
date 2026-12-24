@@ -4,7 +4,7 @@ import { useConsulta } from '../lib/consulta.js';
 import { ESPERA_CAUSA, esperaDelTotal } from '../lib/movimiento.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { nombrePropio, cantidad, fechaCorta, numero, plural, porcentajeTexto, soles, textoCuota } from '../lib/formato.js';
-import { IconBuscar, IconCorregir, IconCuota, IconExportar, IconIr, IconPago, IconRevisar, IconVendedor, IconVolver } from '../lib/icons.js';
+import { IconBuscar, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconVendedor, IconVolver } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { Boton, Chip, CifraAnimada, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
@@ -383,6 +383,9 @@ export function DetalleVendedor() {
         estado={<>{liq.porRevisar ? <Chip tono="advertencia">{plural(liq.porRevisar, 'venta por revisar', 'ventas por revisar')}</Chip> : <Chip tono="exito">Sin ventas por revisar</Chip>}<ReglasPorConfirmar periodo={periodo} /></>}
         acciones={(
           <>
+            <Link className="boton boton--secundario" to={rutaDe('historial', { periodo: periodo.id, vendedor: codigo })}>
+              <IconHistorial className="icono" aria-hidden="true" /><span>Ver cambios</span>
+            </Link>
             <Link className="boton boton--secundario" to={rutaDe('reportes', { periodo: periodo.id, vendedor: codigo })}>
               <IconExportar className="icono" aria-hidden="true" /><span>Exportar</span>
             </Link>
