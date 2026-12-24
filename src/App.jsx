@@ -2,7 +2,7 @@ import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, use
 import { AnimatePresence, motion } from 'motion/react';
 import { desplazarPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
 import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo } from './lib/icons.js';
-import { modulosDeSeccion, pantallaDe, REDIRECCIONES, SECCIONES } from './navigation.js';
+import { modulosDeSeccion, pantallaDe, REDIRECCIONES, rutaDe, SECCIONES } from './navigation.js';
 import { useDatos, usePeriodo } from './store/DatosContext.jsx';
 import { abrirPeriodo, registrar, todos } from './store/mutators.js';
 import { EstadoGuardado } from './ui/EstadoGuardado.jsx';
@@ -13,7 +13,9 @@ import { ESPERA_CAUSA } from './lib/movimiento.js';
 import { ETAPAS, Marca } from './ui/Marca.jsx';
 import { ErrorDePantalla, LimiteDeError } from './ui/ErrorDeDatos.jsx';
 import { Bienvenida } from './ui/Bienvenida.jsx';
-import { useRecorridoGeneral } from './ui/Recorrido.jsx';
+import { GuiarCtx, useGuiaDeTareas } from './ui/Guia.jsx';
+import { usePractica } from './store/PracticaContext.jsx';
+import { FranjaPractica } from './ui/FranjaPractica.jsx';
 import { Presentacion } from './ui/Presentacion.jsx';
 import { Avatar, Insignia } from './ui/viz.jsx';
 import { CARGOS, usePerfil } from './store/PerfilContext.jsx';
@@ -22,6 +24,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 // Cada pantalla se descarga al abrirla: los gráficos solo pesan donde se usan.
 const Inicio = lazy(() => import('./modules/Inicio.jsx'));
+const Guia = lazy(() => import('./modules/Guia.jsx'));
 const Perfil = lazy(() => import('./modules/Perfil.jsx'));
 const ConfiguracionLayout = lazy(() => import('./modules/ConfiguracionLayout.jsx'));
 const Resumen = lazy(() => import('./modules/Resumen.jsx'));
@@ -112,7 +115,7 @@ function SelectorPeriodo() {
                 </button>
               </li>
             ))}
-            <li role="presentation" className="selector-periodo__abrir">
+            <li role="presentation" className="selector-periodo__abrir" data-recorrido="abrir-periodo">
               <button type="button" onClick={abrir}>
                 <span className="selector-periodo__accion"><IconAgregar className="icono" aria-hidden="true" />Abrir periodo</span>
                 <span className="nota">{nombrePeriodo(siguiente)}</span>
@@ -130,10 +133,11 @@ const enteros = (n) => numero(n, 0);
 function Shell() {
   const { datos, aviso, deshacer, cerrarAviso } = useDatos();
   const { perfil, bienvenidaAbierta, cerrarBienvenida } = usePerfil();
-  const recorrer = useRecorridoGeneral();
   const contenido = useRef(null);
   const contador = useRef(null);
   const { idPeriodo, periodo, calculo } = usePeriodo();
+  const { activa: practica } = usePractica();
+  const guiar = useGuiaDeTareas();
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
   useOnda();
   // Un periodo posterior entra desde la derecha y uno anterior, desde la izquierda.
@@ -142,6 +146,10 @@ function Shell() {
   const { pathname, search } = useLocation();
   // La revisión a pantalla completa usa todo el ancho, sin la barra lateral.
   const completa = pathname === '/revisar' && new URLSearchParams(search).get('vista') === 'completa';
+  // La guía sabe de qué pantalla y de qué venta se viene, para ofrecer primero lo que corresponde.
+  const consulta = new URLSearchParams(search);
+  consulta.delete('periodo');
+  const origen = pathname === rutaDe('guia') ? consulta.get('desde') : `${pathname}${consulta.size ? `?${consulta}` : ''}`;
   const navegar = useNavigate();
   // Deshacer devuelve los datos y también el lugar, con lo que se había escrito.
   const alDeshacer = () => {
@@ -156,7 +164,9 @@ function Shell() {
     return () => { window.removeEventListener('dragover', evitar); window.removeEventListener('drop', evitar); };
   }, []);
   return (
-    <div className={completa ? 'shell shell--completa' : 'shell'}>
+    <GuiarCtx.Provider value={guiar}>
+    <div className={`shell ${completa ? 'shell--completa' : ''} ${practica ? 'shell--practica' : ''}`}>
+      {practica && <FranjaPractica />}
       <nav className="riel" hidden={completa} aria-label="Navegación principal">
         <div className="riel__marca">
           <Marca className="riel__logo" etapa={ETAPAS.indexOf(periodo.estado) + 1} />
@@ -175,7 +185,7 @@ function Shell() {
                 const Icono = ICONO_MODULO[m.icono];
                 return (
                   <li key={m.id}>
-                    <NavLink className="riel__enlace" data-recorrido={`menu-${m.id}`} to={`${m.ruta}?periodo=${idPeriodo}`}>
+                    <NavLink className="riel__enlace" data-recorrido={`menu-${m.id}`} to={m.id === 'guia' ? rutaDe('guia', { periodo: idPeriodo, desde: origen }) : `${m.ruta}?periodo=${idPeriodo}`}>
                       {({ isActive }) => (<>
                       {isActive && <motion.span layoutId="riel-activo" className="riel__activo" aria-hidden="true" />}
                       <Icono className="icono" aria-hidden="true" />
@@ -194,7 +204,7 @@ function Shell() {
           </div>
         ))}
         <div className="riel__pie">
-          {datos.demo && <p className="riel__demo"><IconInfo className="icono" aria-hidden="true" /><span>Datos de demostración. Ningún nombre ni monto es real.</span></p>}
+          {datos.demo && !practica && <p className="riel__demo"><IconInfo className="icono" aria-hidden="true" /><span>Datos de demostración. Ningún nombre ni monto es real.</span></p>}
           <EstadoGuardado />
           <div className="riel__persona" data-recorrido="persona">
             <NavLink className="riel__persona-enlace" to={`/configuracion/perfil?periodo=${idPeriodo}`}>
@@ -217,12 +227,13 @@ function Shell() {
           </Suspense>
         </LimiteDeError>
       </main>
-      {bienvenidaAbierta && <Bienvenida onCerrar={(conRecorrido) => { cerrarBienvenida(); if (conRecorrido) recorrer(); }} />}
+      {bienvenidaAbierta && <Bienvenida onCerrar={(conGuia) => { cerrarBienvenida(); if (conGuia) navegar(rutaDe('guia', { periodo: idPeriodo })); }} />}
       <Presentacion nombre={perfil.nombre} activa={perfil.presentacion && !bienvenidaAbierta} />
       <AnimatePresence>
         {aviso && <Aviso key={aviso.id} aviso={aviso} onDeshacer={alDeshacer} onCerrar={cerrarAviso} />}
       </AnimatePresence>
     </div>
+    </GuiarCtx.Provider>
   );
 }
 
@@ -234,6 +245,7 @@ export default function App() {
           <Route key={desde} path={desde} element={<Redirigir a={hacia} />} />
         ))}
         <Route path="/inicio" element={<Inicio />} />
+        <Route path="/guia" element={<Guia />} />
         <Route path="/resumen" element={<Resumen />} />
         <Route path="/revisar" element={<PorRevisar />} />
         <Route path="/vendedores" element={<ListaVendedores />} />

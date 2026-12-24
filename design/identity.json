@@ -155,12 +155,14 @@
    "escalon": "40ms",
    "presentacion-barra": "520ms",
    "presentacion-salida": "360ms",
-   "grafico": "500ms"
+   "grafico": "500ms",
+   "telon": "400ms"
   },
   "curva": {
    "salida": "cubic-bezier(0.2, 0.8, 0.2, 1)",
    "entrada": "cubic-bezier(0.4, 0, 1, 1)",
-   "fuerte": "cubic-bezier(0.23, 1, 0.32, 1)"
+   "fuerte": "cubic-bezier(0.23, 1, 0.32, 1)",
+   "telon": "cubic-bezier(0.65, 0, 0.35, 1)"
   },
   "icono": {
    "chico": "14px",

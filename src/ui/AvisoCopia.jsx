@@ -9,6 +9,7 @@ export function AvisoCopia({ onDatos }) {
   const { datos } = useDatos();
   const { aviso, carpeta, ultima, copias } = useCopias();
 
+  if (datos.practica) return null;
   // Si se borraron los datos del navegador, la app abre con los de demostración: aquí se sale de esa duda.
   if (datos.demo) {
     return (

@@ -94,7 +94,7 @@ export function PanelProducto({ abierto, original, previo, porConfirmar, inicial
           </Boton>
         </>
       )}>
-      <form id="form-producto" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-producto" data-recorrido="form-producto" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         <fieldset className="sin-borde" disabled={soloLectura}>
         <div className="formulario-panel">

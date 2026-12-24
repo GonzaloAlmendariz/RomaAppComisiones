@@ -269,6 +269,43 @@
 @keyframes intro-fondo { from { opacity: 0; } }
 @keyframes intro-sube { from { opacity: 0; transform: translateY(12%); } }
 @keyframes intro-texto { from { opacity: 0; transform: translateY(20%); } }
+/* Paso entre los datos propios y los inventados (CambioDeDatos.jsx). Entra por la derecha al practicar y por la
+   izquierda al volver. Las duraciones coinciden con CAMBIO_DE_DATOS, en src/lib/movimiento.js. */
+.telon {
+  --desde: 100%; --hacia: -100%;
+  position: fixed; inset: 0; inline-size: 100%; block-size: 100%; max-inline-size: none; max-block-size: none;
+  margin: 0; padding: 0; border: 0; overflow: hidden; background: transparent; color: var(--color-sobre-primario);
+}
+.telon--propios { --desde: -100%; --hacia: 100%; }
+.telon:popover-open { display: grid; place-items: center; }
+.telon__borde, .telon__hoja { position: absolute; inset: 0; animation: telon-entra var(--duracion-telon) var(--curva-telon) both; }
+.telon__borde { background: var(--color-acento); }
+.telon__hoja { background: var(--color-primario); animation-delay: calc(var(--duracion-escalon) / 2); }
+.telon--descubre .telon__borde, .telon--descubre .telon__hoja { animation: telon-sale var(--duracion-telon) var(--curva-telon) both; }
+.telon--descubre .telon__borde { animation-delay: calc(var(--duracion-escalon) / 2); }
+.telon--descubre .telon__hoja { animation-delay: 0s; }
+.telon__centro {
+  position: relative; display: grid; justify-items: center; gap: var(--espacio-4); padding: var(--espacio-5); text-align: center;
+  animation: intro-fondo var(--duracion-lenta) var(--curva-salida) var(--duracion-lenta) backwards;
+}
+.telon--descubre .telon__centro { opacity: 0; transition: opacity var(--duracion-rapida) var(--curva-entrada); }
+.telon__marca { display: grid; inline-size: var(--alto-marca-grande); block-size: var(--alto-marca-grande); }
+.telon__marca > * { grid-area: 1 / 1; inline-size: 100%; block-size: 100%; }
+.telon__marca .marca__pieza { fill: var(--color-sobre-primario); }
+.telon__pieza-acento .marca__pieza { fill: var(--color-acento); animation: intro-fondo var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-grafico) + var(--duracion-escalon) * 2 * var(--i, 0)); }
+.telon--propios .telon__pieza-acento .marca__pieza { opacity: 0; animation-name: telon-apaga; }
+.telon__rotulo { display: grid; overflow: hidden; font-size: var(--texto-titulo); font-weight: var(--peso-fuerte); letter-spacing: var(--tracking-titulo); line-height: var(--interlineado-amplio); }
+.telon__rotulo > span { grid-area: 1 / 1; animation: telon-rotulo var(--duracion-presentacion-salida) var(--curva-fuerte) var(--duracion-grafico) both; }
+.telon__rotulo > :first-child { --de: 0%; --a: -100%; }
+.telon__rotulo > :last-child { --de: 100%; --a: 0%; }
+/* La nota habla de los datos que llegan: aparece con su rótulo, no con el anterior. */
+.telon__nota { animation: intro-fondo var(--duracion-lenta) var(--curva-salida) var(--duracion-grafico) backwards; }
+@keyframes telon-entra { from { transform: translateX(var(--desde)); } }
+@keyframes telon-sale { to { transform: translateX(var(--hacia)); } }
+@keyframes telon-apaga { from { opacity: 1; } }
+@keyframes telon-rotulo { from { transform: translateY(var(--de)); } to { transform: translateY(var(--a)); } }
+/* Con movimiento reducido el telón aparece y se va en su lugar, ya con el rótulo final. */
+@media (prefers-reduced-motion: reduce) { .telon__borde, .telon__rotulo > :first-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { .marca--animada .marca__pieza { opacity: 1; transform: none; } }
 
 /* Catálogo: el origen de la lista en una franja baja, para que la tabla y la ficha tengan el alto. */
@@ -304,6 +341,45 @@
   .area--ficha { grid-template-columns: minmax(0, 1fr); }
   .area--ficha > .inspector { inline-size: min(100%, var(--ancho-ficha)); }
 }
+
+/* ───────── Guía de uso ───────── */
+.recorrido__tarea { margin: 0 var(--espacio-7) var(--espacio-1) 0; color: var(--color-tinta-3); font-size: var(--texto-nota); }
+.pregunta-guia__campo { display: grid; gap: var(--espacio-2); }
+.pregunta-guia__titulo { font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
+.pregunta-guia__caja.filtro { inline-size: 100%; max-inline-size: none; min-block-size: var(--alto-cta); }
+.guia-resultado { flex: none; display: grid; gap: inherit; }
+.guia-resultado:empty { display: none; }
+.guia__boton .tarea__texto { flex: 1; }
+.guia-respuesta .region__cuerpo, .guia-respuesta { animation: intro-fondo var(--duracion-normal) var(--curva-salida); }
+.guia__falta { display: flex; gap: var(--espacio-2); margin: 0; color: var(--color-tinta-2); }
+.guia__falta .icono { flex: none; color: var(--color-primario); }
+.guia-respuesta .region__cuerpo { display: grid; gap: var(--espacio-3); }
+.recorrido__ejemplo { margin-block: var(--espacio-2) 0; font-weight: var(--peso-medio); }
+.guia-anotadas { margin: 0; padding-inline-start: var(--espacio-5); display: grid; gap: var(--espacio-1); }
+.guia { list-style: none; margin: 0; padding: 0; }
+.guia__tarea { border-block-end: 1px solid var(--color-borde); }
+.guia__tarea:last-child { border-block-end: 0; }
+.guia__titulo { margin: 0; font: inherit; }
+.guia__boton {
+  inline-size: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-4); padding: var(--espacio-3) var(--espacio-2);
+  border: 0; border-radius: var(--radio-control); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.guia__boton:hover { background: var(--color-primario-suave); }
+.guia__flecha { flex: none; color: var(--color-tinta-3); transition: transform var(--duracion-normal) var(--curva-salida); }
+.guia__boton[aria-expanded='true'] .guia__flecha { transform: rotate(180deg); }
+.guia__detalle { display: grid; gap: var(--espacio-4); padding: var(--espacio-1) var(--espacio-2) var(--espacio-4); }
+.guia__pasos { margin: 0; padding-inline-start: var(--espacio-5); display: grid; gap: var(--espacio-3); max-inline-size: var(--ancho-contenido); }
+.guia__pasos li::marker { font-weight: var(--peso-fuerte); color: var(--color-primario); }
+.guia__pasos p { margin: 0; color: var(--color-tinta-2); }
+.guia__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+/* Franja de la práctica: a la vista en todas las pantallas, con el color de acento, que no se usa en ningún estado. */
+.shell--practica { grid-template-rows: auto minmax(0, 1fr); }
+.franja-practica {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-1) var(--espacio-3);
+  padding: var(--espacio-1) var(--espacio-4); background: var(--color-acento); color: var(--color-tinta-1);
+}
+.franja-practica__texto { flex: 1 1 auto; margin: 0; }
+.franja-practica__acciones { display: flex; gap: var(--espacio-2); }
 
 /* ───────── Historial de cambios ───────── */
 /* Aquí la primera columna es la fecha: el ancho es para lo que cambió. */

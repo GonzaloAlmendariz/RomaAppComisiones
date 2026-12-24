@@ -115,7 +115,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
           </Boton>
         </>
       )}>
-      <div className="formulario-panel">
+      <div className="formulario-panel" data-recorrido="lista-archivo">
         <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(lista)} onArchivo={leer}
           titulo={leyendo ? 'Leyendo el archivo' : archivo ? archivo : 'Elige o arrastra el Excel que envió logística'}
           detalle={archivo ? 'Haz clic para elegir otro archivo' : 'Por ejemplo, el comunicado con la lista de un proveedor'} />
