@@ -6,12 +6,12 @@ producto, documentos ni nombres de personas. Esto incluye pruebas, comentarios y
 ## Skills
 
 - Al crear, cambiar o revisar una pantalla se usa `criterio-app-web`, en `.claude/skills/`.
-- Al escribir o cambiar un texto visible se siguen el glosario y su sección "Redacción de los
-  textos visibles".
+- Al escribir o cambiar un texto visible se usa `criterio-redaccion`, en la misma carpeta, junto
+  con el glosario y su sección "Redacción de los textos visibles".
 
 ## Orden de prioridad
 
-Las reglas del repositorio valen sobre las del skill cuando son más específicas:
+Las reglas del repositorio valen sobre las de los skills cuando son más específicas:
 `docs/decisiones.md`, `docs/glosario.md` y `docs/qa.md`. Casos en los que difieren:
 
 | Tema | Skill | Regla de RomaApp |
