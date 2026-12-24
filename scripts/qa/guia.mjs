@@ -141,6 +141,9 @@ const preguntar = () => flujo('preguntar', '/guia', async (p, comprobar) => {
   await pregunta(p).fill('cambiar mi nombre');
   await region(p, '¿Cuál de estas quieres hacer?').waitFor();
   comprobar('con dudas pregunta entre tres como máximo', await p.locator('.guia__boton').count() <= 3 && await p.getByText('Más probable').count() === 1);
+  await pregunta(p).fill('me equivoqué en un precio'); // el ejemplo que muestra el campo
+  await region(p, '¿Cuál de estas quieres hacer?').getByText(tareaDe('cambiar-producto').titulo).waitFor();
+  comprobar('ofrece corregir la venta, el producto o deshacer', await region(p, '¿Cuál de estas quieres hacer?').locator('.guia__boton').count() === 3);
   comprobar('la guía no cambia nada en el equipo', (await guardadoEnElEquipo(p)) === antes);
   await pregunta(p).fill('qwerty');
   await region(p, 'No entendí qué quieres hacer').waitFor();
