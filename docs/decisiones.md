@@ -155,6 +155,16 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 - Cada carga guarda solo las diferencias (`carga.deshacer`). Las cargas hechas antes de esta función no
   las tienen y no se pueden deshacer.
 
+### Paso entre vendedores (2026-12-24)
+
+- El detalle de un vendedor permite pasar al anterior y al siguiente, en el orden de la lista por
+  código. Se conservan la vista abierta y el filtro por estado. La búsqueda, la venta elegida y el
+  paso del cálculo son de cada vendedor y se limpian.
+- Todos los detalles son una sola pantalla (`pantallaDe`, en `src/navigation.js`), para que el foco siga
+  en el botón y la página no vuelva al inicio. Lo que depende del vendedor lleva su código en `key`:
+  así un borrador o una cifra animada nunca pasa de uno a otro.
+- En el primero y en el último, el botón sin destino se deshabilita con su motivo.
+
 ### Borradores (2026-12-24)
 
 Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
