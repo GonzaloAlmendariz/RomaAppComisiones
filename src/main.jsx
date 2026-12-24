@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import App from './App.jsx';
 import { abrirDatos, DatosProvider } from './store/DatosContext.jsx';
+import { PracticaProvider } from './store/PracticaContext.jsx';
 import { PerfilProvider } from './store/PerfilContext.jsx';
 import { ErrorDeDatos, LimiteDeError } from './ui/ErrorDeDatos.jsx';
 import '@fontsource-variable/familjen-grotesk';
@@ -28,7 +29,9 @@ createRoot(document.getElementById('root')).render(
           {inicial.falla ? <ErrorDeDatos motivo={inicial.falla} onRestaurar={inicial.restaurar} /> : (
             <LimiteDeError respaldo={<ErrorDeDatos motivo="danado" onRestaurar={inicial.restaurar} />}>
               <DatosProvider inicial={inicial}>
-                <App />
+                <PracticaProvider>
+                  <App />
+                </PracticaProvider>
               </DatosProvider>
             </LimiteDeError>
           )}
