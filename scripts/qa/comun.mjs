@@ -22,6 +22,31 @@ export function opciones(argv = process.argv.slice(2)) {
 }
 
 /**
+ * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Usa los módulos de la app, así que
+ * necesita el servidor de desarrollo. enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
+ */
+export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
+  await p.evaluate(async ([id, hayEnvio, estados, confirmar]) => {
+    const [{ datosDemo }, { calcularPeriodo }, m, { crearAlmacenNavegador }] = await Promise.all(
+      ['/src/domain/demo.js', '/src/domain/calculo.js', '/src/store/mutators.js', '/src/store/almacen.js'].map((x) => import(x)));
+    const inicial = datosDemo(id);
+    const periodoDe = (d) => d.periodos.find((x) => x.id === id);
+    let datos = m.todos(
+      ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(id, l.id)),
+      ...(confirmar ? [m.confirmarReglas(id)] : []), ...(hayEnvio ? [m.cambiarEstadoPeriodo(id, 'en-visto-bueno')] : []),
+    )(inicial);
+    for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
+      const estado = estados[l.codigoVendedor] ?? estados.todos;
+      if (estado) datos = m.registrarVistoBueno(id, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
+    }
+    const almacen = await crearAlmacenNavegador();
+    const previo = await almacen.leer();
+    await almacen.guardar(datos, { anterior: previo?.datos ?? null, revision: previo?.revision ?? 0 });
+  }, [PERIODO, enviado, respuestas, reglas]);
+  await p.reload({ waitUntil: 'networkidle' });
+}
+
+/**
  * Rutas del contrato de navegación más escenarios que solo existen al interactuar.
  * «preparar» se ejecuta en la página después de cargar; «antes», al empezar a cargarla.
  */
@@ -80,6 +105,26 @@ export function rutas() {
     },
     { id: 'vendedor-retirado', url: '/vendedores/30' },
     { id: 'reportes-vendedor', url: '/reportes?vendedor=21' },
+    { id: 'reportes-cerrado', url: '/reportes', periodo: '2026-08' },
+    { id: 'reportes-revisado', url: '/reportes', preparar: (p) => dejarRevisado(p) },
+    { id: 'reportes-visto-bueno', url: '/reportes', preparar: (p) => dejarRevisado(p, { enviado: true, respuestas: { '02': 'consulta', '05': 'recibido', 14: 'sin-respuesta' } }) },
+    { id: 'inicio-visto-bueno', url: '/inicio', preparar: (p) => dejarRevisado(p, { enviado: true, respuestas: { '05': 'recibido' } }) },
+    {
+      id: 'panel-respuesta', url: '/reportes', dialogo: true,
+      preparar: async (p) => {
+        await dejarRevisado(p, { enviado: true });
+        await p.getByRole('button', { name: /^Otra respuesta de/ }).first().click();
+        await p.getByRole('dialog').waitFor();
+      },
+    },
+    {
+      id: 'panel-cierre', url: '/reportes', dialogo: true,
+      preparar: async (p) => {
+        await dejarRevisado(p, { enviado: true, respuestas: { todos: 'recibido' }, reglas: true });
+        await p.getByRole('button', { name: 'Cerrar periodo' }).click();
+        await p.getByRole('dialog').waitFor();
+      },
+    },
     {
       id: 'revisar-detalle', url: '/revisar',
       preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); },

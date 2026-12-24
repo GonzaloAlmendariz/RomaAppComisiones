@@ -24,6 +24,7 @@
     "qa:copias": "node scripts/qa/copias.mjs",
     "qa:recuperacion": "node scripts/qa/recuperacion.mjs",
     "qa:registro": "node scripts/qa/registro.mjs",
+    "qa:cierre": "node scripts/qa/cierre.mjs",
     "qa:movimiento": "node scripts/qa/movimiento.mjs",
     "qa:orden": "node scripts/qa/orden.mjs",
     "qa:carga": "vite build && node scripts/qa/carga.mjs",

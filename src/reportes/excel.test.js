@@ -18,6 +18,51 @@ async function leer(r) {
   return libro;
 }
 
+/** Cifra de una celda, escrita o calculada. ExcelJS lee como vacío un resultado igual a cero. */
+const numeroDe = (celda) => (celda.formula ? celda.result ?? 0 : celda.value ?? 0);
+
+/** Recalcula una fórmula como Excel, a partir de las celdas de las que depende y sin mirar los resultados guardados. */
+function recalcular(libro, hoja, formula) {
+  const redondo = (x) => (Math.sign(x) * Math.round(Number((Math.abs(x) * 100).toPrecision(15)))) / 100;
+  const sumar = (...xs) => xs.flat().reduce((a, x) => a + x, 0);
+  const funciones = { SUM: sumar, SUBTOTAL: (_, ...xs) => sumar(...xs), MIN: (...xs) => Math.min(...xs.flat()), ROUND: redondo };
+  const valor = (h, celda) => {
+    if (celda.formula) return recalcular(libro, h, celda.formula);
+    assert.ok(celda.value === null || typeof celda.value === 'number', `${h.name} ${celda.address}: ${celda.value} no es una cifra`);
+    return celda.value ?? 0;
+  };
+  const celdas = [];
+  const guardar = (v) => `c[${celdas.push(v) - 1}]`;
+  const js = formula
+    .replace(/'((?:[^']|'')+)'!\$([A-Z]+)\$(\d+)/g, (_, nombre, col, n) => {
+      const otra = libro.getWorksheet(nombre.replace(/''/g, "'"));
+      return guardar(valor(otra, otra.getCell(`${col}${n}`)));
+    })
+    .replace(/\b([A-Z]+)(\d+):([A-Z]+)(\d+)\b/g, (_, col, a, col2, b) => {
+      assert.equal(col, col2);
+      return guardar(Array.from({ length: b - a + 1 }, (_x, i) => valor(hoja, hoja.getCell(`${col}${Number(a) + i}`))));
+    })
+    .replace(/\b[A-Z]+\d+\b/g, (d) => guardar(valor(hoja, hoja.getCell(d))))
+    .replace(/(\d)%/g, '$1/100')
+    .replace(/\b(SUM|SUBTOTAL|MIN|ROUND)\(/g, 'f.$1(');
+  assert.match(js, /^[-+*/(),.\d\sfc[\]A-Z]+$/, formula);
+  return new Function('c', 'f', `return ${js}`)(celdas, funciones);
+}
+
+/** Todas las fórmulas de un libro, recalculadas y comparadas con el resultado que guardó la app. */
+function comprobarFormulas(libro) {
+  let cuenta = 0;
+  for (const hoja of libro.worksheets) {
+    hoja.eachRow((r) => r.eachCell((celda) => {
+      if (!celda.formula || celda.isMerged && celda.master !== celda) return;
+      const v = recalcular(libro, hoja, celda.formula);
+      assert.ok(Math.abs(v - numeroDe(celda)) < 1e-6, `${hoja.name} ${celda.address} = ${celda.formula}: da ${v} y la app ${numeroDe(celda)}`);
+      cuenta += 1;
+    }));
+  }
+  return cuenta;
+}
+
 test('el libro trae resumen, una hoja por vendedor y todas las ventas', async () => {
   const libro = await leer(reporte);
   const nombres = libro.worksheets.map((h) => h.name);
@@ -36,7 +81,7 @@ test('la fila de totales del resumen suma con fórmula y el total a pagar cuadra
   const col = encabezado.values.indexOf('Total a pagar provisional');
   assert.ok(col > 0);
   assert.match(fila.getCell(col).value.formula, /^SUBTOTAL\(9,/);
-  const suma = reporte.vendedores.reduce((a, v, i) => a + hoja.getRow(encabezado.number + 1 + i).getCell(col).value, 0);
+  const suma = reporte.vendedores.reduce((a, v, i) => a + numeroDe(hoja.getRow(encabezado.number + 1 + i).getCell(col)), 0);
   assert.equal(Math.round(suma * 100), reporte.totales.totalAPagar);
 });
 
@@ -47,6 +92,8 @@ test('el archivo de un solo vendedor trae solo su hoja', async () => {
 });
 
 const textos = (hoja) => { const t = []; hoja.eachRow((r) => r.eachCell((c) => t.push(String(c.value)))); return t.join('\n'); };
+
+const formulas = (hoja) => { const t = []; hoja.eachRow((r) => r.eachCell((c) => { if (c.formula) t.push(c.formula); })); return t.join('\n'); };
 
 test('cada hoja anuncia las reglas por confirmar, y deja de hacerlo cuando se confirman', async () => {
   const provisional = await leer(armarReporte({ datos, periodo, calculo: calcularPeriodo(datos, periodo) }));
@@ -75,12 +122,11 @@ function filaTotal(hoja, titulos) {
   return Object.fromEntries(titulos.map((t) => {
     const col = encabezado.values.indexOf(t);
     let suma = 0;
-    for (let n = encabezado.number + 1; n < total.number; n += 1) suma += Math.round((hoja.getRow(n).getCell(col).value ?? 0) * 100);
-    const { formula, result } = total.getCell(col).value;
+    for (let n = encabezado.number + 1; n < total.number; n += 1) suma += Math.round(numeroDe(hoja.getRow(n).getCell(col)) * 100);
+    const { formula } = total.getCell(col).value;
     const letra = hoja.getColumn(col).letter;
     assert.equal(formula, `SUBTOTAL(9,${letra}${encabezado.number + 1}:${letra}${total.number - 1})`);
-    // ExcelJS lee como vacío un resultado igual a cero.
-    assert.equal(Math.round((result ?? 0) * 100), suma, `${hoja.name}, ${t}: el resultado guardado es la suma de la columna`);
+    assert.equal(Math.round(numeroDe(total.getCell(col)) * 100), suma, `${hoja.name}, ${t}: el resultado guardado es la suma de la columna`);
     return [t, suma];
   }));
 }
@@ -104,4 +150,42 @@ test('los totales de cada hoja son los de la app, también con ventas excluidas'
   }
   assert.match(textos(libro.getWorksheet('02 Ana Torres Ruiz')), /Ventas excluidas \(\d+\)/);
   assert.equal(libro.worksheets.at(-1).name, 'Ventas excluidas');
+});
+
+test('cada fórmula da el monto de la app', async () => {
+  assert.ok(comprobarFormulas(await leer(reporte)) > 500);
+});
+
+test('las fórmulas dan lo mismo con días de menos, topes, notas de crédito, medios céntimos y totales en contra', async () => {
+  const [uno, dos, tres] = reporte.vendedores.map((v) => v.codigo);
+  const lineas = periodo.lineas.map((l, i) => {
+    if (i % 9 === 0) return { ...l, excluida: true };
+    if (i % 7 === 0) return { ...l, cantidad: -2.5, precioVenta: l.precioVenta - 333, tipoDoc: 'NC' };
+    if (i % 5 === 0) return { ...l, cantidad: 0.35, precioVenta: 0 };
+    return { ...l, cantidad: 8.645, precioVenta: l.precioVenta - 100, correccion: { comision1: 201, comision2: 1005 } };
+  });
+  const p = {
+    ...periodo, lineas,
+    ajustesCuota: { [uno]: { dias: 13, motivoDias: 'Vacaciones' }, [dos]: { dias: 0 } },
+    montos: { [uno]: Object.fromEntries(periodo.config.conceptos.filter((c) => c.tipo === 'monto' && c.signo === -1).map((c) => [c.codigo, 9_999_999])), [tres]: {} },
+  };
+  const calculo = calcularPeriodo(datos, p);
+  assert.ok(calculo.liquidaciones.some((l) => l.totalAPagar < 0) && calculo.liquidaciones.some((l) => l.sobreprecio < 0));
+  const libro = await leer(armarReporte({ datos, periodo: p, calculo }));
+  comprobarFormulas(libro);
+  const hoja = libro.worksheets.find((h) => h.name.startsWith(`${uno} `));
+  assert.match(formulas(hoja), /MIN\(99999\.99,500\)/, 'el tope se ve en la fórmula');
+  assert.match(formulas(hoja), /ROUND\(N\d+\*N\d+\/N\d+,2\)/, 'la cuota proporcional se calcula');
+});
+
+test('cambiar una venta en el Excel llega hasta el total del periodo', async () => {
+  const libro = await leer(reporte);
+  const resumen = libro.getWorksheet('Resumen');
+  const total = (() => { let c; resumen.eachRow((r) => r.eachCell((x) => { c ??= x.formula?.startsWith('SUM(') ? x : undefined; })); return c; })();
+  const hoja = libro.getWorksheet('21 Rosa Medina Paz');
+  let venta = null;
+  hoja.eachRow((r) => { if (!venta && /^ROUND\(J/.test(r.getCell(11).formula ?? '')) venta = r; });
+  const antes = recalcular(libro, resumen, total.formula);
+  venta.getCell(10).value = numeroDe(venta.getCell(10)) + 100;
+  assert.ok(Math.abs(recalcular(libro, resumen, total.formula) - antes - venta.getCell(5).value * 50) < 0.02, 'sube la comisión menos la retención de 50 %');
 });

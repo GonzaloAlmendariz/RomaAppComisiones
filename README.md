@@ -41,6 +41,7 @@ src/domain/               cálculo puro, sin React, con tests al lado
   calculo.js              cálculo por línea, observaciones y liquidación
   cuotas.js               cuota proporcional a los días trabajados y nivel concedido
   reporte.js              contenido de los reportes (lo usan el Excel y el PDF)
+  cierre.js               visto bueno de los vendedores y montos fijos de un periodo cerrado
   registro.js             efecto de un cambio antes de guardarlo, montos inusuales y pegado desde Excel
   observaciones.js        motivos de «Por revisar»
   demo.js                 datos ficticios para probar la interfaz

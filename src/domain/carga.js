@@ -339,6 +339,7 @@ export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.ca
  * vuelve a «Por revisar» con lo que cambió.
  */
 export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new Date().toISOString()) => (datos) => {
+  if (datos.periodos.find((p) => p.id === idPeriodo)?.estado === 'cerrado') return datos;
   const { incluirOtrasFechas = false, excluirAusentes = false, registrarVendedores = false, nombreVendedor = (n) => n, archivo = '', persona = '', modificado = null } = opciones;
   const reemplazos = new Map();
   for (const l of comparacion.informativas) reemplazos.set(l.id, (antes) => ({ ...l, ...propios(antes) }));
