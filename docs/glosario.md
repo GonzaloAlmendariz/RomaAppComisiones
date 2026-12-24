@@ -53,6 +53,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Venta calculada sin problemas | Calculada | ok, procesada, válida |
 | Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
 | Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
+| Venta ya cargada que un archivo posterior no trae | Ausente | perdida, faltante, anulada (no se sabe si lo está) |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
 | Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |

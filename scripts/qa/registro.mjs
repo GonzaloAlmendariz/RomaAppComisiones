@@ -86,6 +86,8 @@ const consultarVenta = () => flujo('consulta', '/revisar?obs=BAJO_PRECIO_MINIMO'
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
   await p.waitForFunction((u) => window.location.href !== u, url);
   comprobar('decidir resuelve la venta', antes - (await contador()) === 1);
+  // Recargar antes de que termine el guardado perdería la respuesta.
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
   await p.goto(url);
   await p.locator('.consulta').waitFor();
   comprobar('la respuesta queda en la venta', /¿Quién aprobó[\s\S]*Marta Rojas[\s\S]*Gerencia lo aprobó por correo/.test(await p.locator('.consulta').innerText()));
@@ -99,8 +101,9 @@ const actualizarVentas = () => flujo('actualización', '/carga', async (p) => {
     await p.locator('.informacion').waitFor();
   };
   // Una venta bajo el precio real: se revisa y luego cambia en SIEERP.
-  const baja = venta({ NroDoc: '0000009', Precio: 17 });
-  await cargar('semana-1.xlsx', [venta(), baja]);
+  const elena = { cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' };
+  const baja = venta({ NroDoc: '0000009', Precio: 17, ...elena });
+  await cargar('semana-1.xlsx', [venta(elena), baja]);
   await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
   await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
   await p.locator('tbody tr[data-index="0"]').click();
@@ -108,7 +111,7 @@ const actualizarVentas = () => flujo('actualización', '/carga', async (p) => {
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
   await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
-  await cargar('semana-2.xlsx', [venta(), { ...baja, Precio: 16, Total: 160 }]);
+  await cargar('semana-2.xlsx', [venta(elena), { ...baja, Precio: 16, Total: 160 }]);
   await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
   await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
   await p.locator('tbody tr[data-index="0"]').click();
@@ -190,6 +193,38 @@ const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
   await deshacer(p);
   await historial.getByText('otra-vez.xlsx').waitFor();
   comprobar('el aviso devuelve la carga', (await historial.locator('tr').count()) === 1);
+});
+
+// Un archivo con ventas de dos periodos, una venta que deja de figurar y la decisión sobre ella.
+const repartoYAusentes = () => flujo('reparto', '/carga', async (p) => {
+  const elena = (NroDoc, x = {}) => venta({ NroDoc, cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS', ...x });
+  const historial = p.locator('[data-recorrido="carga-anteriores"] tbody');
+  const boton = p.locator('.carga__acciones .boton--primario');
+  const cargar = async (nombre, ventas) => {
+    await p.setInputFiles('.zona-archivo input', archivo(nombre, ventas));
+    await p.locator('.efecto').waitFor();
+  };
+  await cargar('dos-periodos.xlsx', [elena('0000101'), elena('0000102'), elena('0000103', { Fecha: '2026-09-25' })]);
+  const tabla = p.getByRole('table', { name: 'Periodos del archivo' });
+  comprobar('muestra los dos periodos del archivo', (await tabla.locator('tbody tr').count()) === 2 && (await boton.innerText()) === 'Cargar 3 ventas en 2 periodos', await boton.innerText());
+  await tabla.getByRole('switch').last().press('Space');
+  comprobar('un periodo se puede dejar fuera', (await boton.innerText()) === 'Cargar 2 ventas' && /1 venta tiene fecha de otro periodo/.test(await p.locator('.pagina').innerText()), await boton.innerText());
+  await tabla.getByRole('switch').last().click();
+  await tabla.locator('tbody tr').last().click();
+  comprobar('la fila muestra la comparación de su periodo', /Del 22 de setiembre al 21 de octubre/.test(await p.locator('[data-recorrido="carga-comparacion"]').innerText()));
+  await boton.click();
+  await historial.getByText('dos-periodos.xlsx').first().waitFor();
+  comprobar('una carga por periodo en el historial', (await historial.locator('tr').count()) === 2);
+
+  await cargar('sin-una.xlsx', [elena('0000101')]);
+  comprobar('propone señalar la ausente', await p.getByRole('radio', { name: 'Pasar a Por revisar' }).isChecked());
+  await boton.click();
+  await p.getByRole('button', { name: /de esta carga/ }).click();
+  await p.locator('tbody tr[data-index="0"]').click();
+  const detalle = await p.locator('.inspector').innerText();
+  comprobar('la ausente espera una decisión', /Ausente en el archivo/.test(detalle) && /0000102/.test(detalle), detalle);
+  await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
+  await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
 });
 
 const nombre = () => flujo('nombre', '/inicio', async (p) => {
@@ -577,14 +612,14 @@ const primerDia = () => flujo('primer día', '/carga', async (p) => {
   await p.getByText('Sin ventas cargadas').waitFor();
   await p.setInputFiles('.zona-archivo input', archivo('otro-periodo.xlsx', [venta()]));
   await p.locator('.resumen-cambios').waitFor();
-  comprobar('un archivo de otro periodo dice por qué no se carga', /no trae ventas nuevas con fecha de este periodo/.test(await cuerpo()));
+  comprobar('un archivo de otro periodo dice dónde se carga', /Las ventas del archivo son del periodo del 22 de agosto al 21 de setiembre\.[\s\S]*que se abre al cargarlas/.test(await cuerpo()), await cuerpo());
   await p.locator('.riel').getByRole('link', { name: 'Inicio' }).click();
   await p.locator('.tarea').first().waitFor();
   comprobar('sin ventas no hay tareas completadas', !/completada/.test(await cuerpo()));
   await p.locator('.riel').getByRole('link', { name: 'Carga de ventas' }).click();
   await p.setInputFiles('.zona-archivo input', archivo('otro-periodo.xlsx', [venta()]));
-  await p.getByRole('button', { name: 'Abrir periodo', exact: true }).click();
   await p.getByRole('button', { name: 'Cargar 1 venta' }).click();
+  await p.waitForURL(/periodo=2026-09/);
   await p.locator('.riel').getByRole('link', { name: 'Inicio' }).click();
   await p.locator('.tarea__boton', { hasText: 'lista de precios' }).click();
   await p.locator('.vacio').getByRole('button', { name: 'Completar con el Excel de comisiones' }).waitFor();
@@ -673,6 +708,6 @@ const pasoEntreVendedores = () => flujo('paso entre vendedores', '/vendedores/02
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
-await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga()]);
+await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

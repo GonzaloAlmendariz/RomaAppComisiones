@@ -46,7 +46,7 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
   const aplicar = () => {
     mutate(todos(reemplazarProductos(periodo.id, resultado.productos), registrar({ accion: 'lista-inicial', periodo: periodo.id, archivo, nuevos: resultado.nuevos.length })),
       { mensaje: `Completaste la lista de precios: ${plural(cambian, 'producto', 'productos')}.` });
-    conservarExcel(periodo, original.current);
+    conservarExcel([periodo], original.current);
     onCerrar();
   };
 

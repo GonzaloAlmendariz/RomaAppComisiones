@@ -32,6 +32,7 @@ function devolver(l, { datos, campos, regresa, propios }, idCarga) {
 
   // Se decidió con los datos de la carga: la decisión queda, y se pide confirmarla con los anteriores.
   const excluida = regresa || Boolean(l.excluida);
+  const senalada = regresa && propios.falta;
   const cambio = campos.length
     ? { carga: idCarga, deshecha: true, campos: campos.map((campo) => ({ campo, antes: l[campo] ?? null, despues: venta[campo] ?? null })), porConfirmar: !excluida }
     : propios.cambio;
@@ -39,7 +40,7 @@ function devolver(l, { datos, campos, regresa, propios }, idCarga) {
     ...limpia,
     ...Object.fromEntries(['correccion', 'detalleCorreccion', 'consulta', 'carga'].filter((c) => l[c] !== undefined).map((c) => [c, l[c]])),
     ...(excluida ? { excluida } : {}),
-    ...(regresa ? { ausente: true } : {}),
+    ...(senalada ? { falta: senalada } : regresa ? { ausente: true } : {}),
     ...(cambio ? { cambio } : {}),
   };
 }
@@ -56,12 +57,14 @@ function vendedoresQueSalen(datos, agregados, periodos) {
 /**
  * Qué pasa si se deshace una carga, sin cambiar nada todavía.
  * @returns {null | { carga, impedimento: string|null, posterior: object|null, salen: object[], decididas: object[],
- *   vuelven: { antes, despues, campos, regresa }[], incluidas: object[], vendedores: object[], porConfirmar: number,
+ *   vuelven: { antes, despues, campos, regresa }[], incluidas: object[], sinSenal: object[], conSenal: object[], vendedores: object[], porConfirmar: number,
  *   sinMarca: number, informativas: number, periodo: object }}
  *   salen        ventas que trajo la carga
  *   decididas    las de «salen» en las que ya se decidió algo: se guarda por si vuelven a cargarse
  *   vuelven      ventas que recuperan sus datos anteriores
  *   incluidas    ventas que la carga excluyó por no venir en el archivo
+ *   sinSenal     ventas que la carga señaló como ausentes y dejan de estarlo
+ *   conSenal     ventas que dejaron de estar señaladas porque el archivo las traía, y vuelven a estarlo
  *   vendedores   vendedores que agregó la carga y que se quitan
  *   porConfirmar ventas de «vuelven» que conservan una decisión posterior y pasan a Por revisar
  *   sinMarca     ventas de «vuelven» que pierden la marca de revisada
@@ -74,7 +77,7 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   if (!carga) return null;
   const posterior = periodo.cargas.reduce((m, c) => (c.fecha > (m ?? carga).fecha ? c : m), null);
   const impedimento = periodo.estado === 'cerrado' ? IMPEDIMENTO.CERRADO : !carga.deshacer ? IMPEDIMENTO.SIN_DATOS : posterior ? IMPEDIMENTO.POSTERIOR : null;
-  const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, periodo };
+  const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], sinSenal: [], conSenal: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, periodo };
   if (impedimento) return r;
 
   const { previas, ausentes } = carga.deshacer;
@@ -91,7 +94,8 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
     } else if (previas[l.id]) {
       const previa = previas[l.id];
       const despues = devolver(l, previa, idCarga);
-      if (previa.campos) {
+      if (previa.senal) (previa.senal === 'puesta' ? r.sinSenal : r.conSenal).push(l);
+      else if (previa.campos) {
         r.vuelven.push({ antes: l, despues, campos: previa.campos, regresa: previa.regresa });
         if (despues.cambio?.deshecha && despues.cambio.porConfirmar) r.porConfirmar += 1;
         else if (l.revisada && !despues.revisada) r.sinMarca += 1;

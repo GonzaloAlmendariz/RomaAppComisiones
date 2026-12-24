@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { aplicarCarga, cargasRecientes, compararCarga, esDeCarga, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, ventasQueCambian } from '../domain/carga.js';
+import { AUSENTES, ausentesDe, cargasRecientes, esDeCarga, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, tratoSugerido, ventasQueCambian } from '../domain/carga.js';
 import { sumar } from '../domain/dinero.js';
 import { cambiosDentroDelPeriodo, productosDelPeriodo } from '../domain/listasPrecios.js';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
+import { aplicarReparto, repartirCarga } from '../domain/repartirCarga.js';
 import { hoyIso, nombrePeriodo, periodoDeFecha, periodoPorId } from '../domain/periodo.js';
 import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import { IconCargar, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
@@ -12,8 +13,8 @@ import { rutaDe } from '../navigation.js';
 import { useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
-import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, ZonaArchivo } from '../ui/formulario.jsx';
-import { Boton, DataTable, Monto, PageHeader, Region } from '../ui/ui.jsx';
+import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
+import { Boton, DataTable, Monto, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { Cambios, ListaVentas } from './apoyoCarga.jsx';
 import { DeshacerCarga } from './DeshacerCarga.jsx';
 
@@ -21,11 +22,12 @@ const TOPE_ERRORES = 40;
 
 const enFrase = (p) => nombrePeriodo(p).replace(/^Del/, 'del');
 
-function resumenCarga({ nuevas, cambiadas, excluidas }) {
+function resumenCarga({ nuevas, cambiadas, excluidas, senaladas }) {
   return [
     nuevas && plural(nuevas, 'venta nueva', 'ventas nuevas'),
     cambiadas && plural(cambiadas, 'venta con cambios', 'ventas con cambios'),
     excluidas && plural(excluidas, 'venta excluida', 'ventas excluidas'),
+    senaladas && plural(senaladas, 'venta ausente por revisar', 'ventas ausentes por revisar'),
   ].filter(Boolean).join(', ');
 }
 
@@ -76,12 +78,66 @@ const COLUMNAS_CARGAS = [
   { id: 'pendientes', titulo: 'Por revisar', valor: (c) => c.pendientes, celda: (c) => numero(c.pendientes, 0), alinear: 'fin' },
 ];
 
-/** Botón dentro de una fila que ya se abre con un clic: lo que ocurre en él no llega a la fila. */
-function BotonDeFila({ onClick, ...props }) {
+/** Un control dentro de una fila que ya se abre con el teclado: Enter y Espacio no llegan a la fila. */
+const EnFila = ({ children }) => <span onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}>{children}</span>;
+
+
+const ESTADO_PARTE = { abierto: '', nuevo: 'Se abre al cargar', cerrado: 'Cerrado, conserva sus montos' };
+
+/** Los periodos de los que trae ventas el archivo. La fila elegida es la que se compara debajo. */
+function Reparto({ reparto, vista, incluido, onVer, onCargar }) {
+  const columnas = [
+    { id: 'periodo', titulo: 'Periodo', valor: (x) => x.id, celda: (x) => {
+      const p = periodoPorId(x.id);
+      return <span className="celda-doble"><strong>{nombrePeriodo(p)}</strong>{ESTADO_PARTE[x.estado] && <span className="nota">{ESTADO_PARTE[x.estado]}</span>}</span>;
+    } },
+    { id: 'nuevas', titulo: 'Nuevas', valor: (x) => x.comparacion.nuevas.length, celda: (x) => numero(x.comparacion.nuevas.length, 0), alinear: 'fin' },
+    { id: 'cambiadas', titulo: 'Con cambios', valor: (x) => x.comparacion.cambiadas.length, celda: (x) => numero(x.comparacion.cambiadas.length, 0), alinear: 'fin' },
+    { id: 'iguales', titulo: 'Ya cargadas', valor: (x) => x.comparacion.iguales, celda: (x) => numero(x.comparacion.iguales, 0), alinear: 'fin', prioridad: 2 },
+    { id: 'ausentes', titulo: 'Ausentes', valor: (x) => x.comparacion.ausentes.length, celda: (x) => numero(x.comparacion.ausentes.length, 0), alinear: 'fin' },
+    { id: 'cargar', titulo: 'Cargar', alinear: 'fin', celda: (x) => (x.estado === 'cerrado' ? <SinDato texto="No se carga" /> : (
+      <EnFila>
+        <button type="button" role="switch" aria-checked={incluido(x)} aria-label={`Cargar las ventas del periodo ${enFrase(periodoPorId(x.id))}`} className="interruptor__boton"
+          onClick={(e) => { e.stopPropagation(); onCargar(x.id, !incluido(x)); }}>
+          <span className="interruptor__perilla" />
+        </button>
+      </EnFila>
+    )) },
+  ];
   return (
-    <span onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}>
-      <Boton {...props} onClick={(e) => { e.stopPropagation(); onClick(); }} />
-    </span>
+    <Region titulo="Periodos del archivo" subtitulo="Cada venta se carga en el periodo de su fecha. Elige una fila para ver su comparación.">
+      <DataTable etiqueta="Periodos del archivo" columnas={columnas} filas={reparto} virtual={false} seleccion={vista} onSeleccionar={onVer} />
+    </Region>
+  );
+}
+
+const TRATO_AUSENTES = {
+  [AUSENTES.CONSERVAR]: 'Siguen contando y no se señalan. Corresponde cuando el archivo está incompleto.',
+  [AUSENTES.REVISAR]: 'Siguen contando y quedan en Por revisar, para decidir una por una si se anularon.',
+  [AUSENTES.EXCLUIR]: 'Dejan de sumar comisión. Si aparecen en otra carga, se incluyen otra vez.',
+};
+
+function Ausentes({ comparacion, ventas, opciones, onCambio }) {
+  const { sinVendedor, deSinVendedor } = comparacion;
+  const parcial = tratoSugerido(comparacion) === AUSENTES.CONSERVAR;
+  return (
+    <>
+      {ventas.length > 0 && (
+        <>
+          {parcial && comparacion.ausentes.length > 0 && (
+            <Banner><strong>No {comparacion.ausentes.length === 1 ? 'figura' : 'figuran'} {numero(comparacion.ausentes.length, 0)} de {plural(comparacion.comparables, 'venta cargada', 'ventas cargadas')} de esas fechas y vendedores.</strong> Es posible que el archivo esté incompleto. Compruébalo en SIEERP antes de señalarlas o excluirlas.</Banner>
+          )}
+          <ListaVentas titulo={`${plural(ventas.length, 'venta cargada antes ya no figura', 'ventas cargadas antes ya no figuran')} en el archivo`} ventas={ventas} />
+          <Segmentado etiqueta="Ventas ausentes" valor={opciones.ausentes} onCambio={(v) => onCambio({ ausentes: v })}
+            opciones={[[AUSENTES.CONSERVAR, 'Dejar como están'], [AUSENTES.REVISAR, 'Pasar a Por revisar'], [AUSENTES.EXCLUIR, 'Excluir']]} />
+          <p className="nota">{TRATO_AUSENTES[opciones.ausentes]}</p>
+        </>
+      )}
+      {deSinVendedor.length > 0 && (
+        <Interruptor etiqueta="El archivo es de todos los vendedores" activo={Boolean(opciones.todosLosVendedores)} onCambio={(v) => onCambio({ todosLosVendedores: v })}
+          detalle={`No trae ventas de ${sinVendedor.map((v) => `${nombrePropio(v.nombre) || `código ${v.codigo}`} (${plural(v.ventas, 'cargada', 'cargadas')} en esas fechas)`).join(', ')}. Si lo activas, esas ventas se cuentan como ausentes.`} />
+      )}
+    </>
   );
 }
 
@@ -127,14 +183,15 @@ export default function Carga() {
   const [modificado, setModificado] = useState(null);
   const [leido, setLeido] = useState(null);
   const [leyendo, setLeyendo] = useState(false);
-  const [otrasFechas, setOtrasFechas] = useState(false);
-  const [excluirAusentes, setExcluirAusentes] = useState(false);
+  // Lo elegido en cada periodo del archivo: { [id]: { cargar, ausentes, todosLosVendedores, incluirOtrasFechas } }.
+  const [elegido, setElegido] = useState({});
+  const [idVista, setIdVista] = useState(null);
   const [unaVez, setUnaVez] = useState(true);
   const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
   const [registrarVendedores, setRegistrarVendedores] = useState(true);
   const cerrado = periodo.estado === 'cerrado';
 
-  const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setOtrasFechas(false); setExcluirAusentes(false); setRegistrarVendedores(true); };
+  const limpiar = () => { lectura.current += 1; setLeyendo(false); setUnaVez(true); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
 
   const leer = async (file) => {
     if (!file) return;
@@ -160,50 +217,87 @@ export default function Carga() {
   };
 
   const lineas = useMemo(() => {
-    if (!leido || leido.errores.length) return null;
+    if (!leido || leido.errores.length || cerrado) return null;
     const fuera = new Set(unaVez ? leido.repetidas : []);
-    return reconocerCodigos(datos, periodo, fuera.size ? leido.lineas.filter((l) => !fuera.has(l)) : leido.lineas);
-  }, [leido, unaVez, datos, periodo]);
-  const comparacion = useMemo(() => (lineas && !cerrado ? compararCarga(datos, periodo, lineas) : null), [datos, periodo, lineas, cerrado]);
-  const totales = useMemo(() => (lineas ? totalesPorVendedor(lineas) : []), [lineas]);
-  const principal = useMemo(() => (lineas ? periodosDeVentas(lineas)[0] : null), [lineas]);
-  const otroPeriodo = principal && principal.id !== periodo.id ? periodoPorId(principal.id) : null;
-  const otroAbierto = otroPeriodo && datos.periodos.some((p) => p.id === otroPeriodo.id);
-  const opciones = { incluirOtrasFechas: otrasFechas, excluirAusentes };
-  const cambio = comparacion ? aplicarCarga(periodo.id, comparacion, { ...opciones, registrarVendedores, nombreVendedor: nombrePropio }) : null;
-  const efecto = useEfecto(calculo, periodo.id, cambio, JSON.stringify([archivo, unaVez, leido?.lineas.length, otrasFechas, excluirAusentes, registrarVendedores]));
-  const cambian = comparacion ? ventasQueCambian(comparacion, opciones) : 0;
-  const informativas = comparacion?.informativas.length ?? 0;
+    return fuera.size ? leido.lineas.filter((l) => !fuera.has(l)) : leido.lineas;
+  }, [leido, unaVez, cerrado]);
+  const totales = useMemo(() => (lineas ? totalesPorVendedor(reconocerCodigos(datos, periodo, lineas)) : []), [lineas, datos, periodo]);
+
+  // El archivo se compara con cada periodo del que trae ventas. Los que faltan se abren aparte para verlos, y se guardan al cargar.
+  const { abiertos, reparto } = useMemo(() => {
+    if (!lineas) return { abiertos: datos, reparto: [] };
+    const nuevos = periodosDeVentas(lineas).map((p) => p.id).filter((id) => !datos.periodos.some((p) => p.id === id)).sort();
+    const conNuevos = todos(...nuevos.map((id) => abrirPeriodo(id)))(datos);
+    return { abiertos: conNuevos, reparto: repartirCarga(conNuevos, lineas, { nuevos: new Set(nuevos), hoy: hoyIso() }) };
+  }, [datos, lineas]);
+  const varios = reparto.length > 1;
+  const incluido = (x) => x.estado !== 'cerrado' && (elegido[x.id]?.cargar ?? (x.propuesto || !varios));
+  const incluidos = reparto.filter(incluido);
+  const vista = reparto.find((x) => x.id === idVista) ?? reparto.find((x) => x.id === periodo.id) ?? [...reparto].sort((a, b) => b.ventas - a.ventas)[0] ?? null;
+  const elegir = (id, cambios) => setElegido((e) => ({ ...e, [id]: { ...e[id], ...cambios } }));
+
+  /** La comparación de un periodo, sin las ventas de otras fechas que este mismo archivo lleva a su periodo. */
+  const deParte = (x) => {
+    const conPeriodo = new Set(incluidos.filter((y) => y.id !== x.id).map((y) => y.id));
+    const comparacion = { ...x.comparacion, otrasFechas: x.comparacion.otrasFechas.filter((l) => !conPeriodo.has(periodoDeFecha(l.fecha).id)) };
+    const opciones = { ausentes: tratoSugerido(comparacion), ...elegido[x.id] };
+    return { ...x, comparacion, opciones, cambian: x.estado === 'cerrado' ? 0 : ventasQueCambian(comparacion, opciones) };
+  };
+  const partes = incluidos.map(deParte);
+  const parte = vista && deParte(vista);
+  const comparacion = parte?.comparacion ?? null;
+  const suPeriodo = parte && abiertos.periodos.find((p) => p.id === parte.id);
+  const suCalculo = useMemo(() => (suPeriodo ? calcularPeriodo(abiertos, suPeriodo) : null), [abiertos, suPeriodo]);
+  const comunes = { registrarVendedores, nombreVendedor: nombrePropio };
+  const porAbrir = (lista) => lista.filter((x) => x.estado === 'nuevo').map((x) => x.id);
+  const cambio = parte && incluido(parte) ? todos(...porAbrir([parte]).map((id) => abrirPeriodo(id)), aplicarReparto([parte], comunes)) : null;
+  const efecto = useEfecto(suCalculo, parte?.id, cambio, JSON.stringify([archivo, unaVez, leido?.lineas.length, parte?.id, parte?.opciones, partes.map((p) => p.id), registrarVendedores]));
+  const cambian = partes.reduce((n, p) => n + p.cambian, 0);
+  const informativas = partes.reduce((n, p) => n + p.comparacion.informativas.length, 0);
+  const ausentes = parte ? ausentesDe(comparacion, parte.opciones) : [];
   const futuras = lineas?.filter((l) => l.fecha > hoyIso()) ?? [];
   // Un archivo descargado antes que el último cargado trae datos viejos: sus cambios desharían los recientes.
-  const masReciente = (periodo.cargas ?? []).filter((c) => c.modificado).sort((a, b) => a.modificado.localeCompare(b.modificado)).at(-1);
+  const masReciente = (suPeriodo?.cargas ?? []).filter((c) => c.modificado).sort((a, b) => a.modificado.localeCompare(b.modificado)).at(-1);
   const anterior = Boolean(comparacion && modificado && masReciente && modificado < masReciente.modificado && comparacion.cambiadas.length);
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
 
   const irAPeriodo = (id) => setParams((p) => { const n = new URLSearchParams(p); n.set('periodo', id); return n; });
 
-  const cambiarPeriodo = () => {
-    if (!otroAbierto) {
-      mutate(todos(abrirPeriodo(otroPeriodo.id), registrar({ accion: 'abrir-periodo', periodo: otroPeriodo.id })), { mensaje: `Abriste el periodo ${enFrase(otroPeriodo)}.` });
-    }
-    irAPeriodo(otroPeriodo.id);
-  };
-
   const nombreDe = (id) => enFrase(periodoPorId(id));
 
   // El periodo sale del archivo: por eso el botón espera a que termine la lectura.
   const empezar = () => {
-    const id = principal?.id ?? periodoDeFecha(hoyIso()).id;
+    const id = (lineas && periodosDeVentas(lineas)[0]?.id) ?? periodoDeFecha(hoyIso()).id;
     mutate(empezarConDatosPropios(id), { mensaje: 'Quitaste los datos de demostración.' });
     irAPeriodo(id);
   };
 
+  const pagosDe = (id) => {
+    const p = datos.periodos.find((x) => x.id === id);
+    return { periodo: p, calculo: calcularPeriodo(datos, p) };
+  };
+
   const aplicar = () => {
-    const nuevas = comparacion.nuevas.length + (otrasFechas ? comparacion.otrasFechas.length : 0);
-    const texto = resumenCarga({ nuevas, cambiadas: comparacion.cambiadas.length, excluidas: excluirAusentes ? comparacion.ausentes.length : 0 });
-    mutate(aplicarCarga(periodo.id, comparacion, { ...opciones, registrarVendedores, nombreVendedor: nombrePropio, archivo, modificado, persona: perfil.nombre }),
-      { mensaje: `Cargaste ${archivo}: ${texto || plural(informativas, 'venta actualizada', 'ventas actualizadas')}.`, pagos: { periodo, calculo } });
-    conservarExcel(periodo, original.current);
+    const conCambios = partes.filter((p) => p.cambian || p.comparacion.informativas.length);
+    const suma = (f) => conCambios.reduce((n, p) => n + f(p), 0);
+    const nuevos = porAbrir(conCambios);
+    const texto = resumenCarga({
+      nuevas: suma((p) => p.comparacion.nuevas.length + (p.opciones.incluirOtrasFechas ? p.comparacion.otrasFechas.length : 0)),
+      cambiadas: suma((p) => p.comparacion.cambiadas.length),
+      excluidas: suma((p) => (p.opciones.ausentes === AUSENTES.EXCLUIR ? ausentesDe(p.comparacion, p.opciones).length : 0)),
+      senaladas: suma((p) => (p.opciones.ausentes === AUSENTES.REVISAR ? ausentesDe(p.comparacion, p.opciones).filter((l) => !l.falta).length : 0)),
+    });
+    const donde = conCambios.length > 1 ? ` en ${conCambios.length} periodos` : conCambios[0].id !== periodo.id ? ` en el periodo ${nombreDe(conCambios[0].id)}` : '';
+    mutate(todos(
+      ...nuevos.flatMap((id) => [abrirPeriodo(id), registrar({ accion: 'abrir-periodo', periodo: id })]),
+      aplicarReparto(conCambios, { ...comunes, archivo, modificado, persona: perfil.nombre }),
+    ), {
+      mensaje: `Cargaste ${archivo}${donde}: ${texto || plural(suma((p) => p.comparacion.informativas.length), 'venta actualizada', 'ventas actualizadas')}.`,
+      // El efecto en el pago se registra cuando hay un solo periodo: con varios, no sería el de ninguno.
+      ...(conCambios.length === 1 && !nuevos.length ? { pagos: pagosDe(conCambios[0].id) } : {}),
+    });
+    conservarExcel(conCambios.map((p) => periodoPorId(p.id)), original.current);
+    if (!conCambios.some((p) => p.id === periodo.id)) irAPeriodo(conCambios.at(-1).id);
     limpiar();
     // El botón está al final de la comparación y lo que llegó se resume al inicio.
     if (pagina.current) pagina.current.scrollTop = 0;
@@ -226,7 +320,7 @@ export default function Carga() {
   const cargas = historial.filter((c) => c.periodo === periodo.id);
   const columnasCargas = [...COLUMNAS_CARGAS, {
     id: 'deshacer', titulo: <span className="solo-lectores">Deshacer carga</span>, alinear: 'fin',
-    celda: (c) => <BotonDeFila icono={IconDeshacer} aria-label={`Deshacer la carga de ${c.archivo}`} onClick={() => cambiar({ deshacer: c.id })}>Deshacer</BotonDeFila>,
+    celda: (c) => <EnFila><Boton icono={IconDeshacer} aria-label={`Deshacer la carga de ${c.archivo}${c.grupo ? ` en el periodo ${enFrase(periodoPorId(c.periodo))}` : ''}`} onClick={(e) => { e.stopPropagation(); cambiar({ deshacer: c.id }); }}>Deshacer</Boton></EnFila>,
   }];
 
   return (
@@ -272,20 +366,26 @@ export default function Carga() {
         )}
       </Region>
 
-      {comparacion && otroPeriodo && (
-        <Banner accion={<Boton onClick={cambiarPeriodo}>{otroAbierto ? 'Cambiar de periodo' : 'Abrir periodo'}</Boton>}>
-          <strong>{numero(principal.ventas, 0)} de {plural(lineas.length, 'venta es', 'ventas son')} del periodo {enFrase(otroPeriodo)}.</strong> Ahora está elegido el periodo {enFrase(periodo)}.
+      {comparacion && !varios && parte.id !== periodo.id && (
+        <Banner tono="info" icono={IconInfo}>
+          <strong>Las ventas del archivo son del periodo {nombreDe(parte.id)}.</strong> {parte.estado === 'cerrado'
+            ? 'Está cerrado y no admite más ventas.'
+            : `Se cargan en ese periodo${parte.estado === 'nuevo' ? ', que se abre al cargarlas' : ''}, aunque ahora esté elegido el periodo ${enFrase(periodo)}.`}
         </Banner>
       )}
 
+      {varios && (
+        <Reparto reparto={reparto} vista={parte.id} incluido={incluido} onVer={setIdVista} onCargar={(id, cargar) => elegir(id, { cargar })} />
+      )}
+
       {comparacion && (
-        <Region titulo="Comparación con el periodo" subtitulo={nombrePeriodo(periodo)} data-recorrido="carga-comparacion">
+        <Region titulo="Comparación con el periodo" subtitulo={nombrePeriodo(suPeriodo)} data-recorrido="carga-comparacion">
           <div className="formulario-panel">
             <div className="resumen-cambios">
               <div><strong>{numero(comparacion.nuevas.length, 0)}</strong><span>Nuevas</span></div>
               <div><strong>{numero(comparacion.cambiadas.length, 0)}</strong><span>Con cambios</span></div>
               <div><strong>{numero(comparacion.iguales, 0)}</strong><span>Ya cargadas</span></div>
-              <div className={comparacion.ausentes.length ? 'resumen-cambios--alerta' : ''}><strong>{numero(comparacion.ausentes.length, 0)}</strong><span>Ausentes</span></div>
+              <div className={ausentes.length ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
             </div>
 
             {anterior && (
@@ -318,39 +418,18 @@ export default function Carga() {
               <p className="nota">{comparacion.corregidas === 1 ? '1 venta con cambios tiene una corrección manual, que se conserva.' : `${numero(comparacion.corregidas, 0)} ventas con cambios tienen correcciones manuales, que se conservan.`}</p>
             )}
 
-            {comparacion.ausentes.length > 0 && (
-              <>
-                <ListaVentas titulo={`${plural(comparacion.ausentes.length, 'venta cargada antes ya no figura', 'ventas cargadas antes ya no figuran')} en el archivo`} ventas={comparacion.ausentes} />
-                <Interruptor etiqueta="Excluir las ventas ausentes" detalle="Actívalo solo si descargaste todas las ventas de esas fechas. Dejan de sumar comisión y, si aparecen en otra carga, se incluyen otra vez."
-                  activo={excluirAusentes} onCambio={setExcluirAusentes} />
-              </>
+            <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />
+            {comparacion.reaparecen.length > 0 && (
+              <p className="nota">{plural(comparacion.reaparecen.length, 'venta señalada como ausente vuelve', 'ventas señaladas como ausentes vuelven')} a figurar en el archivo. Se quita la señal.</p>
             )}
 
-            {comparacion.otrasFechas.length > 0 && (
+            {comparacion.otrasFechas.length > 0 && parte.estado !== 'cerrado' && (
               <>
                 <ListaVentas titulo={`${plural(comparacion.otrasFechas.length, 'venta tiene', 'ventas tienen')} fecha de otro periodo`} ventas={comparacion.otrasFechas}
-                  detalle={`No se cargan en este periodo. ${periodosDeVentas(comparacion.otrasFechas).map((p) => `${plural(p.ventas, 'venta es', 'ventas son')} del periodo ${nombreDe(p.id)}`).join('. ')}. Para cargarlas, elige su periodo en la barra lateral y vuelve a elegir este archivo.`} />
+                  detalle={`No se cargan. ${periodosDeVentas(comparacion.otrasFechas).map((p) => `${plural(p.ventas, 'venta es', 'ventas son')} del periodo ${nombreDe(p.id)}`).join('. ')}.`} />
                 <Interruptor etiqueta="Cargar en este periodo las ventas de otras fechas" detalle={'Quedan por revisar con la observación "Fuera del periodo".'}
-                  activo={otrasFechas} onCambio={setOtrasFechas} />
+                  activo={Boolean(parte.opciones.incluirOtrasFechas)} onCambio={(v) => elegir(parte.id, { incluirOtrasFechas: v })} />
               </>
-            )}
-
-            {comparacion.enOtroPeriodo.length > 0 && (
-              <p className="nota">{plural(comparacion.enOtroPeriodo.length, 'venta ya está cargada', 'ventas ya están cargadas')} en otro periodo. No se repiten.</p>
-            )}
-
-            {comparacion.cambiadasEnOtro.map(({ id, ventas }) => {
-              const deCerrado = datos.periodos.find((p) => p.id === id).estado === 'cerrado';
-              return (
-                <Banner key={id} accion={!deCerrado && <Boton onClick={() => irAPeriodo(id)}>Cambiar de periodo</Boton>}>
-                  <strong>{plural(ventas, 'venta cambió', 'ventas cambiaron')} en SIEERP después de cargarse en el periodo {nombreDe(id)}.</strong> {deCerrado
-                    ? 'El periodo está cerrado y conserva sus montos.'
-                    : 'Aquí no se actualizan. Cambia a ese periodo para ver y cargar los cambios.'}
-                </Banner>
-              );
-            })}
-            {comparacion.sinVendedor.length > 0 && (
-              <p className="nota">El archivo no trae ventas de {comparacion.sinVendedor.map((v) => `${nombrePropio(v.nombre) || `código ${v.codigo}`} (${plural(v.ventas, 'cargada', 'cargadas')} en esas fechas)`).join(', ')}. Las que ya están cargadas se conservan.</p>
             )}
 
             {comparacion.vendedoresNuevos.length > 0 && (
@@ -362,21 +441,21 @@ export default function Carga() {
               <p className="nota">{plural(comparacion.productosNuevos.length, 'producto no está', 'productos no están')} en la lista de precios. Sus ventas quedan por revisar hasta que tengan precio y comisión.</p>
             )}
 
-            {informativas > 0 && (
-              <p className="nota">{plural(informativas, 'venta cambió', 'ventas cambiaron')} en datos que no afectan el pago, como el punto de venta. Se actualizan sin volver a revisión.</p>
+            {comparacion.informativas.length > 0 && (
+              <p className="nota">{plural(comparacion.informativas.length, 'venta cambió', 'ventas cambiaron')} en datos que no afectan el pago, como el punto de venta. Se actualizan sin volver a revisión.</p>
             )}
 
-            {cambian > 0 && efecto && (
-              <Efecto titulo="Resultado al cargar" filas={[
+            {parte.cambian > 0 && efecto && (
+              <Efecto titulo={varios ? 'Resultado al cargar en este periodo' : 'Resultado al cargar'} filas={[
                 ['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)],
-                [nombreTotal(periodo), efecto.total],
+                [nombreTotal(suPeriodo), efecto.total],
               ]} />
             )}
 
             <div className="formulario__acciones carga__acciones">
               <Boton onClick={limpiar}>Cancelar</Boton>
-              <Boton variante="primario" onClick={aplicar} disabled={!cambian && !informativas} motivo={comparacion.otrasFechas.length ? 'El archivo no trae ventas nuevas con fecha de este periodo' : 'El periodo ya tiene todas las ventas del archivo'}>
-                {cambian ? `Cargar ${plural(cambian, 'venta', 'ventas')}` : informativas ? `Actualizar ${plural(informativas, 'venta', 'ventas')}` : 'Cargar ventas'}
+              <Boton variante="primario" onClick={aplicar} disabled={!cambian && !informativas} motivo={!partes.length ? (varios ? 'No hay ningún periodo elegido' : 'El periodo está cerrado') : varios ? 'Los periodos elegidos ya tienen sus ventas del archivo' : 'El periodo ya tiene todas las ventas del archivo'}>
+                {cambian ? `Cargar ${plural(cambian, 'venta', 'ventas')}${partes.filter((p) => p.cambian).length > 1 ? ` en ${partes.filter((p) => p.cambian).length} periodos` : ''}` : informativas ? `Actualizar ${plural(informativas, 'venta', 'ventas')}` : 'Cargar ventas'}
               </Boton>
             </div>
           </div>

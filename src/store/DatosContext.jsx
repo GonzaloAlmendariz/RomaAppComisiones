@@ -168,17 +168,18 @@ export function useCopias() {
 }
 
 /**
- * Conserva el Excel que se acaba de cargar en la carpeta de su periodo. Va en la misma pulsación que lo carga.
+ * Conserva el Excel que se acaba de cargar en la carpeta de cada periodo que cambió. Va en la misma pulsación que lo carga.
  * La carga no depende de esto: si falla, solo se dice.
  */
 export function useConservarExcel() {
   const { datos, copias, ampliarAviso } = useDatos();
-  return async (periodo, archivo) => {
+  return async (periodos, archivo) => {
     if (datos.demo || !archivo || !copias.estado().carpeta) return;
     try {
       if (!await copias.pedirPermiso()) throw new Error('Sin permiso para la carpeta');
       const nombre = limpiarNombre(archivo.name);
-      await copias.guardarArchivo([carpetaDePeriodo(periodo), CARPETA_CARGADOS], `${hoyIso()} ${nombre}`, archivo, { unico: nombre });
+      // Todas se piden a la vez para que el cierre de la app las espere.
+      await Promise.all(periodos.map((p) => copias.guardarArchivo([carpetaDePeriodo(p), CARPETA_CARGADOS], `${hoyIso()} ${nombre}`, archivo, { unico: nombre })));
     } catch (e) {
       console.error(e);
       ampliarAviso(`No se pudo guardar el Excel en la carpeta ${copias.estado().carpeta}. Conserva el original.`);

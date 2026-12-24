@@ -18,7 +18,7 @@ const CONSERVA_SI_VACIO = Object.values(COLUMNAS_SIEERP).filter((c) => !CAMPOS_D
 /** Lo que la persona decidió sobre una venta: ninguna carga lo reemplaza. */
 export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'consulta'];
 /** De qué carga vino la venta y qué le cambió la última que la modificó. */
-export const CAMPOS_DE_CARGA = ['carga', 'cambio'];
+export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta'];
 
 const texto = (v) => String(v ?? '').replace(/\u00a0/g, ' ').trim();
 const falla = (mensaje) => ({ lineas: [], errores: [{ fila: 0, columna: '', mensaje }] });
@@ -214,7 +214,12 @@ const DIAS_SIN_VENTAS = 2;
  * - enOtroPeriodo: ya están cargadas en un periodo distinto; nunca se repiten.
  * - cambiadasEnOtro: las de enOtroPeriodo que ahora traen otros datos: [{ id, ventas }] por periodo.
  * - ausentes: estaban, son de las fechas y vendedores del archivo, y el archivo ya no las trae.
+ *   No incluye las que ya se decidió conservar en una carga anterior.
+ * - comparables: ventas cargadas de esas fechas y vendedores, para saber qué parte representan las ausentes.
  * - sinVendedor: vendedores con ventas en esas fechas que el archivo no menciona: [{ codigo, nombre, ventas }].
+ * - deSinVendedor: las ventas de esos vendedores.
+ * - reaparecen: estaban señaladas como ausentes y el archivo las trae sin cambios en el pago.
+ * - rango: { desde, hasta } de las ventas del archivo que son de este periodo, o null.
  * - recuperadas: Map(venta nueva → la que se retiró al deshacer su carga, con lo que se había decidido).
  * - salto: días sin ventas entre lo cargado y el archivo: { desde, hasta } o null.
  */
@@ -227,10 +232,11 @@ export function compararCarga(datos, periodo, delArchivo) {
     for (const [clave, previas] of agrupar(p.lineas)) if (!enOtros.has(clave)) enOtros.set(clave, { p, previas });
   }
   const existentes = agrupar(periodo.lineas);
-  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map() };
+  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map(), reaparecen: [] };
   const retiradas = agrupar(periodo.retiradas ?? []);
   const encontradas = new Set();
   const cambiadasEnOtro = new Map();
+  const deAqui = [];
 
   for (const [clave, recibidas] of agrupar(lineas)) {
     const previas = existentes.get(clave) ?? [];
@@ -256,15 +262,20 @@ export function compararCarga(datos, periodo, delArchivo) {
         const venta = previas.length ? { ...llega, id: `${recibida.id.slice(0, recibida.id.lastIndexOf('|'))}|${ultimo += 1}` } : llega;
         if (decidida) r.recuperadas.set(venta, decidida);
         (fechaEnPeriodo(venta.fecha, periodo) ? r.nuevas : r.otrasFechas).push(venta);
+        if (fechaEnPeriodo(venta.fecha, periodo)) deAqui.push(venta.fecha);
         continue;
       }
       encontradas.add(antes.id);
       const despues = sobre(antes, recibida);
       const campos = cambiosDeCalculo(antes, despues, recargos);
-      if (campos.length || antes.ausente) r.cambiadas.push({ antes, despues, campos, regresa: Boolean(antes.ausente) });
+      deAqui.push(despues.fecha);
+      // Se excluyó por ausente, en la carga o al decidir sobre la señal: si vuelve a figurar, se incluye otra vez.
+      const regresa = Boolean(antes.ausente || (antes.excluida && antes.falta));
+      if (campos.length || regresa) r.cambiadas.push({ antes, despues, campos, regresa });
       else {
         r.iguales += 1;
-        if (difieren(antes, despues, CAMPOS_INFORMATIVOS).length) r.informativas.push(despues);
+        if (antes.falta) r.reaparecen.push(despues);
+        else if (difieren(antes, despues, CAMPOS_INFORMATIVOS).length) r.informativas.push(despues);
       }
     }
   }
@@ -273,13 +284,19 @@ export function compararCarga(datos, periodo, delArchivo) {
   const fechas = lineas.map((l) => l.fecha).sort();
   r.desde = fechas[0] ?? null;
   r.hasta = fechas.at(-1) ?? null;
+  deAqui.sort();
+  r.rango = deAqui.length ? { desde: deAqui[0], hasta: deAqui.at(-1) } : null;
   // Un archivo de un solo vendedor no dice nada de las ventas de los demás.
   const deVendedor = (l) => `${sinCeros(l.empresa)}|${sinCeros(l.codigoVendedor)}`;
   const alcance = new Set(lineas.map(deVendedor));
-  const pendientes = periodo.lineas.filter((l) => !encontradas.has(l.id) && !l.excluida && l.fecha >= r.desde && l.fecha <= r.hasta);
+  const enFechas = periodo.lineas.filter((l) => !l.excluida && l.fecha >= r.desde && l.fecha <= r.hasta);
+  const conservada = (l) => l.falta && !l.falta.porConfirmar;
+  const pendientes = enFechas.filter((l) => !encontradas.has(l.id) && !conservada(l));
+  r.comparables = enFechas.filter((l) => alcance.has(deVendedor(l))).length;
   r.ausentes = pendientes.filter((l) => alcance.has(deVendedor(l)));
   const vendedores = new Set(lineas.map((l) => sinCeros(l.codigoVendedor)));
-  r.sinVendedor = vendedores.size < 2 ? [] : totalesPorVendedor(pendientes.filter((l) => !vendedores.has(sinCeros(l.codigoVendedor))))
+  r.deSinVendedor = vendedores.size < 2 ? [] : pendientes.filter((l) => !vendedores.has(sinCeros(l.codigoVendedor)));
+  r.sinVendedor = totalesPorVendedor(r.deSinVendedor)
     .map(({ codigo, nombre, ventas }) => ({ codigo, nombre, ventas }));
 
   const cargadoHasta = periodo.lineas.reduce((m, l) => (l.fecha > m ? l.fecha : m), '');
@@ -304,9 +321,31 @@ export function totalesPorVendedor(lineas) {
   return [...m.values()].map(({ montos, ...x }) => ({ ...x, total: sumar(montos) })).sort((a, b) => a.codigo.localeCompare(b.codigo));
 }
 
-/** Cantidad de ventas que cambian el cálculo con las opciones elegidas. No cuenta las informativas. */
-export function ventasQueCambian(c, { incluirOtrasFechas = false, excluirAusentes = false } = {}) {
-  return c.nuevas.length + c.cambiadas.length + (incluirOtrasFechas ? c.otrasFechas.length : 0) + (excluirAusentes ? c.ausentes.length : 0);
+/** Qué se hace con las ventas cargadas antes que el archivo ya no trae. Nunca se excluyen sin que se elija. */
+export const AUSENTES = Object.freeze({ CONSERVAR: 'conservar', REVISAR: 'revisar', EXCLUIR: 'excluir' });
+
+const POCAS_AUSENTES = 5;
+const PARTE_AUSENTE = 0.1;
+
+/**
+ * Con pocas ausentes, lo probable es que se anularan y se proponen para revisar. Si faltan muchas, o más de
+ * la mitad de lo cargado en esas fechas, lo probable es que el archivo esté incompleto.
+ */
+export function tratoSugerido({ ausentes: { length: faltan }, comparables }) {
+  const pocas = faltan <= comparables * PARTE_AUSENTE || (faltan <= POCAS_AUSENTES && faltan <= comparables / 2);
+  return pocas ? AUSENTES.REVISAR : AUSENTES.CONSERVAR;
+}
+
+/** Las ausentes que se tratan: si el archivo es de todos los vendedores, también las de los que no menciona. */
+export const ausentesDe = (c, { todosLosVendedores = false } = {}) => (todosLosVendedores ? [...c.ausentes, ...c.deSinVendedor] : c.ausentes);
+
+/** Las que una carga cambiaría: al señalar, las que ya estaban señaladas quedan igual. */
+const ausentesQueCambian = (c, { ausentes = AUSENTES.CONSERVAR, todosLosVendedores } = {}) => (ausentes === AUSENTES.CONSERVAR ? []
+  : ausentesDe(c, { todosLosVendedores }).filter((l) => ausentes === AUSENTES.EXCLUIR || !l.falta));
+
+/** Cantidad de ventas que cambian el cálculo o su estado con las opciones elegidas. No cuenta las informativas. */
+export function ventasQueCambian(c, opciones = {}) {
+  return c.nuevas.length + c.cambiadas.length + c.reaparecen.length + (opciones.incluirOtrasFechas ? c.otrasFechas.length : 0) + ausentesQueCambian(c, opciones).length;
 }
 
 /** Lo que cambió desde la última vez que se decidió sobre la venta, aunque hayan llegado varias cargas. */
@@ -320,13 +359,17 @@ function cambiosSinConfirmar(cambio, campos, previa, despues) {
 
 export const propios = (l) => Object.fromEntries([...CAMPOS_PROPIOS, ...CAMPOS_DE_CARGA].filter((k) => l[k] !== undefined).map((k) => [k, l[k]]));
 
-/** Cargas que se conservan en el historial, sumando todos los periodos. */
+/** Archivos que se conservan en el historial, sumando todos los periodos. */
 export const TOPE_CARGAS = 5;
 
-/** Las cargas más recientes de todos los periodos, de la última a la más antigua, con el periodo al que se aplicaron. */
+/**
+ * Las cargas más recientes de todos los periodos, de la última a la más antigua, con el periodo al que se
+ * aplicaron. Un archivo repartido entre varios periodos cuenta una vez, aunque tenga una carga en cada uno.
+ */
 export function cargasRecientes(periodos) {
-  return periodos.flatMap((p) => (p.cargas ?? []).map((c) => ({ ...c, periodo: p.id })))
-    .sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, TOPE_CARGAS);
+  const todas = periodos.flatMap((p) => (p.cargas ?? []).map((c) => ({ ...c, periodo: p.id }))).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const archivos = new Set([...new Set(todas.map((c) => c.grupo ?? c.id))].slice(0, TOPE_CARGAS));
+  return todas.filter((c) => archivos.has(c.grupo ?? c.id));
 }
 
 /** Retira los registros de carga más antiguos. Las ventas que trajeron y lo que se decidió sobre ellas no se tocan. */
@@ -336,12 +379,14 @@ function conCargasRecientes(periodos) {
     ? { ...p, cargas: p.cargas.filter((c) => quedan.has(`${p.id}|${c.id}`)) } : p));
 }
 
-/** Una venta llegó o cambió con esa carga. */
-export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga;
+/** Una venta llegó, cambió o dejó de figurar con esa carga. */
+export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga || linea.falta?.carga === idCarga;
 
 /** La venta con sus datos nuevos y lo que la persona había decidido. Si cambió el pago, vuelve a revisión. */
 function conservarDecision(antes, { previa, despues, campos, regresa = false }, ahora) {
-  const { revisada, excluida, ...resto } = propios(antes);
+  const { revisada: marcada, excluida, falta, ...resto } = propios(antes);
+  // La señal de ausente termina cuando la venta vuelve a figurar, y con ella vuelve la revisión que tenía.
+  const revisada = marcada || falta?.revisada;
   return {
     ...despues, ...resto,
     ...(excluida && !regresa ? { excluida } : {}),
@@ -350,19 +395,30 @@ function conservarDecision(antes, { previa, despues, campos, regresa = false }, 
       cambio: {
         carga: ahora,
         campos: cambiosSinConfirmar(resto.cambio, campos, previa, despues),
-        porConfirmar: Boolean(!(excluida && !regresa) && (revisada || resto.correccion || resto.cambio?.porConfirmar)),
+        porConfirmar: Boolean(!(excluida && !regresa) && (revisada || resto.correccion || resto.cambio?.porConfirmar || (regresa && falta))),
       },
     } : {}),
   };
 }
 
+/** Señala una venta que el archivo ya no trae: sigue contando y espera en Por revisar hasta que se decida. */
+function senalar(antes, ahora) {
+  if (antes.falta) return antes;
+  const { revisada, ...resto } = antes;
+  return { ...resto, falta: { carga: ahora, porConfirmar: true, ...(revisada ? { revisada } : {}) } };
+}
+
+function excluirAusente({ falta, ...antes }) {
+  return { ...antes, ...(falta?.revisada ? { revisada: true } : {}), excluida: true, ausente: true };
+}
+
 /** Lo que hace falta para devolver una venta a como estaba antes de una carga (deshacerCarga.js). */
-function comoEstaba(antes, despues, { campos = [], regresa = false } = {}) {
+function comoEstaba(antes, despues, detalle) {
   const ajenos = new Set([...CAMPOS_PROPIOS, ...CAMPOS_DE_CARGA, 'ausente', 'filaOrigen']);
   const datos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter((c) => !ajenos.has(c) && antes[c] !== despues[c]);
   return {
     datos: Object.fromEntries(datos.map((c) => [c, antes[c] ?? null])),
-    ...(campos.length || regresa ? { campos, regresa, propios: { ...propios(antes), ...(antes.ausente ? { ausente: true } : {}) } } : {}),
+    ...(detalle ? { campos: detalle.campos ?? [], regresa: Boolean(detalle.regresa), ...(detalle.senal ? { senal: detalle.senal } : {}), propios: { ...propios(antes), ...(antes.ausente ? { ausente: true } : {}) } } : {}),
   };
 }
 
@@ -373,7 +429,7 @@ function comoEstaba(antes, despues, { campos = [], regresa = false } = {}) {
  */
 export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new Date().toISOString()) => (datos) => {
   if (datos.periodos.find((p) => p.id === idPeriodo)?.estado === 'cerrado') return datos;
-  const { incluirOtrasFechas = false, excluirAusentes = false, registrarVendedores = false, nombreVendedor = (n) => n, archivo = '', persona = '', modificado = null } = opciones;
+  const { incluirOtrasFechas = false, registrarVendedores = false, nombreVendedor = (n) => n, archivo = '', persona = '', modificado = null, grupo = null } = opciones;
   const actual = datos.periodos.find((p) => p.id === idPeriodo);
   const reemplazos = new Map();
   const detalle = new Map();
@@ -382,8 +438,18 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     detalle.set(despues.id, { campos, regresa });
     reemplazos.set(despues.id, (antes) => conservarDecision(antes, { previa, despues, campos, regresa }, ahora));
   }
-  const ausentes = excluirAusentes ? comparacion.ausentes : [];
-  for (const l of ausentes) reemplazos.set(l.id, (antes) => ({ ...antes, excluida: true, ausente: true }));
+  for (const l of comparacion.reaparecen) {
+    detalle.set(l.id, { senal: 'retirada' });
+    reemplazos.set(l.id, (antes) => conservarDecision(antes, { previa: antes, despues: l, campos: [] }, ahora));
+  }
+  const ausentes = ausentesQueCambian(comparacion, opciones);
+  const excluidas = opciones.ausentes === AUSENTES.EXCLUIR ? ausentes : [];
+  const senaladas = opciones.ausentes === AUSENTES.REVISAR ? ausentes : [];
+  for (const l of excluidas) reemplazos.set(l.id, excluirAusente);
+  for (const l of senaladas) {
+    detalle.set(l.id, { senal: 'puesta' });
+    reemplazos.set(l.id, (antes) => senalar(antes, ahora));
+  }
   const agregadas = [...comparacion.nuevas, ...(incluirOtrasFechas ? comparacion.otrasFechas : [])].map((l) => {
     const decidida = comparacion.recuperadas.get(l);
     if (!decidida) return { ...l, carga: ahora };
@@ -393,7 +459,7 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
   const usadas = new Set(agregadas.map((l) => l.id));
   const recuperadas = new Set([...comparacion.recuperadas].filter(([l]) => usadas.has(l.id)).map(([, decidida]) => decidida));
   const vendedoresNuevos = registrarVendedores
-    ? comparacion.vendedoresNuevos.map((v) => ({ codigo: v.codigo, nombre: nombreVendedor(v.nombre) || v.codigo, estado: 'activo' })) : [];
+    ? comparacion.vendedoresNuevos.filter((v) => !datos.vendedores.some((x) => x.codigo === v.codigo)).map((v) => ({ codigo: v.codigo, nombre: nombreVendedor(v.nombre) || v.codigo, estado: 'activo' })) : [];
 
   // Se guarda solo lo que cambió, para poder deshacer la carga mientras siga en el historial.
   const previas = {};
@@ -406,10 +472,11 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
 
   const carga = {
     id: ahora, fecha: ahora, archivo, persona, ...(modificado ? { modificado } : {}),
-    desde: comparacion.desde, hasta: comparacion.hasta,
+    ...(grupo ? { grupo } : {}),
+    ...(incluirOtrasFechas || !comparacion.rango ? { desde: comparacion.desde, hasta: comparacion.hasta } : comparacion.rango),
     nuevas: agregadas.length, cambiadas: comparacion.cambiadas.length, iguales: comparacion.iguales,
-    excluidas: ausentes.length,
-    deshacer: { previas, ausentes: ausentes.map((l) => l.id), vendedores: vendedoresNuevos },
+    excluidas: excluidas.length, senaladas: senaladas.length,
+    deshacer: { previas, ausentes: excluidas.map((l) => l.id), vendedores: vendedoresNuevos },
   };
   return {
     ...datos,
@@ -420,6 +487,6 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
       cargas: [...(p.cargas ?? []), carga],
       ...(recuperadas.size ? { retiradas: p.retiradas.filter((l) => !recuperadas.has(l)) } : {}),
     }))),
-    historial: [...(datos.historial ?? []), { fecha: ahora, accion: 'cargar-ventas', periodo: idPeriodo, archivo, persona, nuevas: carga.nuevas, cambiadas: carga.cambiadas, excluidas: carga.excluidas }],
+    historial: [...(datos.historial ?? []), { fecha: ahora, accion: 'cargar-ventas', periodo: idPeriodo, archivo, persona, nuevas: carga.nuevas, cambiadas: carga.cambiadas, excluidas: carga.excluidas, senaladas: carga.senaladas }],
   };
 };

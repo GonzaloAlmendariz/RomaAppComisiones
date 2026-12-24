@@ -63,14 +63,17 @@ try {
   const cifras = [await cuenta('Nuevas'), await cuenta('Con cambios'), await cuenta('Ya cargadas'), await cuenta('Ausentes')];
   comprobar('segunda semana', cifras.join() === '2,1,2,1', cifras);
   comprobar('avisa la corrección que se conserva', (await cuerpo()).includes('se conserva'));
-  comprobar('separa la venta de otro periodo', (await cuerpo()).includes('1 venta tiene fecha de otro periodo'));
-  await pagina.getByRole('switch', { name: 'Excluir las ventas ausentes' }).click();
-  await pagina.getByRole('button', { name: 'Cargar 4 ventas' }).click();
+  comprobar('separa la venta de otro periodo', /Del 22 de setiembre al 21 de octubre[^\n]*\s+Se abre al cargar/.test(await cuerpo()), await cuerpo());
+  comprobar('propone señalar la ausente, sin excluirla', await pagina.getByRole('radio', { name: 'Pasar a Por revisar' }).isChecked());
+  await pagina.locator('.segmentado').getByText('Excluir', { exact: true }).click();
+  await pagina.getByRole('button', { name: 'Cargar 5 ventas en 2 periodos' }).click();
   await guardado();
-  const leerPeriodo = () => pagina.evaluate(() => new Promise((ok) => {
-    indexedDB.open('romaapp').onsuccess = (e) => { e.target.result.transaction('piezas').objectStore('piezas').get('periodo:2026-09').onsuccess = (r) => ok(r.target.result); };
-  }));
+  const leerPeriodo = (id = '2026-09') => pagina.evaluate((periodo) => new Promise((ok) => {
+    indexedDB.open('romaapp').onsuccess = (e) => { e.target.result.transaction('piezas').objectStore('piezas').get(`periodo:${periodo}`).onsuccess = (r) => ok(r.target.result); };
+  }), id);
   let p = await leerPeriodo();
+  const siguiente = await leerPeriodo('2026-10');
+  comprobar('la venta de otro periodo queda en el suyo', siguiente?.lineas.map((l) => l.numero).join() === '0000007', JSON.stringify(siguiente?.lineas));
   const ceramica = p.lineas.find((l) => l.numero === '0000002');
   comprobar('sin repetidas', p.lineas.length === 6, p.lineas.length);
   comprobar('corrección conservada', ceramica.correccion?.precioReal === 1850 && ceramica.precioVenta === 2200, JSON.stringify(ceramica.correccion));
@@ -90,7 +93,8 @@ try {
   const otra = await contexto.newPage();
   await otra.goto(`${BASE}/carga?periodo=2026-09`);
   await otra.setInputFiles('.zona-archivo input', archivo('semana-2.xlsx', SEMANA_2));
-  await otra.getByRole('button', { name: /^Cargar 3 ventas/ }).click();
+  await otra.getByRole('switch', { name: /del 22 de setiembre/ }).click();
+  await otra.getByRole('button', { name: 'Cargar 4 ventas', exact: true }).click();
   await guardado(otra);
   await pagina.locator('.informacion .nota', { hasText: '6 ventas cargadas' }).waitFor({ timeout: 5000 }).catch(() => comprobar('dos ventanas', false, 'la primera no recibió los cambios'));
   await otra.close();

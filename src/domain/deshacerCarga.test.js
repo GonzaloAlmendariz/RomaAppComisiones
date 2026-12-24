@@ -36,7 +36,7 @@ test('deshacer una carga sin decisiones posteriores deja el periodo como estaba'
   antes = editar(antes, '1', { revisada: true });
   antes = editar(antes, '2', { correccion: { precioReal: 900 }, detalleCorreccion: { motivo: 'x' } });
   antes = editar(antes, '5', { excluida: true });
-  const despues = cargar(antes, [{ Precio: 12 }, { NroDoc: '2', Precio: 13 }, { NroDoc: '3', PUNTO_DE_VENTA: 'NORTE' }, { NroDoc: '5', Precio: 9 }, { NroDoc: '6', cdVend: '77', NOMBRE_VENDEDOR: 'LUZ DEMO' }], B, { excluirAusentes: true, registrarVendedores: true });
+  const despues = cargar(antes, [{ Precio: 12 }, { NroDoc: '2', Precio: 13 }, { NroDoc: '3', PUNTO_DE_VENTA: 'NORTE' }, { NroDoc: '5', Precio: 9 }, { NroDoc: '6', cdVend: '77', NOMBRE_VENDEDOR: 'LUZ DEMO' }], B, { ausentes: 'excluir', registrarVendedores: true });
   assert.equal(venta(despues, '1').revisada, undefined);
   assert.equal(venta(despues, '4').ausente, true);
   assert.equal(despues.vendedores.length, 2);
@@ -101,7 +101,7 @@ test('una venta decidida después de la carga recupera sus datos, conserva la de
 
 test('una venta ausente que se incluyó a mano queda como está, y una que reapareció vuelve a excluirse', () => {
   let d = cargar(vacio(), [{}, { NroDoc: '2' }, { NroDoc: '3' }], A);
-  d = cargar(d, [{}], B, { excluirAusentes: true });
+  d = cargar(d, [{}], B, { ausentes: 'excluir' });
   assert.equal(venta(d, '2').ausente, true);
   const { excluida: _, ausente: __, ...incluida } = venta(d, '2');
   const manual = { ...d, periodos: d.periodos.map((p) => ({ ...p, lineas: p.lineas.map((l) => (l.numero === '2' ? incluida : l)) })) };

@@ -264,14 +264,29 @@ export function rutas() {
       },
     },
     {
+      id: 'revisar-ausente', url: '/carga',
+      preparar: async (p) => {
+        for (const [nombre, ventas] of [['semana-1.xlsx', [...SEMANA_1, { ...SEMANA_1[0], NroDoc: '0000019', cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' }, { ...SEMANA_1[0], NroDoc: '0000018', cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' }]],
+          ['semana-2.xlsx', [{ ...SEMANA_1[0], NroDoc: '0000018', cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' }]]]) {
+          await p.setInputFiles('.zona-archivo input', archivo(nombre, ventas));
+          await p.locator('.resumen-cambios').waitFor();
+          await p.locator('.carga__acciones .boton--primario').click();
+          await p.locator('[data-recorrido="carga-anteriores"] tbody').getByText(nombre).waitFor();
+        }
+        await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.locator('.inspector').waitFor();
+      },
+    },
+    {
       id: 'panel-deshacer-carga', url: '/carga',
       preparar: async (p) => {
         const historial = p.locator('[data-recorrido="carga-anteriores"] tbody');
         const cargar = async (nombre, ventas) => {
           await p.setInputFiles('.zona-archivo input', archivo(nombre, ventas));
-          const ausentes = p.getByRole('switch', { name: /Excluir las ventas ausentes/ });
           await p.locator('.efecto').waitFor();
-          if (await ausentes.count()) await ausentes.click();
+          if (nombre === 'semana-2.xlsx') await p.getByRole('switch', { name: /del 22 de setiembre/ }).click();
+          if (nombre === 'semana-2.xlsx') await p.locator('.segmentado').getByText('Excluir', { exact: true }).click();
           await p.locator('.carga__acciones .boton--primario').click();
           await historial.getByText(nombre).waitFor();
         };

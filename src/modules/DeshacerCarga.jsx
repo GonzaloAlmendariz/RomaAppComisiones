@@ -83,6 +83,12 @@ function VistaPrevia({ r, efecto, origen }) {
       {r.informativas > 0 && (
         <p className="nota">{plural(r.informativas, 'venta recupera', 'ventas recuperan')} datos que no afectan el pago, como el punto de venta.</p>
       )}
+      {r.sinSenal.length > 0 && (
+        <p className="nota">{plural(r.sinSenal.length, 'venta deja', 'ventas dejan')} de figurar como ausente y recupera su estado anterior, salvo que ya se haya decidido sobre ella.</p>
+      )}
+      {r.conSenal.length > 0 && (
+        <p className="nota">{plural(r.conSenal.length, 'venta vuelve', 'ventas vuelven')} a figurar como ausente en el archivo.</p>
+      )}
       {vendedores.length > 0 && (
         <p className="nota">{vendedores.length === 1 ? 'Se quita el vendedor agregado con esta carga' : 'Se quitan los vendedores agregados con esta carga'}: {vendedores.map((v) => `${nombrePropio(v.nombre)} (${v.codigo})`).join(', ')}.</p>
       )}

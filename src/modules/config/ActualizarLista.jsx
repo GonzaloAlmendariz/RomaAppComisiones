@@ -97,7 +97,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
       mensaje: `Aplicaste ${origen}${conFecha ? ` desde el ${fecha(vigente)}` : ''}: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.`,
       pagos: { periodo, calculo },
     });
-    conservarExcel(periodo, original.current);
+    conservarExcel([periodo], original.current);
     onCerrar();
   };
 

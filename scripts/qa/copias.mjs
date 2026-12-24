@@ -90,6 +90,7 @@ try {
   await pagina.setInputFiles('.zona-archivo input', archivo('semana-2.xlsx', SEMANA_2));
   await pagina.locator('.carga__acciones .boton--primario').click();
   await pagina.getByText('Cargaste semana-2.xlsx').first().waitFor();
+  await pagina.evaluate(() => window.alCerrarVentana());
   await pagina.goto(`${BASE}/reportes?periodo=2026-09`);
   for (const veces of [1, 2]) {
     await pagina.getByRole('button', { name: 'Exportar a Excel' }).click();
@@ -98,6 +99,7 @@ try {
   await foto('reporte-en-carpeta');
   const orden = await arbol();
   comprobar('el Excel cargado queda en su periodo', orden.some((n) => n.startsWith(`${PERIODO}/Archivos cargados/`) && n.endsWith(' semana-2.xlsx')), orden);
+  comprobar('un Excel de dos periodos queda en los dos', orden.some((n) => n.startsWith('2026-10 del 22 de setiembre al 21 de octubre/Archivos cargados/')), orden);
   comprobar('un reporte no reemplaza al anterior', orden.filter((n) => n.startsWith(`${PERIODO}/Reportes/Liquidación 2026-09`)).length === 2, orden);
 
   // Lo que se escribía al cerrar no se pierde: reglas, montos y una pregunta a medias.

@@ -63,8 +63,8 @@ export function rebajaDeEscalon(comision, escalon, { p2, p3 }) {
  *                 nivel: nivel de cuota con que se paga la comisión de esta venta (0, 1 o 2)
  */
 export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2 }) {
-  // Una pregunta abierta o un cambio posterior a la revisión piden mirar la venta otra vez, aunque ya estuviera resuelta.
-  const reabierta = [enConsulta(linea) && OBS.EN_CONSULTA, linea.cambio?.porConfirmar && OBS.CAMBIO_EN_SIEERP].filter(Boolean);
+  // Una pregunta abierta, un cambio posterior a la revisión o faltar en el último archivo piden mirar la venta otra vez, aunque ya estuviera resuelta.
+  const reabierta = [enConsulta(linea) && OBS.EN_CONSULTA, linea.cambio?.porConfirmar && OBS.CAMBIO_EN_SIEERP, linea.falta?.porConfirmar && OBS.AUSENTE_EN_ARCHIVO].filter(Boolean);
   const obs = [...reabierta];
   // Un anticipo o una nota no son productos: no tienen precio de lista, comisión ni sobreprecio.
   const sinLista = !esProducto(linea.codigoProducto);
