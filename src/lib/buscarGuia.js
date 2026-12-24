@@ -1,0 +1,181 @@
+// Entiende qué quiere hacer la persona, escrito con sus palabras, y lo lleva a tareas de la guía. Son reglas
+// fijas, sin IA ni conexión: compara palabras por su raíz y su sentido, tolera una letra cambiada y usa lo que
+// se está haciendo para desempatar. Si una tarea destaca, la da por entendida. Si no, propone hasta tres.
+// Para que entienda algo nuevo, se agrega una frase a «dice» en su tarea (guia.js) o una palabra a SENTIDOS.
+
+import { ESTADO_LINEA } from '../domain/calculo.js';
+import { tareasPendientes } from '../domain/analisis.js';
+import { accionRecomendada } from '../domain/observaciones.js';
+import { moduloDeRuta } from '../navigation.js';
+import { TAREAS_GUIA } from './guia.js';
+import { plural } from './formato.js';
+
+/** Palabras que para esta app quieren decir lo mismo. La primera nombra el grupo. */
+const SENTIDOS = [
+  'cargar subir importar meter ingresar jalar traer',
+  'quitar borrar eliminar sacar retirar',
+  'corregir arreglar cambiar modificar editar actualizar ajustar',
+  'mal equivocar error incorrecto erroneo falla',
+  'exportar descargar bajar imprimir pdf',
+  'enviar mandar pasar entregar',
+  'vendedor trabajador empleado asesor persona personal gente',
+  'producto articulo item mercaderia',
+  'boleta factura documento comprobante ticket',
+  'pago pagar plata dinero sueldo',
+  'copia respaldo backup',
+  'deshacer revertir regresar arrepentir',
+  'recuperar restaurar rescatar',
+  'cuota meta objetivo',
+  'faltar faltan falta pendiente',
+  'firmar firma firmen aprobar aprobacion conforme',
+  'barato debajo menor bajo',
+  'cobrar ganar gana gano toca sale',
+  'vacaciones permiso descanso licencia ausencia maternidad enfermo',
+  'sin no ningun nunca',
+  'periodo mes enero febrero marzo abril mayo junio julio agosto setiembre septiembre octubre noviembre diciembre',
+  'registrar agregar anadir crear',
+  'nuevo nueva recien',
+  'preguntar consultar consulta duda',
+  'responder contestar respuesta',
+  'cerrar terminar finalizar acabar',
+  'abrir empezar comenzar iniciar',
+  'ver mirar revisar mostrar',
+  'buscar encontrar ubicar',
+  'descuento descontar rebaja',
+  'computadora pc laptop equipo maquina',
+  'calcular calculo formula cuenta',
+  'pantalla grande completa',
+];
+const VACIAS = new Set(`a al algo alguien ahi aqui asi como con cual cuando cuanto cuanta de del desde donde el ella ellos en entonces era es esa ese eso esta
+  este esto estoy fue ha hace hacer hago han hay he la las le les lo los mas me mi mis muy necesito nos o para pero por porque pude puede puedo que quiero quien
+  se ser si sobre son soy su sus tan te tengo tiene tienen todo todos toda todas tu un una uno unas unos va voy y ya yo app debo deberia quisiera gustaria forma manera poder tenia habia aca alla nosotros nuestro nuestra jefe aun todavia ahora siempre favor hola gracias estan esos esas otro otra ese desde hasta cada bien tal vez algun alguna`.split(/\s+/));
+
+export const sinTildes = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const FINALES = /(aciones|acion|iciones|icion|iendo|ieron|ando|aron|aste|iste|amos|emos|imos|arla|arlo|arle|erla|erlo|irla|irlo|adas|ados|idas|idos|aba|ada|ado|ida|ido|ara|era|ira|ar|er|ir|an|en|as|os|es|io|a|e|o|s|i)$/;
+const raiz = (p) => { const r = p.replace(FINALES, ''); return r.length >= 3 ? r : p; };
+
+const GRUPO_PALABRAS = SENTIDOS.flatMap((linea) => linea.split(' '));
+const GRUPO = new Map(SENTIDOS.flatMap((linea) => { const [primera, ...resto] = linea.split(' '); return [primera, ...resto].map((p) => [raiz(p), `=${primera}`]); }));
+const palabrasDe = (texto) => sinTildes(texto).split(/[^\p{L}\p{N}]+/u).filter((p) => p && !VACIAS.has(p));
+/** Una palabra vale por ella misma y, un poco menos, por su sentido. */
+const senas = (p) => { const r = raiz(p); return GRUPO.has(r) ? [r, GRUPO.get(r)] : [r]; };
+
+const PESO = { titulo: 1, dice: 1, resumen: 0.6, pasos: 0.35 };
+const SENTIDO = 0.8;
+
+function indexar(tareas) {
+  const palabras = new Set([...GRUPO_PALABRAS]);
+  const fichas = tareas.map((tarea) => {
+    const pesos = new Map();
+    const frases = [tarea.titulo, ...(tarea.dice ?? [])].map((f) => { const ps = palabrasDe(f).map(senas); return { palabras: ps, senas: new Set(ps.flat()) }; }).filter((f) => f.palabras.length);
+    const poner = (texto, peso) => palabrasDe(texto).forEach((p) => { palabras.add(p); senas(p).forEach((s) => pesos.set(s, Math.max(pesos.get(s) ?? 0, peso))); });
+    poner(tarea.titulo, PESO.titulo);
+    (tarea.dice ?? []).forEach((d) => poner(d, PESO.dice));
+    poner(tarea.resumen, PESO.resumen);
+    tarea.pasos.forEach((p) => poner(`${p.titulo} ${p.texto}`, PESO.pasos));
+    return { tarea, pesos, frases };
+  });
+  // Una palabra que está en pocas tareas dice más que una que está en casi todas.
+  const enCuantas = new Map();
+  fichas.forEach((f) => f.pesos.forEach((peso, s) => enCuantas.set(s, (enCuantas.get(s) ?? 0) + peso)));
+  const rareza = (s) => Math.log(1 + tareas.length / (1 + (enCuantas.get(s) ?? 0)));
+  return { fichas, rareza, senas: enCuantas, palabras: [...palabras] };
+}
+const INDICE = indexar(TAREAS_GUIA);
+
+/** true si a y b difieren en una letra: cambiada, de más, de menos o dos seguidas invertidas. */
+function casiIguales(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+
+/** Señas de una palabra escrita. Si nadie la conoce, prueba con el final a medio escribir y con una letra cambiada. */
+function reconocer(p, ultima) {
+  const propias = senas(p);
+  if (propias.some((s) => s.startsWith('=') || INDICE.senas.has(s))) return propias;
+  const parecida = (ultima && p.length >= 3 && INDICE.palabras.find((c) => c.startsWith(p))) || (p.length >= 5 && INDICE.palabras.find((c) => casiIguales(p, c)));
+  return parecida ? senas(parecida) : [];
+}
+
+const CERCANO = 0.18; // parte de lo escrito que una tarea debe explicar para mencionarla como lo más cercano
+const MINIMO = 0.36; // para proponerla
+const CLARO = 0.68; // y para darla por entendida
+const VENTAJA = 1.25; // sobre la segunda
+
+/**
+ * Qué tareas corresponden a lo escrito.
+ * @param favorecidas ids de las tareas que van con lo que se está haciendo: solo desempatan
+ * @returns {{ tipo: 'todo'|'clara'|'duda'|'nada', tareas: object[] }} las tareas van de la más a la menos
+ *   probable. Con 'nada' son solo lo más cercano, y puede no haber ninguna
+ */
+export function entender(texto, favorecidas = []) {
+  const palabras = palabrasDe(texto);
+  if (!palabras.length) return { tipo: sinTildes(texto).trim() ? 'nada' : 'todo', tareas: [] };
+  const escritas = palabras.map((p, i) => reconocer(p, i === palabras.length - 1));
+  // Una palabra que no se conoce, como un nombre, resta seguridad pero no impide proponer si hay otras dos conocidas.
+  const conocidas = escritas.filter((s) => s.length).length;
+  const ajena = INDICE.rareza('') / (conocidas > 1 ? 2 : 1);
+  const valor = escritas.map((s) => (s.length ? Math.max(...s.map(INDICE.rareza)) : ajena));
+  const total = valor.reduce((a, b) => a + b, 0);
+  const todas = new Set(escritas.flat());
+  const puntos = INDICE.fichas.map(({ tarea, pesos, frases }) => {
+    const explica = escritas.reduce((n, s, i) => n + valor[i] * Math.max(0, ...s.map((x) => (pesos.get(x) ?? 0) * (x.startsWith('=') ? SENTIDO : 1))), 0) / total;
+    // Que varias palabras estén juntas en una misma frase vale más que encontrarlas sueltas.
+    // Y más todavía si a la frase no le sobra nada.
+    const juntas = Math.max(...frases.map((f) => {
+      const comunes = escritas.reduce((n, s, i) => n + (s.some((x) => f.senas.has(x)) ? valor[i] : 0), 0) / total;
+      const usadas = f.palabras.filter((p) => p.some((x) => todas.has(x))).length / f.palabras.length;
+      return comunes * (0.6 + 0.4 * usadas);
+    }));
+    return { tarea, puntos: (explica * 0.3 + juntas * 0.7) * (favorecidas.includes(tarea.id) ? 1.12 : 1) };
+  }).sort((a, b) => b.puntos - a.puntos);
+  const [primera, segunda] = puntos;
+  const cerca = puntos.filter((x) => x.puntos >= Math.max(CERCANO, primera.puntos * 0.6)).slice(0, 3).map((x) => x.tarea);
+  if (primera.puntos < MINIMO) return { tipo: 'nada', tareas: cerca };
+  return { tipo: conocidas * 4 >= palabras.length * 3 && primera.puntos >= CLARO && primera.puntos >= segunda.puntos * VENTAJA ? 'clara' : 'duda', tareas: cerca };
+}
+
+const POR_ACCION = {
+  vendedor: ['registrar-vendedor', 'revisar-venta'],
+  producto: ['registrar-producto', 'revisar-venta'],
+  excluir: ['excluir-venta', 'revisar-venta', 'dejar-consulta'],
+  corregir: ['corregir-montos', 'dejar-consulta', 'excluir-venta'],
+  revisada: ['revisar-venta', 'dejar-consulta', 'corregir-montos'],
+};
+const POR_PENDIENTE = {
+  carga: ['cargar-ventas', () => 'Todavía no hay ventas en este periodo'],
+  revisar: ['revisar-venta', (t) => `${t.cantidad === 1 ? 'Queda' : 'Quedan'} ${plural(t.cantidad, 'venta', 'ventas')} por revisar`],
+  'vendedores-desconocidos': ['registrar-vendedor', (t) => `${plural(t.cantidad, 'vendedor', 'vendedores')} sin registrar`],
+  'productos-desconocidos': ['registrar-producto', (t) => `${plural(t.cantidad, 'producto', 'productos')} fuera de la lista de precios`],
+  'productos-sin-precio': ['completar-producto', (t) => `${plural(t.cantidad, 'producto', 'productos')} sin precio real`],
+  'productos-sin-comision': ['completar-producto', (t) => `${plural(t.cantidad, 'producto', 'productos')} sin comisión`],
+  cuotas: ['cuotas-descuentos', (t) => `${plural(t.cantidad, 'vendedor', 'vendedores')} sin cuota`],
+  reglas: ['reglas', () => 'Las reglas de cálculo están por confirmar'],
+  'visto-bueno': ['visto-bueno', (t) => (t.enviado ? `${t.cantidad === 1 ? 'Falta' : 'Faltan'} ${plural(t.cantidad, 'respuesta', 'respuestas')}` : 'Las liquidaciones están por enviar')],
+  cierre: ['cerrar-periodo', () => 'Todos los vendedores respondieron'],
+};
+
+/**
+ * Tareas que van con lo que la persona estaba haciendo: primero la venta abierta, después lo pendiente y
+ * al final lo que se hace en la pantalla de la que viene.
+ * @param desde dirección de esa pantalla, por ejemplo "/revisar?linea=…"
+ * @returns {{ id, motivo: string|null }[]}
+ */
+export function segunLoQueHace(desde, { datos, periodo, calculo }) {
+  const [ruta, consulta = ''] = String(desde ?? '').split('?');
+  const modulo = ruta ? moduloDeRuta(ruta)?.id : undefined;
+  const linea = calculo.lineas.find((l) => l.id === new URLSearchParams(consulta).get('linea'));
+  const lista = [];
+  const poner = (id, motivo = null) => { if (!lista.some((x) => x.id === id)) lista.push({ id, motivo }); };
+  if (linea?.estado === ESTADO_LINEA.POR_REVISAR) POR_ACCION[accionRecomendada(linea.observaciones)].forEach((id) => poner(id, 'Para la venta que tenías abierta'));
+  else if (linea) poner('quitar-revision', 'Para la venta que tenías abierta');
+  const general = !modulo || modulo === 'inicio' || modulo === 'resumen';
+  const pendientes = periodo.estado === 'cerrado' ? [] : tareasPendientes({ datos, periodo, calculo }).filter((t) => t.cantidad > 0 && POR_PENDIENTE[t.id]);
+  pendientes.filter((t) => general || t.modulo === modulo).forEach((t) => { const [id, motivo] = POR_PENDIENTE[t.id]; poner(id, motivo(t)); });
+  if (periodo.estado === 'cerrado' && (general || modulo === 'reportes')) poner('reabrir-periodo', 'El periodo está cerrado');
+  if (modulo) TAREAS_GUIA.filter((t) => t.pasos[0].modulo === modulo).forEach((t) => poner(t.id));
+  return lista.slice(0, 4);
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarModulos, MODULOS, moduloDeRuta, pestanasDe, rutaDe, SECCIONES } from './navigation.js';
+import { buscarModulos, MODULOS, moduloDeRuta, pantallaDe, pestanasDe, rutaDe, SECCIONES } from './navigation.js';
 
 test('cada módulo pertenece a una sección o a un módulo padre, y tiene ruta única', () => {
   const secciones = new Set(SECCIONES.map((s) => s.id));
@@ -16,6 +16,12 @@ test('moduloDeRuta reconoce subrutas y redirecciones', () => {
   assert.equal(moduloDeRuta('/dashboard').id, 'resumen');
   assert.equal(moduloDeRuta('/alertas').id, 'revisar');
   assert.equal(moduloDeRuta('/nada'), null);
+});
+
+test('pantallaDe trata el detalle de los vendedores como una sola pantalla', () => {
+  assert.equal(pantallaDe('/vendedores/01'), pantallaDe('/vendedores/02'));
+  assert.notEqual(pantallaDe('/vendedores'), pantallaDe('/vendedores/01'));
+  assert.equal(pantallaDe('/configuracion/vendedores'), '/configuracion/vendedores');
 });
 
 test('rutaDe conserva el periodo y omite parámetros vacíos', () => {

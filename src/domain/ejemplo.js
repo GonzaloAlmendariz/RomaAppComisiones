@@ -1,4 +1,4 @@
-// Archivo de ventas de ejemplo para practicar la carga con el mes del tutorial.
+// Archivo de ventas de ejemplo para practicar la carga con el mes de práctica.
 // Tiene la forma del Excel de SIEERP: los últimos días del periodo, con ventas nuevas y una que cambió.
 
 import { COLUMNAS_SIEERP } from './sieerp.js';

@@ -81,11 +81,13 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
 | Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
 | Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona |
-| Aprender a hacer una tarea en la app, paso a paso | Tutorial | Capacitación, Onboarding, Curso |
+| Pantalla que explica cómo se hace cada tarea en la app | Guía de uso | Tutorial, Tutoría, Capacitación, Onboarding, Curso, Manual |
+| Hacer una tarea de la guía con el mes inventado | Práctica, Practicar | Simulación, Modo demo |
 | Revertir una corrección | Quitar corrección | Resetear, Revertir |
 | Enviar a vendedores | Enviar a visto bueno | Publicar, Compartir, Submit |
 | Aprobar (vendedor) | Dar visto bueno | Aprobar, Aceptar, OK |
 | Anotar que un vendedor dio su visto bueno | Registrar visto bueno | Aprobar, Validar |
+| Quitar lo que trajo una carga del historial | Deshacer carga | Eliminar carga, Revertir, Rollback |
 | Terminar el periodo | Cerrar periodo | Finalizar, Bloquear |
 | Devolver un periodo cerrado a revisión | Reabrir periodo | Desbloquear, Restaurar |
 | Guardar todos los datos en un archivo | Descargar copia | Exportar, Backup, Respaldar |

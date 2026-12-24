@@ -10,8 +10,8 @@ export const SECCIONES = Object.freeze([
 export const MODULOS = Object.freeze([
   { id: 'inicio', seccion: 'general', nombre: 'Inicio', ruta: '/inicio', icono: 'inicio',
     alias: ['pendientes', 'hoy', 'bienvenida', 'tareas'] },
-  { id: 'tutorial', seccion: 'general', nombre: 'Tutorial', ruta: '/tutorial', icono: 'tutorial',
-    alias: ['ayuda', 'cómo se hace', 'aprender', 'guía'] },
+  { id: 'guia', seccion: 'general', nombre: 'Guía de uso', ruta: '/guia', icono: 'guia',
+    alias: ['ayuda', 'manual', 'practicar', 'cómo se hace', 'pasos'] },
   { id: 'resumen', seccion: 'periodo', nombre: 'Resumen del periodo', ruta: '/resumen', icono: 'resumen',
     alias: ['dashboard', 'tablero', 'total', 'gráficos'] },
   { id: 'revisar', seccion: 'periodo', nombre: 'Por revisar', ruta: '/revisar', icono: 'revisar',
@@ -65,6 +65,11 @@ export function moduloDeRuta(pathname) {
   const ruta = REDIRECCIONES[pathname] ?? pathname;
   const candidatos = MODULOS.filter((m) => ruta === m.ruta || ruta.startsWith(`${m.ruta}/`));
   return candidatos.sort((a, b) => b.ruta.length - a.ruta.length)[0] ?? null;
+}
+
+/** Pantalla de una ruta. El detalle de un vendedor es una sola: al pasar a otro se conservan el foco y el desplazamiento. */
+export function pantallaDe(pathname) {
+  return pathname.replace(/^\/vendedores\/[^/]+$/, '/vendedores/:codigo');
 }
 
 /** Arma una ruta conservando el periodo: rutaDe('vendedores', { codigo: '01', periodo: '2026-01' }). */

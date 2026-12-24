@@ -80,10 +80,12 @@ movimiento se limitaba a diálogos, avisos y lo que cambia al guardar.
 | Filtrar, ordenar o resolver | Cada fila se desliza desde su lugar anterior |
 | Pasar a otra venta o a otro paso del cálculo | El contenido entra desde el lado hacia el que se avanza |
 | Guardar | Se ilumina la fila que cambió, después el subtotal y el total. El aviso traza su marca |
+| Pasar de los datos propios a los inventados, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos inventados" y al retirarse ya están los otros datos |
 | Señalar un gráfico o su leyenda | Lo señalado queda en color y lo demás se atenúa |
 
 - Las respuestas duran entre 120 y 520 ms y ninguna impide seguir. La luz de una fila
-  que cambió dura cerca de 1 segundo.
+  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los inventados,
+  de unos 2 segundos: Gonzalo pidió que sea una transición elegante, y hay que alcanzar a leer cuáles se ven.
 - Las cifras no cuentan desde cero: al abrir una pantalla ya están completas.
 - Al guardar, primero se mueve la causa y después su consecuencia, en menos de 1 segundo
   (`src/lib/movimiento.js`).
@@ -124,38 +126,53 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Lista desplegable | Flecha propia, igual en toda la app | `Selector` |
 | Tabla junto a un panel | Los estados largos pasan a dos líneas, para que la acción quepa. Se comprueba también a 1366 px | `src/styles/orden.css` |
 
-### Bienvenida y tutorial (2026-12-24)
+### Bienvenida y guía de uso (2026-12-24)
 
 Gonzalo pidió una introducción animada y flotante que salude, pregunte el nombre y guíe a
-la persona. Después pidió un tutorial al inicio "para que sepa cómo hacer cada cosa":
-quien la usa ya conoce el trabajo y lo que necesita es ver cómo se hace en la app.
+la persona. Después pidió enseñar "cómo hacer cada cosa": quien la usa ya conoce el trabajo y lo que
+necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "Más que tutoría es una guía de uso".
 
 - La bienvenida aparece la primera vez que se abre la app en el navegador (`romaapp:bienvenida`).
   Se omite con un botón o con Esc, y lo escrito en el nombre se conserva. Se abre de nuevo desde el Perfil.
-- **Por tareas, no por pantallas.** El tutorial (`src/lib/tutorial.js`) reemplaza el recorrido
-  general, que presentaba las pantallas. Cada tarea lleva el nombre del trabajo ("Cargar las
-  ventas de SIEERP") y de dos a cuatro pasos que dicen qué hacer y en qué botón.
-- **Sobre un mes inventado.** Gonzalo pidió hacerlo con datos ficticios. El tutorial ocurre en las
+- **Se consulta, no se completa.** La Guía de uso reúne todas las tareas de la app con el nombre del trabajo
+  ("Cargar las ventas de SIEERP"). No hay avance, orden ni tareas por completar.
+- **Se pregunta con palabras propias.** Gonzalo pidió que tenga "absolutamente todo" y que sea inteligente, y
+  señaló como referencia el anotador de notas de ArtTracker. Son reglas fijas, sin IA ni conexión
+  (`src/lib/buscarGuia.js`): raíces, sinónimos del oficio y una letra de tolerancia. Si una tarea destaca, se
+  muestran sus pasos. Con dudas se pregunta entre tres como máximo. Si no se entiende, se dice, se ofrece lo más
+  cercano y la persona puede anotar lo que falta (`romaapp:guia-anotadas`, solo en su equipo).
+- **Dar por entendido algo equivocado es peor que preguntar.** Una prueba lo exige con unas 170 preguntas
+  inventadas. No hay preguntas reales de la encargada: al tenerlas, se agregan ahí y a `dice`.
+- **Según lo que se está haciendo.** Al abrir la guía van primero las tareas de la venta que estaba abierta, de lo
+  pendiente y de la pantalla de la que se viene. Si algo todavía no se puede hacer, dice por qué.
+- **Pasos que se entienden al leerlos.** Cada uno nombra el botón y la pantalla, sin "aquí" ni "este botón".
+- **Dos formas de verlos en la app.** "Mostrar en la app" los señala sobre los datos propios y nunca pulsa nada
+  que los cambie (`cambia`). Sigue con la venta, el vendedor o el producto que la persona abra. Si no abrió
+  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos inventados" los hace sobre el mes de práctica.
+- **Sobre un mes inventado.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
   pantallas reales con un mes de práctica completo (`src/domain/practica.js`): unas 250 ventas, 9 por
   revisar, cada una con su motivo, y cuotas con niveles alcanzados y uno por poco.
 - **Separado de los datos propios.** `PracticaProvider` pone esos datos en lugar de los de la persona,
   que siguen abiertos y guardándose por debajo. La práctica vive en la memoria: no se escribe en el
   equipo, no entra en las copias ni en el historial, y sus borradores tampoco se guardan. Entrar y salir
   vuelven a montar la app, para que ningún panel pase de unos datos a otros.
+- **Paso entre unos datos y otros.** Al entrar, un telón llega por la derecha. Al salir, por la izquierda. Los
+  datos se cambian mientras la pantalla está cubierta, y el primer paso de la tarea ya está listo al
+  descubrirla (`src/ui/CambioDeDatos.jsx`). Con movimiento reducido aparece y se va en su lugar.
 - **Siempre a la vista.** Una franja en todas las pantallas dice que es una práctica y ofrece "Volver a
   empezar" y "Salir de la práctica". Al recargar la página se sigue en la práctica, con el mes desde el
   inicio, para no volver a los datos propios sin aviso. Los reportes salen marcados como demostración y
   las copias quedan apagadas.
-- **Todas las tareas se pueden hacer siempre.** Cada una dice si el mes, como está, le sirve (`sirve`).
+- **Todas las tareas se pueden hacer siempre.** Cada una dice si el mes, como está, le sirve (`falta` y `sirve`).
   Si no, se prepara uno nuevo en el momento que necesita (`momento`): por revisar, revisado o con todas
   las respuestas.
-- La persona puede hacer lo que dice el paso, y el tutorial avanza al ver el resultado, o usar "Siguiente".
+- La persona puede hacer lo que dice el paso, y la práctica avanza al ver el resultado, o usar "Siguiente".
 - **Archivo de ejemplo.** En la práctica, Carga de ventas ofrece uno (`src/domain/ejemplo.js`) con
   cuatro ventas nuevas y una que cambió.
-- **Dónde está.** En la bienvenida, en un aviso del Inicio que se puede ocultar y en la barra
-  lateral, siempre. Guarda qué tareas ya se vieron (`romaapp:tutorial`), fuera de los datos y de las copias.
-- **Para sumar una tarea** se agrega un objeto a `TAREAS_TUTORIAL`. Si el elemento no tiene marca, se le
-  pone `data-recorrido`. `qa:tutorial` recorre todas las de la lista y un mes completo.
+- **Dónde está.** En la barra lateral, en la bienvenida y en la pregunta "¿Qué quieres hacer?" del Inicio.
+- **Para sumar una tarea** se agrega un objeto a `TAREAS_GUIA` (`src/lib/guia.js`), con varias formas de pedirla en `dice`. Una función nueva
+  de la app no está completa sin su tarea. Si el elemento no tiene marca, se le
+  pone `data-recorrido`. `qa:guia` recorre todas las de la lista y un mes completo.
 - Los recorridos de cada pantalla siguen el mismo criterio: cada paso empieza por la acción.
 - Reemplaza la invitación que aparecía en el Inicio. La presentación breve de cada
   sesión se mantiene.
@@ -172,6 +189,34 @@ quien la usa ya conoce el trabajo y lo que necesita es ver cómo se hace en la a
 - Los registros anteriores a esta pantalla se muestran con lo que tienen y no se modifican.
 - "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
 - En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
+
+### Deshacer una carga (2026-12-24)
+
+"Deshacer", en el historial de cargas, abre una vista previa. Nada cambia hasta "Deshacer carga", y el
+aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
+
+- **Ventas que trajo la carga:** salen. Si ya estaban revisadas, corregidas, excluidas o en consulta, ese
+  trabajo se guarda en `periodo.retiradas` y vuelve cuando la venta llega en otra carga del periodo. Si
+  llega con otros datos de cálculo, pasa a Por revisar.
+- **Ventas que cambió:** recuperan sus datos y su estado anteriores. Una corrección, exclusión o consulta
+  hecha después de la carga se conserva. La corrección y la consulta se confirman en Por revisar. Una marca de revisada
+  puesta después se pierde, porque se puso viendo otros datos.
+- **Ventas que excluyó por ausentes:** se incluyen otra vez, salvo que se haya decidido sobre ellas.
+- **Vendedores que agregó:** se quitan si nadie completó su ficha y no tienen ventas, cuota ni descuentos.
+- **Límites:** el periodo no puede estar cerrado y se deshace primero la carga más reciente del periodo,
+  porque cada una se compara con la anterior. Los precios completados después se conservan.
+- Cada carga guarda solo las diferencias (`carga.deshacer`). Las cargas hechas antes de esta función no
+  las tienen y no se pueden deshacer.
+
+### Paso entre vendedores (2026-12-24)
+
+- El detalle de un vendedor permite pasar al anterior y al siguiente, en el orden de la lista por
+  código. Se conservan la vista abierta y el filtro por estado. La búsqueda, la venta elegida y el
+  paso del cálculo son de cada vendedor y se limpian.
+- Todos los detalles son una sola pantalla (`pantallaDe`, en `src/navigation.js`), para que el foco siga
+  en el botón y la página no vuelva al inicio. Lo que depende del vendedor lleva su código en `key`:
+  así un borrador o una cifra animada nunca pasa de uno a otro.
+- En el primero y en el último, el botón sin destino se deshabilita con su motivo.
 
 ### Borradores (2026-12-24)
 

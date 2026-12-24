@@ -11,7 +11,7 @@ const comprobar = (nombre, bien, detalle = '') => { pruebas += 1; if (!bien) hal
 // Con varios cambios seguidos, los avisos anteriores se están cerrando: se espera a que quede solo el vigente.
 const deshacer = async (p) => {
   await p.waitForFunction(() => document.querySelectorAll('.aviso').length === 1);
-  await p.getByRole('button', { name: 'Deshacer' }).click();
+  await p.locator('.aviso').getByRole('button', { name: 'Deshacer' }).click();
 };
 const flujo = async (nombre, url, fn, opciones = {}) => {
   const { pagina, contexto, errores } = await abrir(navegador, { url, ...opciones });
@@ -139,6 +139,58 @@ const historialCargas = () => flujo('historial', '/carga', async (p) => {
   comprobar('una carga abre su propio periodo', (await p.locator('tbody tr[data-index]').count()) === 1 && !p.url().includes('2026-08'), p.url());
 });
 
+// La vista previa de deshacer una carga, lo que pasa con lo ya trabajado y su vuelta con otra carga.
+const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
+  const historial = p.locator('[data-recorrido="carga-anteriores"] tbody');
+  const cargar = async (nombre, ventas) => {
+    await p.setInputFiles('.zona-archivo input', archivo(nombre, ventas));
+    await p.locator('.carga__acciones .boton--primario').click();
+    await historial.getByText(nombre).waitFor();
+  };
+  const boton = (nombre) => p.getByRole('button', { name: `Deshacer la carga de ${nombre}` });
+  const panel = p.getByRole('dialog', { name: 'Deshacer carga' });
+  const contador = () => p.locator('.riel__contador').innerText();
+  const alInicio = await contador();
+  const baja = venta({ NroDoc: '0000009', Precio: 17 });
+  await cargar('semana-1.xlsx', [venta(), baja]);
+  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
+  await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
+  await cargar('semana-2.xlsx', [venta(), { ...baja, Precio: 16, Total: 160 }, venta({ NroDoc: '0000010' })]);
+
+  await boton('semana-1.xlsx').press('Enter');
+  comprobar('la carga anterior pide deshacer primero la posterior', /Después se cargó semana-2\.xlsx/.test(await panel.innerText()) && !(await panel.getByRole('button', { name: 'Deshacer carga' }).count()));
+  await panel.getByRole('button', { name: 'Ver la carga posterior' }).click();
+  await panel.locator('.efecto').waitFor();
+  const previa = await panel.innerText();
+  comprobar('la vista previa muestra lo que sale y lo que vuelve', /1\s+Salen\s+1\s+Con datos anteriores/.test(previa) && /Precio de venta\s+S\/\s16,00\s+S\/\s17,00/.test(previa) && /Vuelve a estar revisada/.test(previa), previa);
+  await p.goBack();
+  await panel.waitFor({ state: 'hidden' });
+  comprobar('Atrás cierra la vista previa sin deshacer', (await historial.locator('tr').count()) === 2 && p.url().includes('/carga'));
+
+  await boton('semana-2.xlsx').click();
+  await panel.getByRole('button', { name: 'Deshacer carga' }).click();
+  await historial.getByText('semana-2.xlsx').waitFor({ state: 'detached' });
+  comprobar('la venta vuelve a sus datos y a estar revisada', (await contador()) === alInicio, await contador());
+
+  await boton('semana-1.xlsx').click();
+  await panel.locator('.efecto').waitFor();
+  const conTrabajo = await panel.innerText();
+  comprobar('avisa de las ventas que salen con decisiones', /1\s+Salen con decisiones/.test(conTrabajo) && /1 venta que sale ya está revisada/.test(conTrabajo), conTrabajo);
+  await panel.getByRole('button', { name: 'Deshacer carga' }).click();
+  await p.getByText('No hay archivos cargados').or(p.getByText('Las ventas de demostración no vienen de un archivo.')).waitFor();
+  await cargar('otra-vez.xlsx', [venta(), baja]);
+  comprobar('al cargarla de nuevo sigue revisada', (await contador()) === alInicio, await contador());
+
+  await boton('otra-vez.xlsx').click();
+  await panel.getByRole('button', { name: 'Deshacer carga' }).click();
+  await deshacer(p);
+  await historial.getByText('otra-vez.xlsx').waitFor();
+  comprobar('el aviso devuelve la carga', (await historial.locator('tr').count()) === 1);
+});
+
 const nombre = () => flujo('nombre', '/inicio', async (p) => {
   const titulo = p.getByRole('heading', { level: 1 });
   comprobar('sin nombre, el saludo está completo', (await titulo.innerText()) === 'Te damos la bienvenida', await titulo.innerText());
@@ -153,11 +205,8 @@ const bienvenida = () => flujo('bienvenida', '/inicio', async (p) => {
   await p.getByLabel('¿Cómo te llamas?').fill('Rosa Medina');
   await p.keyboard.press('Enter');
   await p.getByRole('heading', { name: 'Mucho gusto, Rosa' }).waitFor();
-  await p.getByRole('button', { name: 'Empezar el tutorial' }).click();
-  await p.locator('.driver-popover').getByText('Elige el Excel de SIEERP').waitFor();
-  comprobar('el tutorial empieza en Carga de ventas', new URL(p.url()).pathname === '/carga', p.url());
-  await p.waitForTimeout(500);
-  await p.locator('.driver-popover-close-btn').click();
+  await p.getByRole('button', { name: 'Ver la guía de uso' }).click();
+  await p.getByRole('heading', { level: 1, name: 'Guía de uso' }).waitFor();
   comprobar('la bienvenida queda como vista', (await p.evaluate(() => localStorage.getItem('romaapp:bienvenida'))) === 'vista');
   // Se vuelve a abrir desde el perfil y se omite con Esc sin perder el nombre escrito.
   await p.locator('.riel__persona-enlace').click();
@@ -568,10 +617,52 @@ const historialCambios = () => flujo('historial de cambios', '/historial', async
   comprobar('la fila abre lo que se cambió', new URL(p.url()).pathname === '/vendedores/02', p.url());
 });
 
+const pasoEntreVendedores = () => flujo('paso entre vendedores', '/vendedores/02?vista=lineas&estado=calculada&q=porcelanato', async (p) => {
+  const paso = p.getByRole('group', { name: 'Paso entre vendedores' });
+  const anterior = paso.getByRole('button', { name: /^Vendedor anterior/ });
+  const siguiente = paso.getByRole('button', { name: /^Vendedor siguiente/ });
+  const lugar = () => new URL(p.url());
+  await paso.waitFor();
+  const total = Number((await paso.innerText()).match(/de (\d+)/)[1]);
+  const primero = await p.getByRole('heading', { level: 1 }).innerText();
+  await pasar(siguiente);
+  const consulta = lugar().searchParams;
+  comprobar('conserva la vista y el filtro por estado', consulta.get('vista') === 'lineas' && consulta.get('estado') === 'calculada', p.url());
+  comprobar('limpia la búsqueda del vendedor anterior', !consulta.get('q'), p.url());
+  comprobar('muestra otro vendedor', (await p.getByRole('heading', { level: 1 }).innerText()) !== primero, primero);
+  comprobar('el foco sigue en el botón', await siguiente.evaluate((b) => b === document.activeElement), 'sin foco');
+  await p.goBack();
+  await p.getByRole('heading', { level: 1, name: primero }).waitFor();
+  comprobar('retroceder vuelve al vendedor anterior', lugar().pathname === '/vendedores/02', p.url());
+  while (await anterior.isEnabled()) await pasar(anterior);
+  const vistos = new Set([lugar().pathname]);
+  while (await siguiente.isEnabled()) { await pasar(siguiente); vistos.add(lugar().pathname); }
+  comprobar('recorre a todos los vendedores', vistos.size === total, `${vistos.size} de ${total}`);
+  comprobar('en el último, el foco pasa al botón anterior', await anterior.evaluate((b) => b === document.activeElement), 'sin foco');
+
+  // Lo escrito para un vendedor no aparece en otro.
+  await p.getByRole('tab', { name: 'Liquidación' }).click();
+  await p.getByRole('button', { name: 'Editar descuentos' }).click();
+  await p.getByLabel('Préstamo u otros gastos').fill('77');
+  await p.keyboard.press('Escape');
+  await p.getByRole('dialog').waitFor({ state: 'detached' });
+  await pasar(anterior);
+  await p.getByRole('button', { name: 'Editar descuentos' }).click();
+  const otro = await p.getByLabel('Préstamo u otros gastos').inputValue();
+  comprobar('el borrador de un vendedor no pasa a otro', !otro.startsWith('77'), otro);
+
+  async function pasar(boton) {
+    // La dirección cambia antes que la pantalla: se espera al número del vendedor.
+    const antes = await paso.locator('strong').innerText();
+    await boton.click();
+    await p.waitForFunction((v) => document.querySelector('.paso-vendedor strong')?.innerText !== v, antes);
+  }
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
-await Promise.all([pantallaCompleta(), borradores()]);
+await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

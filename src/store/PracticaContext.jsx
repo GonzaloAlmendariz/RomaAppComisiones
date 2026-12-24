@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { datosPractica } from '../domain/practica.js';
+import { CambioDeDatos } from '../ui/CambioDeDatos.jsx';
 import { DatosCtx, useCambios } from './DatosContext.jsx';
 import { vaciarBorradoresDePractica } from './useBorrador.js';
 
-// La práctica del tutorial pone un mes inventado en lugar de los datos de la persona, que siguen
+// La práctica de la guía de uso pone un mes inventado en lugar de los datos de la persona, que siguen
 // abiertos y guardándose por debajo (DatosProvider). Nada de lo que se hace aquí se escribe en el
 // equipo ni entra en las copias: al salir o al cerrar la app desaparece.
 
@@ -30,27 +31,38 @@ function DatosDePractica({ children }) {
 /** Va dentro de DatosProvider. Entrar y salir vuelven a montar la app: ningún panel pasa de unos datos a otros. */
 export function PracticaProvider({ children }) {
   const [sesion, setSesion] = useState(leer); // { regreso, tarea? } o null
+  const [cambio, setCambio] = useState(null); // { aPractica, hacer } mientras se pasa de unos datos a otros
   const navegar = useNavigate();
   const { pathname, search } = useLocation();
 
   const entrar = useCallback((tarea) => {
     const nueva = { regreso: `${pathname}${search}` };
-    vaciarBorradoresDePractica();
-    recordar(nueva);
-    navegar('/tutorial');
-    setSesion({ ...nueva, tarea });
+    // Si ya hay un cambio en curso, un segundo clic no lo repite.
+    setCambio((actual) => actual ?? { aPractica: true, hacer: () => {
+      vaciarBorradoresDePractica();
+      recordar(nueva);
+      navegar('/guia');
+      setSesion({ ...nueva, tarea });
+    } });
   }, [navegar, pathname, search]);
   const salir = useCallback(() => {
-    vaciarBorradoresDePractica();
-    recordar(null);
-    navegar(sesion?.regreso ?? '/inicio');
-    setSesion(null);
+    setCambio((actual) => actual ?? { aPractica: false, hacer: () => {
+      vaciarBorradoresDePractica();
+      recordar(null);
+      navegar(sesion?.regreso ?? '/inicio');
+      setSesion(null);
+    } });
   }, [navegar, sesion]);
 
   const activa = Boolean(sesion);
   const valor = useMemo(() => ({ activa, tarea: sesion?.tarea, entrar, salir }), [activa, sesion, entrar, salir]);
-  return <PracticaCtx.Provider value={valor}>{activa ? <DatosDePractica>{children}</DatosDePractica> : children}</PracticaCtx.Provider>;
+  return (
+    <PracticaCtx.Provider value={valor}>
+      {activa ? <DatosDePractica>{children}</DatosDePractica> : children}
+      {cambio && <CambioDeDatos aPractica={cambio.aPractica} onCubierto={cambio.hacer} onFin={() => setCambio(null)} />}
+    </PracticaCtx.Provider>
+  );
 }
 
-/** Práctica del tutorial: { activa, tarea (con la que se entró), entrar(tarea), salir() }. */
+/** Práctica: { activa, tarea (con la que se entró), entrar(tarea), salir() }. */
 export const usePractica = () => useContext(PracticaCtx);

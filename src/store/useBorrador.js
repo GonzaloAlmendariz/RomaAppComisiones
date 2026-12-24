@@ -4,7 +4,7 @@ import { useDatos } from './DatosContext.jsx';
 
 const memoria = () => { try { return window.localStorage; } catch { return null; } };
 const guardados = crearBorradores(memoria());
-// Los de la práctica del tutorial no se escriben en el equipo.
+// Los de la práctica no se escriben en el equipo.
 let dePractica = crearBorradores(null);
 export const vaciarBorradoresDePractica = () => { dePractica = crearBorradores(null); };
 const borradoresDe = (datos) => (datos.practica ? dePractica : guardados);

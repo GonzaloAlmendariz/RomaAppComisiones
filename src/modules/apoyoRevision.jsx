@@ -30,13 +30,13 @@ export function valorCampo(campo, v) {
   return v;
 }
 
-/** Lo que cambió en SIEERP desde la carga anterior. */
+/** Lo que cambió en SIEERP desde la carga anterior, o lo que volvió atrás al deshacer una carga. */
 export function CambioVenta({ cambio }) {
   if (!cambio) return null;
   return (
-    <section aria-label="Cambios de la venta en SIEERP">
-      <h3 className="region__titulo">Cambios en SIEERP</h3>
-      <p className="nota">Carga del {fechaHora(cambio.carga)}.{!cambio.campos.length && ' La venta volvió a figurar en el archivo.'}</p>
+    <section aria-label={cambio.deshecha ? 'Cambios por una carga deshecha' : 'Cambios de la venta en SIEERP'}>
+      <h3 className="region__titulo">{cambio.deshecha ? 'Cambios por una carga deshecha' : 'Cambios en SIEERP'}</h3>
+      <p className="nota">Carga del {fechaHora(cambio.carga)}.{cambio.deshecha && ' La venta volvió a los datos que tenía antes de ella.'}{!cambio.campos.length && ' La venta volvió a figurar en el archivo.'}</p>
       {cambio.campos.length > 0 && (
         <table className="tabla-cambios">
           <thead><tr><th scope="col">Dato</th><th scope="col" className="fin">Antes</th><th scope="col" className="fin">Ahora</th></tr></thead>

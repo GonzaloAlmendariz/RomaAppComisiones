@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConsulta } from '../lib/consulta.js';
 import { ESPERA_CAUSA, esperaDelTotal } from '../lib/movimiento.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { nombrePropio, cantidad, fechaCorta, numero, plural, porcentajeTexto, soles, textoCuota } from '../lib/formato.js';
-import { IconBuscar, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconVendedor, IconVolver } from '../lib/icons.js';
+import { IconAnterior, IconBuscar, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconSiguiente, IconVendedor, IconVolver } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
-import { Boton, Chip, CifraAnimada, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
+import { Boton, Chip, CifraAnimada, DataTable, EmptyState, IconButton, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { BarraLista, Busqueda, FiltroSegmentos } from '../ui/lista.jsx';
 import { Avatar, BalaCuota, BarraSegmentada, EstadoLiquidacion, Heroe, Pano } from '../ui/viz.jsx';
 import { useBorrador } from '../store/useBorrador.js';
@@ -177,7 +177,7 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
             motivo={!valido ? 'Revisa los montos marcados' : 'No hay cambios por guardar'}>Guardar cambios</Boton>
         </>
       )}>
-      <form id="form-descuentos" className="formulario-panel" onSubmit={guardar} noValidate>
+      <form id="form-descuentos" data-recorrido="form-descuentos" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         {grupo(-1, 'Descuentos')}
         {grupo(1, 'Montos a favor')}
@@ -323,6 +323,36 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
   );
 }
 
+/** Pasa de un vendedor a otro sin volver a la lista, como entre las hojas del Excel. */
+function PasoVendedor({ liquidaciones, codigo, rutaA }) {
+  const navegar = useNavigate();
+  const anterior = useRef(null);
+  const siguiente = useRef(null);
+  const i = liquidaciones.findIndex((l) => l.codigoVendedor === codigo);
+  const nombreDe = (l) => nombrePropio(l.vendedor.nombre);
+  const previo = liquidaciones[i - 1];
+  const proximo = liquidaciones[i + 1];
+
+  // Al llegar a un extremo, el botón usado se deshabilita y el foco pasa al otro.
+  const usado = useRef(null);
+  useEffect(() => {
+    const boton = usado.current;
+    usado.current = null;
+    if (boton?.disabled) (boton === anterior.current ? siguiente : anterior).current?.focus();
+  }, [codigo]);
+  const ir = (l, boton) => { usado.current = boton.current; navegar(rutaA(l.codigoVendedor)); };
+
+  return (
+    <div className="paso-vendedor" role="group" aria-label="Paso entre vendedores" data-recorrido="paso-vendedor">
+      <IconButton ref={anterior} etiqueta={previo ? `Vendedor anterior: ${nombreDe(previo)}` : 'Vendedor anterior'} icono={IconAnterior}
+        disabled={!previo} motivo="Es el primer vendedor de la lista" onClick={() => ir(previo, anterior)} />
+      <span aria-live="polite"><span className="solo-lectores">{nombreDe(liquidaciones[i])}. </span>Vendedor <strong>{i + 1}</strong> de {liquidaciones.length}</span>
+      <IconButton ref={siguiente} etiqueta={proximo ? `Vendedor siguiente: ${nombreDe(proximo)}` : 'Vendedor siguiente'} icono={IconSiguiente}
+        disabled={!proximo} motivo="Es el último vendedor de la lista" onClick={() => ir(proximo, siguiente)} />
+    </div>
+  );
+}
+
 export function DetalleVendedor() {
   const { codigo } = useParams();
   const navegar = useNavigate();
@@ -402,19 +432,23 @@ export function DetalleVendedor() {
           </>
         )} />
 
-      <div className="pestanas" role="tablist" aria-label="Vista del vendedor" data-recorrido="pestanas-vendedor">
-        {[['liquidacion', 'Liquidación'], ['lineas', `Ventas (${lineas.length})`], ['calculo', 'Cálculo paso a paso']].map(([id, nombre]) => (
-          <button key={id} type="button" role="tab" aria-selected={vista === id} className="pestana"
-            onClick={() => cambiar({ vista: id === 'liquidacion' ? '' : id, linea: '', estado: '', paso: '', q: '' })}>
-            {nombre}
-            {vista === id && <motion.span layoutId="pestana-activa" className="pestana__raya" aria-hidden="true" />}
-          </button>
-        ))}
+      <div className="pestanas-fila">
+        <div className="pestanas" role="tablist" aria-label="Vista del vendedor" data-recorrido="pestanas-vendedor">
+          {[['liquidacion', 'Liquidación'], ['lineas', `Ventas (${lineas.length})`], ['calculo', 'Cálculo paso a paso']].map(([id, nombre]) => (
+            <button key={id} type="button" role="tab" aria-selected={vista === id} className="pestana"
+              onClick={() => cambiar({ vista: id === 'liquidacion' ? '' : id, linea: '', estado: '', paso: '', q: '' })}>
+              {nombre}
+              {vista === id && <motion.span layoutId="pestana-activa" className="pestana__raya" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+        <PasoVendedor liquidaciones={calculo.liquidaciones} codigo={codigo}
+          rutaA={(otro) => rutaDe('vendedores', { codigo: otro, periodo: periodo.id, vista: vista === 'liquidacion' ? '' : vista, estado: vista === 'lineas' ? estado : '' })} />
       </div>
 
       {vista === 'liquidacion' ? (
         <div className="pagina__desplazable" key={periodo.id}>
-          <section className="franja" aria-label="Resumen del vendedor" data-recorrido="franja-vendedor">
+          <section key={`resumen-${codigo}`} className="franja" aria-label="Resumen del vendedor" data-recorrido="franja-vendedor">
             <div className="franja__bloque">
               <Heroe etiqueta={nombreTotal(periodo)} icono={IconPago} valor={<CifraAnimada valor={liq.totalAPagar} formato={soles} retraso={esperaDelTotal(liq.filas.length)} />}>
                 Comisiones: {soles(liq.comisiones)}
@@ -453,7 +487,7 @@ export function DetalleVendedor() {
             </div>
           </section>
 
-          <div className="tablero tablero--siete-cinco">
+          <div key={`detalle-${codigo}`} className="tablero tablero--siete-cinco">
             <Region data-recorrido="liquidacion" titulo="Liquidación del periodo"
               acciones={!cerrado && <Boton icono={IconCorregir} data-recorrido="descuentos" onClick={() => cambiar({ editar: 'descuentos' })}>Editar descuentos</Boton>}>
               <EstadoLiquidacion filas={liq.filas} detalles={detallesLiquidacion(liq)} />
@@ -473,9 +507,9 @@ export function DetalleVendedor() {
               </div>
             </Region>
           </div>
-          <PanelDescuentos key={editando ? `abierto|${lugar.state?.id ?? ''}` : 'cerrado'} abierto={editando} recuperado={editando ? lugar.state?.borrador : undefined} urlPanel={`${lugar.pathname}${lugar.search}`} liq={liq} lineas={lineas} periodo={periodo} calculo={calculo}
+          <PanelDescuentos key={editando ? `abierto|${codigo}|${lugar.state?.id ?? ''}` : `cerrado|${codigo}`} abierto={editando} recuperado={editando ? lugar.state?.borrador : undefined} urlPanel={`${lugar.pathname}${lugar.search}`} liq={liq} lineas={lineas} periodo={periodo} calculo={calculo}
             onCerrar={() => cambiar({ editar: '' })} />
-          <PanelCuota key={editandoCuota ? `cuota-abierto|${lugar.state?.id ?? ''}` : 'cuota-cerrado'} abierto={editandoCuota} recuperado={editandoCuota ? lugar.state?.borrador : undefined} urlPanel={`${lugar.pathname}${lugar.search}`}
+          <PanelCuota key={editandoCuota ? `cuota-abierto|${codigo}|${lugar.state?.id ?? ''}` : `cuota-cerrado|${codigo}`} abierto={editandoCuota} recuperado={editandoCuota ? lugar.state?.borrador : undefined} urlPanel={`${lugar.pathname}${lugar.search}`}
             liq={liq} periodo={periodo} calculo={calculo}
             onCerrar={() => cambiar({ editar: '' })} />
         </div>
@@ -487,14 +521,14 @@ export function DetalleVendedor() {
         </div>
       ) : (
         <>
-          <BarraLista etiqueta="Filtros de las ventas" visibles={filas.length} total={lineas.length} unidad={['venta', 'ventas']}
+          <BarraLista data-recorrido="filtros-ventas" etiqueta="Filtros de las ventas" visibles={filas.length} total={lineas.length} unidad={['venta', 'ventas']}
             filtrada={Boolean(q)} onQuitar={() => cambiar({ q: '', estado: '' })}>
             <Busqueda etiqueta="Buscar una venta" ejemplo="Documento, producto o cliente" valor={q} onCambio={(texto) => cambiar({ q: texto, linea: '' })} />
             <FiltroSegmentos etiqueta="Filtrar por estado" valor={estado} onCambio={(id) => cambiar({ estado: id, linea: '' })}
               opciones={FILTROS.filter(([id, , n]) => !id || n > 0 || id === estado).map(([id, nombre, cantidadVentas]) => ({ id, nombre, cantidad: cantidadVentas }))} />
           </BarraLista>
           <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
-            <Region desplazable>
+            <Region key={codigo} desplazable data-recorrido="ventas-vendedor">
               <DataTable etiqueta={`Ventas de ${nombrePropio(liq.vendedor.nombre)}`} columnas={columnas} filas={filas} seleccion={idLinea}
                 onSeleccionar={(id) => cambiar({ linea: id })} accion={(l) => (l.estado === 'por-revisar' ? 'Revisar' : 'Ver')} orden={orden} onOrden={setOrden}
                 vacio={(

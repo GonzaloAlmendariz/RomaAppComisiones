@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { datosPractica } from '../domain/practica.js';
-import { IconTutorial } from '../lib/icons.js';
+import { IconGuia } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { usePractica } from '../store/PracticaContext.jsx';
@@ -15,11 +15,11 @@ export function FranjaPractica() {
   const empezarDeNuevo = () => {
     vaciarBorradoresDePractica();
     mutate(() => datosPractica(), { completar: false, mensaje: 'El mes de práctica volvió al inicio.' });
-    navegar(rutaDe('tutorial'));
+    navegar(rutaDe('guia'));
   };
   return (
     <aside className="franja-practica" aria-label="Práctica">
-      <IconTutorial className="icono" aria-hidden="true" />
+      <IconGuia className="icono" aria-hidden="true" />
       <p className="franja-practica__texto"><strong>Práctica con un mes inventado.</strong> Lo que hagas aquí no cambia tus datos ni se guarda.</p>
       <div className="franja-practica__acciones">
         <Boton variante="fantasma" onClick={empezarDeNuevo}>Volver a empezar</Boton>

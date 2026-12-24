@@ -128,9 +128,11 @@
   --duracion-presentacion-barra: 520ms;
   --duracion-presentacion-salida: 360ms;
   --duracion-grafico: 500ms;
+  --duracion-telon: 400ms;
   --curva-salida: cubic-bezier(0.2, 0.8, 0.2, 1);
   --curva-entrada: cubic-bezier(0.4, 0, 1, 1);
   --curva-fuerte: cubic-bezier(0.23, 1, 0.32, 1);
+  --curva-telon: cubic-bezier(0.65, 0, 0.35, 1);
   --icono-chico: 14px;
   --icono-normal: 16px;
   --icono-grande: 20px;

@@ -7,6 +7,7 @@ export const RECORRIDOS = {
   inicio: [
     { en: 'saludo', titulo: 'Empieza por aquí', texto: 'Aquí ves cuántas tareas quedan en el periodo.' },
     { en: 'tareas', titulo: 'Abre una tarea', texto: 'Haz clic en una tarea para ir a la pantalla donde se resuelve. La primera es la que conviene resolver antes.' },
+    { en: 'pregunta', titulo: 'Pregunta cómo se hace algo', texto: 'Escribe con tus palabras qué quieres hacer. La guía de uso te muestra los pasos.' },
     { en: 'acciones', titulo: 'Ve directo a lo que necesitas', texto: 'Usa estos botones para revisar, cargar ventas, consultar precios o exportar sin pasar por las tareas.' },
     { en: 'cifras', titulo: 'Mira cómo va el periodo', texto: 'El total a pagar, las ventas y el avance se actualizan con cada cambio que guardas.' },
     { en: 'etapas', titulo: 'Comprueba cuánto falta para el cierre', texto: 'Aquí ves en qué etapa está el periodo y los días que quedan hasta la fecha prevista.' },
@@ -41,13 +42,14 @@ export const RECORRIDOS = {
     { en: 'carga-informacion', titulo: 'Comprueba si falta información', texto: 'Mira hasta qué fecha llegan las ventas y qué lista de precios rige. Si tienes una más reciente, cárgala.' },
     { en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'Elige el archivo descargado o arrástralo aquí. Si incluye ventas que ya cargaste, no se repiten.' },
     { en: 'carga-comparacion', titulo: 'Comprueba antes de guardar', texto: 'Mira cuántas ventas son nuevas, cuáles cambiaron y cuáles ya no están en el archivo. Se guardan al hacer clic en el botón de cargar.' },
-    { en: 'carga-anteriores', titulo: 'Vuelve a una carga anterior', texto: 'Haz clic en una carga para ver sus ventas. Se conservan las cinco más recientes.' },
+    { en: 'carga-anteriores', titulo: 'Vuelve a una carga anterior', texto: 'Haz clic en una carga para ver sus ventas. Con "Deshacer" ves qué ventas salen o vuelven a sus datos anteriores antes de aplicarlo. Se conservan las cinco más recientes.' },
   ],
   vendedores: [
     { en: 'lista-vendedores', titulo: 'Abre una liquidación', texto: 'Haz clic en "Ver detalle" para ver de dónde sale el total de ese vendedor.' },
     { en: 'pestanas-lista', titulo: 'Llena cuotas y descuentos', texto: 'Haz clic en esta pestaña para llenar los montos de todos los vendedores en una sola tabla.' },
     { en: 'montos', titulo: 'Escribe o pega desde Excel', texto: 'Escribe en la celda y pasa a la siguiente con Enter o con las flechas. También puedes pegar un bloque copiado. El total a pagar se actualiza al salir de la celda.' },
     { en: 'pestanas-vendedor', titulo: 'Cambia de vista', texto: 'Usa "Liquidación" para el total, "Ventas" para ver cada venta y "Cálculo paso a paso" para todas las operaciones.' },
+    { en: 'paso-vendedor', titulo: 'Pasa al vendedor siguiente', texto: 'Con las flechas abres el anterior o el siguiente en la misma vista, como al cambiar de hoja en Excel.' },
     { en: 'franja-vendedor', titulo: 'Comprueba el nivel que alcanzó', texto: 'Aquí ves el total a pagar, el avance de cuota y lo que falta revisar. El nivel alcanzado define qué comisión se usa.', visual: 'niveles' },
     { en: 'ajustar-cuota', titulo: 'Ajusta la cuota por días trabajados', texto: 'Haz clic aquí si tuvo vacaciones o ingresó a mitad del periodo. Escribe los días y la app hace la regla de tres. También puedes concederle un nivel.', visual: 'cuotaProporcional' },
     { en: 'liquidacion', titulo: 'Lee la liquidación', texto: 'Va de arriba hacia abajo, como en el Excel de comisiones. Cada concepto suma o resta hasta el total a pagar.', visual: 'cascada' },

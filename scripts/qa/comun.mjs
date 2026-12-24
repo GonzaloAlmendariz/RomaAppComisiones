@@ -63,7 +63,7 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
   await p.reload({ waitUntil: 'networkidle' });
 }
 
-/** Abre la app en la práctica del tutorial. */
+/** Abre la app en la práctica. */
 const practicando = () => sessionStorage.setItem('romaapp:practica', '{}');
 
 /**
@@ -216,7 +216,12 @@ export function rutas() {
     { id: 'periodo-cerrado', url: '/resumen', periodo: '2026-08' },
     { id: 'inicio-cerrado', url: '/inicio', periodo: '2026-08' },
     { id: 'inicio-sin-nombre', url: '/inicio', antes: () => localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: '', presentacion: false })) },
-    { id: 'practica-tutorial', url: '/tutorial', antes: practicando },
+    { id: 'practica-guia', url: '/guia', antes: practicando },
+    { id: 'guia-tarea', url: '/guia?tarea=revisar-venta' },
+    { id: 'guia-sin-resultados', url: '/guia?q=zzz' },
+    { id: 'guia-clara', url: '/guia?q=salió de vacaciones' },
+    { id: 'guia-duda', url: '/guia?q=cambiar mi nombre&desde=/productos' },
+    { id: 'guia-no-se-puede', url: '/guia?tarea=cerrar-periodo&desde=/reportes' },
     { id: 'practica-inicio', url: '/inicio', antes: practicando },
     { id: 'practica-revisar', url: '/revisar', antes: practicando },
     { id: 'practica-completa', url: '/revisar?vista=completa', antes: practicando },
@@ -224,8 +229,8 @@ export function rutas() {
     { id: 'practica-datos', url: '/configuracion/datos', antes: practicando },
     { id: 'bienvenida', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida') },
     {
-      id: 'bienvenida-tutorial', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
-      preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Empezar el tutorial' }).waitFor(); },
+      id: 'bienvenida-guia', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
+      preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Ver la guía de uso' }).waitFor(); },
     },
     { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
     {
@@ -270,6 +275,30 @@ export function rutas() {
           await p.locator('.carga__acciones .boton--primario').click();
           await p.locator('[data-recorrido="carga-anteriores"] tbody').getByText(`ventas-${i}.xlsx`).waitFor();
         }
+      },
+    },
+    {
+      id: 'panel-deshacer-carga', url: '/carga',
+      preparar: async (p) => {
+        const historial = p.locator('[data-recorrido="carga-anteriores"] tbody');
+        const cargar = async (nombre, ventas) => {
+          await p.setInputFiles('.zona-archivo input', archivo(nombre, ventas));
+          const ausentes = p.getByRole('switch', { name: /Excluir las ventas ausentes/ });
+          await p.locator('.efecto').waitFor();
+          if (await ausentes.count()) await ausentes.click();
+          await p.locator('.carga__acciones .boton--primario').click();
+          await historial.getByText(nombre).waitFor();
+        };
+        await cargar('semana-1.xlsx', SEMANA_1);
+        await cargar('semana-2.xlsx', [...SEMANA_2, { ...SEMANA_1[0], NroDoc: '0000019', Precio: 17, Total: 170 }]);
+        await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).or(p.getByRole('button', { name: /ventas de esta carga/ })).click();
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+        await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
+        await p.getByRole('button', { name: 'Deshacer la carga de semana-2.xlsx' }).click();
+        await p.locator('.panel .efecto').waitFor();
+        // El botón está abajo: al pulsarlo, la página queda desplazada bajo el panel.
+        await p.locator('.pagina').evaluate((e) => { e.scrollTop = 0; });
       },
     },
     {
