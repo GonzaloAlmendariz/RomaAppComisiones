@@ -61,7 +61,7 @@ function RestaurarCopia({ abierto, onCerrar, actuales }) {
       const bien = await copias.conservarActuales().then(() => true, () => false);
       if (!bien) { setSinConservar(true); return; }
     }
-    mutate(reemplazarDatos(copia.datos), { mensaje: `Restauraste la copia del ${fechaHora(copia.creada)}.` });
+    mutate(reemplazarDatos(copia.datos), { completar: false, mensaje: `Restauraste la copia del ${fechaHora(copia.creada)}.` });
     setParams({});
     cerrar();
   };

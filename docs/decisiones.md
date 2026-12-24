@@ -124,6 +124,36 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Lista desplegable | Flecha propia, igual en toda la app | `Selector` |
 | Tabla junto a un panel | Los estados largos pasan a dos líneas, para que la acción quepa. Se comprueba también a 1366 px | `src/styles/orden.css` |
 
+### Historial de cambios (2026-12-24)
+
+- Muestra el periodo abierto, del cambio más reciente al más antiguo. Un registro sin periodo se
+  muestra en todos. "Ver cambios", en la ficha de un vendedor, abre los suyos.
+- Cada fila dice cuándo, quién, qué se cambió, el valor anterior y el nuevo, y cuánto movió el pago.
+  Solo se lee: al hacer clic se abre la venta, el vendedor o el producto.
+- `mutate` completa cada registro al guardar (`completarRegistros`, en `src/domain/historial.js`). Una
+  pantalla solo indica la acción y a qué se aplica. Una acción nueva necesita su nombre en `ACCIONES`,
+  y una prueba lo exige.
+- Los registros anteriores a esta pantalla se muestran con lo que tienen y no se modifican.
+- "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
+- En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
+
+### Borradores (2026-12-24)
+
+Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
+
+- **Dónde:** la pregunta, la respuesta y la corrección de una venta, y los paneles de producto,
+  vendedor, descuentos y cuota (`useBorrador`). Las reglas, la carga de archivos y la tabla de cuotas y
+  descuentos no lo usan: la tabla guarda cada celda al salir de ella.
+- **Cuándo:** se escribe con cada tecla en este equipo (`borradores.js`, localStorage).
+- **Salida:** solo se quita al guardar o con "Descartar borrador", la única acción que pide
+  confirmación. Estos formularios dicen "Cerrar" y no "Cancelar", porque cerrar no descarta.
+- **A la vista:** bloque en la venta con lo escrito, su fecha y "Continuar"; "Con borrador" en la
+  lista y como filtro de motivo; un punto en la pieza del caso a pantalla completa.
+- **Sin efecto en los datos:** no cambia montos ni estados y no va en las copias de seguridad.
+- Solo guarda los campos que cambiaron. Si una carga cambia los demás, el formulario usa los vigentes.
+- Una respuesta a medias se guarda con la venta al marcarla como revisada o excluirla.
+- Los borradores de los datos de demostración van aparte de los propios.
+
 ## 10. Temas
 
 Estado: **tomada**. Solo tema claro en la etapa 1. Los tokens se nombran por

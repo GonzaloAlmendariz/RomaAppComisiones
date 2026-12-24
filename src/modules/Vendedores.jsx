@@ -4,12 +4,14 @@ import { useConsulta } from '../lib/consulta.js';
 import { ESPERA_CAUSA, esperaDelTotal } from '../lib/movimiento.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { nombrePropio, cantidad, fechaCorta, numero, plural, porcentajeTexto, soles, textoCuota } from '../lib/formato.js';
-import { IconBuscar, IconCorregir, IconCuota, IconExportar, IconIr, IconPago, IconRevisar, IconVendedor, IconVolver } from '../lib/icons.js';
+import { IconBuscar, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconVendedor, IconVolver } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { Boton, Chip, CifraAnimada, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { BarraLista, Busqueda, FiltroSegmentos } from '../ui/lista.jsx';
 import { Avatar, BalaCuota, BarraSegmentada, EstadoLiquidacion, Heroe, Pano } from '../ui/viz.jsx';
+import { useBorrador } from '../store/useBorrador.js';
+import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { CampoMonto, CampoTexto, Efecto, PanelLateral, Seccion, Segmentado } from '../ui/formulario.jsx';
 import { calcularLiquidacion, nivelDeCuota, nombreTotal } from '../domain/calculo.js';
 import { cuotaProporcional, diasSegunFechas } from '../domain/cuotas.js';
@@ -129,7 +131,8 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
   const conceptos = periodo.config.conceptos.filter((c) => c.tipo === 'monto');
   const actuales = periodo.montos?.[liq.codigoVendedor] ?? {};
   const inicial = Object.fromEntries(conceptos.map((c) => [c.codigo, aTexto(actuales[c.codigo] ?? 0)]));
-  const [b, setB] = useState(recuperado ?? inicial);
+  const borrador = useBorrador({ tipo: 'descuentos', periodo: periodo.id, id: liq.codigoVendedor }, inicial, { recuperado, activo: abierto });
+  const { b, setB } = borrador;
   const valores = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, leerMonto(v) ?? 0]));
   const tope = Object.fromEntries(conceptos.filter((c) => c.maximo).map((c) => [c.codigo, c.maximo]));
   const errores = Object.fromEntries(Object.entries(valores)
@@ -144,6 +147,7 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
     e.preventDefault();
     if (!valido) return;
     const cambios = conceptos.filter((c) => valores[c.codigo] !== (actuales[c.codigo] ?? 0));
+    borrador.terminar();
     mutate(todos(...cambios.map((c) => fijarMonto(periodo.id, liq.codigoVendedor, c.codigo, valores[c.codigo])),
       registrar({ accion: 'editar-descuentos', vendedor: liq.codigoVendedor, montos: valores })),
     { mensaje: `Guardaste los descuentos de ${nombrePropio(liq.vendedor.nombre)}.`, volver: { url: urlPanel, borrador: b }, pagos: { periodo, calculo, vendedor: { codigo: liq.codigoVendedor, nombre: liq.vendedor.nombre } } });
@@ -164,15 +168,17 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
   };
 
   return (
-    <PanelLateral abierto={abierto} onCerrar={onCerrar} hayCambios={hayCambios} antetitulo={nombrePropio(liq.vendedor.nombre)} titulo="Descuentos del periodo"
+    <PanelLateral abierto={abierto} onCerrar={onCerrar} antetitulo={nombrePropio(liq.vendedor.nombre)} titulo="Descuentos del periodo"
       pie={(
         <>
-          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <EstadoBorrador borrador={borrador} onDescartado={onCerrar} />
+          <Boton onClick={onCerrar}>Cerrar</Boton>
           <Boton variante="primario" type="submit" form="form-descuentos" disabled={!hayCambios || !valido}
             motivo={!valido ? 'Revisa los montos marcados' : 'No hay cambios por guardar'}>Guardar cambios</Boton>
         </>
       )}>
       <form id="form-descuentos" className="formulario-panel" onSubmit={guardar} noValidate>
+        <BorradorRecuperado borrador={borrador} />
         {grupo(-1, 'Descuentos')}
         {grupo(1, 'Montos a favor')}
         <div className="panel-resultado">
@@ -201,7 +207,8 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
     motivoNivel: ajustes.motivoNivel ?? '',
     autorizadoPor: ajustes.autorizadoPor ?? '',
   };
-  const [b, setB] = useState(recuperado ?? inicial);
+  const borrador = useBorrador({ tipo: 'cuota', periodo: periodo.id, id: liq.codigoVendedor }, inicial, { recuperado, activo: abierto });
+  const { b, setB } = borrador;
   const [intentado, setIntentado] = useState(false);
   const cambiar = (campo) => (valor) => setB((x) => ({ ...x, [campo]: valor }));
 
@@ -237,6 +244,7 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
     e.preventDefault();
     setIntentado(true);
     if (!valido) return;
+    borrador.terminar();
     mutate(todos(fijarAjusteCuota(periodo.id, liq.codigoVendedor, cambios),
       registrar({ accion: 'ajustar-cuota', periodo: periodo.id, vendedor: liq.codigoVendedor, ...cambios })),
     { mensaje: concedeNuevo ? `Concediste el nivel ${nivel} a ${nombrePropio(liq.vendedor.nombre)}.` : `Guardaste la cuota de ${nombrePropio(liq.vendedor.nombre)}.`,
@@ -245,15 +253,17 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
   };
 
   return (
-    <PanelLateral abierto={abierto} onCerrar={onCerrar} hayCambios={hayCambios} antetitulo={nombrePropio(liq.vendedor.nombre)} titulo="Cuota del periodo"
+    <PanelLateral abierto={abierto} onCerrar={onCerrar} antetitulo={nombrePropio(liq.vendedor.nombre)} titulo="Cuota del periodo"
       pie={(
         <>
-          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <EstadoBorrador borrador={borrador} onDescartado={onCerrar} />
+          <Boton onClick={onCerrar}>Cerrar</Boton>
           <Boton variante="primario" type="submit" form="form-cuota" disabled={!hayCambios}
             motivo="No hay cambios por guardar">{concedeNuevo ? `Conceder nivel ${nivel}` : 'Guardar cambios'}</Boton>
         </>
       )}>
       <form id="form-cuota" className="formulario-panel" onSubmit={guardar} noValidate>
+        <BorradorRecuperado borrador={borrador} />
         <Seccion titulo="Días trabajados" columnas={2}>
           <CampoTexto etiqueta={`Días trabajados de ${diasPeriodo}`} valor={b.dias} onCambio={cambiar('dias')} error={err('dias')}
             inputMode="numeric" maxLength={2} />
@@ -383,6 +393,9 @@ export function DetalleVendedor() {
         estado={<>{liq.porRevisar ? <Chip tono="advertencia">{plural(liq.porRevisar, 'venta por revisar', 'ventas por revisar')}</Chip> : <Chip tono="exito">Sin ventas por revisar</Chip>}<ReglasPorConfirmar periodo={periodo} /></>}
         acciones={(
           <>
+            <Link className="boton boton--secundario" to={rutaDe('historial', { periodo: periodo.id, vendedor: codigo })}>
+              <IconHistorial className="icono" aria-hidden="true" /><span>Ver cambios</span>
+            </Link>
             <Link className="boton boton--secundario" to={rutaDe('reportes', { periodo: periodo.id, vendedor: codigo })}>
               <IconExportar className="icono" aria-hidden="true" /><span>Exportar</span>
             </Link>

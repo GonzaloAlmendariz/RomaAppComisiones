@@ -14,8 +14,11 @@ import { cantidad, fecha, fechaHora, numero, plural, soles } from '../lib/format
 import { IconAmpliar, IconAnterior, IconCerrar, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
 import { completarProducto, consultarLinea, corregirLinea, excluirLinea, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
+import { useBorrador, useBorradoresDeVentas, useQuitarBorrador } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CambioVenta, CompararVenta, ConsultaVenta, documento, FormularioConsulta } from './apoyoRevision.jsx';
+import { BorradoresDeVenta } from './borradoresVenta.jsx';
+import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { avisoInusual, CampoMonto, CampoTexto, Efecto } from '../ui/formulario.jsx';
 import { CuentaVenta } from '../ui/cuenta.jsx';
 import { Boton, Chip, Ficha, IconButton, Monto } from '../ui/ui.jsx';
@@ -85,11 +88,20 @@ function leerCorreccion(borrador, linea) {
   return { valores, errores };
 }
 
+/** Montos vigentes de una venta, como se escriben en el formulario. */
+const correccionVigente = (linea) => ({
+  precioReal: aSoles(linea.precioReal), comision1: aSoles(linea.comision1), comision2: aSoles(linea.comision2),
+  motivo: linea.detalleCorreccion?.motivo ?? '',
+  // Si al producto le falta el dato, lo probable es completarlo en la lista; si ya lo tiene, es un caso de esta venta.
+  alcance: linea.observaciones.some((o) => o in FALTANTE) ? 'lista' : 'venta',
+});
+
 /** Corrección de los montos de una venta, con su resultado a la vista mientras se escribe. */
-function FormularioCorreccion({ linea, periodo, calculo, inicial, onCerrar, onGuardada, urlVenta }) {
+function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, onGuardada, urlVenta }) {
   const { datos, mutate } = useDatos();
   const { perfil } = usePerfil();
-  const [b, setB] = useState(inicial);
+  const borrador = useBorrador({ tipo: 'correccion', periodo: periodo.id, id: linea.id }, correccionVigente(linea), { recuperado, secundarios: ['alcance'] });
+  const { b, setB } = borrador;
   const [intentado, setIntentado] = useState(false);
   const formulario = useRef(null);
   const faltante = linea.observaciones.map((o) => FALTANTE[o]).find(Boolean) ?? 'precioReal';
@@ -120,11 +132,6 @@ function FormularioCorreccion({ linea, periodo, calculo, inicial, onCerrar, onGu
   const liquidacion = calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor);
   const vendedor = { codigo: linea.codigoVendedor, nombre: liquidacion?.vendedor.nombre ?? linea.nombreVendedor };
 
-  const descartar = () => {
-    if (hayCambios && !window.confirm('¿Descartar los cambios?')) return;
-    onCerrar();
-  };
-
   const guardar = (e) => {
     e.preventDefault();
     setIntentado(true);
@@ -134,6 +141,7 @@ function FormularioCorreccion({ linea, periodo, calculo, inicial, onCerrar, onGu
     if (!hayCambios && !soloMotivo) { onCerrar(); return; }
     const quien = { persona: perfil.nombre, fecha: new Date().toISOString() };
     const definitivo = enLista ? cambio : corregirLinea(periodo.id, linea.id, valores, { ...(motivo ? { motivo } : {}), ...quien });
+    borrador.terminar();
     const resueltas = compararEfecto(datos, periodo.id, calculo, definitivo).lineas;
     mutate(todos(definitivo, registrar(enLista
       ? { accion: 'completar-producto', periodo: periodo.id, producto: linea.codigoProducto, campos: paraLista, persona: perfil.nombre }
@@ -157,8 +165,9 @@ function FormularioCorreccion({ linea, periodo, calculo, inicial, onCerrar, onGu
 
   return (
     <motion.form ref={formulario} className="formulario" onSubmit={guardar} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); descartar(); } }}>
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar(); } }}>
       <h3 className="region__titulo">Corregir montos</h3>
+      <BorradorRecuperado borrador={borrador} />
       {campo('precioReal', 'Precio real')}
       <div className="formulario__par">
         {campo('comision1', 'Comisión 1 por unidad')}
@@ -195,8 +204,9 @@ function FormularioCorreccion({ linea, periodo, calculo, inicial, onCerrar, onGu
       {!enLista && linea.correccion && <p className="nota">Si dejas un campo vacío, se usa el valor de la lista de precios.</p>}
       <div className="formulario__acciones">
         <Boton variante="primario" type="submit">{enLista ? 'Guardar en la lista' : 'Guardar corrección'}</Boton>
-        <Boton onClick={descartar}>Cancelar</Boton>
+        <Boton onClick={onCerrar}>Cerrar</Boton>
       </div>
+      <EstadoBorrador borrador={borrador} onDescartado={onCerrar} />
     </motion.form>
   );
 }
@@ -260,7 +270,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   // Al deshacer una corrección se vuelve a la venta con lo que se había escrito.
   const recuperado = lugar.state?.borrador?.linea === linea.id ? lugar.state : null;
   const [corrigiendo, setCorrigiendo] = useState(null);
-  useEffect(() => { setCorrigiendo(recuperado && editable ? { ...recuperado.borrador, id: recuperado.id } : null); }, [linea.id, recuperado?.id]);
+  useEffect(() => { setCorrigiendo(recuperado && editable ? { escrito: recuperado.borrador, id: recuperado.id } : null); }, [linea.id, recuperado?.id]);
   useEffect(() => { setConsultando(false); }, [linea.id]);
   const equivalentes = useMemo(() => ventasEquivalentes(calculo.lineas, linea), [calculo, linea]);
 
@@ -271,19 +281,22 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const volver = { url: urlVenta };
   const pagos = { periodo, calculo, vendedor: { codigo: linea.codigoVendedor, nombre: calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor)?.vendedor.nombre ?? linea.nombreVendedor } };
 
-  const empezarCorreccion = () => setCorrigiendo({
-    precioReal: aSoles(linea.precioReal), comision1: aSoles(linea.comision1), comision2: aSoles(linea.comision2),
-    motivo: linea.detalleCorreccion?.motivo ?? '',
-    // Si al producto le falta el dato, lo probable es completarlo en la lista; si ya lo tiene, es un caso de esta venta.
-    alcance: linea.observaciones.some((o) => o in FALTANTE) ? 'lista' : 'venta',
-  });
+  const empezarCorreccion = () => setCorrigiendo({});
+  const escritos = useBorradoresDeVentas(periodo).get(linea.id);
+  const quitarBorrador = useQuitarBorrador();
 
   // La consulta tiene su propia sección, con la pregunta y la respuesta.
   const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
   const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
   const recomendada = pendiente ? accionRecomendada(linea.observaciones) : null;
   const variante = (id) => (id === recomendada ? 'primario' : 'secundario');
-  const hecho = (fn, mensaje) => { mutate(fn, { mensaje, volver, pagos }); onResuelta?.(new Set([linea.id])); };
+  // Una respuesta escrita y sin guardar se guarda con la decisión, que cierra la consulta.
+  const conRespuesta = (fn) => {
+    const escrita = enConsulta(linea) && escritos?.respuesta?.valor.respuesta.trim();
+    if (escrita) quitarBorrador({ tipo: 'respuesta', periodo: idPeriodo, id: linea.id });
+    return escrita ? todos(responderConsulta(idPeriodo, linea.id, escrita), fn) : fn;
+  };
+  const hecho = (fn, mensaje) => { mutate(conRespuesta(fn), { mensaje, volver, pagos }); onResuelta?.(new Set([linea.id])); };
 
   const consultar = (consulta) => {
     mutate(todos(consultarLinea(idPeriodo, linea.id, { ...consulta, persona: perfil.nombre, fecha: new Date().toISOString() }), registrar({ accion: 'consultar-linea', linea: linea.id })),
@@ -315,7 +328,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         const ids = [linea.id, ...equivalentes.map((l) => l.id)];
         lista.push({ id: 'equivalentes', boton: (
           <Boton icono={IconMarcarRevisada} onClick={() => {
-            mutate(todos(...ids.map((id) => marcarRevisada(idPeriodo, id)), registrar({ accion: 'marcar-revisadas', lineas: ids })),
+            mutate(conRespuesta(todos(...ids.map((id) => marcarRevisada(idPeriodo, id)), registrar({ accion: 'marcar-revisadas', lineas: ids }))),
               { mensaje: `Marcaste como revisadas ${ids.length} ventas de ${linea.descripcion}.`, volver });
             onResuelta?.(new Set(ids));
           }}>
@@ -361,12 +374,15 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
 
   return {
     consultando, corrigiendo, equivalentes, motivos, recomendada, accionesDisponibles,
-    formularioConsulta: consultando && <FormularioConsulta key={`consulta|${linea.id}`} linea={linea} onGuardar={consultar} onCerrar={() => setConsultando(false)} />,
+    borradores: editable && !consultando && !corrigiendo && (
+      <BorradoresDeVenta entradas={escritos} linea={linea} periodo={periodo} onContinuar={(tipo) => (tipo === 'pregunta' ? setConsultando(true) : empezarCorreccion())} />
+    ),
+    formularioConsulta: consultando && <FormularioConsulta key={`consulta|${linea.id}`} linea={linea} periodo={periodo} onGuardar={consultar} onCerrar={() => setConsultando(false)} />,
     consulta: !consultando && !corrigiendo && linea.consulta && (
-      <ConsultaVenta key={`${linea.id}|${linea.consulta.fecha}|${linea.consulta.respuesta ?? ''}`} linea={linea} editable={editable} onResponder={responder} onQuitar={retirarConsulta} />
+      <ConsultaVenta key={`${linea.id}|${linea.consulta.fecha}|${linea.consulta.respuesta ?? ''}`} linea={linea} periodo={periodo} editable={editable} onResponder={responder} onQuitar={retirarConsulta} />
     ),
     formularioCorreccion: corrigiendo && (
-      <FormularioCorreccion key={`${linea.id}|${corrigiendo.id ?? ''}`} linea={linea} periodo={periodo} calculo={calculo} inicial={corrigiendo} urlVenta={urlVenta}
+      <FormularioCorreccion key={`${linea.id}|${corrigiendo.id ?? ''}`} linea={linea} periodo={periodo} calculo={calculo} recuperado={corrigiendo.escrito} urlVenta={urlVenta}
         onCerrar={() => setCorrigiendo(null)} onGuardada={onResuelta} />
     ),
   };
@@ -374,7 +390,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
 
 /** Panel lateral con el detalle de una línea y las acciones de revisión. */
 export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, onAmpliar, posicion, onAnterior, onSiguiente, onResuelta, onContinuar, quedan, vendedor }) {
-  const { consultando, corrigiendo, equivalentes, motivos, recomendada, accionesDisponibles, formularioConsulta, consulta, formularioCorreccion } = useRevision({ linea, periodo, calculo, editable, onResuelta });
+  const { consultando, corrigiendo, equivalentes, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion } = useRevision({ linea, periodo, calculo, editable, onResuelta });
   const cuerpo = useRef(null);
   useDeslizar(cuerpo, linea.id, posicion?.actual);
 
@@ -406,6 +422,7 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
 
       <div className="inspector__cuerpo" ref={cuerpo}>
         <EstadoLinea estado={linea.estado} />
+        {borradores}
         {formularioConsulta}
         {consulta}
         {!corrigiendo && <CambioVenta cambio={linea.cambio} />}

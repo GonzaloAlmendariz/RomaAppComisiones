@@ -8,7 +8,8 @@ import { useConsulta } from '../lib/consulta.js';
 import { cantidad, fechaCorta, fechaHora, nombrePropio, plural, porcentajeTexto } from '../lib/formato.js';
 import { IconAmpliar, IconMarcarRevisada, IconRevisar } from '../lib/icons.js';
 import { usePeriodo } from '../store/DatosContext.jsx';
-import { Boton, CifraAnimada, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
+import { useBorradoresDeVentas } from '../store/useBorrador.js';
+import { Boton, Chip, CifraAnimada, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { BarraLista, FiltroLista } from '../ui/lista.jsx';
 import { Insignia, Medidor } from '../ui/viz.jsx';
 import { progresoRevision } from '../domain/analisis.js';
@@ -19,16 +20,22 @@ import { colaDeVentas, documento, InspectorLinea, Observaciones, ReglasPorConfir
 import { RevisionCompleta } from './RevisionCompleta.jsx';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 
+/** Valor del filtro de motivo que muestra las ventas con algo escrito y sin guardar. */
+const CON_BORRADOR = 'con-borrador';
+const nombreMotivo = (obs) => (obs === CON_BORRADOR ? 'Con borrador' : TEXTO_OBS[obs]?.nombre);
+const cumpleMotivo = (l, obs, borradores) => !obs || (obs === CON_BORRADOR ? borradores.has(l.id) : l.observaciones.includes(obs));
+
 export default function PorRevisar() {
   const { periodo, calculo } = usePeriodo();
+  const borradores = useBorradoresDeVentas(periodo);
   const [params, cambiar] = useConsulta(['linea', 'vista']);
   if (params.get('vista') !== 'completa') return <ListaPorRevisar periodo={periodo} calculo={calculo} params={params} cambiar={cambiar} />;
   const obs = params.get('obs') ?? '';
   const carga = periodo.cargas?.some((c) => c.id === params.get('carga')) ? params.get('carga') : '';
   return (
     <RevisionCompleta periodo={periodo} calculo={calculo} params={params} cambiar={cambiar}
-      incluye={(l) => (!obs || l.observaciones.includes(obs)) && (!carga || esDeCarga(l, carga))}
-      filtro={[obs && TEXTO_OBS[obs]?.nombre, carga && 'una carga'].filter(Boolean).join(' y ')}
+      incluye={(l) => cumpleMotivo(l, obs, borradores) && (!carga || esDeCarga(l, carga))}
+      filtro={[obs && nombreMotivo(obs), carga && 'una carga'].filter(Boolean).join(' y ')}
       onQuitarFiltro={() => cambiar({ obs: '', carga: '' })} />
   );
 }
@@ -36,6 +43,7 @@ export default function PorRevisar() {
 function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   const navegar = useNavigate();
   const [orden, setOrden] = useState(null);
+  const borradores = useBorradoresDeVentas(periodo);
   const obs = params.get('obs') ?? '';
   const vendedor = params.get('vendedor') ?? '';
   // Una carga que ya salió del historial no filtra.
@@ -45,11 +53,13 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   const pendientes = useMemo(() => calculo.lineas.filter((l) => l.estado === 'por-revisar'), [calculo]);
   const opcionesMotivo = useMemo(() => {
     const cuantas = (o) => pendientes.filter((l) => l.observaciones.includes(o)).length;
+    const escritas = pendientes.filter((l) => borradores.has(l.id)).length;
     return [{ id: '', nombre: 'Todos', cantidad: pendientes.length },
+      ...(escritas || obs === CON_BORRADOR ? [{ id: CON_BORRADOR, nombre: nombreMotivo(CON_BORRADOR), cantidad: escritas }] : []),
       ...GRUPOS_OBS.flatMap((grupo) => LISTA_OBS.filter((o) => grupoObs(o) === grupo)
         .map((o) => ({ id: o, nombre: TEXTO_OBS[o].nombre, cantidad: cuantas(o), grupo, ayuda: TEXTO_OBS[o].ayuda }))
         .filter((o) => o.cantidad || o.id === obs))];
-  }, [pendientes, obs]);
+  }, [pendientes, obs, borradores]);
   const vendedoresPorCodigo = useMemo(() => new Map(calculo.liquidaciones.map((l) => [l.codigoVendedor, nombrePropio(l.vendedor.nombre)])), [calculo]);
 
   const progreso = useMemo(() => progresoRevision(calculo.lineas), [calculo]);
@@ -79,16 +89,18 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
     { id: 'cantidad', prioridad: 3, titulo: 'Cantidad', alinear: 'fin', valor: (l) => l.cantidad, celda: (l) => cantidad(l.cantidad, l.unidad) },
     { id: 'pr', prioridad: 2, titulo: 'Precio real', alinear: 'fin', valor: (l) => l.precioReal, celda: (l) => (l.precioReal === null ? <SinDato texto="Sin precio real" /> : <Monto centimos={l.precioReal} />) },
     { id: 'pv', titulo: 'Precio de venta', alinear: 'fin', valor: (l) => l.precioVenta, celda: (l) => <Monto centimos={l.precioVenta} /> },
-    { id: 'obs', titulo: 'Motivo', valor: (l) => l.observaciones.join(), celda: (l) => <Observaciones codigos={l.observaciones} /> },
+    { id: 'obs', titulo: 'Motivo', valor: (l) => l.observaciones.join(), celda: (l) => (
+      <span className="lista-chips"><Observaciones codigos={l.observaciones} />{borradores.has(l.id) && <Chip tono="info">Con borrador</Chip>}</span>
+    ) },
   ];
 
   // El orden se conoce aquí para que «siguiente» sea la venta que se ve debajo.
-  const filas = ordenarFilas(pendientes.filter((l) => (!obs || l.observaciones.includes(obs)) && (!vendedor || l.codigoVendedor === vendedor) && (!carga || esDeCarga(l, carga))), columnas, orden);
+  const filas = ordenarFilas(pendientes.filter((l) => cumpleMotivo(l, obs, borradores) && (!vendedor || l.codigoVendedor === vendedor) && (!carga || esDeCarga(l, carga))), columnas, orden);
   // La línea elegida puede haber salido de la lista (ya revisada): se sigue mostrando en el panel.
   const elegida = calculo.lineas.find((l) => l.id === idLinea) ?? null;
   const cola = colaDeVentas({ filas, idLinea, continuar: true, ir: (id) => cambiar({ linea: id }) });
 
-  const filtro = [obs && `"${TEXTO_OBS[obs]?.nombre}"`, vendedor && nombreDe(vendedor), carga && 'Carga'].filter(Boolean).join(' de ');
+  const filtro = [obs && `"${nombreMotivo(obs)}"`, vendedor && nombreDe(vendedor), carga && 'Carga'].filter(Boolean).join(' de ');
   const vacio = pendientes.length ? (
     <EmptyState icono={IconMarcarRevisada} titulo={`Sin ventas por revisar con el filtro ${filtro}`}
       accion={<Boton variante="primario" onClick={quitarFiltros}>Ver las {pendientes.length} ventas por revisar</Boton>} />

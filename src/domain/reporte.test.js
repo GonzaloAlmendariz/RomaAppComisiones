@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { armarReporte, motivoSinComision, nombreArchivo, notasDelReporte, pasosDelVendedor, textoNivel } from './reporte.js';
+import { armarReporte, cuentasDelVendedor, motivoSinComision, nombreArchivo, notasDelReporte, pasosDelVendedor, textoNivel } from './reporte.js';
 import { calcularPeriodo } from './calculo.js';
 import { datosDemo } from './demo.js';
+import { evaluar } from './explicacion.js';
+import { redondear } from './dinero.js';
 
 const datos = datosDemo('2026-09');
 const periodo = datos.periodos.at(-1);
@@ -89,4 +91,24 @@ test('las ventas excluidas van aparte y no se cuentan', () => {
   assert.equal(v.excluidas.length, 1);
   assert.equal(v.detalle.length, v.cantidadVentas);
   assert.equal(v.detalle.reduce((a, d) => a + d.total, 0), v.ventas);
+});
+
+test('las cuentas del papel se rehacen con una calculadora y terminan en el total', () => {
+  const codigo = calculo.liquidaciones[0].codigoVendedor;
+  const montos = Object.fromEntries(periodo.config.conceptos.filter((c) => c.tipo === 'monto').map((c) => [c.codigo, 70000]));
+  const casos = [periodo, { ...periodo, montos: {} }, { ...periodo, montos: { [codigo]: montos }, ajustesCuota: { [codigo]: { dias: 7 } } }];
+  for (const p of casos) {
+    const r = armarReporte({ datos, periodo: p, calculo: calcularPeriodo(datos, p) });
+    for (const v of r.vendedores) {
+      const { textos, cuentas, topes } = cuentasDelVendedor(v);
+      assert.ok(textos.length);
+      for (const c of cuentas) assert.equal(redondear(evaluar(c)), c.resultado.valor, `${v.nombre}, ${c.resultado.nombre}`);
+      assert.ok(cuentas.at(-1).final);
+      assert.equal(cuentas.at(-1).resultado.valor, v.totalAPagar);
+      if (p === casos[2] && v.codigo === codigo) {
+        assert.ok(cuentas.some((c) => c.resultado.nombre === 'Cuota nivel 1'), 'la cuota proporcional se calcula');
+        assert.deepEqual(topes.map((x) => [x.ingresado, x.maximo]), [[70000, 50000]]);
+      }
+    }
+  }
 });
