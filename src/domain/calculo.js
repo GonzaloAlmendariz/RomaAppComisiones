@@ -5,6 +5,7 @@ import { porCantidad, porcentaje, redondear, sumar } from './dinero.js';
 import { OBS } from './observaciones.js';
 import { fechaEnPeriodo } from './periodo.js';
 import { preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
+import { calculoCongelado } from './cierre.js';
 import { enConsulta } from './consultas.js';
 import { cuotaDelVendedor } from './cuotas.js';
 import { comisionSegunNivel, recargoDe } from './reglas.js';
@@ -254,16 +255,19 @@ function origenDeNotasDeCredito(datos, periodo, vendedores) {
   // De la última a la primera: si un documento se repite, vale el periodo más reciente.
   const otros = (datos.periodos ?? []).filter((p) => p.id !== periodo.id).reverse();
   const niveles = new Map();
+  const nivelEn = (origen, codigo) => {
+    // Un periodo cerrado conserva el nivel con que se pagó.
+    const pagada = origen.estado === 'cerrado' && origen.cierre?.resultado.liquidaciones.find((l) => l.codigoVendedor === codigo);
+    if (pagada) return pagada.cuotas.length ? pagada.nivelCuota : 1;
+    return nivelDeComision(origen, codigo, vendedores.get(codigo), ventasDe(origen.lineas.filter((l) => l.codigoVendedor === codigo))).nivel;
+  };
   return (linea) => {
     if (linea.tipoDoc !== 'NC' || !linea.refNumero) return null;
     const doc = claveDoc(linea.refTipoDoc, linea.refSerie, linea.refNumero);
     const origen = otros.find((p) => documentosDe(p.lineas ?? []).has(doc));
     if (!origen) return null;
     const clave = `${origen.id}|${linea.codigoVendedor}`;
-    if (!niveles.has(clave)) {
-      const ventas = ventasDe(origen.lineas.filter((l) => l.codigoVendedor === linea.codigoVendedor));
-      niveles.set(clave, nivelDeComision(origen, linea.codigoVendedor, vendedores.get(linea.codigoVendedor), ventas).nivel);
-    }
+    if (!niveles.has(clave)) niveles.set(clave, nivelEn(origen, linea.codigoVendedor));
     return { periodo: origen.id, nivel: niveles.get(clave) };
   };
 }
@@ -274,11 +278,11 @@ export const nombreTotal = (periodo) => (periodo.config.porConfirmar ? 'Total a 
 // El último cálculo de cada periodo. Varias piezas de una pantalla lo piden con los mismos datos.
 const ultimos = new WeakMap();
 
-/** Calcula todas las líneas y las liquidaciones de un periodo. No se modifica el resultado: se comparte. */
+/** Calcula todas las líneas y las liquidaciones de un periodo, o devuelve las que se guardaron al cerrarlo. No se modifica el resultado: se comparte. */
 export function calcularPeriodo(datos, periodo) {
   const ultimo = ultimos.get(periodo);
   if (ultimo?.datos.deref() === datos) return ultimo.calculo;
-  const calculo = calcular(datos, periodo);
+  const calculo = calculoCongelado(periodo) ?? calcular(datos, periodo);
   ultimos.set(periodo, { datos: new WeakRef(datos), calculo });
   return calculo;
 }

@@ -57,8 +57,10 @@ export const RECORRIDOS = {
     { en: 'uno-por-uno', titulo: 'Un paso a la vez', texto: 'Muestra un solo paso y avanza con los botones. Sirve para revisar el cálculo junto con el vendedor.' },
   ],
   reportes: [
+    { en: 'vistos-buenos', titulo: 'Visto bueno de los vendedores', texto: 'Registra aquí la respuesta de cada vendedor. Si después cambia su total, vuelve a quedar pendiente.' },
+    { en: 'cerrar-periodo', titulo: 'Cierre del periodo', texto: 'Al cerrar el periodo, los montos quedan fijos. Se puede reabrir si hace falta corregir algo.' },
     { en: 'reporte-opciones', titulo: 'Contenido del reporte', texto: 'Elige todos los vendedores o uno solo. El PDF puede incluir también el detalle de las ventas.' },
-    { en: 'reporte-formatos', titulo: 'PDF y Excel', texto: 'El PDF es el documento para imprimir y firmar el visto bueno. El Excel sirve para revisar y filtrar, y recalcula los totales. Si quedan ventas por revisar, ambos se marcan como borrador.' },
+    { en: 'reporte-formatos', titulo: 'PDF y Excel', texto: 'El PDF es el documento para imprimir y firmar el visto bueno. El Excel lleva la fórmula de cada monto calculado. Si quedan ventas por revisar, ambos se marcan como borrador.' },
   ],
   equipo: [
     { en: 'pestanas-config', titulo: 'Configuración', texto: 'Reúne los datos que usa el cálculo (vendedores, cuotas y reglas), las copias de los datos y el perfil.' },

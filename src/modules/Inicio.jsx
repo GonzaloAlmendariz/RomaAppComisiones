@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { liquidacionAgregada, progresoRevision, tareasPendientes } from '../domain/analisis.js';
 import { nombreTotal } from '../domain/calculo.js';
+import { situacionDelCierre } from '../domain/cierre.js';
 import { sumar } from '../domain/dinero.js';
 import { diasEntre, fechaObjetivoCierre, hoyIso, nombrePeriodo } from '../domain/periodo.js';
 import { bienvenida, fechaLarga, saludoSegunHora } from '../domain/saludo.js';
@@ -57,6 +58,24 @@ const TEXTO_TAREA = {
     pendiente: (t) => `Configurar la comisión de ${plural(t.cantidad, 'producto', 'productos')}`,
     detalle: 'Hasta completarla, esas ventas no suman comisión.',
     listo: 'Todos los productos vendidos tienen comisión',
+  },
+  reglas: {
+    icono: IconRegla,
+    pendiente: () => 'Confirmar las reglas de cálculo',
+    detalle: 'Los montos son provisionales hasta que se confirmen.',
+    listo: 'Las reglas de cálculo están confirmadas',
+  },
+  'visto-bueno': {
+    icono: IconVendedor,
+    pendiente: (t) => (t.enviado ? `Registrar la respuesta de ${plural(t.cantidad, 'vendedor', 'vendedores')}` : 'Enviar las liquidaciones a visto bueno'),
+    detalle: 'Cada vendedor revisa su liquidación antes del cierre.',
+    listo: 'Todos los vendedores respondieron',
+  },
+  cierre: {
+    icono: IconAlDia,
+    pendiente: () => 'Cerrar el periodo',
+    detalle: 'Al cerrarlo, los montos quedan fijos.',
+    listo: 'El periodo está cerrado',
   },
   cuotas: {
     icono: IconRegla,
@@ -230,7 +249,7 @@ export default function Inicio() {
         {hasta && !cerrado && (
           <p className="nota">Ventas hasta el {fecha(hasta)}.{ultimaCarga ? ` Última carga: ${fechaHora(ultimaCarga.fecha)}.` : ''}</p>
         )}
-        <Pasos pasos={pasosDelPeriodo(progreso.pendientes, calculo.lineas.length)} actual={periodo.estado} />
+        <Pasos pasos={pasosDelPeriodo(progreso.pendientes, calculo.lineas.length, situacionDelCierre(periodo, calculo))} actual={periodo.estado} />
         {!cerrado && (
           <div className="plazo">
             <IconPlazo className="icono plazo__icono" aria-hidden="true" />

@@ -1,6 +1,6 @@
 // Liquidación en Excel: una hoja de resumen, una por vendedor y una con todas las ventas.
-// Los montos van como números (se pueden sumar y filtrar), los totales como fórmulas, y cada
-// hoja queda lista para imprimir en A4 horizontal. Las ventas excluidas van en una tabla aparte,
+// Los montos calculados van como fórmulas y con su resultado guardado: de la comisión de cada venta al total
+// a pagar, y de la hoja de cada vendedor al resumen. Cada hoja queda lista para imprimir en A4 horizontal. Las ventas excluidas van en una tabla aparte,
 // para que la suma de "Total de la venta" sea siempre la cifra de ventas de la liquidación.
 //
 // Presentación: membrete azul con el título, tarjetas con las cifras principales, encabezados
@@ -23,6 +23,14 @@ const FUENTE = 'Calibri';
 /** Sin llegar a la cuota, el avance no se redondea a 100 %. */
 const formatoAvance = (v) => (v === null || v >= 1 || v < 0.995 ? FORMATO_PORCENTAJE : v < 0.9995 ? '0.0%' : '0.000%');
 
+/**
+ * Celda con fórmula. El resultado guardado es siempre el monto de la app: la vista protegida de Excel y las
+ * vistas previas del correo o del teléfono no calculan y, sin él, muestran la celda vacía.
+ */
+const conFormula = (formula, result) => ({ formula, result });
+/** Céntimos que da ROUND(x,2) en Excel, que trabaja con 15 cifras y aleja los medios céntimos del cero. */
+const redondeoDeExcel = (soles) => Math.sign(soles) * Math.round(Number((Math.abs(soles) * 100).toPrecision(15)));
+
 const argb = (hex = '#000000') => `FF${hex.replace('#', '').toUpperCase()}`;
 const aSoles = (c) => (c === null || c === undefined ? null : c / 100);
 /** Un monto dentro de una frase se escribe como en las celdas de un Excel en español de Perú: S/ 4,695.35. */
@@ -39,7 +47,7 @@ function horaDe(iso) {
 
 /** Nombre de hoja válido en Excel: 31 caracteres, sin : \ / ? * [ ] y sin repetir. */
 function nombreHoja(texto, usados) {
-  const base = texto.replace(/[:\\/?*[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31);
+  const base = texto.replace(/[:\\/?*[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31).replace(/^'+|'+$/g, '');
   let nombre = base;
   for (let i = 2; usados.has(nombre.toLowerCase()); i += 1) nombre = `${base.slice(0, 27)} (${i})`;
   usados.add(nombre.toLowerCase());
@@ -107,13 +115,13 @@ function membrete(hoja, p, reporte, { titulo, subtitulo, avisos = reporte.avisos
 
 /**
  * Tarjetas con cifras: [etiqueta, valor, formato, [desde, hasta]]. La primera va en azul.
- * Ocupan dos filas (etiqueta y valor) más una de aire.
+ * Ocupan dos filas (etiqueta y valor) más una de aire. Devuelve la celda de cada valor.
  */
 function tarjetas(hoja, p, cifras) {
   const { c } = p;
   const rEtq = hoja.addRow([]); rEtq.height = 18;
   const rVal = hoja.addRow([]); rVal.height = 28;
-  cifras.forEach(([etq, valor, formato, [desde, hasta]], i) => {
+  const celdas = cifras.map(([etq, valor, formato, [desde, hasta]], i) => {
     const principal = i === 0;
     const fill = principal ? p.azul : p.gris;
     bloque(hoja, rEtq.number, desde, hasta, etq.toUpperCase(), {
@@ -127,8 +135,10 @@ function tarjetas(hoja, p, cifras) {
     if (formato) celda.numFmt = formato;
     // Un total negativo se lee en blanco sobre el azul, no en rojo.
     if (principal && formato === FORMATO_SOLES) celda.numFmt = formato.replace('[Red]', '');
+    return celda;
   });
   hoja.addRow([]).height = 12;
+  return celdas;
 }
 
 function aplicarNivel(celda, p, v) {
@@ -141,9 +151,9 @@ function aplicarNivel(celda, p, v) {
 
 /**
  * Tabla con encabezado azul (y, si se pide, una fila de grupos encima), cebra, formatos por
- * columna y fila de totales con fórmulas. Cada fórmula lleva su resultado: la vista protegida de Excel y
- * las vistas previas del correo o del teléfono no calculan y, sin él, muestran el total vacío.
- * Devuelve la fila del encabezado y el rango de datos.
+ * columna y fila de totales con fórmulas. Una columna con «formula» la recibe con ref(id), que da la celda de otra
+ * columna en la misma fila; si devuelve null, va el valor.
+ * Devuelve la fila del encabezado, las filas de datos y rango(id), que da las celdas de una columna.
  */
 function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro = true, alto = 18 } = {}) {
   const { c } = p;
@@ -167,8 +177,13 @@ function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro =
     celda.alignment = { vertical: 'middle', wrapText: true, horizontal: col.centro ? 'center' : col.numero ? 'right' : 'left', indent: col.numero || col.centro ? 0 : 1 };
   });
   const primera = enc.number + 1;
+  const letras = Object.fromEntries(columnas.map((col, i) => [col.id, hoja.getColumn(i + 1).letter]));
   filas.forEach((f, i) => {
-    const r = hoja.addRow(columnas.map((col) => col.valor(f)));
+    const n = primera + i;
+    const r = hoja.addRow(columnas.map((col) => {
+      const formula = col.formula?.(f, (id) => `${letras[id]}${n}`);
+      return formula ? conFormula(formula, col.valor(f)) : col.valor(f);
+    }));
     r.height = alto;
     columnas.forEach((col, j) => {
       const celda = r.getCell(j + 1);
@@ -185,9 +200,9 @@ function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro =
     const r = hoja.addRow(columnas.map((col, i) => {
       if (i === 0) return 'Total';
       if (!totales[col.id]) return null;
-      const letra = hoja.getColumn(i + 1).letter;
+      const letra = letras[col.id];
       const centimos = filas.reduce((a, f) => a + Math.round((col.valor(f) ?? 0) * 100), 0);
-      return { formula: `SUBTOTAL(9,${letra}${primera}:${letra}${ultima})`, result: centimos / 100 };
+      return conFormula(`SUBTOTAL(9,${letra}${primera}:${letra}${ultima})`, centimos / 100);
     }));
     r.height = 22;
     columnas.forEach((col, j) => {
@@ -201,7 +216,7 @@ function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro =
   }
   if (filtro && filas.length) hoja.autoFilter = { from: { row: enc.number, column: 1 }, to: { row: ultima, column: columnas.length } };
   columnas.forEach((col, i) => { hoja.getColumn(i + 1).width = col.ancho ?? 14; });
-  return { encabezado: enc.number, primera, ultima };
+  return { encabezado: enc.number, primera, ultima, rango: (id) => `${letras[id]}${primera}:${letras[id]}${ultima}` };
 }
 
 /** Barra de avance dentro de la celda (formato condicional). */
@@ -245,6 +260,29 @@ function estadoLiquidacion(hoja, p, filas, fila0, [colEtq, colFinEtq, colMonto])
   return fila0 + filas.length;
 }
 
+/**
+ * Fórmula de cada concepto de la liquidación de un vendedor, o null si es un monto ingresado.
+ * Se suma con SUM y no con SUBTOTAL: filtrar las ventas no cambia lo que se paga. Cada resta y cada suma se
+ * redondea antes de seguir: el sobrante de los decimales de la computadora puede cambiar un medio céntimo.
+ * celdas: las de los montos, en el orden de las filas. rango: el de una columna de la tabla de ventas.
+ */
+function formulasDeConceptos(filas, celdas, rango) {
+  let inicio = 0; // desde dónde se suma: la primera fila o el último subtotal
+  let base = null; // las comisiones o el último subtotal
+  return filas.map((f, i) => {
+    if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')}),2)`; }
+    if (f.tipo === 'sobreprecio') return `MIN(0,ROUND(SUM(${rango('sp')}),2))`;
+    if (f.tipo === 'monto') return f.maximo && f.ingresado > f.maximo ? `${f.monto < 0 ? '-' : ''}MIN(${f.ingresado / 100},${f.maximo / 100})` : null;
+    if (f.tipo === 'porcentaje') {
+      if (base === null || filas[base].monto !== f.base) return null;
+      return `${f.monto * f.base > 0 ? '' : '-'}ROUND(${celdas[base]}*${f.porcentaje}%,2)`;
+    }
+    const suma = i > inicio ? `ROUND(SUM(${celdas[inicio]}:${celdas[i - 1]}),2)` : null;
+    inicio = i; base = i;
+    return suma;
+  });
+}
+
 /** Datos sueltos en dos columnas: etiqueta y valor (con su formato). */
 function listaDeDatos(hoja, p, titulo, datos, fila0, [colEtq, colVal, colFinVal], colFinEtq = colEtq) {
   const { c } = p;
@@ -281,6 +319,9 @@ const moneda = (id, titulo, valor, extra = {}) => ({ id, titulo, valor, numero: 
 
 const ANCHO_PRODUCTO = 38;
 
+/** Fórmula de un monto por cantidad. Una venta excluida suma cero, así que lleva el valor. */
+const porCantidad = (monto, porUnidad, d, operacion) => (redondeoDeExcel((porUnidad / 100) * d.cantidad) === monto ? `ROUND(${operacion},2)` : null);
+
 /** Columnas de una venta, iguales en la hoja del vendedor y en la de todas las ventas. */
 const COLUMNAS_VENTA = [
   { id: 'fecha', titulo: 'Fecha', valor: (d) => aFecha(d.fecha), formato: FORMATO_FECHA, centro: true, ancho: 11 },
@@ -293,35 +334,37 @@ const COLUMNAS_VENTA = [
   moneda('pr', 'Precio real', (d) => aSoles(d.precioReal), { ancho: 10 }),
   { id: 'lista', titulo: 'Lista de precios', valor: (d) => d.lista ?? 'Inicio del periodo', ancho: 18 },
   moneda('cu', 'Comisión por unidad', (d) => aSoles(d.comisionUnidad), { ancho: 10 }),
-  moneda('com', 'Comisión', (d) => aSoles(d.comision), { fuerte: true }),
-  moneda('sp', 'Sobreprecio', (d) => aSoles(d.sobreprecio), { ancho: 12 }),
+  moneda('com', 'Comisión', (d) => aSoles(d.comision), { fuerte: true, formula: (d, ref) => porCantidad(d.comision, d.comisionUnidad, d, `${ref('cu')}*${ref('cantidad')}`) }),
+  moneda('sp', 'Sobreprecio', (d) => aSoles(d.sobreprecio), { ancho: 12,
+    formula: (d, ref) => (d.precioReal === null ? null : porCantidad(d.sobreprecio, d.precioVenta - d.precioReal, d, `ROUND(${ref('pv')}-${ref('pr')},2)*${ref('cantidad')}`)) }),
   moneda('total', 'Total de la venta', (d) => aSoles(d.total), { ancho: 12 }),
   { id: 'estado', titulo: 'Estado', valor: (d) => d.estado, ancho: 12 },
   { id: 'obs', titulo: 'Observaciones', valor: (d) => d.observaciones.join('. '), ancho: 50, encoger: true },
 ];
 const TOTALES_VENTA = { com: true, sp: true, total: true };
 
-function hojaResumen(libro, p, reporte, usados) {
-  const hoja = libro.addWorksheet(nombreHoja('Resumen', usados), { properties: { tabColor: { argb: argb(p.c.primario) } }, views: [{ showGridLines: false }] });
+/** «celdas» da, por código de vendedor, las celdas de su hoja: así cada cifra del resumen lleva a su origen. */
+function hojaResumen(hoja, p, reporte, celdas) {
   const conceptos = reporte.conceptos;
+  const deSuHoja = (dato) => (v) => celdas.get(v.codigo)[dato] ?? null;
   const columnas = [
     { id: 'codigo', titulo: 'Código', valor: (v) => v.codigo, ancho: 8, centro: true },
     { id: 'vendedor', titulo: 'Vendedor', valor: (v) => v.nombre + (v.retirado ? ' (retirado)' : v.desconocido ? ' (sin registrar)' : ''), ancho: 38, fuerte: true },
-    { id: 'dias', titulo: 'Días trabajados', valor: (v) => v.cuota?.dias ?? null, numero: true, centro: true, ancho: 10 },
-    moneda('c1', 'Cuota nivel 1', (v) => aSoles(v.cuotas[0])),
-    moneda('c2', 'Cuota nivel 2', (v) => aSoles(v.cuotas[1])),
-    moneda('ventas', 'Ventas', (v) => aSoles(v.ventas), { ancho: 12 }),
-    { id: 'avance', titulo: 'Avance de cuota', valor: (v) => v.avance, numero: true, formato: FORMATO_PORCENTAJE, ancho: 10, estilo: (celda, v) => { celda.numFmt = formatoAvance(v.avance); } },
+    { id: 'dias', titulo: 'Días trabajados', valor: (v) => v.cuota?.dias ?? null, formula: deSuHoja('dias'), numero: true, centro: true, ancho: 10 },
+    moneda('c1', 'Cuota nivel 1', (v) => aSoles(v.cuotas[0]), { formula: deSuHoja('c1') }),
+    moneda('c2', 'Cuota nivel 2', (v) => aSoles(v.cuotas[1]), { formula: deSuHoja('c2') }),
+    moneda('ventas', 'Ventas', (v) => aSoles(v.ventas), { ancho: 12, formula: deSuHoja('ventas') }),
+    { id: 'avance', titulo: 'Avance de cuota', valor: (v) => v.avance, formula: deSuHoja('avance'), numero: true, formato: FORMATO_PORCENTAJE, ancho: 10, estilo: (celda, v) => { celda.numFmt = formatoAvance(v.avance); } },
     { id: 'nivel', titulo: 'Nivel', valor: (v) => v.nivel, ancho: 17, centro: true, estilo: (celda, v) => aplicarNivel(celda, p, v) },
     ...conceptos.map((k, i) => moneda(`k${i}`, k.nombre, (v) => aSoles(v.filas[i].monto), {
-      fuerte: k.tipo === 'total' || k.tipo === 'subtotal', ancho: 12,
+      fuerte: k.tipo === 'total' || k.tipo === 'subtotal', ancho: 12, formula: deSuHoja(`k${i}`),
       estilo: k.tipo === 'total' ? (celda) => { celda.font = p.letra(p.c.primario, { bold: true }); } : undefined,
     })),
-    moneda('sobreprecio', 'Saldo de sobreprecio', (v) => aSoles(v.sobreprecio), { ancho: 12 }),
+    moneda('sobreprecio', 'Saldo de sobreprecio', (v) => aSoles(v.sobreprecio), { ancho: 12, formula: deSuHoja('sobreprecio') }),
   ];
   const n = columnas.length;
   membrete(hoja, p, reporte, { titulo: reporte.titulo, subtitulo: reporte.periodo.nombre }, n);
-  tarjetas(hoja, p, [
+  const [total, comisiones, ventas] = tarjetas(hoja, p, [
     [reporte.nombreTotal, aSoles(reporte.totales.totalAPagar), FORMATO_SOLES, [1, 2]],
     ['Comisiones', aSoles(reporte.totales.comisiones), FORMATO_SOLES, [3, 5]],
     ['Ventas del periodo', aSoles(reporte.totales.ventas), FORMATO_SOLES, [6, 8]],
@@ -329,10 +372,14 @@ function hojaResumen(libro, p, reporte, usados) {
   ]);
   const primerConcepto = 9;
   const totales = Object.fromEntries(columnas.filter((col) => col.formato === FORMATO_MONTO && !['c1', 'c2'].includes(col.id)).map((col) => [col.id, true]));
-  const { encabezado, primera, ultima } = tabla(hoja, p, columnas, reporte.vendedores, {
+  const { encabezado, primera, ultima, rango } = tabla(hoja, p, columnas, reporte.vendedores, {
     totales, alto: 20,
     grupos: [['Vendedor', 1, 2], ['Cuota', 3, 8], ['Liquidación', primerConcepto, primerConcepto + conceptos.length - 1], ['Control', n, n]],
   });
+  const columnaDe = (tipo) => `k${conceptos.findIndex((k) => k.tipo === tipo)}`;
+  total.value = conFormula(`SUM(${rango(columnaDe('total'))})`, total.value);
+  comisiones.value = conFormula(`SUM(${rango(columnaDe('comisiones'))})`, comisiones.value);
+  ventas.value = conFormula(`SUM(${rango('ventas')})`, ventas.value);
   barraDeAvance(hoja, p, hoja.getColumn(7).letter, primera, ultima);
   hoja.views = [{ state: 'frozen', xSplit: 2, ySplit: encabezado, showGridLines: false }];
 
@@ -350,13 +397,14 @@ function hojaResumen(libro, p, reporte, usados) {
   prepararImpresion(hoja, `${reporte.titulo}. ${reporte.periodo.nombre}`, encabezado);
 }
 
+/** Hoja de un vendedor. Devuelve las celdas que usa el resumen: { ventas, dias, c1, c2, avance, k0…, sobreprecio }. */
 function hojaVendedor(libro, p, reporte, v, usados) {
   const { c } = p;
   const hoja = libro.addWorksheet(nombreHoja(`${v.codigo} ${v.nombre}`, usados), { properties: { tabColor: { argb: argb(c['primario-borde']) } }, views: [{ showGridLines: false }] });
   membrete(hoja, p, reporte, { titulo: v.nombre, subtitulo: `Código ${v.codigo}. ${reporte.periodo.nombre}`, avisos: v.avisos }, COLUMNAS_VENTA.length);
   // Los anchos mandan sobre los bloques de arriba, que se apoyan en las columnas de la tabla de ventas.
   COLUMNAS_VENTA.forEach((col, i) => { hoja.getColumn(i + 1).width = col.ancho; });
-  tarjetas(hoja, p, [
+  const [total, comisiones, ventas] = tarjetas(hoja, p, [
     [reporte.nombreTotal, aSoles(v.totalAPagar), FORMATO_SOLES, [1, 2]],
     ['Comisiones', aSoles(v.comisiones), FORMATO_SOLES, [3, 4]],
     ['Ventas', aSoles(v.ventas), FORMATO_SOLES, [5, 8]],
@@ -367,17 +415,22 @@ function hojaVendedor(libro, p, reporte, v, usados) {
   const fila0 = hoja.lastRow.number + 1;
   const cuota = v.cuota;
   const concedido = v.nivelCuota > v.nivelAlcanzado;
+  // [id, etiqueta, valor, formato, fórmula]. La fórmula recibe la celda de cada dato y el rango de una columna de ventas.
   const datos = [
-    ['Días trabajados', cuota ? `${cuota.dias} de ${cuota.diasPeriodo}${cuota.motivoDias ? ` (${cuota.motivoDias.toLowerCase()})` : ''}` : ''],
-    ...v.cuotas.map((q, i) => [`Cuota nivel ${i + 1}${cuota?.proporcional ? ' (proporcional)' : ''}`, aSoles(q), FORMATO_SOLES]),
-    ...(cuota?.proporcional ? v.cuotas.map((_, i) => [`Cuota nivel ${i + 1} completa`, aSoles(cuota.completas[i]), FORMATO_SOLES]) : []),
-    ['Avance de cuota', v.avance ?? 'Sin cuota', formatoAvance(v.avance)],
-    ['Nivel', v.nivel],
-    ...(concedido ? [['Motivo del nivel', cuota.motivoNivel ?? ''], ['Confirmado por', cuota.autorizadoPor ?? '']] : []),
-    ['Saldo de sobreprecio', aSoles(v.sobreprecio), FORMATO_SOLES],
+    ['ventas', 'Ventas', aSoles(v.ventas), FORMATO_SOLES, (_, rango) => `SUM(${rango('total')})`],
+    ...(cuota ? [['dias', 'Días trabajados', cuota.dias, '0'], ['diasPeriodo', 'Días del periodo', cuota.diasPeriodo, '0']] : []),
+    ...(cuota?.motivoDias ? [['motivoDias', 'Motivo de los días', cuota.motivoDias]] : []),
+    ...(cuota?.proporcional ? v.cuotas.map((_, i) => [`completa${i + 1}`, `Cuota nivel ${i + 1} completa`, aSoles(cuota.completas[i]), FORMATO_SOLES]) : []),
+    ...v.cuotas.map((q, i) => [`c${i + 1}`, `Cuota nivel ${i + 1}${cuota?.proporcional ? ' (proporcional)' : ''}`, aSoles(q), FORMATO_SOLES,
+      cuota?.proporcional && redondeoDeExcel((cuota.completas[i] / 100) * cuota.dias / cuota.diasPeriodo) === q
+        ? (celda) => `ROUND(${celda[`completa${i + 1}`]}*${celda.dias}/${celda.diasPeriodo},2)` : null]),
+    ['avance', 'Avance de cuota', v.avance ?? 'Sin cuota', formatoAvance(v.avance), v.avance === null ? null : (celda) => `${celda.ventas}/${celda.c1}`],
+    ['nivel', 'Nivel', v.nivel],
+    ...(concedido ? [['motivoNivel', 'Motivo del nivel', cuota.motivoNivel ?? ''], ['autorizadoPor', 'Confirmado por', cuota.autorizadoPor ?? '']] : []),
+    ['sobreprecio', 'Saldo de sobreprecio', aSoles(v.sobreprecio), FORMATO_SOLES, (_, rango) => `ROUND(SUM(${rango('sp')}),2)`],
   ];
   const finLiq = estadoLiquidacion(hoja, p, v.filas, fila0, [1, 2, 3]);
-  const finCuota = listaDeDatos(hoja, p, 'Cuota', datos, fila0, [11, 14, 15], 13);
+  const finCuota = listaDeDatos(hoja, p, 'Cuota', datos.map(([, ...dato]) => dato), fila0, [11, 14, 15], 13);
   const finPasos = pasos(hoja, p, pasosDelVendedor(v, enFrase), fila0, [4, 9]);
   const fin = Math.max(finLiq, finCuota, finPasos);
   while (hoja.lastRow.number < fin) hoja.addRow([]);
@@ -386,12 +439,29 @@ function hojaVendedor(libro, p, reporte, v, usados) {
     bloque(hoja, hoja.addRow([]).number, 1, 6, texto, { font: p.letra(c.primario, { size: 12, bold: true }) });
   };
   titulo(`Ventas del periodo (${v.detalle.length})`);
-  const { encabezado } = tabla(hoja, p, COLUMNAS_VENTA, v.detalle, { totales: TOTALES_VENTA });
+  const { encabezado, rango } = tabla(hoja, p, COLUMNAS_VENTA, v.detalle, { totales: TOTALES_VENTA });
+
+  // Las fórmulas se escriben al final, cuando ya se sabe en qué filas quedaron las ventas.
+  const conceptos = v.filas.map((_, i) => `C${fila0 + 1 + i}`);
+  const celda = Object.fromEntries(datos.map(([id], i) => [id, `N${fila0 + 1 + i}`]));
+  const poner = (donde, formula) => { if (formula) hoja.getCell(donde).value = conFormula(formula, hoja.getCell(donde).value); };
+  if (v.detalle.length) {
+    formulasDeConceptos(v.filas, conceptos, rango).forEach((formula, i) => poner(conceptos[i], formula));
+    datos.forEach(([id, , , , formula]) => poner(celda[id], formula?.(celda, rango)));
+  }
+  poner(total.address, conceptos[v.filas.findIndex((f) => f.tipo === 'total')]);
+  poner(comisiones.address, conceptos[v.filas.findIndex((f) => f.tipo === 'comisiones')]);
+  poner(ventas.address, celda.ventas);
   if (v.excluidas.length) {
     titulo(`Ventas excluidas (${v.excluidas.length}). No suman en las ventas, la cuota ni la comisión.`);
     tabla(hoja, p, COLUMNAS_VENTA, v.excluidas, { filtro: false });
   }
   prepararImpresion(hoja, `${v.nombre}. ${reporte.periodo.nombre}`, encabezado);
+
+  // Referencias fijas: si se ordena el resumen, cada fila conserva las cifras de su vendedor.
+  const deEstaHoja = (direccion) => `'${hoja.name.replace(/'/g, "''")}'!$${direccion[0]}$${direccion.slice(1)}`;
+  const visibles = { ventas: celda.ventas, dias: celda.dias, c1: celda.c1, c2: celda.c2, avance: v.avance === null ? null : celda.avance, sobreprecio: celda.sobreprecio };
+  return Object.fromEntries([...Object.entries(visibles), ...conceptos.map((c, i) => [`k${i}`, c])].filter(([, d]) => d).map(([id, d]) => [id, deEstaHoja(d)]));
 }
 
 /** Una fila por venta de todos los vendedores, para filtrar o resumir. grupo: detalle o excluidas. */
@@ -423,9 +493,11 @@ export async function libroExcel(reporte, colores) {
   const usados = new Set();
   // El archivo de un vendedor es para él: trae solo su hoja y se abre en ella.
   const varios = reporte.vendedores.length > 1;
-  if (varios) hojaResumen(libro, p, reporte, usados);
-  for (const v of reporte.vendedores) hojaVendedor(libro, p, reporte, v, usados);
+  // El resumen va primero en el libro, pero se llena al final: sus cifras vienen de la hoja de cada vendedor.
+  const resumen = varios && libro.addWorksheet(nombreHoja('Resumen', usados), { properties: { tabColor: { argb: argb(p.c.primario) } }, views: [{ showGridLines: false }] });
+  const celdas = new Map(reporte.vendedores.map((v) => [v.codigo, hojaVendedor(libro, p, reporte, v, usados)]));
   if (varios) {
+    hojaResumen(resumen, p, reporte, celdas);
     hojaVentas(libro, p, reporte, usados, 'Todas las ventas', 'detalle');
     if (reporte.vendedores.some((v) => v.excluidas.length)) hojaVentas(libro, p, reporte, usados, 'Ventas excluidas', 'excluidas');
   }

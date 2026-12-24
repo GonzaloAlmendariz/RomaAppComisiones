@@ -4,8 +4,8 @@
 import { Document, G, Page, Path, Rect, Svg, Text, View, pdf } from '@react-pdf/renderer';
 import { PIEZAS } from '../ui/piezasMarca.js';
 import { iniciales } from '../domain/analisis.js';
-import { notasDelReporte, pasosDelVendedor, VENTAS_POR_PAGINA } from '../domain/reporte.js';
-import { cantidad, fecha, fechaCorta, plural, porcentajeTexto, soles } from '../lib/formato.js';
+import { cuentasDelVendedor, notasDelReporte, VENTAS_POR_PAGINA } from '../domain/reporte.js';
+import { cantidad, fecha, fechaCorta, numero, plural, porcentajeTexto, soles } from '../lib/formato.js';
 import { crearEstilos, MEDIDA, registrarFuentes } from './estiloPdf.js';
 
 function horaDe(iso) {
@@ -380,19 +380,65 @@ function Avance({ s, v }) {
   );
 }
 
+const valorDe = ({ valor, tipo }) => (tipo === 'soles' ? soles(valor) : tipo === 'porcentaje' ? `${numero(valor, Number.isInteger(valor) ? 0 : 2)} %` : String(valor));
+
+/** Una operación como en una cinta de calculadora: un término por renglón, raya y resultado. */
+function Cuenta({ s, cuenta }) {
+  return (
+    <View style={s.cuenta} wrap={false}>
+      {cuenta.terminos.map((t, i) => (
+        <View key={`${t.nombre}-${i + 1}`} style={s.cuentaFila}>
+          <Text style={s.cuentaSigno}>{t.operador ?? ''}</Text>
+          <Text style={s.cuentaNombre}>{t.nombre}</Text>
+          <Text>{valorDe(t)}</Text>
+        </View>
+      ))}
+      <View style={[s.cuentaFila, s.cuentaResultado, cuenta.final && s.cuentaFinal]}>
+        <Text style={s.cuentaSigno}>=</Text>
+        <Text style={s.cuentaNombre}>{cuenta.resultado.nombre}</Text>
+        <Text>{valorDe(cuenta.resultado)}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Las cuentas en dos columnas, de arriba abajo, con la misma cantidad aproximada de renglones. */
+function Calculo({ s, v }) {
+  const { textos, cuentas, topes } = cuentasDelVendedor(v);
+  const alto = (c) => c.terminos.length + 1.6;
+  const total = cuentas.reduce((a, c) => a + alto(c), 0);
+  const columnas = [[], []];
+  let usado = 0;
+  for (const c of cuentas) {
+    columnas[usado + alto(c) / 2 < total / 2 ? 0 : 1].push(c);
+    usado += alto(c);
+  }
+  return (
+    <View>
+      {textos.map((t) => <Text key={t} style={s.calculoTexto}>{t}</Text>)}
+      <View style={[s.columnas, s.cuentas]}>
+        {columnas.map((lista, i) => (
+          <View key={i ? 'derecha' : 'izquierda'} style={s.columna}>
+            {lista.map((c, j) => <Cuenta key={`${c.resultado.nombre}-${j + 1}`} s={s} cuenta={c} />)}
+          </View>
+        ))}
+      </View>
+      {topes.map((a) => <Text key={a.concepto} style={s.nota}>{a.concepto}: el monto era {soles(a.ingresado)} y se descuenta el máximo, {soles(a.maximo)}.</Text>)}
+    </View>
+  );
+}
+
 function PaginaVendedor({ r, s, c, v, indice }) {
   const cuota = v.cuota;
   const concedido = v.nivelCuota > v.nivelAlcanzado;
   const datosCuota = [
     ['Ventas del periodo', soles(v.ventas), plural(v.cantidadVentas, 'venta', 'ventas')],
     ['Días trabajados', cuota ? `${cuota.dias} de ${cuota.diasPeriodo}${cuota.motivoDias ? ` (${cuota.motivoDias.toLowerCase()})` : ''}` : ''],
-    // La cuota completa va tachada debajo cuando la del periodo es proporcional.
-    ...v.cuotas.map((q, i) => [`Cuota nivel ${i + 1}`, soles(q), cuota?.proporcional ? soles(cuota.completas[i]) : null, true]),
+    ...v.cuotas.map((q, i) => [`Cuota nivel ${i + 1}${cuota?.proporcional ? ' (proporcional)' : ''}`, soles(q)]),
     ['Avance de cuota', v.avance === null ? 'Sin cuota' : porcentajeTexto(v.avance)],
     ...(concedido && cuota.motivoNivel ? [['Motivo del nivel', cuota.motivoNivel]] : []),
     ...(concedido && cuota.autorizadoPor ? [['Confirmado por', cuota.autorizadoPor]] : []),
   ];
-  const pasos = pasosDelVendedor(v, soles);
   return (
     <Page size="A4" style={s.pagina}>
       <Marco r={r} s={s} c={c} derecha={r.periodo.nombre} />
@@ -432,12 +478,12 @@ function PaginaVendedor({ r, s, c, v, indice }) {
         <View style={s.columna}>
           <Seccion s={s} titulo="Cuota" />
           <View style={s.panel}>
-            {datosCuota.map(([etq, valor, extra, tachado], i) => (
+            {datosCuota.map(([etq, valor, extra], i) => (
               <View key={etq} style={i === datosCuota.length - 1 ? s.datoUltimo : s.dato} wrap={false}>
                 <Text style={s.datoEtiqueta}>{etq}</Text>
                 <View style={s.datoDerecha}>
                   <Text style={s.datoValor}>{valor}</Text>
-                  {extra && <Text style={tachado ? s.datoAntes : s.nota}>{extra}</Text>}
+                  {extra && <Text style={s.nota}>{extra}</Text>}
                 </View>
               </View>
             ))}
@@ -449,14 +495,7 @@ function PaginaVendedor({ r, s, c, v, indice }) {
       {/* El cálculo y las firmas van juntos: si no entran, pasan los dos y nadie firma una hoja sin cifras. */}
       <View wrap={false}>
         <Seccion s={s} titulo="Cálculo paso a paso" />
-        <View style={s.pasos}>
-          {pasos.map((p, i) => (
-            <View key={p} style={s.paso}>
-              <View style={s.pasoCirculo}><Text style={s.pasoNumero}>{i + 1}</Text></View>
-              <Text style={s.pasoTexto}>{p}</Text>
-            </View>
-          ))}
-        </View>
+        <Calculo s={s} v={v} />
         <Firmas s={s} firmas={[['Visto bueno del vendedor', v.nombre], ['Responsable de comisiones', r.elaboradoPor]]} />
       </View>
     </Page>

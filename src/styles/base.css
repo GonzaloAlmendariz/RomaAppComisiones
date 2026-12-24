@@ -1120,6 +1120,13 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ───────── Reportes ───────── */
 .reporte-opciones { gap: var(--espacio-5); }
+.enlace { color: var(--color-primario); font-weight: var(--peso-medio); text-decoration: none; border-radius: var(--radio-interior); }
+.enlace:hover { text-decoration: underline; }
+.cierre__acciones { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--espacio-2); white-space: nowrap; }
+.cierre__medidor { margin-block-end: var(--espacio-4); }
+.cierre__estado { justify-items: start; }
+.cierre__estado .nota { white-space: normal; text-wrap: pretty; }
+@container (max-width: 1000px) { td .cierre__acciones { flex-direction: column-reverse; align-items: flex-end; gap: var(--espacio-1); } }
 .reporte-formatos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espacio-5); }
 @container (max-width: 700px) { .reporte-formatos { grid-template-columns: minmax(0, 1fr); } }
 .reporte-formato { gap: var(--espacio-3); }

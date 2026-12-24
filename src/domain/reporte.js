@@ -3,7 +3,8 @@
 
 import { ESTADO_LINEA, nombreTotal } from './calculo.js';
 import { productosDelPeriodo } from './listasPrecios.js';
-import { explicarLiquidacion, liquidacionAgregada } from './analisis.js';
+import { explicarLiquidacion, explicarNivel, liquidacionAgregada } from './analisis.js';
+import { explicarCalculo } from './explicacion.js';
 import { OBS, TEXTO_OBS } from './observaciones.js';
 import { diasSegunFechas } from './cuotas.js';
 import { fecha } from '../lib/formato.js';
@@ -55,6 +56,7 @@ export function avisosDelReporte({ demo, periodo, porRevisar, porConfirmar }) {
 /** Por qué una venta no lleva comisión, o null si la lleva o si está excluida. */
 export function motivoSinComision(l) {
   if (l.comision !== 0 || l.estado === ESTADO_LINEA.EXCLUIDA) return null;
+  if (l.sinLista && l.sinComision) return 'No es un producto';
   if (l.sinComision) return 'Producto que no paga comisión';
   if (l.nivelComision === 0) return 'Bajo el nivel 1 de la cuota';
   const sinDato = (c) => c === null || c === undefined;
@@ -81,7 +83,7 @@ function conMotivoDeDias(liq, periodo) {
 
 function venta(l, productoPorConfirmar, recargos) {
   const sinComision = motivoSinComision(l);
-  const recargo = l.recargo && l.precioReal !== null && l.correccion?.precioReal == null ? recargos.find((r) => r.formaPago.toUpperCase() === codigoFormaPago(l.formaPago)) : null;
+  const recargo = l.recargo && !l.sinLista && l.precioReal !== null && l.correccion?.precioReal == null ? recargos.find((r) => r.formaPago.toUpperCase() === codigoFormaPago(l.formaPago)) : null;
   return {
     id: l.id,
     fecha: l.fecha,
@@ -181,6 +183,7 @@ export function armarReporte({ datos, periodo, calculo, codigos = null, elaborad
         cantidadVentas: l.vigentes,
         avisos: avisosDelReporte({ demo, periodo, porRevisar: l.porRevisar, porConfirmar: sinConfirmar(lineasDe.get(l.codigoVendedor) ?? []) }),
         liquidacion: l,
+        pasos: explicarCalculo(l, lineasDe.get(l.codigoVendedor) ?? [], { porConfirmar: Boolean(periodo.config.porConfirmar) }),
         // Las excluidas van aparte: no suman en las ventas, la cuota ni la comisión.
         detalle: detalle.filter((d) => !d.excluida),
         excluidas: detalle.filter((d) => d.excluida),
@@ -196,17 +199,46 @@ function conteoSinComision(detalle) {
   return [...m].sort((a, b) => b[1] - a[1]);
 }
 
+const SIN_CUOTA = 'No tiene cuota registrada. Hasta que la tenga, sus ventas llevan la Comisión 1.';
+
+/** Cuántas ventas no llevan comisión y por qué, o null. Bajo el nivel 1 no la lleva ninguna y eso ya lo dice el nivel. */
+function fraseSinComision(v) {
+  const motivos = v.cuotas.length && !v.nivelCuota ? [] : conteoSinComision(v.detalle);
+  if (!motivos.length) return null;
+  const n = motivos.reduce((a, [, c]) => a + c, 0);
+  return `${n === 1 ? '1 venta no lleva comisión' : `${n} ventas no llevan comisión`}: ${motivos.map(([m, c]) => `${minuscula(m)} (${c})`).join(', ')}.`;
+}
+
+/**
+ * El cálculo de un vendedor en operaciones que se rehacen con una calculadora, para el papel que firma:
+ *   textos   con qué comisión se pagan sus ventas y cuáles no la llevan
+ *   cuentas  [{ terminos, resultado, final }], en el orden de la liquidación
+ *   topes    conceptos en que se descuenta el máximo y no lo indicado
+ */
+export function cuentasDelVendedor(v) {
+  const cuentas = [];
+  for (const p of v.pasos) {
+    // El sobreprecio solo se muestra si descuenta: su saldo ya figura en la liquidación.
+    if (p.id === 'comisiones' || (p.id === 'sobreprecio' && !p.resultado.valor)) continue;
+    for (const o of p.operaciones) cuentas.push({ terminos: o.terminos, resultado: o.resultado });
+    // Sin nada que sumar ni restar, el total es igual a lo anterior y se muestra así.
+    if (p.final && !p.operaciones.length) cuentas.push({ terminos: [p.parte].filter(Boolean), resultado: p.resultado });
+    if (p.final) cuentas.at(-1).final = true;
+  }
+  const deVentas = (t) => (t.de === 'comisiones' ? { ...t, nombre: `${t.nombre} de ${ventas(v.cantidadVentas)}` } : t);
+  return {
+    textos: [...(v.cuotas.length ? explicarNivel(v.liquidacion) : [SIN_CUOTA]), fraseSinComision(v)].filter(Boolean),
+    cuentas: cuentas.map((c) => ({ ...c, terminos: c.terminos.map(deVentas) })),
+    topes: v.pasos.flatMap((p) => p.avisos.filter((a) => typeof a === 'object')),
+  };
+}
+
 /** El cálculo de un vendedor en frases, con lo que explica las ventas que no suman comisión. */
 export function pasosDelVendedor(v, formato) {
   const pasos = explicarLiquidacion(v.liquidacion, formato);
-  if (!v.cuotas.length) pasos.unshift('No tiene cuota registrada. Hasta que la tenga, sus ventas llevan la Comisión 1.');
-  // Bajo el nivel 1 ninguna venta lleva comisión y ya hay una frase que lo dice.
-  const motivos = v.cuotas.length && !v.nivelCuota ? [] : conteoSinComision(v.detalle);
-  if (motivos.length) {
-    const n = motivos.reduce((a, [, c]) => a + c, 0);
-    const i = pasos.findIndex((p) => p.startsWith('Se suma la comisión'));
-    pasos[i] += ` ${n === 1 ? '1 venta no lleva comisión' : `${n} ventas no llevan comisión`}: ${motivos.map(([m, c]) => `${minuscula(m)} (${c})`).join(', ')}.`;
-  }
+  if (!v.cuotas.length) pasos.unshift(SIN_CUOTA);
+  const sinComision = fraseSinComision(v);
+  if (sinComision) pasos[pasos.findIndex((p) => p.startsWith('Se suma la comisión'))] += ` ${sinComision}`;
   return pasos;
 }
 
