@@ -7,10 +7,13 @@ import { diasEntre, hoyIso } from './periodo.js';
 
 const APP = 'romaapp';
 
-/** El texto de la copia en partes, una por periodo: escribirlo de una vez detendría la pantalla. */
-export function* partesDeCopia(datos, ahora = new Date().toISOString()) {
+/**
+ * El texto de la copia en partes, una por periodo: escribirlo de una vez detendría la pantalla.
+ * extras: { borradores, perfil }, lo que la persona escribió y no forma parte de los datos.
+ */
+export function* partesDeCopia(datos, ahora = new Date().toISOString(), extras = {}) {
   const { periodos, ...general } = datos;
-  yield `${JSON.stringify({ app: APP, version: VERSION_DATOS, creada: ahora }).slice(0, -1)},"datos":${JSON.stringify(general).slice(0, -1)},"periodos":[`;
+  yield `${JSON.stringify({ app: APP, version: VERSION_DATOS, creada: ahora, borradores: extras.borradores, perfil: extras.perfil }).slice(0, -1)},"datos":${JSON.stringify(general).slice(0, -1)},"periodos":[`;
   for (const [i, p] of periodos.entries()) yield (i ? ',' : '') + JSON.stringify(p);
   yield ']}}';
 }
@@ -22,9 +25,9 @@ const cederTurno = () => new Promise((r) => { setTimeout(r, 0); });
 export const COMPRIME = typeof CompressionStream !== 'undefined';
 
 /** El contenido del archivo de copia, comprimido, en trozos cortos y con un respiro entre uno y otro. */
-export async function* bytesDeCopia(datos, ahora) {
+export async function* bytesDeCopia(datos, ahora, extras) {
   async function* origen() {
-    for (const parte of partesDeCopia(datos, ahora)) {
+    for (const parte of partesDeCopia(datos, ahora, extras)) {
       const bytes = new TextEncoder().encode(parte);
       for (let i = 0; i < bytes.length; i += TROZO) { yield bytes.subarray(i, i + TROZO); await cederTurno(); }
     }
@@ -48,7 +51,7 @@ export async function abrirCopia(archivo) {
   } catch { return DANADA; }
 }
 
-export const crearCopia = (datos, ahora) => [...partesDeCopia(datos, ahora)].join('');
+export const crearCopia = (datos, ahora, extras) => [...partesDeCopia(datos, ahora, extras)].join('');
 
 const esPeriodo = (p) => p && /^\d{4}-\d{2}$/.test(p.id) && typeof p.desde === 'string' && typeof p.hasta === 'string'
   && Array.isArray(p.lineas) && p.lineas.every((l) => l && typeof l.id === 'string' && typeof l.fecha === 'string' && Number.isFinite(l.cantidad) && Number.isFinite(l.precioVenta) && Number.isFinite(l.total))
@@ -63,7 +66,20 @@ function seCalcula(datos) {
 
 const DANADA = { error: 'La copia está incompleta o dañada. Elige la de otra fecha.' };
 
-/** @returns {{ datos?: object, creada?: string, error?: string }} */
+const esObjeto = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+/** Las copias anteriores no traen borradores ni perfil. Uno mal escrito se omite: los datos valen igual. */
+function extrasDe({ borradores, perfil }) {
+  const validos = Object.entries(esObjeto(borradores) ? borradores : {}).filter(([clave, e]) => {
+    try { return JSON.parse(clave).length === 4 && esObjeto(e.valor) && typeof e.fecha === 'string'; } catch { return false; }
+  });
+  return {
+    borradores: Object.fromEntries(validos),
+    perfil: typeof perfil?.nombre === 'string' ? { nombre: perfil.nombre, cargo: perfil.cargo } : null,
+  };
+}
+
+/** @returns {{ datos?: object, creada?: string, borradores?: object, perfil?: object|null, error?: string }} */
 export function leerCopia(texto) {
   let c;
   try { c = JSON.parse(texto); } catch { return { error: 'El archivo no es una copia de los datos de esta app.' }; }
@@ -76,7 +92,7 @@ export function leerCopia(texto) {
   // Se prueba antes de reemplazar nada: una copia dañada dejaría la app sin poder abrir.
   try {
     const datos = migrarDatos(c.datos);
-    return seCalcula(datos) ? { datos, creada: c.creada } : DANADA;
+    return seCalcula(datos) ? { datos, creada: c.creada, ...extrasDe(c) } : DANADA;
   } catch { return DANADA; }
 }
 
@@ -92,7 +108,7 @@ export function resumenDatos(datos) {
   };
 }
 
-/** Copias automáticas que se conservan, una por día con cambios. */
+/** Copias diarias que se conservan. De los meses anteriores queda además la última de cada uno. */
 export const COPIAS_CONSERVADAS = 30;
 /** Días sin copia, con cambios nuevos, desde los que se recuerda hacerla. */
 export const DIAS_SIN_COPIA = 7;
@@ -108,8 +124,15 @@ export function nombreAparte(tipo, momento) {
   return `Copia ${tipo} ${hoyIso(momento)} ${[momento.getHours(), momento.getMinutes(), momento.getSeconds()].map(dos).join('-')}${EXTENSION}`;
 }
 
+/** Una copia de esta app, por su nombre. */
+export const esCopia = (nombre) => AUTOMATICA.test(nombre) || APARTE.test(nombre);
+
 /** Solo las automáticas: los demás archivos de la carpeta no se tocan. */
-export const nombresPorQuitar = (nombres) => nombres.filter((n) => AUTOMATICA.test(n)).sort().reverse().slice(COPIAS_CONSERVADAS);
+export function nombresPorQuitar(nombres) {
+  const mes = (n) => AUTOMATICA.exec(n)[1].slice(0, 7);
+  return nombres.filter((n) => AUTOMATICA.test(n)).sort().reverse()
+    .filter((n, i, todos) => i >= COPIAS_CONSERVADAS && mes(n) === mes(todos[i - 1]));
+}
 
 /** [{ nombre, dia, hora?, tipo? }] de la más reciente a la más antigua. En un mismo día, primero la automática. */
 export function ordenarCopias(nombres) {

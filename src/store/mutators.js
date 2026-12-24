@@ -177,7 +177,9 @@ export const reabrirPeriodo = (idPeriodo) => (datos) => ({
 export const empezarConDatosPropios = (idPeriodo) => () =>
   abrirPeriodo(idPeriodo)({ version: VERSION_DATOS, demo: false, vendedores: [], periodos: [], historial: [] });
 
-export const reemplazarDatos = (nuevos) => () => nuevos;
+/** Pone los datos de una copia. El historial es el de la copia y termina con la restauración. */
+export const restaurarCopia = ({ datos, creada }, persona = '') => () =>
+  registrar({ accion: 'restaurar-copia', copia: creada, ...(persona ? { persona } : {}) })(datos);
 
 /**
  * Ajustes de la cuota de un vendedor en un periodo: días trabajados y nivel concedido.

@@ -9,7 +9,7 @@ import { TIPOS_DOC } from '../domain/sieerp.js';
 import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import { IconCargar, IconInfo, IconRevisar } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
-import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
+import { useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, ZonaArchivo } from '../ui/formulario.jsx';
@@ -146,6 +146,8 @@ export default function Carga() {
   const navegar = useNavigate();
   const [, setParams] = useSearchParams();
   const pagina = useRef(null);
+  const original = useRef(null); // el Excel elegido, para conservarlo al cargarlo
+  const conservarExcel = useConservarExcel();
   const [archivo, setArchivo] = useState('');
   const [modificado, setModificado] = useState(null);
   const [leido, setLeido] = useState(null);
@@ -162,6 +164,7 @@ export default function Carga() {
   const leer = async (file) => {
     if (!file) return;
     limpiar();
+    original.current = file;
     setArchivo(file.name);
     if (!/\.xlsx$/i.test(file.name)) {
       setLeido({ lineas: [], errores: [{ fila: 0, mensaje: 'El archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.' }] });
@@ -225,6 +228,7 @@ export default function Carga() {
     const texto = resumenCarga({ nuevas, cambiadas: comparacion.cambiadas.length, excluidas: excluirAusentes ? comparacion.ausentes.length : 0 });
     mutate(aplicarCarga(periodo.id, comparacion, { ...opciones, registrarVendedores, nombreVendedor: nombrePropio, archivo, modificado, persona: perfil.nombre }),
       { mensaje: `Cargaste ${archivo}: ${texto || plural(informativas, 'venta actualizada', 'ventas actualizadas')}.`, pagos: { periodo, calculo } });
+    conservarExcel(periodo, original.current);
     limpiar();
     // El botón está al final de la comparación y lo que llegó se resume al inicio.
     if (pagina.current) pagina.current.scrollTop = 0;

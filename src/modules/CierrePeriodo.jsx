@@ -9,7 +9,9 @@ import { IconAlDia, IconInfo } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { cambiarEstadoPeriodo, cerrarPeriodo, reabrirPeriodo, registrar, registrarVistoBueno, todos } from '../store/mutators.js';
+import { useBorrador } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
+import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { Banner, CampoFecha, CampoParrafo, Efecto, PanelLateral, Segmentado } from '../ui/formulario.jsx';
 import { Boton, Chip, DataTable, Ficha, Monto, Region, SinDato } from '../ui/ui.jsx';
 import { Medidor } from '../ui/viz.jsx';
@@ -30,7 +32,8 @@ const NOTA = {
 /** Respuesta de un vendedor: visto bueno, consulta o sin respuesta, con su fecha y una nota. */
 function PanelRespuesta({ r, periodo, onGuardar, onCerrar }) {
   const inicial = { estado: r.estado === RESPUESTA.PENDIENTE ? RESPUESTA.CONSULTA : r.estado, fecha: r.fecha ?? hoyIso(), nota: r.nota };
-  const [b, setB] = useState(inicial);
+  const borrador = useBorrador({ tipo: 'visto-bueno', periodo: periodo.id, id: r.codigo }, inicial, { secundarios: ['estado', 'fecha'] });
+  const { b, setB } = borrador;
   const [intentado, setIntentado] = useState(false);
   const cambiar = (campo) => (valor) => setB((x) => ({ ...x, [campo]: valor }));
   const [etiqueta, falta] = NOTA[b.estado];
@@ -38,21 +41,24 @@ function PanelRespuesta({ r, periodo, onGuardar, onCerrar }) {
     ...(falta && !b.nota.trim() ? { nota: falta } : {}),
     ...(!b.fecha || b.fecha > hoyIso() ? { fecha: 'Elige una fecha hasta hoy.' } : {}),
   };
-  const hayCambios = JSON.stringify(b) !== JSON.stringify(inicial);
   const guardar = (e) => {
     e.preventDefault();
     setIntentado(true);
-    if (!Object.keys(errores).length) onGuardar({ ...b, nota: b.nota.trim() });
+    if (Object.keys(errores).length) return;
+    borrador.terminar();
+    onGuardar({ ...b, nota: b.nota.trim() });
   };
   return (
-    <PanelLateral abierto onCerrar={onCerrar} hayCambios={hayCambios} antetitulo={r.nombre} titulo="Respuesta del vendedor"
+    <PanelLateral abierto onCerrar={onCerrar} antetitulo={r.nombre} titulo="Respuesta del vendedor"
       pie={(
         <>
-          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <EstadoBorrador borrador={borrador} onDescartado={onCerrar} />
+          <Boton onClick={onCerrar}>Cerrar</Boton>
           <Boton variante="primario" type="submit" form="form-respuesta">Guardar respuesta</Boton>
         </>
       )}>
       <form id="form-respuesta" className="formulario-panel" onSubmit={guardar} noValidate>
+        <BorradorRecuperado borrador={borrador} />
         <Efecto titulo={nombreTotal(periodo)} filas={[['Liquidación del periodo', { antes: r.totalAntes ?? r.total, despues: r.total }]]} />
         <Segmentado etiqueta="Respuesta" valor={b.estado} onCambio={cambiar('estado')} opciones={OPCIONES} />
         <CampoFecha etiqueta="Fecha" valor={b.fecha} onCambio={cambiar('fecha')} max={hoyIso()} error={intentado ? errores.fecha : undefined} />

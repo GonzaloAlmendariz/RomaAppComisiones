@@ -118,7 +118,7 @@ try {
   await pagina.locator('.panel').getByRole('button', { name: 'Restaurar copia' }).click();
   await guardado();
   await pagina.reload();
-  comprobar('copia restaurada', (await pagina.locator('.ficha').innerText()).includes('1 periodo, 6 ventas'), await pagina.locator('.ficha').innerText());
+  comprobar('copia restaurada', (await pagina.locator('.ficha').first().first().innerText()).includes('1 periodo, 6 ventas'), await pagina.locator('.ficha').first().innerText());
 
   // Reporte en Excel: se descarga, se abre y anuncia las reglas por confirmar.
   await pagina.goto(`${BASE}/reportes?periodo=2026-09`);

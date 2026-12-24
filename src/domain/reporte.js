@@ -8,6 +8,7 @@ import { explicarCalculo } from './explicacion.js';
 import { OBS, TEXTO_OBS } from './observaciones.js';
 import { diasSegunFechas } from './cuotas.js';
 import { fecha } from '../lib/formato.js';
+import { limpiarNombre } from './archivos.js';
 import { nombrePeriodo } from './periodo.js';
 import { codigoFormaPago } from './reglas.js';
 import { TIPOS_DOC } from './sieerp.js';
@@ -38,7 +39,7 @@ export const VENTAS_POR_PAGINA = 18;
 
 /** Nombre de archivo sin caracteres que Windows no acepta. */
 export function nombreArchivo(...partes) {
-  return partes.filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return limpiarNombre(partes.filter(Boolean).join(' '));
 }
 
 const ventas = (n) => (n === 1 ? '1 venta' : `${n} ventas`);

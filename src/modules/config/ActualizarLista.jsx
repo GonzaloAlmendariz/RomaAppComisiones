@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigencia, leerHojasDePrecios, preciosEnFecha, resumenCambios } from '../../domain/listasPrecios.js';
 import { fechaEnPeriodo, nombrePeriodo } from '../../domain/periodo.js';
 import { fecha, plural, soles } from '../../lib/formato.js';
-import { useDatos, usePeriodo } from '../../store/DatosContext.jsx';
+import { useConservarExcel, useDatos, usePeriodo } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
 import { ACEPTA_EXCEL, CampoFecha, CampoTexto, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
@@ -35,6 +35,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const [archivo, setArchivo] = useState(null);
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
+  const original = useRef(null);
+  const conservarExcel = useConservarExcel();
   const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
   const [leyendo, setLeyendo] = useState(false);
   const [nombre, setNombre] = useState('');
@@ -49,6 +51,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
     if (!file) return;
     setError('');
     setLista(null);
+    original.current = file;
     setArchivo(file.name);
     if (!/\.xlsx$/i.test(file.name)) { setError('El archivo debe ser un Excel con extensión .xlsx.'); return; }
     const turno = lectura.current += 1;
@@ -94,6 +97,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
       mensaje: `Aplicaste ${origen}${conFecha ? ` desde el ${fecha(vigente)}` : ''}: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.`,
       pagos: { periodo, calculo },
     });
+    conservarExcel(periodo, original.current);
     onCerrar();
   };
 

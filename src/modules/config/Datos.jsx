@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { CARPETA_CARGADOS, CARPETA_COPIAS, CARPETA_REPORTES } from '../../domain/archivos.js';
 import { abrirCopia, bytesDeCopia, COMPRIME, COPIAS_CONSERVADAS, nombreAutomatica, resumenDatos } from '../../domain/copia.js';
 import { hoyIso, periodoDeFecha } from '../../domain/periodo.js';
+import { descargar } from '../../lib/descarga.js';
 import { fechaCorta, fechaHora, numero, plural } from '../../lib/formato.js';
 import { IconCargar, IconExportar } from '../../lib/icons.js';
+import { borradores } from '../../store/borradoresEquipo.js';
 import { useCopias, useDatos, useGuardado } from '../../store/DatosContext.jsx';
-import { empezarConDatosPropios, reemplazarDatos } from '../../store/mutators.js';
+import { empezarConDatosPropios, restaurarCopia } from '../../store/mutators.js';
+import { usePerfil } from '../../store/PerfilContext.jsx';
 import { ACEPTA_COPIA, CampoSelect, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton, Ficha, Region } from '../../ui/ui.jsx';
 
@@ -25,8 +29,9 @@ const ESTADO_COPIA = {
 
 const rotuloCopia = ({ dia, hora, tipo }) => (hora ? `${fechaCorta(dia)}, ${tipo} a las ${hora.slice(0, 5).replace('-', ':')}` : [fechaCorta(dia), tipo].filter(Boolean).join(', '));
 
-function RestaurarCopia({ abierto, onCerrar, actuales }) {
+function RestaurarCopia({ abierto, onCerrar, actuales, onDescargar }) {
   const { mutate } = useDatos();
+  const { perfil, reponer } = usePerfil();
   const { copias, carpeta } = useCopias();
   const [, setParams] = useSearchParams();
   const [enCarpeta, setEnCarpeta] = useState([]);
@@ -58,10 +63,12 @@ function RestaurarCopia({ abierto, onCerrar, actuales }) {
   const restaurar = async () => {
     // Lo actual se conserva primero. Si no se puede, se dice y la persona decide.
     if (!sinConservar) {
-      const bien = await copias.conservarActuales().then(() => true, () => false);
+      const bien = await (carpeta || actuales.demo ? copias.conservarActuales() : onDescargar()).then(() => true, () => false);
       if (!bien) { setSinConservar(true); return; }
     }
-    mutate(reemplazarDatos(copia.datos), { completar: false, mensaje: `Restauraste la copia del ${fechaHora(copia.creada)}.` });
+    borradores.reponer(copia.borradores);
+    reponer(copia.perfil);
+    mutate(restaurarCopia(copia, perfil.nombre || copia.perfil?.nombre), { completar: false, mensaje: `Restauraste la copia del ${fechaHora(copia.creada)}.` });
     setParams({});
     cerrar();
   };
@@ -93,12 +100,12 @@ function RestaurarCopia({ abierto, onCerrar, actuales }) {
               </tbody>
             </table>
             <p>
-              La copia reemplaza todos los datos actuales, con sus correcciones.
-              {!actuales.demo && (carpeta ? ' Antes se guarda en la carpeta una copia de los actuales.' : ' Descarga antes una copia de los actuales si los vas a necesitar.')}
+              La copia reemplaza todos los datos actuales, con sus correcciones. Los borradores de los dos se conservan.
+              {!actuales.demo && (carpeta ? ' Antes se guarda en la carpeta una copia de los actuales.' : ' Antes se descarga una copia de los actuales.')}
             </p>
           </>
         )}
-        {sinConservar && <p className="error" role="alert">No se pudo guardar en la carpeta una copia de los datos actuales. Descárgala antes, o presiona otra vez "Restaurar copia" para continuar sin ella.</p>}
+        {sinConservar && <p className="error" role="alert">No se pudo guardar una copia de los datos actuales. Descárgala antes, o presiona otra vez "Restaurar copia" para continuar sin ella.</p>}
       </div>
     </PanelLateral>
   );
@@ -111,23 +118,22 @@ function CopiaAutomatica() {
 
   if (!disponible) {
     return (
-      <Region titulo="Copia automática">
+      <Region titulo="Carpeta de copias y archivos">
         <p>Este navegador no permite la copia automática. Funciona en Chrome y en Edge.</p>
       </Region>
     );
   }
   return (
-    <Region titulo="Copia automática">
-      {carpeta && (
-        <Ficha filas={[
-          ['Carpeta', carpeta],
-          ['Estado', ESTADO_COPIA[estado]],
-          ultima?.medio === 'carpeta' && ['Última copia', fechaHora(ultima.fecha)],
-        ]} />
-      )}
-      <p className={carpeta ? 'nota datos__nota' : undefined}>
-        {!carpeta && 'La carpeta se elige una sola vez. '}
-        Cada día con cambios se guarda una copia y se conservan las {COPIAS_CONSERVADAS} más recientes. Para que sirva si el equipo se daña, la carpeta debe estar en un disco externo o en la nube de la empresa.
+    <Region titulo="Carpeta de copias y archivos">
+      <Ficha filas={[
+        carpeta && ['Carpeta', carpeta],
+        carpeta && ['Estado de la copia', ESTADO_COPIA[estado]],
+        ultima?.medio === 'carpeta' && ['Última copia', fechaHora(ultima.fecha)],
+        [`"${CARPETA_COPIAS}"`, `Una por cada día con cambios. Quedan las ${COPIAS_CONSERVADAS} más recientes y la última de cada mes`],
+        ['Carpeta de cada periodo', `"${CARPETA_CARGADOS}" con los Excel originales y "${CARPETA_REPORTES}" con lo que exportas`],
+      ]} />
+      <p className="nota datos__nota">
+        {carpeta ? 'La carpeta debe' : 'La carpeta se elige una sola vez y la app la ordena. Debe'} estar en un disco externo o en la nube de la empresa, para que sirva si el equipo se daña.
       </p>
       {falla && <p className="error" role="alert">No se pudo usar esa carpeta. Elige otra.</p>}
       <div className="formulario__acciones datos__acciones">
@@ -141,6 +147,7 @@ function CopiaAutomatica() {
 
 export default function Datos() {
   const { datos, mutate } = useDatos();
+  const { perfil } = usePerfil();
   const { estado, guardado } = useGuardado();
   const { copias, ultima } = useCopias();
   const [params, setParams] = useSearchParams();
@@ -148,14 +155,11 @@ export default function Datos() {
   const restaurando = params.get('restaurar') === '1';
   const poner = (abierto) => setParams((p) => { const n = new URLSearchParams(p); if (abierto) n.set('restaurar', '1'); else n.delete('restaurar'); return n; });
 
-  const descargar = async () => {
+  const descargarCopia = async () => {
     const trozos = [];
-    for await (const t of bytesDeCopia(datos)) trozos.push(t);
-    const url = URL.createObjectURL(new Blob(trozos, { type: COMPRIME ? 'application/gzip' : 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: nombreAutomatica(hoyIso()) });
-    a.click();
+    for await (const t of bytesDeCopia(datos, undefined, { borradores: borradores.propios(), perfil: { nombre: perfil.nombre, cargo: perfil.cargo } })) trozos.push(t);
+    descargar(new Blob(trozos, { type: COMPRIME ? 'application/gzip' : 'application/json' }), nombreAutomatica(hoyIso()));
     copias.anotarDescarga();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const empezar = () => {
@@ -178,9 +182,9 @@ export default function Datos() {
       {!datos.demo && <CopiaAutomatica />}
 
       <Region titulo="Archivo de copia" subtitulo={ultima?.medio === 'descarga' ? `Última descarga: ${fechaHora(ultima.fecha)}` : undefined}>
-        <p>La copia incluye ventas, precios, correcciones y nombres de clientes. Guárdala en un lugar privado.</p>
+        <p>La copia incluye todo lo guardado: ventas, precios, correcciones, consultas, cierres, historial, borradores y nombres de clientes. Guárdala en un lugar privado.</p>
         <div className="formulario__acciones datos__acciones">
-          <Boton icono={IconExportar} onClick={descargar}>Descargar copia</Boton>
+          <Boton icono={IconExportar} onClick={descargarCopia}>Descargar copia</Boton>
           <Boton icono={IconCargar} onClick={() => poner(true)}>Restaurar una copia</Boton>
         </div>
       </Region>
@@ -194,7 +198,7 @@ export default function Datos() {
         </Region>
       )}
 
-      <RestaurarCopia abierto={restaurando} onCerrar={() => poner(false)} actuales={actuales} />
+      <RestaurarCopia abierto={restaurando} onCerrar={() => poner(false)} actuales={actuales} onDescargar={descargarCopia} />
     </div>
   );
 }
