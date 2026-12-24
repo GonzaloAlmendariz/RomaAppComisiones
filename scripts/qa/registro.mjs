@@ -740,7 +740,7 @@ const locales = () => flujo('locales de los vendedores', '/configuracion/locales
   comprobar('deshacer devuelve el local a sus vendedores', (await fila('Tienda del Sur').innerText()).includes('3 vendedores'));
 
   await p.locator('.riel').getByRole('link', { name: 'Historial de cambios' }).click();
-  await p.locator('tbody tr').first().waitFor();
+  await p.getByRole('table', { name: 'Cambios del periodo' }).waitFor();
   const historial = await p.locator('tbody').innerText();
   comprobar('el historial registra el local y los locales del vendedor', historial.includes('Local registrado') && historial.includes('Locales: de Tienda Centro a Tienda Centro, Tienda del Sur'), historial);
 });
