@@ -249,6 +249,36 @@ test('el título y cada frase de una tarea la encuentran', () => {
   for (const t of TAREAS_GUIA) for (const frase of [t.titulo, ...t.dice]) { const r = entender(frase); assert.ok(r.tipo !== 'nada' && r.tareas.some((x) => x.id === t.id), `${t.id}: ${frase}`); };
 });
 
+// Equivocarse no dice qué tarea es. La lista completa, en orden: lo que corrige aquello que nombró y, al final, deshacer.
+const EQUIVOCACIONES = {
+  'me equivoqué en un precio': ['corregir-montos', 'cambiar-producto', 'deshacer'],
+  'me equivoque en el precio de un producto': ['cambiar-producto', 'corregir-montos', 'deshacer'],
+  'puse mal una comisión': ['corregir-montos', 'cambiar-producto', 'deshacer'],
+  'me equivoqué en una venta': ['quitar-revision', 'corregir-montos', 'deshacer'],
+  'me equivoqué en un descuento': ['cuotas-descuentos', 'descuentos-vendedor', 'deshacer'],
+  'me equivoqué en la cuota': ['cuotas-descuentos', 'deshacer'],
+  'escribí mal el nombre de un vendedor': ['editar-vendedor', 'perfil', 'deshacer'],
+  'le puse mal la fecha de ingreso': ['editar-vendedor', 'actualizar-precios', 'deshacer'],
+  'cerré el mes sin querer': ['reabrir-periodo', 'deshacer'],
+  'borré una venta sin querer': ['excluir-venta', 'quitar-revision', 'deshacer'],
+  'me equivoqué de archivo': ['avisos-carga', 'deshacer-carga', 'deshacer'],
+};
+
+test('si escribe que se equivocó en algo, propone cómo corregirlo y no solo deshacer', () => {
+  for (const [q, ids] of Object.entries(EQUIVOCACIONES)) {
+    const { tipo, tareas } = entender(q);
+    assert.deepEqual([tipo, ...tareas.map((t) => t.id)], ['duda', ...ids], q);
+  }
+  assert.equal(entender('me equivoqué').tareas[0].id, 'deshacer');
+});
+
+test('un cambio que puede ser de varias tareas no se da por entendido', () => {
+  for (const q of ['cambiar la cuota', 'cambiar el precio', 'cambiar la fecha', 'corregir una carga', 'corregir una venta', 'cambiar la comisión', 'modificar un descuento']) {
+    const { tipo, tareas } = entender(q);
+    assert.ok(tipo === 'duda' && tareas.length > 1, q);
+  }
+});
+
 test('sin pregunta no propone nada, y con palabras vacías dice que no entendió', () => {
   assert.equal(entender('  ').tipo, 'todo');
   assert.equal(entender('cómo hago').tipo, 'nada');
