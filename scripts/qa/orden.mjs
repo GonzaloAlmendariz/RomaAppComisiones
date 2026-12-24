@@ -77,6 +77,15 @@ async function medir(tol) {
     }
   }
 
+  // En una ventana ancha las tarjetas llegan al borde derecho de la página, igual que el encabezado.
+  for (const pagina of [...document.querySelectorAll('.pagina--tablero, .pagina--documento, .config__documento')].filter(visible)) {
+    const hijos = [...pagina.children].filter(visible);
+    const estilo = getComputedStyle(pagina);
+    const borde = caja(pagina).left + pagina.clientLeft + pagina.clientWidth - parseFloat(estilo.paddingRight);
+    const hueco = borde - Math.max(...hijos.filter((h) => !h.matches('.encabezado')).map((h) => caja(h).right));
+    if (hijos.length > 1 && hueco > tol) fallas.push(`queda un hueco de ${Math.round(hueco)} px a la derecha de las tarjetas`);
+  }
+
   const ayuda = document.querySelector('.encabezado .boton--ayuda');
   return { fallas: [...new Set(fallas)], ayuda: ayuda && [Math.round(caja(ayuda).right), Math.round(caja(ayuda).top)] };
 }
