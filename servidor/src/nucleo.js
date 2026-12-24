@@ -13,7 +13,7 @@ const diaDe = (fecha) => new Date(Date.parse(fecha) - 5 * HORA).toISOString().sl
 export const LIMITES = {
   /** Fallos seguidos de la clave antes de la primera espera, que se duplica con cada fallo siguiente. */
   fallosLibres: 4, esperaInicial: MINUTO / 2, esperaMaxima: 30 * MINUTO,
-  /** Desde una laptop que nunca ingresó: claves o códigos equivocados cada 15 minutos por red, y entre todas. */
+  /** Desde una laptop que nunca ingresó: claves equivocadas cada 15 minutos por red, y entre todas. */
   intentosPorRed: 8, intentosEnTotal: 60, ventana: 15 * MINUTO,
   /** Una laptop que no ingresa en este tiempo se olvida. */
   laptopSinUso: 390 * DIA,
@@ -29,10 +29,11 @@ export const LIMITES = {
 export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) => fn() } = {}) {
   for (const tabla of [
     'ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)',
+    'usuarios (cuenta TEXT PRIMARY KEY, dni TEXT NOT NULL, clave TEXT NOT NULL, sobreClave TEXT NOT NULL)',
     'equipos (id TEXT PRIMARY KEY, huella TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, creado INTEGER NOT NULL, usado INTEGER NOT NULL, fallos INTEGER NOT NULL DEFAULT 0, espera INTEGER NOT NULL DEFAULT 0)',
-    'sesiones (huella TEXT PRIMARY KEY, equipo TEXT NOT NULL, creada INTEGER NOT NULL, usada INTEGER NOT NULL)',
+    'sesiones (huella TEXT PRIMARY KEY, equipo TEXT NOT NULL, cuenta TEXT NOT NULL, creada INTEGER NOT NULL, usada INTEGER NOT NULL)',
     'intentos (red TEXT NOT NULL, fecha INTEGER NOT NULL)',
-    'accesos (n INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, evento TEXT NOT NULL, equipo TEXT NOT NULL)',
+    'accesos (n INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, evento TEXT NOT NULL, equipo TEXT NOT NULL, cuenta TEXT NOT NULL)',
     'canales (canal TEXT PRIMARY KEY, revision INTEGER NOT NULL, envio TEXT NOT NULL, guardado TEXT NOT NULL)',
     'piezas (canal TEXT NOT NULL, nombre TEXT NOT NULL, revision INTEGER NOT NULL, envio TEXT NOT NULL, PRIMARY KEY (canal, nombre))',
     'copias (id TEXT PRIMARY KEY, fecha TEXT NOT NULL, tipo TEXT NOT NULL)',
@@ -44,8 +45,8 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
   const una = (q, ...v) => filas(q, ...v)[0] ?? null;
   const ajuste = (clave) => una('SELECT valor FROM ajustes WHERE clave = ?', clave)?.valor ?? null;
   const poner = (clave, valor) => sql.exec('INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?, ?)', clave, valor);
-  const anotar = (evento, equipo = '') => {
-    sql.exec('INSERT INTO accesos (fecha, evento, equipo) VALUES (?, ?, ?)', ahora(), evento, equipo);
+  const anotar = (evento, equipo = '', cuenta = '') => {
+    sql.exec('INSERT INTO accesos (fecha, evento, equipo, cuenta) VALUES (?, ?, ?, ?)', ahora(), evento, equipo, cuenta);
     sql.exec('DELETE FROM accesos WHERE fecha < ?', ahora() - LIMITES.registro);
   };
   const canalDe = (canal) => una('SELECT revision, envio, guardado FROM canales WHERE canal = ?', canal) ?? { revision: 0, envio: '', guardado: null };
@@ -55,9 +56,9 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     sql.exec('INSERT INTO equipos (id, huella, nombre, creado, usado) VALUES (?, ?, ?, ?, ?)', id, huella, nombre, ahora(), ahora());
     return id;
   };
-  const abrirSesion = (huella, equipo) => {
+  const abrirSesion = (huella, equipo, cuenta) => {
     sql.exec('DELETE FROM sesiones WHERE usada < ? OR creada < ?', ahora() - LIMITES.sesionSinUso, ahora() - LIMITES.sesionMaxima);
-    sql.exec('INSERT INTO sesiones (huella, equipo, creada, usada) VALUES (?, ?, ?, ?)', huella, equipo, ahora(), ahora());
+    sql.exec('INSERT INTO sesiones (huella, equipo, cuenta, creada, usada) VALUES (?, ?, ?, ?, ?)', huella, equipo, cuenta, ahora(), ahora());
     sql.exec('UPDATE equipos SET usado = ?, fallos = 0, espera = 0 WHERE id = ?', ahora(), equipo);
   };
   /** Milisegundos que faltan para aceptar otro intento. */
@@ -69,19 +70,13 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     if (todos.n >= LIMITES.intentosEnTotal) return todos.desde + LIMITES.ventana - ahora();
     return 0;
   };
-  const esCuenta = (cuenta) => ajuste('cuenta') === cuenta;
+  const usuario = (cuenta) => una('SELECT cuenta, clave, sobreClave FROM usuarios WHERE cuenta = ?', cuenta);
+  const usuarios = () => filas('SELECT cuenta, dni FROM usuarios ORDER BY rowid');
   const contarIntento = (red, evento) => { sql.exec('INSERT INTO intentos (red, fecha) VALUES (?, ?)', red, ahora()); anotar(evento); };
-  const revisarCodigo = (red, cuenta, codigo) => {
-    const espera = esperaDeIntentos(red);
-    if (espera > 0) return { error: 'espera', espera };
-    if (esCuenta(cuenta) && ajuste('codigo') === codigo) return null;
-    contarIntento(red, 'codigo-equivocado');
-    return { error: 'codigo' };
-  };
   /** Comprueba la clave en una laptop que ya ingresó antes y aplica la espera por fallos. Devuelve el error, o null si es correcta. */
-  const revisarClave = (equipo, clave) => {
+  const revisarClave = (equipo, bien) => {
     if (equipo.espera > ahora()) return { error: 'espera', espera: equipo.espera - ahora() };
-    if (ajuste('clave') === clave) return null;
+    if (bien) return null;
     const fallos = equipo.fallos + 1;
     const espera = fallos <= LIMITES.fallosLibres ? 0 : Math.min(LIMITES.esperaInicial * 2 ** (fallos - LIMITES.fallosLibres - 1), LIMITES.esperaMaxima);
     sql.exec('UPDATE equipos SET fallos = ?, espera = ? WHERE id = ?', fallos, espera ? ahora() + espera : 0, equipo.id);
@@ -113,86 +108,75 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
   const enTransaccion = (fn) => (...a) => transaccion(() => fn(...a));
 
   return {
-    hayCuenta: () => Boolean(ajuste('cuenta')),
+    hayUsuarios: () => usuarios().length > 0,
     equipo: (huella) => (huella ? una('SELECT id, nombre, fallos, espera FROM equipos WHERE huella = ?', huella) : null),
 
     /** Sesión vigente de una laptop, o null. */
     sesion(huella, equipo) {
       if (!huella || !equipo) return null;
-      const s = una('SELECT creada, usada FROM sesiones WHERE huella = ? AND equipo = ?', huella, equipo.id);
+      const s = una('SELECT cuenta, creada, usada FROM sesiones WHERE huella = ? AND equipo = ?', huella, equipo.id);
       if (!s || ahora() - s.usada > LIMITES.sesionSinUso || ahora() - s.creada > LIMITES.sesionMaxima) return null;
       if (ahora() - s.usada > MINUTO) sql.exec('UPDATE sesiones SET usada = ? WHERE huella = ?', ahora(), huella);
-      return { equipo: equipo.id };
+      return { equipo: equipo.id, cuenta: s.cuenta };
     },
 
-    /** Crea la cuenta. Solo ocurre una vez. */
-    alta: enTransaccion(({ red, permitido, cuenta, clave, codigo, sobreClave, sobreCodigo, equipo, huellaEquipo, huellaSesion }) => {
-      if (ajuste('cuenta')) return { error: 'ya-existe' };
-      const espera = esperaDeIntentos(red);
-      if (espera > 0) return { error: 'espera', espera };
-      if (!permitido) { contarIntento(red, 'codigo-equivocado'); return { error: 'codigo' }; }
-      for (const [k, v] of Object.entries({ cuenta, clave, codigo, sobreClave, sobreCodigo })) poner(k, v);
-      abrirSesion(huellaSesion, agregarLaptop(huellaEquipo, equipo));
-      anotar('cuenta-creada', equipo);
+    /** Lo que necesita quien administra: el sobre con la llave de datos y los DNI permitidos, que vienen cifrados. */
+    administrar: () => ({ sobreCodigo: ajuste('sobreCodigo'), usuarios: usuarios() }),
+
+    /** Agrega un DNI o cambia su clave, y cierra las sesiones que tenía abiertas. */
+    ponerUsuario: enTransaccion(({ cuenta, dni, clave, sobreClave, sobreCodigo }) => {
+      // Todos los sobres deben contener la misma llave de datos.
+      if ((ajuste('sobreCodigo') ?? sobreCodigo) !== sobreCodigo) return { error: 'cambio' };
+      poner('sobreCodigo', sobreCodigo);
+      const estaba = usuario(cuenta);
+      sql.exec('INSERT OR REPLACE INTO usuarios (cuenta, dni, clave, sobreClave) VALUES (?, ?, ?, ?)', cuenta, dni, clave, sobreClave);
+      sql.exec('DELETE FROM sesiones WHERE cuenta = ?', cuenta);
+      anotar(estaba ? 'clave-cambiada' : 'dni-agregado', '', cuenta);
       return { ok: true };
     }),
 
-    /** Clave olvidada: entrega el sobre que solo abre el código de recuperación. */
-    recuperar: enTransaccion(({ red, cuenta, codigo }) => revisarCodigo(red, cuenta, codigo) ?? { sobreCodigo: ajuste('sobreCodigo') }),
+    quitarUsuario: enTransaccion(({ cuenta }) => {
+      if (!usuario(cuenta)) return { error: 'dni' };
+      sql.exec('DELETE FROM usuarios WHERE cuenta = ?', cuenta);
+      sql.exec('DELETE FROM sesiones WHERE cuenta = ?', cuenta);
+      anotar('dni-retirado', '', cuenta);
+      return { ok: true };
+    }),
 
     /**
      * Ingreso con DNI y clave. Una laptop que ya ingresó tiene su propia cuenta de fallos, así que los intentos
      * de un extraño no la dejan esperando.
      */
     entrar: enTransaccion(({ red, equipo, nombre, cuenta, clave, huellaEquipo, huellaSesion }) => {
-      const propuesta = esCuenta(cuenta) ? clave : '';
+      const quien = usuario(cuenta);
+      const bien = quien?.clave === clave;
       if (equipo) {
-        const mal = revisarClave(equipo, propuesta);
+        const mal = revisarClave(equipo, bien);
         if (mal) return mal;
       } else {
         const espera = esperaDeIntentos(red);
         if (espera > 0) return { error: 'espera', espera };
-        if (ajuste('clave') !== propuesta) { contarIntento(red, 'ingreso-fallido'); return { error: 'clave' }; }
+        if (!bien) { contarIntento(red, 'ingreso-fallido'); return { error: 'clave' }; }
       }
-      abrirSesion(huellaSesion, equipo?.id ?? agregarLaptop(huellaEquipo, nombre));
-      anotar(equipo ? 'ingreso' : 'laptop-nueva', equipo?.nombre ?? nombre);
-      return { sobreClave: ajuste('sobreClave') };
+      abrirSesion(huellaSesion, equipo?.id ?? agregarLaptop(huellaEquipo, nombre), cuenta);
+      anotar(equipo ? 'ingreso' : 'laptop-nueva', equipo?.nombre ?? nombre, cuenta);
+      return { sobreClave: quien.sobreClave };
     }),
 
-    /** Con el código de recuperación o con la clave actual. Cierra las demás sesiones. */
-    cambiarClave: enTransaccion(({ red, equipo, nombre, cuenta, codigo, actual, clave, sobreClave, huellaEquipo, huellaSesion }) => {
-      const mal = codigo ? revisarCodigo(red, cuenta, codigo) : revisarClave(equipo, actual);
-      if (mal) return mal;
-      poner('clave', clave);
-      poner('sobreClave', sobreClave);
-      sql.exec('DELETE FROM sesiones');
-      abrirSesion(huellaSesion, equipo?.id ?? agregarLaptop(huellaEquipo, nombre));
-      anotar('clave-cambiada', equipo?.nombre ?? nombre);
-      return { ok: true };
-    }),
-
-    cambiarCodigo: enTransaccion(({ equipo, actual, codigo, sobreCodigo }) => {
-      const mal = revisarClave(equipo, actual);
-      if (mal) return mal;
-      poner('codigo', codigo);
-      poner('sobreCodigo', sobreCodigo);
-      anotar('codigo-cambiado', equipo.nombre);
-      return { ok: true };
-    }),
-
-    salir: enTransaccion((huella, equipo) => { sql.exec('DELETE FROM sesiones WHERE huella = ?', huella); anotar('salida', equipo.nombre); }),
+    salir: enTransaccion((huella, equipo, cuenta) => { sql.exec('DELETE FROM sesiones WHERE huella = ?', huella); anotar('salida', equipo.nombre, cuenta); }),
 
     accesos: (equipo) => ({
       equipos: filas('SELECT id, nombre, creado, usado FROM equipos ORDER BY usado DESC').map((e) => ({ ...e, actual: e.id === equipo.id })),
-      registro: filas('SELECT fecha, evento, equipo FROM accesos ORDER BY n DESC LIMIT 200'),
+      registro: filas('SELECT fecha, evento, equipo, cuenta FROM accesos ORDER BY n DESC LIMIT 200'),
+      usuarios: usuarios(),
     }),
 
-    retirar: enTransaccion((id, equipo) => {
+    retirar: enTransaccion((id, equipo, cuenta) => {
       const otro = una('SELECT nombre FROM equipos WHERE id = ?', id);
       if (!otro || id === equipo.id) return { error: 'laptop' };
       sql.exec('DELETE FROM sesiones WHERE equipo = ?', id);
       sql.exec('DELETE FROM equipos WHERE id = ?', id);
-      anotar('laptop-retirada', otro.nombre);
+      anotar('laptop-retirada', otro.nombre, cuenta);
       return { ok: true };
     }),
 

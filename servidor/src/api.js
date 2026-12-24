@@ -16,7 +16,7 @@ const json = (cuerpo, estado = 200, cookies = []) => {
   return r;
 };
 const piezaEn = (trozos) => new Response(new Blob(trozos), { headers: { ...CABECERAS, 'content-type': 'application/octet-stream' } });
-const ESTADO_DE = { espera: 429, conflicto: 409, 'ya-existe': 409, incompleto: 409, envio: 409, laptop: 404 };
+const ESTADO_DE = { espera: 429, conflicto: 409, cambio: 409, incompleto: 409, envio: 409, laptop: 404, dni: 404 };
 const fallo = (r) => json({ error: r.error, ...(r.espera ? { espera: Math.ceil(r.espera / 1000) } : {}) }, ESTADO_DE[r.error] ?? 403);
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -61,16 +61,21 @@ export async function atender(request, nucleo, env) {
   const cookieEquipo = galleta(EQUIPO, equipo ? galletas[EQUIPO] : nuevoEquipo, 390);
   const mal = () => json({ error: 'peticion' }, 400);
 
-  if (ruta === 'GET /estado') return json({ cuenta: nucleo.hayCuenta(), sesion: Boolean(sesion) });
+  if (ruta === 'GET /estado') return json({ cuenta: nucleo.hayUsuarios(), sesion: Boolean(sesion) });
 
-  if (ruta === 'POST /alta') {
-    const c = await campos(request, { alta: HEX, cuenta: HEX, clave: HEX, codigo: HEX, sobreClave: SOBRE, sobreCodigo: SOBRE, equipo: nombreEquipo });
+  // Los DNI permitidos se definen desde la terminal de quien publica (servidor/scripts/accesos.mjs), nunca desde la app.
+  if (ruta.startsWith('POST /administrar')) {
+    const formas = {
+      'POST /administrar': {},
+      'POST /administrar/poner': { cuenta: HEX, dni: SOBRE, clave: HEX, sobreClave: SOBRE, sobreCodigo: SOBRE },
+      'POST /administrar/quitar': { cuenta: HEX },
+    }[ruta];
+    const c = formas && await campos(request, { ...formas, admin: HEX });
     if (!c) return mal();
-    const r = nucleo.alta({
-      ...c, red, permitido: Boolean(env.ALTA_HASH) && await huella(c.alta) === env.ALTA_HASH, clave: await huella(c.clave), codigo: await huella(c.codigo),
-      huellaEquipo: huellaNuevoEquipo, huellaSesion: await huella(nuevaSesion),
-    });
-    return r.error ? fallo(r) : json(r, 200, [cookieEquipo, cookieSesion]);
+    if (!env.ADMIN_HASH || await huella(c.admin) !== env.ADMIN_HASH) return json({ error: 'administrador' }, 403);
+    if (ruta === 'POST /administrar') return json(nucleo.administrar());
+    const r = c.clave ? nucleo.ponerUsuario({ ...c, clave: await huella(c.clave) }) : nucleo.quitarUsuario(c);
+    return r.error ? fallo(r) : json(r);
   }
 
   if (ruta === 'POST /entrar') {
@@ -79,43 +84,16 @@ export async function atender(request, nucleo, env) {
     const r = nucleo.entrar({ red, equipo, nombre: c.equipo, cuenta: c.cuenta, clave: await huella(c.clave), huellaEquipo: huellaNuevoEquipo, huellaSesion: await huella(nuevaSesion) });
     return r.error ? fallo(r) : json(r, 200, [cookieEquipo, cookieSesion]);
   }
-  if (ruta === 'POST /recuperar') {
-    const c = await campos(request, { cuenta: HEX, codigo: HEX });
-    if (!c) return mal();
-    const r = nucleo.recuperar({ red, cuenta: c.cuenta, codigo: await huella(c.codigo) });
-    return r.error ? fallo(r) : json(r);
-  }
-  if (ruta === 'POST /clave-olvidada') {
-    const c = await campos(request, { cuenta: HEX, codigo: HEX, clave: HEX, sobreClave: SOBRE, equipo: nombreEquipo });
-    if (!c) return mal();
-    const r = nucleo.cambiarClave({
-      red, equipo, nombre: c.equipo, cuenta: c.cuenta, codigo: await huella(c.codigo), clave: await huella(c.clave), sobreClave: c.sobreClave,
-      huellaEquipo: huellaNuevoEquipo, huellaSesion: await huella(nuevaSesion),
-    });
-    return r.error ? fallo(r) : json(r, 200, [cookieEquipo, cookieSesion]);
-  }
 
   // Desde aquí, solo con la sesión abierta.
   if (!sesion) return json({ error: 'sin-sesion' }, 401);
 
-  if (ruta === 'POST /clave') {
-    const c = await campos(request, { actual: HEX, clave: HEX, sobreClave: SOBRE });
-    if (!c) return mal();
-    const r = nucleo.cambiarClave({ red, equipo, actual: await huella(c.actual), clave: await huella(c.clave), sobreClave: c.sobreClave, huellaSesion: await huella(nuevaSesion) });
-    return r.error ? fallo(r) : json(r, 200, [cookieSesion]);
-  }
-  if (ruta === 'POST /codigo') {
-    const c = await campos(request, { actual: HEX, codigo: HEX, sobreCodigo: SOBRE });
-    if (!c) return mal();
-    const r = nucleo.cambiarCodigo({ equipo, actual: await huella(c.actual), codigo: await huella(c.codigo), sobreCodigo: c.sobreCodigo });
-    return r.error ? fallo(r) : json(r);
-  }
-  if (ruta === 'POST /salir') { nucleo.salir(huellaSesion, equipo); return json({ ok: true }, 200, [galleta(SESION, '', 0)]); }
+  if (ruta === 'POST /salir') { nucleo.salir(huellaSesion, equipo, sesion.cuenta); return json({ ok: true }, 200, [galleta(SESION, '', 0)]); }
   if (ruta === 'GET /accesos') return json(nucleo.accesos(equipo));
   if (ruta === 'POST /retirar') {
     const c = await campos(request, { id: ID });
     if (!c) return mal();
-    const r = nucleo.retirar(c.id, equipo);
+    const r = nucleo.retirar(c.id, equipo, sesion.cuenta);
     return r.error ? fallo(r) : json(r);
   }
 

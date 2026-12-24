@@ -1,10 +1,11 @@
 // Gate de la versión web: dos laptops contra el servidor real, sin cuenta de Cloudflare.
 // Necesita "npm run web:local -- --limpio" abierto. Todo con datos inventados.
 import { lanzarChromium, terminar } from './comun.mjs';
+import { crearAdministrador, servicioEn } from '../../src/nube/administrador.js';
 import { archivo, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 const BASE = process.env.QA_WEB ?? 'http://localhost:8787';
-const ALTA = '00000-11111-22222-33333-44444';
+const administrador = crearAdministrador({ servicio: servicioEn(BASE), codigo: '00000-11111-22222-33333-44444' });
 const [DNI, CLAVE, OTRA] = ['40000001', 'lluvia mesa tren azul', 'puente lana sol verde'];
 const hallazgos = [];
 let pruebas = 0;
@@ -12,7 +13,7 @@ const comprobar = (nombre, bien, detalle = '') => { pruebas += 1; if (!bien) hal
 
 const situacion = await fetch(`${BASE}/api/estado`).then((r) => r.json()).catch(() => null);
 if (!situacion || situacion.cuenta) {
-  console.error(situacion ? 'El servidor ya tiene una cuenta. Usa «npm run web:local -- --limpio».' : `Sin servidor en ${BASE}. Usa «npm run web:local -- --limpio».`);
+  console.error(situacion ? 'El servidor ya tiene un DNI permitido. Usa «npm run web:local -- --limpio».' : `Sin servidor en ${BASE}. Usa «npm run web:local -- --limpio».`);
   process.exit(2);
 }
 const navegador = await lanzarChromium();
@@ -37,17 +38,16 @@ const paso = async (nombre, fn) => { try { const r = await fn(); comprobar(nombr
 const recordarNombre = async (p) => { const d = p.getByRole('dialog'); await d.waitFor(); await d.locator('input').first().fill('Marta Rojas'); await p.getByRole('button', { name: 'Continuar' }).click(); await d.getByRole('button', { name: /ahora no|omitir|después/i }).first().click(); await d.waitFor({ state: 'detached' }); };
 
 try {
-  const { p: a, contexto: ca } = await laptop('trabajo', `/#cuenta=${ALTA}`);
-  await paso('con el enlace, la cuenta se crea solo con DNI y clave', async () => {
-    await titulo(a, 'Creación de la cuenta');
-    if (await a.locator('.ingreso input').count() !== 2 || a.url().includes(ALTA)) return false;
-    await campo(a, 'DNI').fill(DNI);
-    await campo(a, 'Clave nueva').fill('corta');
-    await a.getByRole('button', { name: 'Crear cuenta' }).click();
-    await a.getByText('Faltan 3 caracteres').waitFor();
-    await campo(a, 'Clave nueva').fill(CLAVE);
-    await foto(a, '1-crear-cuenta');
-    await a.getByRole('button', { name: 'Crear cuenta' }).click();
+  await administrador.poner({ dni: DNI, clave: CLAVE });
+  const { p: a, contexto: ca } = await laptop('trabajo');
+  await paso('ingresa solo con un DNI permitido y su clave', async () => {
+    await titulo(a, 'Ingreso');
+    if (await a.locator('.ingreso input').count() !== 2 || await a.locator('.ingreso').getByText(/código|olvid/i).count()) return false;
+    await campo(a, 'DNI').fill('40000009');
+    await campo(a, 'Clave').fill(CLAVE);
+    await a.getByRole('button', { name: 'Ingresar' }).click();
+    await a.getByText('El DNI o la clave no son correctos').waitFor();
+    await ingresar(a);
     await a.locator('.riel').waitFor();
     return true;
   });
@@ -161,45 +161,20 @@ try {
     for (const formato of ['Excel', 'PDF']) await Promise.all([a.waitForEvent('download', { timeout: 30000 }), a.getByRole('button', { name: `Exportar a ${formato}` }).first().click()]);
   });
 
-  await paso('acceso: laptops, registro y cambio de clave', async () => {
+  await paso('acceso: laptops y registro con el DNI', async () => {
     await a.goto(`${BASE}/configuracion/acceso?periodo=2026-09`);
     await a.getByRole('table', { name: 'Laptops con acceso' }).getByText('(esta)').waitFor();
+    await a.getByRole('table', { name: 'Registro de accesos' }).getByText(DNI).first().waitFor();
     await foto(a, '7-acceso');
-    await a.getByRole('button', { name: 'Cambiar clave' }).click();
-    const panel = a.getByRole('dialog');
-    await panel.getByLabel('Clave actual', { exact: true }).fill(CLAVE);
-    await panel.getByLabel('Clave nueva', { exact: true }).fill(OTRA);
-    await panel.getByRole('button', { name: 'Cambiar clave' }).click();
-    await a.getByText('La clave cambió').waitFor();
+    return await a.getByRole('button', { name: /clave|código/i }).count() === 0;
   });
-  let codigo = '';
-  await paso('crea otro código de recuperación, lo imprime y no sigue sin confirmarlo', async () => {
-    await a.getByRole('button', { name: 'Crear código de recuperación' }).click();
-    const panel = a.getByRole('dialog');
-    await panel.getByLabel('Clave', { exact: true }).fill(OTRA);
-    await panel.getByRole('button', { name: 'Crear código' }).click();
-    codigo = (await panel.locator('[data-codigo]').innerText()).trim();
-    await a.emulateMedia({ media: 'print' });
-    const bien = (await a.locator('.hoja-codigo').innerText()).includes(codigo) && await a.locator('.riel').isHidden();
-    await a.emulateMedia({ media: 'screen' });
-    const seguir = panel.getByRole('button', { name: 'Terminar' });
-    if (!bien || !await seguir.isDisabled()) return false;
-    await panel.getByLabel('El código está impreso o anotado').check();
-    await seguir.click();
-    return /^([0-9A-Z]{5}-){4}[0-9A-Z]{5}$/.test(codigo);
-  });
-  await paso('la clave anterior deja de servir en la otra laptop', async () => {
+  await paso('al cambiar la clave desde la terminal, la anterior deja de servir', async () => {
+    await administrador.poner({ dni: DNI, clave: OTRA });
     await b.goto(`${BASE}/configuracion/acceso?periodo=2026-09`);
     await titulo(b, 'Ingreso');
     await ingresar(b);
     await b.getByText('El DNI o la clave no son correctos').waitFor();
-  });
-  await paso('repone una clave olvidada con el código', async () => {
-    await b.getByRole('button', { name: 'Olvidé la clave' }).click();
-    await campo(b, 'Código de recuperación').fill(codigo);
-    await campo(b, 'Clave nueva').fill(CLAVE);
-    await foto(b, '8-clave-olvidada');
-    await b.getByRole('button', { name: 'Cambiar clave' }).click();
+    await ingresar(b, OTRA);
     await b.locator('.riel').waitFor();
   });
   await paso('cerrar sesión pide la clave y conserva los datos cifrados', async () => {

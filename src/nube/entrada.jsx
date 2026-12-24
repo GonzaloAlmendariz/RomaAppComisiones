@@ -1,7 +1,7 @@
 // Versión web: decide si corresponde ingresar, abre los datos de la cuenta y monta la app.
 import { crearAlmacenNube } from './almacenNube.js';
 import { crearCuenta, nombreDeLaptop } from './cuenta.js';
-import { normalizarCodigo } from './cripto.js';
+import { abrirTexto } from './cripto.js';
 import { crearDeposito } from './deposito.js';
 import { Ingreso } from './Ingreso.jsx';
 import { crearMemoriaNube } from './memoriaNube.js';
@@ -18,13 +18,9 @@ export async function entrar(raiz) {
   const cuenta = crearCuenta({ servicio, deposito, nombre: nombreDeLaptop(navigator.userAgent) });
   const abrir = (llave) => abrirApp(raiz, { servicio, deposito, cuenta, llave }).catch((e) => { console.error(e); raiz.render(<Ingreso paso="falla" />); });
 
-  // El enlace para crear la cuenta trae el código después de "#", que el navegador no envía al servidor.
-  const codigoDeAlta = normalizarCodigo(new URLSearchParams(window.location.hash.slice(1)).get('cuenta') ?? '');
-  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
-
   const situacion = await cuenta.situacion().catch((e) => { console.error(e); return { paso: 'falla' }; });
   if (situacion.paso === 'dentro') abrir(situacion.llave);
-  else raiz.render(<Ingreso {...situacion} cuenta={cuenta} codigoDeAlta={codigoDeAlta} onEntrar={abrir} />);
+  else raiz.render(<Ingreso {...situacion} cuenta={cuenta} onEntrar={abrir} />);
 }
 
 async function abrirApp(raiz, { servicio, deposito, cuenta, llave }) {
@@ -40,7 +36,12 @@ async function abrirApp(raiz, { servicio, deposito, cuenta, llave }) {
   const enLinea = {
     ...almacen.enLinea,
     cuenta,
-    accesos: servicio.accesos,
+    // El servidor guarda los DNI cifrados: solo se leen aquí.
+    async accesos() {
+      const { equipos, registro, usuarios } = await servicio.accesos();
+      const dni = new Map(await Promise.all(usuarios.map(async (u) => [u.cuenta, await abrirTexto(llave, u.dni, 'dni')])));
+      return { equipos, registro: registro.map((r) => ({ ...r, dni: dni.get(r.cuenta) })) };
+    },
     retirar: (id) => servicio.enviar('/retirar', { id }),
     async salir() {
       await esperar(alDia(), 10000);

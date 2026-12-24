@@ -100,15 +100,14 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Entrar a la versión web | Ingresar | Login, Iniciar sesión, Acceder |
 | Salir de la versión web | Cerrar sesión | Logout, Desconectar |
 | Cerrar la sesión de otra laptop y sacarla de la lista | Retirar | Eliminar, Revocar |
-| Poner una clave nueva | Cambiar clave | Resetear, Restablecer |
 | Ver lo que cambió en cada laptop y elegir | Comparar versiones | Resolver conflicto |
 | Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
 
 «Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
 columna `Linea` de SIEERP y así la conoce el equipo.
 
-En la versión web se dice **clave**, no contraseña. **Código de recuperación** es el de 25 letras y números
-que repone una clave olvidada.
+En la versión web se dice **clave**, no contraseña. Los **DNI permitidos** y sus claves los define
+quien administra la app.
 
 ## Redacción de los textos visibles
 

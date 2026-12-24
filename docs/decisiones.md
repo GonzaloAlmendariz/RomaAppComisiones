@@ -294,15 +294,18 @@ requiere instalar nada ni elegir una carpeta. La app de escritorio sale del mism
 La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME.md`.
 
 - **Datos reales:** solo con la aprobación escrita de la empresa. Hasta entonces, datos ficticios.
-- **Ingreso:** solo DNI y clave, en cualquier laptop. La primera versión pedía además un código impreso en cada
-  laptop nueva y Gonzalo la simplificó. La clave es la única barrera: por eso tiene un mínimo de 8 caracteres
-  con letras, no admite las más comunes ni el DNI, y los intentos se limitan. Desde una laptop desconocida, 8
-  cada 15 minutos por red y 60 entre todas. En una que ya ingresó, una espera que se duplica desde el quinto fallo.
-- **Cuenta:** es una sola y se crea con el enlace que entrega la publicación. Nadie más puede crear otra.
-- **Clave olvidada:** se repone con el código de recuperación, que viene en ese enlace y guarda quien publicó la
-  app. Con ese código y el DNI se pueden abrir los datos. Se puede cambiar en Configuración, Acceso.
-- **Cifrado:** los datos se cifran en la laptop. El servidor no recibe el DNI, la clave ni el código, y guarda
-  piezas ilegibles. Consecuencia: si se pierden la clave y el código, solo queda restaurar una copia descargada.
+- **Ingreso:** solo DNI y clave, en cualquier laptop. La clave es la única barrera: por eso tiene un mínimo de
+  8 caracteres con letras, no admite las más comunes ni el DNI, y los intentos se limitan. Desde una laptop
+  desconocida, 8 cada 15 minutos por red y 60 entre todas. En una que ya ingresó, una espera que se duplica
+  desde el quinto fallo.
+- **DNI permitidos:** Gonzalo define la lista y las claves con `npm run web:accesos`, desde su computadora. La app
+  no permite registrarse, cambiar la clave ni reponerla. Todos los DNI ven los mismos datos, y el registro de
+  accesos muestra cuál ingresó. Cambiar una clave o quitar un DNI cierra sus sesiones.
+- **Código de administrador:** se crea al publicar y queda en la computadora de quien publica, fuera del
+  repositorio. Permite definir los accesos y abre los datos.
+- **Cifrado:** los datos se cifran en la laptop. El servidor no recibe el DNI, la clave ni el código en forma
+  legible, y guarda piezas ilegibles. Consecuencia: si se pierden todas las claves y el código de administrador,
+  solo queda restaurar una copia descargada.
 - **Guardado:** cada cambio se escribe primero en la laptop, cifrado, y después se envía. Sin internet se puede
   seguir trabajando. "Guardado en línea" aparece solo cuando el servidor lo confirmó.
 - **Copias:** quedan en línea, cifradas, una por cada día con cambios. Se conservan las 30 más recientes y la última

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { datosDemo } from '../domain/demo.js';
 import { ConflictoDeDatos } from '../store/almacen.js';
 import { CLAVE_BORRADORES } from '../store/borradores.js';
+import { crearAdministrador } from './administrador.js';
 import { crearCodigo, errorDeClave, normalizarCodigo } from './cripto.js';
 import { nombreDeLaptop } from './cuenta.js';
 import { crearMemoriaNube, unirExtras } from './memoriaNube.js';
@@ -11,6 +12,7 @@ import { atender } from '../../servidor/src/api.js';
 
 const DNI = '40000001';
 const CLAVE = 'lluvia mesa tren azul';
+const OTRA = 'puente lana sol verde';
 const MIN = 60000;
 const motivo = (m) => (e) => e.motivo === m;
 const demo = () => { const d = datosDemo('2026-09'); return { ...d, periodos: d.periodos.map((p) => ({ ...p, lineas: p.lineas.slice(0, 5) })) }; };
@@ -18,9 +20,10 @@ const cambiar = (datos, id, estado) => ({ ...datos, periodos: datos.periodos.map
 
 async function conCuenta() {
   const servidor = await crearServidor();
+  await servidor.administrador.poner({ dni: DNI, clave: CLAVE });
   const trabajo = crearLaptop(servidor);
-  const llave = await trabajo.cuenta.crear({ codigo: servidor.alta, dni: DNI, clave: CLAVE });
-  return { servidor, trabajo, llave, codigo: servidor.alta };
+  const llave = await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
+  return { servidor, trabajo, llave, codigo: servidor.codigo };
 }
 async function conDos() {
   const base = await conCuenta();
@@ -31,14 +34,39 @@ async function conDos() {
 const eventos = (s) => s.exec('SELECT evento FROM accesos ORDER BY n').toArray().map((x) => x.evento);
 
 describe('ingreso', () => {
-  it('la cuenta se crea una sola vez y con el código de alta', async () => {
+  it('solo ingresan los DNI permitidos, cada uno con su clave y con los mismos datos', async () => {
     const servidor = await crearServidor();
     const l = crearLaptop(servidor);
-    assert.equal((await l.cuenta.situacion()).paso, 'alta');
-    await assert.rejects(l.cuenta.crear({ codigo: crearCodigo(), dni: DNI, clave: CLAVE }), motivo('codigo'));
-    await l.cuenta.crear({ codigo: servidor.alta, dni: DNI, clave: CLAVE });
-    assert.equal((await l.cuenta.situacion()).paso, 'dentro');
-    await assert.rejects(crearLaptop(servidor).cuenta.crear({ codigo: servidor.alta, dni: '1', clave: CLAVE }), motivo('ya-existe'));
+    assert.equal((await l.cuenta.situacion()).paso, 'sin-accesos');
+    const admin = servidor.administrador;
+    await admin.poner({ dni: DNI, clave: CLAVE });
+    await admin.poner({ dni: '4000 0002', clave: OTRA });
+    assert.deepEqual(await admin.listar(), [DNI, '40000002']);
+    await assert.rejects(l.cuenta.entrar({ dni: '40000003', clave: CLAVE }), motivo('clave'));
+    await assert.rejects(l.cuenta.entrar({ dni: DNI, clave: OTRA }), motivo('clave'));
+    const a = l.almacen(await l.cuenta.entrar({ dni: DNI, clave: CLAVE }));
+    await a.guardar(demo());
+    await a.enLinea.sincronizar();
+    const m = crearLaptop(servidor, { red: '10.0.0.2' });
+    const b = m.almacen(await m.cuenta.entrar({ dni: '40000002', clave: OTRA }));
+    await b.enLinea.sincronizar();
+    assert.equal((await b.leer()).datos.periodos.length, 2);
+    await admin.quitar('40000002');
+    assert.deepEqual(await admin.listar(), [DNI]);
+    await assert.rejects(m.servicio.canal('datos').indice(), motivo('sin-sesion'));
+    await assert.rejects(m.cuenta.entrar({ dni: '40000002', clave: OTRA }), motivo('clave'));
+    await a.enLinea.sincronizar();
+    assert.equal(a.enLinea.estado().estado, 'enviado');
+  });
+
+  it('sin el código de administrador no se ven ni se cambian los accesos', async () => {
+    const { servidor, trabajo } = await conCuenta();
+    // Ni siquiera con una sesión abierta en la app.
+    const ajeno = crearAdministrador({ servicio: trabajo.servicio, codigo: crearCodigo() });
+    await assert.rejects(ajeno.listar(), motivo('administrador'));
+    await assert.rejects(ajeno.quitar(DNI), motivo('administrador'));
+    servidor.env.ADMIN_HASH = undefined;
+    await assert.rejects(servidor.administrador.listar(), motivo('administrador'));
   });
 
   it('una laptop nueva entra solo con el DNI y la clave, y sin ellos no recibe nada', async () => {
@@ -66,14 +94,12 @@ describe('ingreso', () => {
   });
 
   it('limita los intentos de una laptop desconocida, sin impedir el ingreso en la conocida', async () => {
-    const { servidor, trabajo, codigo } = await conCuenta();
+    const { servidor, trabajo } = await conCuenta();
     const ajena = crearLaptop(servidor, { red: '10.9.9.9' });
-    for (let i = 0; i < 4; i += 1) await assert.rejects(ajena.cuenta.entrar({ dni: DNI, clave: `clave ajena ${i}` }), motivo('clave'));
-    for (let i = 0; i < 4; i += 1) await assert.rejects(ajena.cuenta.reponerClave({ dni: DNI, codigo: crearCodigo(), clave: 'x' }), motivo('codigo'));
-    // Ni la clave ni el código correctos sirven durante la espera, y borrar las cookies no la reinicia.
+    for (let i = 0; i < 8; i += 1) await assert.rejects(ajena.cuenta.entrar({ dni: DNI, clave: `clave ajena ${i}` }), motivo('clave'));
+    // La clave correcta tampoco sirve durante la espera, y borrar las cookies no la reinicia.
     ajena.cookies.clear();
     await assert.rejects(ajena.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('espera'));
-    await assert.rejects(ajena.cuenta.reponerClave({ dni: DNI, codigo, clave: 'x' }), motivo('espera'));
     await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
     // Desde muchas redes a la vez también se detiene.
     for (let i = 0; i < 52; i += 1) await servidor.nucleo.entrar({ red: `r${i}`, equipo: null, nombre: 'X', cuenta: '', clave: 'x', huellaEquipo: `e${i}`, huellaSesion: `s${i}` });
@@ -81,25 +107,17 @@ describe('ingreso', () => {
     await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
   });
 
-  it('repone la clave con el código y cierra las demás sesiones', async () => {
-    const { trabajo, casa, codigo } = await conDos();
-    await casa.cuenta.reponerClave({ dni: DNI, codigo, clave: 'otra frase muy distinta' });
+  it('al cambiar la clave se cierran las sesiones, los datos siguen y la anterior no sirve', async () => {
+    const { servidor, trabajo, a } = await conDos();
+    await a.guardar(demo());
+    await a.enLinea.sincronizar();
+    await servidor.administrador.poner({ dni: DNI, clave: OTRA });
     await assert.rejects(trabajo.servicio.canal('datos').indice(), motivo('sin-sesion'));
+    // La app abierta intenta renovar una vez y no gasta los intentos de quien ingresa con la clave nueva.
+    for (let i = 0; i < 8; i += 1) assert.equal(await trabajo.cuenta.renovar(), false);
     await assert.rejects(trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('clave'));
-    await trabajo.cuenta.entrar({ dni: DNI, clave: 'otra frase muy distinta' });
-    assert.equal((await casa.servicio.accesos()).equipos.length, 2);
-  });
-
-  it('cambia la clave y el código; los anteriores dejan de servir', async () => {
-    const { servidor, trabajo, codigo } = await conCuenta();
-    await assert.rejects(trabajo.cuenta.cambiarClave({ actual: 'no es esta clave', nueva: 'x' }), motivo('clave'));
-    await assert.rejects(trabajo.cuenta.cambiarClave({ actual: CLAVE, nueva: `mi doc es ${DNI}` }), motivo('clave-con-dni'));
-    await trabajo.cuenta.cambiarClave({ actual: CLAVE, nueva: 'nueva frase segura' });
-    const otro = await trabajo.cuenta.cambiarCodigo({ actual: 'nueva frase segura' });
-    const casa = crearLaptop(servidor);
-    await assert.rejects(casa.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('clave'));
-    await assert.rejects(casa.cuenta.reponerClave({ dni: DNI, codigo, clave: CLAVE }), motivo('codigo'));
-    await casa.cuenta.reponerClave({ dni: DNI, codigo: otro.toLowerCase().replaceAll('-', ' '), clave: 'tercera frase segura' });
+    const b = trabajo.almacen(await trabajo.cuenta.entrar({ dni: DNI, clave: OTRA }));
+    assert.equal((await b.leer()).datos.periodos.length, 2);
   });
 
   it('una laptop retirada pierde el acceso y la actual no se puede retirar', async () => {
@@ -132,11 +150,11 @@ describe('ingreso', () => {
     const { servidor, codigo, a } = await conDos();
     await a.guardar(demo());
     await a.enLinea.sincronizar();
-    const todo = ['ajustes', 'equipos', 'sesiones', 'accesos', 'canales', 'piezas', 'trozos']
+    const todo = ['ajustes', 'usuarios', 'equipos', 'sesiones', 'accesos', 'canales', 'piezas', 'trozos']
       .flatMap((t) => servidor.exec(`SELECT * FROM ${t}`).toArray().flatMap((f) => Object.values(f)))
       .map((v) => (v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : String(v))).join('\n');
     for (const secreto of [DNI, CLAVE, codigo, normalizarCodigo(codigo), 'vendedores', 'lineas']) assert.ok(!todo.includes(secreto), secreto);
-    assert.deepEqual(eventos(servidor), ['cuenta-creada', 'laptop-nueva']);
+    assert.deepEqual(eventos(servidor), ['dni-agregado', 'laptop-nueva', 'laptop-nueva']);
   });
 
   it('describe por qué no sirve una clave', () => {

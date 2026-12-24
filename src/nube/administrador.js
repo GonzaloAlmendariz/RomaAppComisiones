@@ -1,0 +1,39 @@
+// Los DNI permitidos y sus claves. Lo usa quien publica la app, desde su terminal: nada de esto llega al navegador.
+// Cada DNI tiene un sobre propio, cerrado con su clave, y todos contienen la misma llave de datos.
+import {
+  abrirSobre, abrirTexto, cerrarSobre, cerrarTexto, conClave, conCodigo, crearContenido, cuentaDe, llaveDeDatos, normalizarDni,
+} from './cripto.js';
+import { crearServicio } from './servicio.js';
+
+/** El servicio de la app, en una dirección y fuera del navegador. */
+export const servicioEn = (direccion) => crearServicio({
+  buscar: (ruta, { credentials, cache, ...o }) => fetch(direccion + ruta, { ...o, headers: { ...o.headers, origin: direccion } }),
+});
+
+export function crearAdministrador({ servicio, codigo }) {
+  const abrir = async () => {
+    const k = await conCodigo(codigo);
+    const { sobreCodigo, usuarios } = await servicio.enviar('/administrar', { admin: k.prueba });
+    // La primera vez se crea la llave con que se cifran todos los datos.
+    const contenido = sobreCodigo ? await abrirSobre(k.sobre, sobreCodigo, 'codigo') : crearContenido();
+    return { admin: k.prueba, usuarios, contenido, llave: await llaveDeDatos(contenido), sobreCodigo: sobreCodigo ?? await cerrarSobre(k.sobre, contenido, 'codigo') };
+  };
+  return {
+    async listar() {
+      const { usuarios, llave } = await abrir();
+      return Promise.all(usuarios.map((u) => abrirTexto(llave, u.dni, 'dni')));
+    },
+    /** Agrega un DNI o le cambia la clave. */
+    async poner({ dni, clave }) {
+      const { admin, contenido, llave, sobreCodigo } = await abrir();
+      const cuenta = await cuentaDe(dni);
+      const c = await conClave(cuenta, clave);
+      await servicio.enviar('/administrar/poner', {
+        admin, cuenta, sobreCodigo, clave: c.prueba, sobreClave: await cerrarSobre(c.sobre, contenido, 'clave'), dni: await cerrarTexto(llave, normalizarDni(dni), 'dni'),
+      });
+    },
+    async quitar(dni) {
+      await servicio.enviar('/administrar/quitar', { admin: (await conCodigo(codigo)).prueba, cuenta: await cuentaDe(dni) });
+    },
+  };
+}

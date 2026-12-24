@@ -8,6 +8,7 @@
     "build": "npm run tokens && vite build",
     "build:web": "npm run tokens && vite build --mode web",
     "web:local": "node servidor/scripts/local.mjs",
+    "web:accesos": "node servidor/scripts/accesos.mjs",
     "web:publicar": "node servidor/scripts/publicar.mjs",
     "preview": "vite preview",
     "mac:app": "bash scripts/mac/crear-app.sh",

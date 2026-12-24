@@ -1,8 +1,8 @@
 // Cifrado de la versión web. Todo ocurre en la laptop: el servidor recibe claves derivadas y piezas ilegibles.
 //
 //   llave de datos          al azar, cifra cada pieza. Nunca sale sin cifrar.
-//   clave                   la elige la encargada. Abre el "sobre" que contiene la llave de datos.
-//   código de recuperación  crea la cuenta y repone una clave olvidada: abre otro sobre con lo mismo.
+//   clave                   la define quien administra, una por DNI. Abre el "sobre" que contiene la llave de datos.
+//   código de administrador  lo tiene quien publica: abre otro sobre con lo mismo y permite definir los DNI y sus claves.
 
 const VUELTAS = 600000;
 const LETRAS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Sin I, L, O ni U, que se confunden al copiar.
@@ -32,7 +32,7 @@ const abrir = async (llave, bytes, contexto) => new Uint8Array(await crypto.subt
 ));
 
 export const normalizarDni = (t) => String(t).replace(/[\s.-]/g, '').toUpperCase();
-/** Identificador de la cuenta: el servidor no recibe el DNI. */
+/** Identificador de un DNI permitido: el servidor no recibe el DNI. */
 export const cuentaDe = async (dni) => enHex(await crypto.subtle.digest('SHA-256', enBytes(`comisiones-roma:cuenta:${normalizarDni(dni)}`)));
 
 /** Código nuevo, en cinco grupos de cinco. */
@@ -57,19 +57,21 @@ export async function conClave(cuenta, clave) {
   const sal = enBytes(cuenta);
   return { prueba: await pruebaDe(de, sal, 'ingreso'), sobre: await llaveDe(de, sal, 'sobre-clave') };
 }
-/** Lo que sale del código de recuperación. */
-export async function conCodigo(cuenta, codigo) {
+/** Lo que sale del código de administrador. */
+export async function conCodigo(codigo) {
   const de = await semilla(enBytes(normalizarCodigo(codigo)));
-  const sal = enBytes(cuenta);
+  const sal = enBytes('administrador');
   return { prueba: await pruebaDe(de, sal, 'codigo'), sobre: await llaveDe(de, sal, 'sobre-codigo') };
 }
-/** Prueba del código con que se crea la cuenta. */
-export const pruebaDeAlta = async (codigo) => enHex(await crypto.subtle.digest('SHA-256', enBytes(`comisiones-roma:alta:${normalizarCodigo(codigo)}`)));
 
 /** Contenido de los sobres: la llave de datos. */
 export const crearContenido = () => azar(32);
 export const cerrarSobre = async (llave, contenido, tipo) => enTexto(await cerrar(llave, contenido, tipo));
 export const abrirSobre = (llave, sobre, tipo) => abrir(llave, deTexto(sobre), tipo);
+
+/** Un texto corto, como un DNI, cifrado con la llave de datos. */
+export const cerrarTexto = async (llave, texto, tipo) => enTexto(await cerrar(llave, enBytes(texto), tipo));
+export const abrirTexto = async (llave, texto, tipo) => new TextDecoder().decode(await abrir(llave, deTexto(texto), tipo));
 
 /** La llave queda en el navegador en una forma que permite usarla, pero no leerla ni copiarla. */
 export const llaveDeDatos = (contenido) => crypto.subtle.importKey('raw', contenido, 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -80,7 +82,8 @@ export const cifrar = async (llave, nombre, valor) => cerrar(llave, await pasar(
 export const descifrar = async (llave, nombre, bytes) => JSON.parse(new TextDecoder().decode(await pasar(await abrir(llave, new Uint8Array(bytes), nombre), new DecompressionStream('gzip'))));
 
 const COMUNES = ['123456', '654321', 'qwerty', 'contrase', 'password', 'comision', 'abcdef', 'ceramic', 'roma20', '111111', '000000'];
-export const LARGO_CLAVE = 8;
+const LARGO_CLAVE = 8;
+export const errorDeDni = (dni) => (/^[0-9A-Z]{8,12}$/.test(normalizarDni(dni)) ? null : 'El DNI tiene 8 dígitos. Un carné de extranjería, 9');
 /** Por qué no sirve una clave, o null si sirve. */
 export function errorDeClave(clave, dni) {
   if (clave.length < LARGO_CLAVE) return `Faltan ${LARGO_CLAVE - clave.length} caracteres. El mínimo es ${LARGO_CLAVE}`.replace('Faltan 1 caracteres', 'Falta 1 carácter');

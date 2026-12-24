@@ -11,7 +11,7 @@ const CAMBIOS = {
     resumen: 'Se guarda sola en línea, una por cada día con cambios.',
     pasos: [
       { modulo: 'datos', en: 'copia-archivo', titulo: 'Mira la última copia', texto: 'En Configuración, Datos, aparece la fecha de la última copia en línea. No hay que hacer nada para que se guarde.' },
-      { modulo: 'datos', en: 'copia-archivo', titulo: 'Descarga una aparte', texto: '"Descargar copia" guarda todo en un archivo, también lo que dejaste escrito sin guardar. Sirve si se pierden la clave y el código de recuperación.', practica: 'En la práctica el botón está apagado.' },
+      { modulo: 'datos', en: 'copia-archivo', titulo: 'Descarga una aparte', texto: '"Descargar copia" guarda todo en un archivo, también lo que dejaste escrito sin guardar. Sirve si algún día no se puede ingresar a la app.', practica: 'En la práctica el botón está apagado.' },
     ],
   }),
   'encontrar-archivos': () => ({
@@ -48,11 +48,11 @@ const PROPIAS = [
     ],
   },
   {
-    id: 'cambiar-clave', grupo: 'app', sinPractica: true, dice: ['cambiar mi clave', 'poner otra contraseña', 'olvidé mi clave', 'alguien sabe mi clave', 'me robaron la laptop', 'cerrar sesión'],
-    titulo: 'Cambiar la clave', resumen: 'También cierra la sesión en la otra laptop.',
+    id: 'cerrar-sesion', grupo: 'app', sinPractica: true, dice: ['cambiar mi clave', 'poner otra contraseña', 'olvidé mi clave', 'alguien sabe mi clave', 'me robaron la laptop', 'cerrar sesión'],
+    titulo: 'Cerrar la sesión o recuperar el ingreso', resumen: 'La clave la define quien administra la app.',
     pasos: [
-      { modulo: 'acceso', titulo: 'Abre Acceso', texto: 'En Configuración, Acceso, haz clic en "Cambiar clave". Ahí también puedes cerrar sesión y ver desde qué laptops se ingresó.' },
-      { modulo: 'acceso', titulo: 'Si la olvidaste', texto: 'En la pantalla de ingreso, haz clic en "Olvidé la clave". Hace falta el código de recuperación, que tiene quien publicó la app.' },
+      { modulo: 'acceso', titulo: 'Abre Acceso', texto: 'En Configuración, Acceso, haz clic en "Cerrar sesión". Ahí también ves desde qué laptops se ingresó y puedes retirar una que se perdió.' },
+      { modulo: 'acceso', titulo: 'Si olvidaste la clave', texto: 'Pide una nueva a quien administra la app. Los datos no cambian.' },
     ],
   },
 ];

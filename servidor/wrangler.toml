@@ -13,7 +13,7 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
-# Un solo objeto guarda la cuenta, las laptops autorizadas, el registro de accesos y los datos cifrados.
+# Un solo objeto guarda los DNI permitidos, las laptops, el registro de accesos y los datos cifrados.
 [[durable_objects.bindings]]
 name = "CUENTA"
 class_name = "Cuenta"
@@ -22,4 +22,4 @@ class_name = "Cuenta"
 tag = "v1"
 new_sqlite_classes = ["Cuenta"]
 
-# Secreto, fuera del repositorio: ALTA_HASH, la huella del código que permite crear la cuenta una sola vez.
+# Secreto, fuera del repositorio: ADMIN_HASH, la huella del código que permite definir los DNI y sus claves.

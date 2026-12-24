@@ -3,7 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { atender, huella } from '../../servidor/src/api.js';
 import { crearNucleo } from '../../servidor/src/nucleo.js';
 import { crearAlmacenNube } from './almacenNube.js';
-import { crearCodigo, pruebaDeAlta } from './cripto.js';
+import { crearAdministrador } from './administrador.js';
+import { conCodigo, crearCodigo } from './cripto.js';
 import { crearCuenta } from './cuenta.js';
 import { crearServicio } from './servicio.js';
 
@@ -24,9 +25,11 @@ export function sqlite() {
 export async function crearServidor() {
   const reloj = { ahora: Date.parse('2026-10-01T14:00:00Z') };
   const { exec, transaccion } = sqlite();
-  const alta = crearCodigo();
+  const codigo = crearCodigo();
   const nucleo = crearNucleo({ exec }, { ahora: () => reloj.ahora, transaccion });
-  return { alta, reloj, exec, nucleo, env: { ALTA_HASH: await huella(await pruebaDeAlta(alta)) } };
+  const servidor = { codigo, reloj, exec, nucleo, env: { ADMIN_HASH: await huella((await conCodigo(codigo)).prueba) } };
+  servidor.administrador = crearAdministrador({ servicio: crearLaptop(servidor, { red: '10.0.0.9' }).servicio, codigo });
+  return servidor;
 }
 
 /** Depósito en memoria con la interfaz de deposito.js. Las transacciones van de una en una. */
