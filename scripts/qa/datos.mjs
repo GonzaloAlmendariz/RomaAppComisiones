@@ -77,7 +77,7 @@ try {
   comprobar('excluida la que ya no figura', p.lineas.find((l) => l.numero === '0000004').excluida === true);
 
   // Deshacer toda la carga.
-  await pagina.getByRole('button', { name: 'Deshacer' }).click();
+  await pagina.locator('.aviso').getByRole('button', { name: 'Deshacer' }).click();
   await guardado();
   p = await leerPeriodo();
   comprobar('deshacer la carga', p.lineas.length === 4 && p.cargas.length === 1, p.lineas.length);

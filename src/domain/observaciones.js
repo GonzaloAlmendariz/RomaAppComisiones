@@ -20,7 +20,7 @@ export const OBS = Object.freeze({
 
 export const TEXTO_OBS = Object.freeze({
   EN_CONSULTA: { nombre: 'En consulta', ayuda: 'La venta tiene una pregunta sin resolver. Sigue por revisar hasta que decidas.' },
-  CAMBIO_EN_SIEERP: { nombre: 'Cambio posterior a la revisión', ayuda: 'La venta ya estaba revisada o corregida y una carga posterior trajo otros datos.' },
+  CAMBIO_EN_SIEERP: { nombre: 'Cambio posterior a la revisión', ayuda: 'La venta ya estaba revisada o corregida y sus datos cambiaron al cargar un archivo o al deshacer una carga.' },
   FUERA_DE_PERIODO: { nombre: 'Fuera del periodo', ayuda: 'La fecha de la venta no está entre el 22 y el 21 de este periodo.' },
   VENDEDOR_DESCONOCIDO: { nombre: 'Vendedor sin registrar', ayuda: 'El código de vendedor no está en la lista de vendedores.' },
   POSTERIOR_A_SALIDA: { nombre: 'Posterior a la salida del vendedor', ayuda: 'La venta es posterior a la fecha de salida del vendedor. Solo cuentan las ventas hasta ese día.' },

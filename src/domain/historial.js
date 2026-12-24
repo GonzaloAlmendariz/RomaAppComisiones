@@ -38,6 +38,7 @@ const ACCIONES = {
   'aplicar-lista-precios': ['productos', 'Lista de precios aplicada'],
   'lista-inicial': ['productos', 'Lista de precios completada con el Excel de comisiones'],
   'cargar-ventas': ['carga', 'Ventas cargadas'],
+  'deshacer-carga': ['carga', 'Carga de ventas deshecha'],
   'abrir-periodo': ['carga', 'Periodo abierto'],
   'pasar-a-revision': ['carga', 'Periodo pasado a revisión'],
   'enviar-a-visto-bueno': ['carga', 'Periodo enviado a visto bueno'],
@@ -193,6 +194,13 @@ function notasDe(e) {
   const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   if (e.accion === 'cargar-ventas') {
     return [e.archivo && `Archivo ${e.archivo}.`, `${[plural(e.nuevas ?? 0, 'venta nueva', 'ventas nuevas'), e.cambiadas && plural(e.cambiadas, 'cambiada', 'cambiadas'), e.excluidas && plural(e.excluidas, 'excluida', 'excluidas')].filter(Boolean).join(', ')}.`];
+  }
+  if (e.accion === 'deshacer-carga') {
+    return [e.archivo && `Archivo ${e.archivo}.`, [
+      `${plural(e.retiradas, 'venta retirada', 'ventas retiradas')}`,
+      e.restauradas && `${e.restauradas} con sus datos anteriores`,
+      e.incluidas && plural(e.incluidas, 'incluida otra vez', 'incluidas otra vez'),
+    ].filter(Boolean).join(', ').concat('.')];
   }
   if (e.accion === 'lista-inicial') return [e.archivo && `Archivo ${e.archivo}.`, e.nuevos !== undefined && `${plural(e.nuevos, 'producto nuevo', 'productos nuevos')}.`];
   if (e.accion === 'aplicar-lista-precios') return [e.archivo && `Archivo ${e.archivo}.`];

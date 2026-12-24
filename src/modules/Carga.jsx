@@ -5,18 +5,18 @@ import { sumar } from '../domain/dinero.js';
 import { cambiosDentroDelPeriodo, productosDelPeriodo } from '../domain/listasPrecios.js';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
 import { hoyIso, nombrePeriodo, periodoDeFecha, periodoPorId } from '../domain/periodo.js';
-import { TIPOS_DOC } from '../domain/sieerp.js';
 import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
-import { IconCargar, IconInfo, IconRevisar } from '../lib/icons.js';
+import { IconCargar, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
+import { useConsulta } from '../lib/consulta.js';
 import { rutaDe } from '../navigation.js';
 import { useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, ZonaArchivo } from '../ui/formulario.jsx';
 import { Boton, DataTable, Monto, PageHeader, Region } from '../ui/ui.jsx';
-import { documento, nombreCampo, valorCampo } from './apoyoRevision.jsx';
+import { Cambios, ListaVentas } from './apoyoCarga.jsx';
+import { DeshacerCarga } from './DeshacerCarga.jsx';
 
-const TOPE_CAMBIOS = 60;
 const TOPE_ERRORES = 40;
 
 const enFrase = (p) => nombrePeriodo(p).replace(/^Del/, 'del');
@@ -50,51 +50,6 @@ function Errores({ errores }) {
   );
 }
 
-function Cambios({ cambiadas }) {
-  return (
-    <section aria-label="Ventas con cambios">
-      <h3 className="seccion-form__titulo">Ventas con cambios</h3>
-      <table className="tabla-cambios">
-        <thead>
-          <tr><th scope="col">Venta</th><th scope="col">Dato</th><th scope="col" className="fin">Antes</th><th scope="col" className="fin">Ahora</th></tr>
-        </thead>
-        <tbody>
-          {cambiadas.slice(0, TOPE_CAMBIOS).flatMap(({ antes, despues, campos, regresa }) => {
-            const filas = [...campos.map((c) => [nombreCampo(c), valorCampo(c, antes[c]), valorCampo(c, despues[c])]), ...(regresa ? [['Estado', 'Excluida', 'Incluida otra vez']] : [])];
-            return filas.map(([dato, a, b], i) => (
-              <tr key={`${antes.id}-${dato}`}>
-                {i === 0 && (
-                  <td rowSpan={filas.length} className="tabla-cambios__producto">
-                    <strong>{despues.descripcion || despues.codigoProducto}</strong>
-                    <span className="nota">{TIPOS_DOC[despues.tipoDoc]} {documento(despues)}{antes.correccion ? '. Conserva su corrección' : ''}</span>
-                  </td>
-                )}
-                <td>{dato}</td><td className="fin">{a}</td><td className="fin"><strong>{b}</strong></td>
-              </tr>
-            ));
-          })}
-        </tbody>
-      </table>
-      {cambiadas.length > TOPE_CAMBIOS && <p className="nota">Y {plural(cambiadas.length - TOPE_CAMBIOS, 'venta más', 'ventas más')}.</p>}
-    </section>
-  );
-}
-
-function ListaVentas({ titulo, ventas, detalle }) {
-  return (
-    <details className="detalle-plegable">
-      <summary>{titulo}</summary>
-      {detalle && <p className="nota">{detalle}</p>}
-      <ul>
-        {ventas.slice(0, TOPE_CAMBIOS).map((l) => (
-          <li key={l.id}><strong>{l.descripcion || l.codigoProducto}</strong> <span className="nota">{TIPOS_DOC[l.tipoDoc]} {documento(l)}, {fechaCorta(l.fecha)}, {soles(l.total)}</span></li>
-        ))}
-        {ventas.length > TOPE_CAMBIOS && <li className="nota">Y {plural(ventas.length - TOPE_CAMBIOS, 'venta más', 'ventas más')}</li>}
-      </ul>
-    </details>
-  );
-}
-
 const COLUMNAS_VENDEDOR = [
   { id: 'nombre', titulo: 'Vendedor', valor: (f) => f.nombre, celda: (f) => <>{nombrePropio(f.nombre) || 'Sin nombre'} <span className="nota">Código {f.codigo}</span></> },
   { id: 'ventas', titulo: 'Ventas', valor: (f) => f.ventas, celda: (f) => numero(f.ventas, 0), alinear: 'fin' },
@@ -104,12 +59,31 @@ const COLUMNAS_VENDEDOR = [
 const COLUMNAS_CARGAS = [
   { id: 'archivo', titulo: 'Archivo', valor: (c) => c.archivo, celda: (c) => <span className="celda-doble"><strong className="celda-archivo">{c.archivo}</strong>{c.persona && <span className="nota">{c.persona}</span>}</span> },
   { id: 'fecha', titulo: 'Fecha de carga', valor: (c) => c.fecha, celda: (c) => fechaHora(c.fecha) },
-  { id: 'rango', titulo: 'Fechas de las ventas', valor: (c) => c.desde, celda: (c) => (c.desde === c.hasta ? fechaCorta(c.desde) : `Del ${fechaCorta(c.desde)} al ${fechaCorta(c.hasta)}`) },
-  { id: 'periodo', titulo: 'Periodo', valor: (c) => c.periodo, celda: (c) => { const p = periodoPorId(c.periodo); return `Del ${fechaCorta(p.desde)} al ${fechaCorta(p.hasta)}`; } },
+  {
+    id: 'rango', titulo: 'Fechas de las ventas', valor: (c) => c.desde,
+    celda: (c) => {
+      const p = periodoPorId(c.periodo);
+      return (
+        <span className="celda-doble">
+          <span>{c.desde === c.hasta ? fechaCorta(c.desde) : `Del ${fechaCorta(c.desde)} al ${fechaCorta(c.hasta)}`}</span>
+          <span className="nota">Periodo del {fechaCorta(p.desde)} al {fechaCorta(p.hasta)}</span>
+        </span>
+      );
+    },
+  },
   { id: 'nuevas', titulo: 'Nuevas', valor: (c) => c.nuevas, celda: (c) => numero(c.nuevas, 0), alinear: 'fin', prioridad: 2 },
   { id: 'cambiadas', titulo: 'Con cambios', valor: (c) => c.cambiadas, celda: (c) => numero(c.cambiadas, 0), alinear: 'fin', prioridad: 2 },
   { id: 'pendientes', titulo: 'Por revisar', valor: (c) => c.pendientes, celda: (c) => numero(c.pendientes, 0), alinear: 'fin' },
 ];
+
+/** Botón dentro de una fila que ya se abre con un clic: lo que ocurre en él no llega a la fila. */
+function BotonDeFila({ onClick, ...props }) {
+  return (
+    <span onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}>
+      <Boton {...props} onClick={(e) => { e.stopPropagation(); onClick(); }} />
+    </span>
+  );
+}
 
 /** Hasta qué fecha llegan las ventas y qué lista de precios rige: lo que hay que actualizar cada cierto tiempo. */
 function Informacion({ periodo, productos, cargas, onRevisar, onLista }) {
@@ -145,6 +119,7 @@ export default function Carga() {
   const { periodo, calculo } = usePeriodo();
   const navegar = useNavigate();
   const [, setParams] = useSearchParams();
+  const [params, cambiar] = useConsulta(['deshacer']);
   const pagina = useRef(null);
   const original = useRef(null); // el Excel elegido, para conservarlo al cargarlo
   const conservarExcel = useConservarExcel();
@@ -249,6 +224,10 @@ export default function Carga() {
       .map((c) => ({ ...c, pendientes: lineasDe(c.periodo).filter((l) => l.estado === 'por-revisar' && esDeCarga(l, c.id)).length }));
   }, [datos, periodo, calculo]);
   const cargas = historial.filter((c) => c.periodo === periodo.id);
+  const columnasCargas = [...COLUMNAS_CARGAS, {
+    id: 'deshacer', titulo: <span className="solo-lectores">Deshacer carga</span>, alinear: 'fin',
+    celda: (c) => <BotonDeFila icono={IconDeshacer} aria-label={`Deshacer la carga de ${c.archivo}`} onClick={() => cambiar({ deshacer: c.id })}>Deshacer</BotonDeFila>,
+  }];
 
   return (
     <div className="pagina pagina--documento" ref={pagina}>
@@ -417,11 +396,13 @@ export default function Carga() {
             <Boton icono={IconRevisar} onClick={() => navegar(rutaDe('revisar', { periodo: periodo.id }))}>Revisar {plural(porRevisar, 'venta', 'ventas')}</Boton>
           )}>
           {historial.length
-            ? <DataTable etiqueta="Historial de cargas" columnas={COLUMNAS_CARGAS} filas={historial} virtual={false} accion="Revisar"
+            ? <DataTable etiqueta="Historial de cargas" columnas={columnasCargas} filas={historial} virtual={false} accion="Revisar"
                 onSeleccionar={(id) => navegar(rutaDe('revisar', { periodo: historial.find((c) => c.id === id).periodo, carga: id }))} />
             : <p className="nota">{datos.demo && periodo.lineas.length ? 'Las ventas de demostración no vienen de un archivo.' : 'No hay archivos cargados.'}</p>}
         </Region>
       )}
+
+      <DeshacerCarga carga={historial.find((c) => c.id === params.get('deshacer'))} onElegir={(id) => cambiar({ deshacer: id })} />
     </div>
   );
 }
