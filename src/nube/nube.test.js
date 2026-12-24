@@ -1,0 +1,307 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { datosDemo } from '../domain/demo.js';
+import { ConflictoDeDatos } from '../store/almacen.js';
+import { CLAVE_BORRADORES } from '../store/borradores.js';
+import { crearCodigo, errorDeClave, normalizarCodigo } from './cripto.js';
+import { crearMemoriaNube, unirExtras } from './memoriaNube.js';
+import { crearLaptop, crearServidor, ORIGEN } from './prueba.js';
+import { atender } from '../../servidor/src/api.js';
+
+const DNI = '40000001';
+const CLAVE = 'lluvia mesa tren azul';
+const MIN = 60000;
+const motivo = (m) => (e) => e.motivo === m;
+const demo = () => { const d = datosDemo('2026-09'); return { ...d, periodos: d.periodos.map((p) => ({ ...p, lineas: p.lineas.slice(0, 5) })) }; };
+const cambiar = (datos, id, estado) => ({ ...datos, periodos: datos.periodos.map((p) => (p.id === id ? { ...p, estado } : p)) });
+
+async function conCuenta() {
+  const servidor = await crearServidor();
+  const trabajo = crearLaptop(servidor);
+  const { llave, codigo } = await trabajo.cuenta.crear({ alta: servidor.alta, dni: DNI, clave: CLAVE, equipo: 'Trabajo' });
+  return { servidor, trabajo, llave, codigo };
+}
+async function conDos() {
+  const base = await conCuenta();
+  const casa = crearLaptop(base.servidor, { red: '10.0.0.2' });
+  await casa.cuenta.autorizar({ dni: DNI, codigo: base.codigo, equipo: 'Casa' });
+  const llaveCasa = await casa.cuenta.entrar({ dni: DNI, clave: CLAVE });
+  return { ...base, casa, a: base.trabajo.almacen(base.llave), b: casa.almacen(llaveCasa) };
+}
+const eventos = (s) => s.exec('SELECT evento FROM accesos ORDER BY n').toArray().map((x) => x.evento);
+
+describe('ingreso', () => {
+  it('la cuenta se crea una sola vez y con el código de alta', async () => {
+    const servidor = await crearServidor();
+    const l = crearLaptop(servidor);
+    assert.equal((await l.cuenta.situacion()).paso, 'alta');
+    await assert.rejects(l.cuenta.crear({ alta: crearCodigo(), dni: DNI, clave: CLAVE, equipo: 'X' }), motivo('codigo'));
+    await l.cuenta.crear({ alta: servidor.alta, dni: DNI, clave: CLAVE, equipo: 'Trabajo' });
+    assert.equal((await l.cuenta.situacion()).paso, 'dentro');
+    await assert.rejects(crearLaptop(servidor).cuenta.crear({ alta: servidor.alta, dni: '1', clave: CLAVE, equipo: 'X' }), motivo('ya-existe'));
+  });
+
+  it('una laptop sin autorizar no entra aunque tenga el DNI y la clave', async () => {
+    const { servidor } = await conCuenta();
+    const ajena = crearLaptop(servidor);
+    assert.equal((await ajena.cuenta.situacion()).paso, 'laptop');
+    await assert.rejects(ajena.servicio.enviar('/entrar', { cuenta: 'a'.repeat(64), clave: 'b'.repeat(64) }), motivo('sin-autorizar'));
+    await assert.rejects(ajena.servicio.canal('datos').indice(), motivo('sin-autorizar'));
+  });
+
+  it('espera cada vez más tras claves equivocadas y se reinicia al entrar', async () => {
+    const { servidor, trabajo } = await conCuenta();
+    const fallar = () => trabajo.cuenta.entrar({ dni: DNI, clave: 'otra clave cualquiera' });
+    for (let i = 0; i < 4; i += 1) await assert.rejects(fallar(), motivo('clave'));
+    await assert.rejects(fallar(), (e) => e.motivo === 'espera' && e.espera === 30);
+    // Durante la espera no entra ni la clave correcta.
+    await assert.rejects(trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('espera'));
+    servidor.reloj.ahora += MIN;
+    await assert.rejects(fallar(), (e) => e.espera === 60);
+    servidor.reloj.ahora += 2 * MIN;
+    await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
+    await assert.rejects(fallar(), motivo('clave'));
+  });
+
+  it('limita los códigos equivocados por red, sin impedir el ingreso diario', async () => {
+    const { servidor, trabajo, codigo } = await conCuenta();
+    const ajena = crearLaptop(servidor, { red: '10.9.9.9' });
+    for (let i = 0; i < 8; i += 1) await assert.rejects(ajena.cuenta.autorizar({ dni: DNI, codigo: crearCodigo(), equipo: 'X' }), motivo('codigo'));
+    await assert.rejects(ajena.cuenta.autorizar({ dni: DNI, codigo, equipo: 'X' }), motivo('espera'));
+    await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
+  });
+
+  it('repone la clave con el código y cierra las demás sesiones', async () => {
+    const { trabajo, casa, codigo } = await conDos();
+    await casa.cuenta.reponerClave({ dni: DNI, codigo, clave: 'otra frase muy distinta', equipo: 'Casa' });
+    await assert.rejects(trabajo.servicio.canal('datos').indice(), motivo('sin-sesion'));
+    await assert.rejects(trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE }), motivo('clave'));
+    await trabajo.cuenta.entrar({ dni: DNI, clave: 'otra frase muy distinta' });
+    assert.equal((await casa.servicio.accesos()).equipos.length, 2);
+  });
+
+  it('cambia la clave y el código; los anteriores dejan de servir', async () => {
+    const { servidor, trabajo, codigo } = await conCuenta();
+    await assert.rejects(trabajo.cuenta.cambiarClave({ actual: 'no es esta clave', nueva: 'x' }), motivo('clave'));
+    await assert.rejects(trabajo.cuenta.cambiarClave({ actual: CLAVE, nueva: `mi doc es ${DNI}` }), motivo('clave-con-dni'));
+    await trabajo.cuenta.cambiarClave({ actual: CLAVE, nueva: 'nueva frase segura' });
+    const otro = await trabajo.cuenta.cambiarCodigo({ actual: 'nueva frase segura' });
+    const casa = crearLaptop(servidor);
+    await assert.rejects(casa.cuenta.autorizar({ dni: DNI, codigo, equipo: 'Casa' }), motivo('codigo'));
+    await casa.cuenta.autorizar({ dni: DNI, codigo: otro.toLowerCase().replaceAll('-', ' '), equipo: 'Casa' });
+    await casa.cuenta.entrar({ dni: DNI, clave: 'nueva frase segura' });
+  });
+
+  it('una laptop retirada pierde el acceso y la actual no se puede retirar', async () => {
+    const { trabajo, casa } = await conDos();
+    const { equipos } = await trabajo.servicio.accesos();
+    const [propia, otra] = [equipos.find((e) => e.actual), equipos.find((e) => !e.actual)];
+    await assert.rejects(trabajo.servicio.enviar('/retirar', { id: propia.id }), motivo('laptop'));
+    await trabajo.servicio.enviar('/retirar', { id: otra.id });
+    await assert.rejects(casa.servicio.canal('datos').indice(), motivo('sin-autorizar'));
+    assert.equal((await casa.cuenta.situacion()).paso, 'laptop');
+  });
+
+  it('la sesión vence sin uso, y las peticiones de otro sitio se rechazan', async () => {
+    const { servidor, trabajo } = await conCuenta();
+    servidor.reloj.ahora += 46 * MIN;
+    assert.equal((await trabajo.cuenta.situacion()).paso, 'ingreso');
+    const r = await atender(new Request(`${ORIGEN}/api/salir`, { method: 'POST', headers: { origin: 'https://otro.sitio' } }), servidor.nucleo, servidor.env);
+    assert.equal(r.status, 403);
+  });
+
+  it('sin internet entra con la clave correcta y rechaza otra', async () => {
+    const { trabajo } = await conCuenta();
+    trabajo.conectada = false;
+    await assert.rejects(trabajo.cuenta.entrar({ dni: DNI, clave: 'otra clave cualquiera' }), motivo('clave'));
+    await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
+    assert.equal((await trabajo.cuenta.situacion()).paso, 'dentro');
+  });
+
+  it('el servidor no recibe el DNI, la clave, el código ni datos legibles', async () => {
+    const { servidor, codigo, a } = await conDos();
+    await a.guardar(demo());
+    await a.enLinea.sincronizar();
+    const todo = ['ajustes', 'equipos', 'sesiones', 'accesos', 'canales', 'piezas', 'trozos']
+      .flatMap((t) => servidor.exec(`SELECT * FROM ${t}`).toArray().flatMap((f) => Object.values(f)))
+      .map((v) => (v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : String(v))).join('\n');
+    for (const secreto of [DNI, CLAVE, codigo, normalizarCodigo(codigo), 'vendedores', 'lineas']) assert.ok(!todo.includes(secreto), secreto);
+    assert.deepEqual(eventos(servidor), ['cuenta-creada', 'laptop-autorizada', 'ingreso']);
+  });
+
+  it('describe por qué no sirve una clave', () => {
+    assert.match(errorDeClave('corta', DNI), /Faltan 7/);
+    assert.match(errorDeClave('abcdefghijk', DNI), /Falta 1 carácter\./);
+    assert.match(errorDeClave(`hola ${DNI} mesa`, DNI), /DNI/);
+    assert.match(errorDeClave('123 987 456 11', DNI), /letras/);
+    assert.match(errorDeClave('contraseña segura', DNI), /común/);
+    assert.equal(errorDeClave(CLAVE, DNI), null);
+  });
+});
+
+describe('datos en dos laptops', () => {
+  it('lo guardado en una aparece en la otra', async () => {
+    const { a, b } = await conDos();
+    assert.equal(await b.leer(), null);
+    const datos = demo();
+    const r = await a.guardar(datos);
+    assert.equal(a.enLinea.estado().estado, 'pendiente');
+    await a.enLinea.sincronizar();
+    assert.equal(a.enLinea.estado().estado, 'enviado');
+    assert.equal(a.enLinea.hayPendientes(), false);
+    await b.enLinea.sincronizar();
+    const leido = await b.leer();
+    assert.deepEqual(leido.datos, JSON.parse(JSON.stringify(datos)));
+    assert.equal(leido.guardado, r.guardado);
+  });
+
+  it('solo viaja el periodo que cambió, y un periodo borrado desaparece', async () => {
+    const { servidor, a, b } = await conDos();
+    const datos = demo();
+    let r = await a.guardar(datos);
+    await a.enLinea.sincronizar();
+    const nuevos = cambiar(datos, '2026-09', 'en-revision');
+    r = await a.guardar(nuevos, { anterior: datos, revision: r.revision });
+    await a.enLinea.sincronizar();
+    assert.deepEqual(servidor.nucleo.indice('datos').piezas.map((p) => [p.nombre, p.revision]), [['general', 1], ['periodo:2026-08', 1], ['periodo:2026-09', 2]]);
+    await b.enLinea.sincronizar();
+    await a.guardar({ ...nuevos, periodos: nuevos.periodos.slice(1) }, { anterior: nuevos, revision: r.revision });
+    await a.enLinea.sincronizar();
+    await b.enLinea.sincronizar();
+    assert.deepEqual((await b.leer()).datos.periodos.map((p) => p.id), ['2026-09']);
+  });
+
+  it('sin internet guarda, y envía al volver', async () => {
+    const { trabajo, a, b } = await conDos();
+    trabajo.conectada = false;
+    const datos = demo();
+    const r = await a.guardar(datos);
+    await a.enLinea.sincronizar();
+    assert.deepEqual([a.enLinea.estado().estado, a.enLinea.estado().sinConexion], ['pendiente', true]);
+    await a.guardar(cambiar(datos, '2026-09', 'en-revision'), { anterior: datos, revision: r.revision });
+    trabajo.conectada = true;
+    await a.enLinea.sincronizar();
+    assert.deepEqual([a.enLinea.estado().estado, a.enLinea.estado().sinConexion], ['enviado', false]);
+    await b.enLinea.sincronizar();
+    assert.equal((await b.leer()).datos.periodos[1].estado, 'en-revision');
+  });
+
+  async function enConflicto() {
+    const x = await conDos();
+    const datos = demo();
+    await x.a.guardar(datos);
+    await x.a.enLinea.sincronizar();
+    await x.b.enLinea.sincronizar();
+    const [ra, rb] = [await x.a.leer(), await x.b.leer()];
+    await x.a.guardar(cambiar(ra.datos, '2026-08', 'en-carga'), { anterior: ra.datos, revision: ra.revision });
+    await x.b.guardar(cambiar(rb.datos, '2026-09', 'en-revision'), { anterior: rb.datos, revision: rb.revision });
+    await x.a.enLinea.sincronizar();
+    await x.b.enLinea.sincronizar();
+    return x;
+  }
+  const estados = async (x) => (await x.leer()).datos.periodos.map((p) => p.estado);
+
+  it('con cambios en las dos no reemplaza nada hasta que se elige', async () => {
+    const { a, b } = await enConflicto();
+    assert.equal(b.enLinea.estado().estado, 'conflicto');
+    assert.equal((await estados(b))[1], 'en-revision');
+    assert.equal((await b.enLinea.verServidor()).datos.periodos[0].estado, 'en-carga');
+    await b.enLinea.usarEnLinea();
+    assert.deepEqual(await estados(b), await estados(a));
+    assert.equal(b.enLinea.estado().estado, 'enviado');
+  });
+
+  it('en un conflicto también puede quedar lo de esta laptop', async () => {
+    const { a, b } = await enConflicto();
+    const propio = await estados(b);
+    await b.enLinea.usarLaptop();
+    await a.enLinea.sincronizar();
+    assert.deepEqual(await estados(a), propio);
+    assert.deepEqual(await estados(b), propio);
+  });
+
+  it('si se pierde la respuesta de un envío aplicado, no lo toma por un conflicto', async () => {
+    const { trabajo, a } = await conDos();
+    const datos = demo();
+    const r = await a.guardar(datos);
+    trabajo.perderRespuesta = (metodo, ruta) => metodo === 'POST' && ruta.startsWith('/api/datos/');
+    await a.enLinea.sincronizar();
+    assert.equal(a.enLinea.estado().estado, 'pendiente');
+    // Además se sigue trabajando antes de reintentar.
+    await a.guardar(cambiar(datos, '2026-09', 'en-revision'), { anterior: datos, revision: r.revision });
+    await a.enLinea.sincronizar();
+    assert.equal(a.enLinea.estado().estado, 'enviado');
+  });
+
+  it('dos ventanas de la misma laptop no se pisan', async () => {
+    const { a, trabajo, llave } = await conDos();
+    const datos = demo();
+    const r = await a.guardar(datos);
+    const otra = trabajo.almacen(llave);
+    await otra.guardar(cambiar(datos, '2026-09', 'en-revision'), { anterior: datos, revision: r.revision });
+    await assert.rejects(a.guardar(datos, { anterior: datos, revision: r.revision }), ConflictoDeDatos);
+  });
+
+  it('si el navegador borra lo guardado con la app abierta, se vuelve a guardar todo', async () => {
+    const { trabajo, a, b } = await conDos();
+    const datos = demo();
+    const r = await a.guardar(datos);
+    await a.enLinea.sincronizar();
+    trabajo.deposito.mapa.clear();
+    await a.guardar(cambiar(datos, '2026-09', 'en-revision'), { anterior: datos, revision: r.revision });
+    await a.enLinea.sincronizar();
+    assert.equal(a.enLinea.estado().estado, 'enviado');
+    await b.enLinea.sincronizar();
+    assert.equal((await b.leer()).datos.periodos.length, 2);
+  });
+
+  it('restaurar una copia reemplaza también lo que está en línea', async () => {
+    const { a, b } = await conDos();
+    const datos = demo();
+    await a.guardar(datos);
+    await a.enLinea.sincronizar();
+    await a.restaurar({ ...datos, periodos: datos.periodos.slice(1) });
+    await b.enLinea.sincronizar();
+    assert.deepEqual((await b.leer()).datos.periodos.map((p) => p.id), ['2026-09']);
+  });
+
+  it('el servidor no puede cambiar una pieza por otra', async () => {
+    const { servidor, a, b } = await conDos();
+    await a.guardar(demo());
+    await a.enLinea.sincronizar();
+    servidor.exec("UPDATE trozos SET nombre = CASE nombre WHEN 'periodo:2026-08' THEN 'x' ELSE nombre END");
+    servidor.exec("UPDATE trozos SET nombre = 'periodo:2026-08' WHERE nombre = 'periodo:2026-09'");
+    servidor.exec("UPDATE trozos SET nombre = 'periodo:2026-09' WHERE nombre = 'x'");
+    const { error } = console;
+    console.error = () => {};
+    await b.enLinea.sincronizar();
+    console.error = error;
+    assert.equal(await b.leer(), null);
+  });
+});
+
+describe('borradores y perfil', () => {
+  const memoria = (l, llave) => crearMemoriaNube({ llave, deposito: l.deposito, canal: l.servicio.canal('extras'), automatico: false });
+
+  it('pasan de una laptop a la otra', async () => {
+    const { trabajo, casa, llave } = await conDos();
+    const [a, b] = [await memoria(trabajo, llave), await memoria(casa, await casa.cuenta.entrar({ dni: DNI, clave: CLAVE }))];
+    const cambios = [];
+    b.alCambiar((k) => cambios.push(k));
+    a.setItem('romaapp:perfil', '{"nombre":"Marta"}');
+    assert.equal(a.hayPendientes(), true);
+    await a.sincronizar();
+    assert.equal(a.hayPendientes(), false);
+    await b.sincronizar();
+    assert.equal(b.getItem('romaapp:perfil'), '{"nombre":"Marta"}');
+    assert.deepEqual(cambios, ['romaapp:perfil']);
+    assert.equal((await memoria(casa, await casa.cuenta.entrar({ dni: DNI, clave: CLAVE }))).getItem('romaapp:perfil'), '{"nombre":"Marta"}');
+  });
+
+  it('une los borradores escritos en las dos y no revive uno ya quitado', () => {
+    const e = (fecha) => ({ valor: { x: fecha }, fecha });
+    const de = (valor, fecha, base) => ({ [CLAVE_BORRADORES]: { valor: JSON.stringify(valor), fecha, base } });
+    const r = unirExtras(de({ quitado: e('01'), casa: e('05') }, '05', '00'), de({ trabajo: e('06') }, '06', '03'));
+    assert.deepEqual(Object.keys(JSON.parse(r[CLAVE_BORRADORES].valor)).sort(), ['casa', 'trabajo']);
+  });
+});
