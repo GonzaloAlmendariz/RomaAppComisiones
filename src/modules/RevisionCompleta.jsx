@@ -23,6 +23,7 @@ import { PASO_CAMBIO } from '../lib/movimiento.js';
 import { rutaDe } from '../navigation.js';
 import { excluirLinea } from '../store/mutators.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
+import { useBorradoresDeVentas } from '../store/useBorrador.js';
 import { CuentaVenta } from '../ui/cuenta.jsx';
 import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, Chip, EmptyState, Ficha, IconButton, Monto, PageHeader } from '../ui/ui.jsx';
@@ -72,7 +73,7 @@ const PIEZA = {
 const PIEZAS_A_LA_VISTA = 15;
 
 /** Los casos del vendedor como piezas en hilera: con número si falta revisarlos y con icono si ya se decidió. */
-function FilaDeCasos({ casos, indice, onIr }) {
+function FilaDeCasos({ casos, indice, borradores, onIr }) {
   // Con muchos casos se ven los que rodean al actual.
   const desde = Math.max(0, Math.min(indice - Math.floor(PIEZAS_A_LA_VISTA / 2), casos.length - PIEZAS_A_LA_VISTA));
   return (
@@ -82,10 +83,11 @@ function FilaDeCasos({ casos, indice, onIr }) {
         const n = desde + i + 1;
         const consulta = enConsulta(l);
         const [tono, Icono, estado] = PIEZA[l.estado] ?? (consulta ? ['consulta', IconConsulta, 'En consulta'] : ['pendiente', null, 'Por revisar']);
-        const nombre = `Caso ${n}, ${l.descripcion}. ${estado}`;
+        const escrito = borradores.has(l.id);
+        const nombre = `Caso ${n}, ${l.descripcion}. ${estado}${escrito ? ', con un borrador' : ''}`;
         return (
           <li key={l.id}>
-            <button type="button" className={`caso-pieza caso-pieza--${tono}`} aria-label={nombre} title={nombre} aria-current={n - 1 === indice ? 'step' : undefined} onClick={() => onIr(l.id)}>
+            <button type="button" className={cx('caso-pieza', `caso-pieza--${tono}`, escrito && 'caso-pieza--borrador')} aria-label={nombre} title={nombre} aria-current={n - 1 === indice ? 'step' : undefined} onClick={() => onIr(l.id)}>
               {Icono ? <Icono className="icono" aria-hidden="true" /> : n}
             </button>
           </li>
@@ -180,11 +182,12 @@ function EfectoDelCaso({ linea, periodo, calculo, nombre }) {
 
 /** Decisión sobre el caso: recomendación, acciones y efecto, o el formulario que se está llenando. */
 function Decision({ linea, periodo, calculo, editable, nombre, revision }) {
-  const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, formularioConsulta, consulta, formularioCorreccion } = revision;
+  const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion } = revision;
   const escribiendo = Boolean(consultando || corrigiendo);
   return (
     <aside className="caso-decision" aria-label="Decisión" data-recorrido="caso-decision">
       {!escribiendo && <h2>Decisión</h2>}
+      {borradores}
       {formularioConsulta}
       {formularioCorreccion}
       {!escribiendo && linea.estado === ESTADO_LINEA.POR_REVISAR && motivos.length > 0 && (
@@ -338,18 +341,12 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
   const [paso, setPaso] = useState({ lugar, sentido: 1 });
   if (paso.lugar !== lugar) setPaso({ lugar, sentido: lugar < paso.lugar ? -1 : 1 });
 
-  // Pasar a otro caso con algo escrito y sin guardar pide confirmación, igual que «Cancelar».
-  const escrito = useRef(false);
-  useEffect(() => { escrito.current = false; }, [linea?.id]);
-  const mover = (cambios) => {
-    if (escrito.current && document.querySelector('.caso-decision form') && !window.confirm('¿Descartar los cambios?')) return;
-    escrito.current = false;
-    cambiar(cambios);
-  };
-  const ir = (id) => mover({ linea: id, cierre: '' });
+  // Pasar a otro caso con algo escrito no pregunta: queda como borrador en ese caso.
+  const borradores = useBorradoresDeVentas(periodo);
+  const ir = (id) => cambiar({ linea: id, cierre: '' });
   const irAVendedor = (g) => ir(primerCaso(g).id);
-  const cerrarVendedor = (g) => mover({ linea: '', cierre: g.codigo });
-  const volverAlCaso = () => mover({ linea: ultimo.current ?? '' });
+  const cerrarVendedor = (g) => cambiar({ linea: '', cierre: g.codigo });
+  const volverAlCaso = () => cambiar({ linea: ultimo.current ?? '' });
   let anterior = null;
   let siguiente = null;
   if (comparando) anterior = volverAlCaso;
@@ -361,12 +358,11 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
     else if (grupos[iGrupo + 1]) siguiente = () => irAVendedor(grupos[iGrupo + 1]);
   }
   const alResolver = (resueltas) => {
-    escrito.current = false;
     const proximo = grupo && casoSiguiente(grupo.casos, linea.id, resueltas);
     if (proximo) ir(proximo.id); else if (grupo) cerrarVendedor(grupo);
   };
   // En la lista queda abierta la misma venta; si se filtraba por vendedor, por el último que se revisó.
-  const salir = () => mover({ vista: '', cierre: '', linea: linea?.id ?? '', ...(params.get('vendedor') && grupo ? { vendedor: grupo.codigo } : {}) });
+  const salir = () => cambiar({ vista: '', cierre: '', linea: linea?.id ?? '', ...(params.get('vendedor') && grupo ? { vendedor: grupo.codigo } : {}) });
 
   const teclas = useRef({});
   teclas.current = { ArrowLeft: anterior, ArrowRight: siguiente, Escape: salir };
@@ -425,11 +421,11 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
                 <IconButton etiqueta="Caso anterior" icono={IconAnterior} onClick={anterior ?? undefined} disabled={!anterior} motivo="Es el primer caso" />
                 <p role="status" className="caso-navegacion__lugar">{enCierre ? `Fin de los casos de ${grupo.nombre}` : <>Caso <strong>{indice + 1}</strong> de {grupo.casos.length}</>}</p>
                 <IconButton etiqueta="Caso siguiente" icono={IconSiguiente} onClick={siguiente ?? undefined} disabled={!siguiente} motivo="Es el último vendedor" />
-                <FilaDeCasos casos={grupo.casos} indice={indice} onIr={ir} />
+                <FilaDeCasos casos={grupo.casos} indice={indice} borradores={borradores} onIr={ir} />
               </>
             )}
           </div>
-          <div className="caso-marco" onWheel={alRodar} onInput={() => { escrito.current = true; }}>
+          <div className="caso-marco" onWheel={alRodar}>
             <AnimatePresence mode="wait" initial={false} custom={paso.sentido}>
               <motion.div key={linea?.id ?? `cierre-${grupo.codigo}`} className="caso-lamina" custom={paso.sentido} variants={lados}
                 initial="entra" animate="quieto" exit="sale" transition={PASO_CAMBIO}

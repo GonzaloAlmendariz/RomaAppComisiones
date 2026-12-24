@@ -26,7 +26,7 @@ function textoCambio({ nombre, tipo, antes, ahora }) {
   return antes === null ? `${nombre}: ${v(ahora)}` : `${nombre}: de ${v(antes)} a ${v(ahora)}`;
 }
 
-const DESTINOS = { vendedores: 'Ver vendedor', equipo: 'Ver vendedor', productos: 'Ver producto', reglas: 'Ver reglas', carga: 'Ver carga', revisar: 'Ver ventas' };
+const DESTINOS = { vendedores: 'Ver vendedor', equipo: 'Ver vendedor', productos: 'Ver producto', reglas: 'Ver reglas', carga: 'Ver carga', reportes: 'Ver reportes', revisar: 'Ver ventas' };
 const textoDestino = ({ destino }) => (destino.linea ? 'Ver venta' : destino.modulo === 'productos' && !destino.producto ? 'Ver catálogo' : DESTINOS[destino.modulo]);
 
 const COLUMNAS = [

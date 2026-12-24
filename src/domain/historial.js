@@ -39,6 +39,10 @@ const ACCIONES = {
   'cargar-ventas': ['carga', 'Ventas cargadas'],
   'abrir-periodo': ['carga', 'Periodo abierto'],
   'pasar-a-revision': ['carga', 'Periodo pasado a revisión'],
+  'enviar-a-visto-bueno': ['carga', 'Periodo enviado a visto bueno'],
+  'registrar-visto-bueno': ['carga', 'Respuesta del vendedor registrada'],
+  'cerrar-periodo': ['carga', 'Periodo cerrado'],
+  'reabrir-periodo': ['carga', 'Periodo reabierto'],
   'editar-reglas': ['reglas', 'Reglas cambiadas'],
   'confirmar-reglas': ['reglas', 'Reglas confirmadas'],
   'actualizar-reglas': ['reglas', 'Reglas actualizadas con el cuestionario'],
@@ -68,6 +72,7 @@ const DATOS = {
   dias: ['Días trabajados', 'numero'],
   nivel: ['Nivel concedido', 'numero'],
   retencion: ['Retención', 'porcentaje'],
+  total: ['Total a pagar', 'monto'],
 };
 const CORRECCION = ['precioReal', 'comision1', 'comision2'];
 const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', ...CAMPOS_VIGENCIA];
@@ -149,7 +154,8 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
     else if (e.accion === 'editar-reglas' && pa && pn) cambios = cambiosDeReglas(pa, pn);
 
     const consulta = ['consultar-linea', 'responder-consulta'].includes(e.accion) && pn?.lineas.find((l) => l.id === venta)?.consulta;
-    const nota = consulta && (e.accion === 'consultar-linea' ? consulta.pregunta : consulta.respuesta);
+    const nota = e.accion === 'registrar-visto-bueno' ? pn?.vistosBuenos?.[e.vendedor]?.nota
+      : consulta && (e.accion === 'consultar-linea' ? consulta.pregunta : consulta.respuesta);
     // En un cambio de varios vendedores, el total de cada uno va por separado.
     const deCada = e.accion === 'editar-montos' && vendedores
       ? Object.fromEntries([...new Set(cambios.map((c) => c.vendedor))].map((v) => [v, vendedores.get(v)]).filter(([, t]) => t && t.antes !== t.despues))
@@ -175,9 +181,9 @@ function conNombre(cambios, conceptos) {
   });
 }
 
-/** Lo que solo se guardó como valor nuevo, en registros anteriores a esta pantalla. */
+/** Lo que solo se guardó como valor nuevo: el total que se cerró y los registros anteriores a esta pantalla. */
 function cambiosAnteriores(e) {
-  const nuevos = e.correccion ?? e.campos ?? e.montos ?? null;
+  const nuevos = e.correccion ?? e.campos ?? e.montos ?? (e.total === undefined ? null : { total: e.total });
   return nuevos ? Object.entries(nuevos).filter(([, v]) => v !== null && v !== undefined).map(([dato, ahora]) => ({ dato, ahora })) : [];
 }
 
@@ -189,6 +195,8 @@ function notasDe(e) {
   if (e.accion === 'lista-inicial') return [e.archivo && `Archivo ${e.archivo}.`, e.nuevos !== undefined && `${plural(e.nuevos, 'producto nuevo', 'productos nuevos')}.`];
   if (e.accion === 'aplicar-lista-precios') return [e.archivo && `Archivo ${e.archivo}.`];
   if (e.accion === 'quitar-vigencia') return [e.lista && `Lista quitada: ${e.lista}`];
+  if (e.accion === 'registrar-visto-bueno') return [{ recibido: 'Dio su visto bueno.', consulta: 'Tiene una consulta.', 'sin-respuesta': 'No respondió.' }[e.respuesta], e.nota];
+  if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos.'];
   if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
   if (e.accion === 'responder-consulta') return [e.nota && `Respuesta: ${e.nota}`];
   return [
@@ -253,9 +261,10 @@ export function leerHistorial(datos) {
     if (e.vendedor) {
       const ficha = e.accion.endsWith('-vendedor');
       return [{ ...fila, vendedor: e.vendedor, sobre: { nombre: nombreVendedor(e.vendedor), detalle: `Código ${e.vendedor}` },
-        destino: ficha ? { modulo: 'equipo', periodo, q: e.vendedor } : { modulo: 'vendedores', codigo: e.vendedor, periodo } }];
+        destino: e.accion === 'registrar-visto-bueno' ? { modulo: 'reportes', periodo } : ficha ? { modulo: 'equipo', periodo, q: e.vendedor } : { modulo: 'vendedores', codigo: e.vendedor, periodo } }];
     }
     if (e.accion === 'aplicar-lista-precios') return [{ ...fila, sobre: { nombre: e.lista || 'Lista de precios', desde: e.desde ?? null }, destino: { modulo: 'productos', periodo } }];
+    if (['enviar-a-visto-bueno', 'cerrar-periodo', 'reabrir-periodo'].includes(e.accion)) return [{ ...fila, destino: { modulo: 'reportes', periodo } }];
     return [{ ...fila, destino: { modulo: { productos: 'productos', reglas: 'reglas' }[grupo] ?? 'carga', periodo } }];
   });
   // La fecha decide. En el mismo instante, el último registrado va primero.

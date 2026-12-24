@@ -68,6 +68,9 @@ try {
   await p.getByRole('dialog').getByRole('button', { name: 'Reabrir periodo' }).click();
   await boton('Enviar a visto bueno').click();
   comprobar('al reabrir se borran los vistos buenos', (await pendientes.count()) === antes.length, await pendientes.count());
+  await ir('/historial?periodo=2026-09');
+  const historial = await p.getByRole('table', { name: 'Cambios del periodo' }).innerText();
+  comprobar('el envío, las respuestas, el cierre y la reapertura quedan en el historial', ['Periodo enviado a visto bueno', 'Respuesta del vendedor registrada', 'Periodo cerrado', 'Periodo reabierto'].every((x) => historial.includes(x)) && !historial.includes('Otro cambio'), historial);
 } catch (e) { comprobar('el recorrido termina', false, e.message); }
 comprobar('sin errores en consola', !errores.length, errores[0]);
 await contexto.close();

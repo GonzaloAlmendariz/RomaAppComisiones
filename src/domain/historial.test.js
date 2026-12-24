@@ -72,6 +72,16 @@ test('un cambio de varios vendedores se lee en una fila por vendedor, con su pro
   assert.equal(new Set(filas.map((f) => f.id)).size, 2);
 });
 
+test('la respuesta de un vendedor y el cierre dicen el total y llevan a Reportes', () => {
+  const d = guardar(datos, m.todos(m.registrarVistoBueno(periodo.id, '02', { estado: 'consulta', nota: 'Falta una venta.', total: 500 }), m.registrar({ accion: 'registrar-visto-bueno', periodo: periodo.id, vendedor: '02', respuesta: 'consulta', total: 500 })));
+  const [fila] = leerHistorial(d);
+  assert.deepEqual(fila.notas, ['Tiene una consulta.', 'Falta una venta.']);
+  assert.deepEqual(valores(fila), [['Total a pagar', null, 500]]);
+  assert.equal(fila.vendedor, '02');
+  const [cierre] = leerHistorial({ ...datos, historial: [{ fecha: '1', accion: 'cerrar-periodo', periodo: periodo.id, total: 900 }] });
+  assert.deepEqual([cierre.titulo, cierre.destino.modulo, cierre.cambios[0].ahora], ['Periodo cerrado', 'reportes', 900]);
+});
+
 test('la consulta guarda la pregunta', () => {
   const d = guardar(datos, m.todos(m.consultarLinea(periodo.id, venta.id, { a: 'Vendedor', pregunta: '¿Por qué ese precio?' }), m.registrar({ accion: 'consultar-linea', linea: venta.id })));
   assert.deepEqual(leerHistorial(d)[0].notas, ['Pregunta: ¿Por qué ese precio?']);
@@ -107,7 +117,7 @@ test('cada acción que registra la app tiene nombre propio', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
   const raiz = new URL('..', import.meta.url);
   const texto = readdirSync(raiz, { recursive: true }).filter((f) => /\.jsx?$/.test(f) && !/\.test\.js$/.test(f)).map((f) => readFileSync(new URL(f.replaceAll('\\', '/'), raiz), 'utf8')).join('\n');
-  const acciones = [...texto.matchAll(/accion: ([^,}]+)/g)].flatMap(([, x]) => [...x.matchAll(/'([a-z]+(?:-[a-z]+)+)'/g)].map(([, a]) => a));
+  const acciones = [...texto.matchAll(/(?:accion: |anotar\()([^,})]+)/g)].flatMap(([, x]) => [...x.matchAll(/'([a-z]+(?:-[a-z]+)+)'/g)].map(([, a]) => a));
   assert.ok(acciones.length > 20);
   for (const accion of new Set(acciones)) assert.notEqual(leerHistorial({ ...datos, historial: [{ accion, fecha: '' }] })[0]?.titulo ?? '', 'Otro cambio', accion);
 });

@@ -3,7 +3,10 @@
 
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { calcularPeriodo } from '../../src/domain/calculo.js';
+import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
+import * as m from '../../src/store/mutators.js';
 import { archivo, archivoDeComisiones, archivoDeLista, DIFICIL, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
@@ -22,27 +25,40 @@ export function opciones(argv = process.argv.slice(2)) {
 }
 
 /**
- * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Usa los módulos de la app, así que
- * necesita el servidor de desarrollo. enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
+ * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Escribe en la base del navegador
+ * y no usa módulos servidos, así que también sirve sobre el build (qa:carga).
+ * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
  */
 export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
-  await p.evaluate(async ([id, hayEnvio, estados, confirmar]) => {
-    const [{ datosDemo }, { calcularPeriodo }, m, { crearAlmacenNavegador }] = await Promise.all(
-      ['/src/domain/demo.js', '/src/domain/calculo.js', '/src/store/mutators.js', '/src/store/almacen.js'].map((x) => import(x)));
-    const inicial = datosDemo(id);
-    const periodoDe = (d) => d.periodos.find((x) => x.id === id);
-    let datos = m.todos(
-      ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(id, l.id)),
-      ...(confirmar ? [m.confirmarReglas(id)] : []), ...(hayEnvio ? [m.cambiarEstadoPeriodo(id, 'en-visto-bueno')] : []),
-    )(inicial);
-    for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
-      const estado = estados[l.codigoVendedor] ?? estados.todos;
-      if (estado) datos = m.registrarVistoBueno(id, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
-    }
-    const almacen = await crearAlmacenNavegador();
-    const previo = await almacen.leer();
-    await almacen.guardar(datos, { anterior: previo?.datos ?? null, revision: previo?.revision ?? 0 });
-  }, [PERIODO, enviado, respuestas, reglas]);
+  const inicial = datosDemo(PERIODO);
+  const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
+  let datos = m.todos(
+    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
+    ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
+  )(inicial);
+  for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
+    const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
+    if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
+  }
+  const { periodos, ...general } = datos;
+  // La misma forma que src/store/almacen.js: una pieza general y una por periodo.
+  await p.evaluate(({ general: g, periodos: ps }) => new Promise((ok, no) => {
+    const r = indexedDB.open('romaapp', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('piezas');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => {
+      const t = r.result.transaction('piezas', 'readwrite');
+      const piezas = t.objectStore('piezas');
+      const previa = piezas.get('general');
+      previa.onsuccess = () => {
+        piezas.clear();
+        piezas.put({ datos: g, revision: (previa.result?.revision ?? 0) + 1, guardado: new Date().toISOString() }, 'general');
+        for (const x of ps) piezas.put(x, `periodo:${x.id}`);
+      };
+      t.oncomplete = () => { r.result.close(); ok(); };
+      t.onabort = () => no(t.error);
+    };
+  }), { general, periodos });
   await p.reload({ waitUntil: 'networkidle' });
 }
 
@@ -137,6 +153,33 @@ export function rutas() {
         await p.getByLabel('Precio real', { exact: true }).fill('4095');
       },
     },
+    {
+      id: 'revisar-borrador', url: '/revisar',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿La boleta se corrigió después del 9 de setiembre?');
+        await p.keyboard.press('Escape');
+        await p.locator('.borrador').waitFor();
+      },
+    },
+    {
+      id: 'completa-borrador', url: '/revisar',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿La boleta se corrigió después del 9 de setiembre?');
+        await p.getByRole('button', { name: 'Ver en pantalla completa' }).click();
+        await p.locator('.caso .borrador').waitFor();
+      },
+    },
+    {
+      id: 'completa-escribiendo', url: '/revisar?vista=completa',
+      preparar: async (p) => {
+        await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        await p.getByLabel('Pregunta', { exact: true }).fill('¿Quién aprobó este precio?');
+      },
+    },
     { id: 'completa', url: '/revisar?vista=completa' },
     { id: 'completa-sin-precio', url: '/revisar?vista=completa&obs=SIN_PRECIO_REAL' },
     { id: 'completa-nota-credito', url: '/revisar?vista=completa&obs=NOTA_DE_CREDITO' },
@@ -175,6 +218,10 @@ export function rutas() {
       preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Iniciar recorrido' }).waitFor(); },
     },
     { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
+    {
+      id: 'panel-borrador', url: '/vendedores/02?editar=descuentos', dialogo: true,
+      preparar: async (p) => { await p.locator('.panel input').first().fill('42'); await p.reload(); await p.locator('.borrador-aviso').waitFor(); },
+    },
     { id: 'panel-cuota', url: '/vendedores/14?editar=cuota', dialogo: true },
     { id: 'panel-cuota-vacaciones', url: '/vendedores/21?editar=cuota', dialogo: true },
     { id: 'panel-vendedor', url: '/configuracion/vendedores?editar=05', dialogo: true },

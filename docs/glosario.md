@@ -54,6 +54,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
 | Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
+| Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |
 | Venta que no cuenta para la comisión | Excluida | ignorada, descartada, eliminada |
 | Periodo recién abierto | En carga | draft, borrador |
