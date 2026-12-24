@@ -4,6 +4,7 @@
 export const OBS = Object.freeze({
   EN_CONSULTA: 'EN_CONSULTA',
   CAMBIO_EN_SIEERP: 'CAMBIO_EN_SIEERP',
+  AUSENTE_EN_ARCHIVO: 'AUSENTE_EN_ARCHIVO',
   FUERA_DE_PERIODO: 'FUERA_DE_PERIODO',
   VENDEDOR_DESCONOCIDO: 'VENDEDOR_DESCONOCIDO',
   POSTERIOR_A_SALIDA: 'POSTERIOR_A_SALIDA',
@@ -21,6 +22,7 @@ export const OBS = Object.freeze({
 export const TEXTO_OBS = Object.freeze({
   EN_CONSULTA: { nombre: 'En consulta', ayuda: 'La venta tiene una pregunta sin resolver. Sigue por revisar hasta que decidas.' },
   CAMBIO_EN_SIEERP: { nombre: 'Cambio posterior a la revisión', ayuda: 'La venta ya estaba revisada o corregida y sus datos cambiaron al cargar un archivo o al deshacer una carga.' },
+  AUSENTE_EN_ARCHIVO: { nombre: 'Ausente en el archivo', ayuda: 'La venta ya estaba cargada y un archivo posterior de las mismas fechas no la trae. Puede ser un documento anulado o un archivo incompleto. Sigue contando hasta que decidas.' },
   FUERA_DE_PERIODO: { nombre: 'Fuera del periodo', ayuda: 'La fecha de la venta no está entre el 22 y el 21 de este periodo.' },
   VENDEDOR_DESCONOCIDO: { nombre: 'Vendedor sin registrar', ayuda: 'El código de vendedor no está en la lista de vendedores.' },
   POSTERIOR_A_SALIDA: { nombre: 'Posterior a la salida del vendedor', ayuda: 'La venta es posterior a la fecha de salida del vendedor. Solo cuentan las ventas hasta ese día.' },
@@ -49,6 +51,7 @@ export const GRUPOS_OBS = ['Respuesta pendiente', 'Datos por completar', 'Confir
 export const SUGERENCIA_OBS = Object.freeze({
   EN_CONSULTA: { accion: 'revisada', texto: 'Cuando te respondan, anota la respuesta y elige qué hacer con la venta.' },
   CAMBIO_EN_SIEERP: { accion: 'revisada', texto: 'Compara los datos de antes y de ahora. Si la revisión anterior sigue siendo válida, márcala como revisada. Si no, corrige los montos.' },
+  AUSENTE_EN_ARCHIVO: { accion: 'excluir', texto: 'Busca el documento en SIEERP. Si se anuló, excluye la venta. Si sigue vigente, márcala como revisada.' },
   FUERA_DE_PERIODO: { accion: 'excluir', texto: 'Si la venta es de otro periodo, exclúyela. Si corresponde a este, márcala como revisada.' },
   VENDEDOR_DESCONOCIDO: { accion: 'vendedor', texto: 'Registra al vendedor con su código. La venta se calculará con ese dato.' },
   POSTERIOR_A_SALIDA: { accion: 'excluir', texto: 'Si no le corresponde comisión, excluye la venta. Si le corresponde, márcala como revisada.' },

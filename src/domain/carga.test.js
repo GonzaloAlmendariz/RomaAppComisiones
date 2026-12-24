@@ -41,7 +41,7 @@ test('cargar dos veces el mismo archivo no repite ventas', () => {
   const d = cargar(datosCon(), lineas);
   const c = compararCarga(d, d.periodos[0], lineas);
   assert.equal(c.iguales, 2);
-  assert.equal(ventasQueCambian(c, { incluirOtrasFechas: true, excluirAusentes: true }), 0);
+  assert.equal(ventasQueCambian(c, { incluirOtrasFechas: true, ausentes: 'excluir' }), 0);
   assert.equal(lineasDe(cargar(d, lineas)).length, 2);
 });
 
@@ -91,7 +91,7 @@ test('detecta las ventas que ya no figuran, solo de las fechas y vendedores del 
   const c = compararCarga(d, d.periodos[0], leer({}));
   assert.deepEqual(c.ausentes.map((l) => l.numero), ['2']);
   assert.equal(lineasDe(cargar(d, leer({}))).some((l) => l.excluida), false);
-  const excluida = cargar(d, leer({}), { excluirAusentes: true });
+  const excluida = cargar(d, leer({}), { ausentes: 'excluir' });
   assert.equal(lineasDe(excluida)[1].excluida, true);
   // Si la venta vuelve a figurar, vuelve a contar.
   const regreso = cargar(excluida, leer({}, { NroDoc: '2' }));
