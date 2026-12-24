@@ -1,0 +1,123 @@
+// Deshacer una carga desde el historial: las ventas que trajo salen, las que cambió vuelven a sus datos
+// anteriores y las que excluyó por no venir en el archivo se incluyen otra vez. Lo que la persona decidió
+// no se pierde: en una venta que sale se guarda en periodo.retiradas, y vuelve con ella si se carga de nuevo.
+
+import { CAMPOS_DE_CARGA, CAMPOS_PROPIOS } from './carga.js';
+
+/** Por qué una carga no se puede deshacer. */
+export const IMPEDIMENTO = Object.freeze({ CERRADO: 'cerrado', POSTERIOR: 'posterior', SIN_DATOS: 'sin-datos' });
+
+/** Una venta en la que la persona decidió algo: marcarla, corregirla, excluirla o dejarla en consulta. */
+const decidida = (l) => Boolean(l.revisada || l.correccion || l.consulta || (l.excluida && !l.ausente));
+
+const sinDecision = (l) => {
+  const r = { ...l };
+  for (const c of [...CAMPOS_PROPIOS, ...CAMPOS_DE_CARGA, 'ausente']) delete r[c];
+  return r;
+};
+
+/** Lo escrito o elegido en la venta. La marca de revisada va aparte: vale para los datos que se vieron. */
+const trabajo = ({ correccion = null, consulta = null, excluida = false }) => JSON.stringify([
+  correccion, consulta && { ...consulta, cerrada: undefined }, Boolean(excluida),
+]);
+
+/** La venta como estaba antes de la carga, sin perder lo que se decidió después de ella. */
+function devolver(l, { datos, campos, regresa, propios }, idCarga) {
+  const venta = { ...l };
+  for (const [c, v] of Object.entries(datos)) { if (v === null) delete venta[c]; else venta[c] = v; }
+  // Cambió solo un dato que no afecta el pago: la revisión sigue valiendo.
+  if (!campos) return venta;
+  const limpia = sinDecision(venta);
+  if (trabajo(l) === trabajo(regresa ? { ...propios, excluida: false } : propios)) return { ...limpia, ...propios };
+
+  // Se decidió con los datos de la carga: la decisión queda, y se pide confirmarla con los anteriores.
+  const excluida = regresa || Boolean(l.excluida);
+  const cambio = campos.length
+    ? { carga: idCarga, deshecha: true, campos: campos.map((campo) => ({ campo, antes: l[campo] ?? null, despues: venta[campo] ?? null })), porConfirmar: !excluida }
+    : propios.cambio;
+  return {
+    ...limpia,
+    ...Object.fromEntries(['correccion', 'detalleCorreccion', 'consulta', 'carga'].filter((c) => l[c] !== undefined).map((c) => [c, l[c]])),
+    ...(excluida ? { excluida } : {}),
+    ...(regresa ? { ausente: true } : {}),
+    ...(cambio ? { cambio } : {}),
+  };
+}
+
+/** Los vendedores que agregó la carga y que nadie completó ni tienen ventas en otra parte. */
+function vendedoresQueSalen(datos, agregados, periodos) {
+  const usados = new Set(periodos.flatMap((p) => [
+    ...p.lineas.map((l) => l.codigoVendedor), ...Object.keys(p.config?.cuotas ?? {}), ...Object.keys(p.montos ?? {}), ...Object.keys(p.ajustesCuota ?? {}),
+  ]));
+  const iguales = new Set(agregados.map((v) => JSON.stringify(v)));
+  return datos.vendedores.filter((v) => iguales.has(JSON.stringify(v)) && !usados.has(v.codigo));
+}
+
+/**
+ * Qué pasa si se deshace una carga, sin cambiar nada todavía.
+ * @returns {null | { carga, impedimento: string|null, posterior: object|null, salen: object[], decididas: object[],
+ *   vuelven: { antes, despues, campos, regresa }[], incluidas: object[], vendedores: object[], porConfirmar: number,
+ *   sinMarca: number, informativas: number, periodo: object }}
+ *   salen        ventas que trajo la carga
+ *   decididas    las de «salen» en las que ya se decidió algo: se guarda por si vuelven a cargarse
+ *   vuelven      ventas que recuperan sus datos anteriores
+ *   incluidas    ventas que la carga excluyó por no venir en el archivo
+ *   vendedores   vendedores que agregó la carga y que se quitan
+ *   porConfirmar ventas de «vuelven» que conservan una decisión posterior y pasan a Por revisar
+ *   sinMarca     ventas de «vuelven» que pierden la marca de revisada
+ *   periodo      el periodo como queda
+ *   null si la carga ya no está en el historial.
+ */
+export function compararDeshacer(datos, idPeriodo, idCarga) {
+  const periodo = datos.periodos.find((p) => p.id === idPeriodo);
+  const carga = periodo?.cargas?.find((c) => c.id === idCarga);
+  if (!carga) return null;
+  const posterior = periodo.cargas.reduce((m, c) => (c.fecha > (m ?? carga).fecha ? c : m), null);
+  const impedimento = periodo.estado === 'cerrado' ? IMPEDIMENTO.CERRADO : !carga.deshacer ? IMPEDIMENTO.SIN_DATOS : posterior ? IMPEDIMENTO.POSTERIOR : null;
+  const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, periodo };
+  if (impedimento) return r;
+
+  const { previas, ausentes } = carga.deshacer;
+  const excluidas = new Set(ausentes);
+  const lineas = [];
+  for (const l of periodo.lineas) {
+    if (l.carga === idCarga) {
+      r.salen.push(l);
+      if (decidida(l)) r.decididas.push(l);
+    } else if (excluidas.has(l.id) && l.ausente) {
+      const { excluida: _, ausente: __, ...incluida } = l;
+      r.incluidas.push(incluida);
+      lineas.push(incluida);
+    } else if (previas[l.id]) {
+      const previa = previas[l.id];
+      const despues = devolver(l, previa, idCarga);
+      if (previa.campos) {
+        r.vuelven.push({ antes: l, despues, campos: previa.campos, regresa: previa.regresa });
+        if (despues.cambio?.deshecha && despues.cambio.porConfirmar) r.porConfirmar += 1;
+        else if (l.revisada && !despues.revisada) r.sinMarca += 1;
+      } else r.informativas += 1;
+      lineas.push(despues);
+    } else lineas.push(l);
+  }
+  const guardadas = new Set(r.decididas.map((l) => l.id));
+  const retiradas = [...(periodo.retiradas ?? []).filter((l) => !guardadas.has(l.id)), ...r.decididas];
+  r.periodo = { ...periodo, lineas, cargas: periodo.cargas.filter((c) => c !== carga), ...(retiradas.length ? { retiradas } : {}) };
+  r.vendedores = vendedoresQueSalen(datos, carga.deshacer.vendedores, datos.periodos.map((p) => (p === periodo ? r.periodo : p)));
+  return r;
+}
+
+/** Deshace una carga. No hace nada si el periodo está cerrado, si hay una carga posterior o si ya no está en el historial. */
+export const deshacerCarga = (idPeriodo, idCarga, ahora = new Date().toISOString()) => (datos) => {
+  const r = compararDeshacer(datos, idPeriodo, idCarga);
+  if (!r || r.impedimento) return datos;
+  const fuera = new Set(r.vendedores);
+  return {
+    ...datos,
+    vendedores: fuera.size ? datos.vendedores.filter((v) => !fuera.has(v)) : datos.vendedores,
+    periodos: datos.periodos.map((p) => (p.id === idPeriodo ? r.periodo : p)),
+    historial: [...(datos.historial ?? []), {
+      fecha: ahora, accion: 'deshacer-carga', periodo: idPeriodo, archivo: r.carga.archivo, cargada: r.carga.fecha,
+      retiradas: r.salen.length, restauradas: r.vuelven.length, incluidas: r.incluidas.length,
+    }],
+  };
+};
