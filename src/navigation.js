@@ -29,6 +29,8 @@ export const MODULOS = Object.freeze([
   // Pestañas de Configuración: no van en el menú; se abren dentro de Configuración.
   { id: 'equipo', padre: 'configuracion', nombre: 'Vendedores y cuotas', ruta: '/configuracion/vendedores', icono: 'vendedor',
     alias: ['equipo', 'vendedores', 'cuotas', 'códigos'] },
+  { id: 'locales', padre: 'configuracion', nombre: 'Locales', ruta: '/configuracion/locales', icono: 'local',
+    alias: ['tiendas', 'sucursales', 'punto de venta', 'locales del vendedor'] },
   { id: 'reglas', padre: 'configuracion', nombre: 'Reglas de cálculo', ruta: '/configuracion/reglas', icono: 'regla',
     alias: ['factor', 'retención', 'liquidación'] },
   { id: 'datos', padre: 'configuracion', nombre: 'Datos', ruta: '/configuracion/datos', icono: 'datos',
@@ -45,6 +47,7 @@ export const REDIRECCIONES = Object.freeze({
   '/configuracion': '/configuracion/vendedores',
   '/perfil': '/configuracion/perfil',
   '/configuracion/productos': '/productos',
+  '/locales': '/configuracion/locales',
   '/datos': '/configuracion/datos',
   '/reglas': '/configuracion/reglas',
 });

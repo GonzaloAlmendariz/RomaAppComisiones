@@ -1,19 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useConsulta } from '../../lib/consulta.js';
 import { vendedoresSinRegistrar } from '../../domain/analisis.js';
+import { idsValidos, localesDe, localesDelVendedor, ventasEnLocal, ventasPorPunto } from '../../domain/locales.js';
 import { leerMonto } from '../../domain/dinero.js';
 import { nombrePeriodo } from '../../domain/periodo.js';
 import { validarVendedor } from '../../domain/validacion.js';
 import { fecha, fechaCorta, nombrePropio, numero, plural } from '../../lib/formato.js';
 import { IconBuscar, IconVendedor } from '../../lib/icons.js';
+import { rutaDe } from '../../navigation.js';
 import { useDatos, usePeriodo } from '../../store/DatosContext.jsx';
 import { fijarCuotas, guardarVendedor, registrar, todos } from '../../store/mutators.js';
 import { useBorrador } from '../../store/useBorrador.js';
 import { BorradorRecuperado, EstadoBorrador } from '../../ui/borrador.jsx';
-import { avisoInusual, Banner, CampoFecha, CampoMonto, CampoTexto, PanelLateral, Seccion, Segmentado } from '../../ui/formulario.jsx';
+import { avisoInusual, Banner, CampoFecha, CampoMonto, CampoTexto, Casillas, PanelLateral, Seccion, Segmentado } from '../../ui/formulario.jsx';
 import { Boton, Chip, DataTable, EmptyState, Monto, Region, SinDato } from '../../ui/ui.jsx';
-import { BarraLista, Busqueda, FiltroSegmentos } from '../../ui/lista.jsx';
+import { BarraLista, Busqueda, FiltroLista } from '../../ui/lista.jsx';
 import { Avatar } from '../../ui/viz.jsx';
 
 const normalizar = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -26,13 +28,19 @@ function borradorDe(v, cuotas) {
     fechaIngreso: v?.fechaIngreso ?? '',
     estado: v?.estado ?? 'activo',
     fechaSalida: v?.fechaSalida ?? '',
+    locales: (v?.locales ?? []).join(),
     cuota1: aTexto(cuotas?.[0]),
     cuota2: aTexto(cuotas?.[1]),
   };
 }
 
+/** Lo elegido en el borrador, que guarda texto: «local-1,local-2». */
+const idsDe = (texto) => texto.split(',').filter(Boolean);
+
 function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, periodo, calculo, vendedores, onCerrar }) {
-  const { mutate } = useDatos();
+  const { datos, mutate } = useDatos();
+  const locales = localesDe(datos);
+  const porPunto = useMemo(() => (abierto ? ventasPorPunto(datos.periodos) : new Map()), [abierto, datos.periodos]);
   const borrador = useBorrador({ tipo: 'vendedor', periodo: periodo.id, id: original ?? `nuevo|${inicial.codigo}` }, inicial, { recuperado, activo: abierto });
   const { b, setB } = borrador;
   const [intentado, setIntentado] = useState(false);
@@ -43,6 +51,12 @@ function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, perio
   const errores = validarVendedor(valores, vendedores, original);
   const hayCambios = JSON.stringify(b) !== JSON.stringify(inicial);
   const err = (c) => (intentado ? errores[c] : undefined);
+  const elegidos = idsDe(b.locales);
+  const elegirLocal = (id, activo) => cambiar('locales')(idsValidos(activo ? [...elegidos, id] : elegidos.filter((x) => x !== id), locales).join());
+  const enEseLocal = (local) => {
+    const x = ventasEnLocal(porPunto.get(b.codigo.trim()), local);
+    return x && x.ventas ? `${x.ventas} de ${plural(x.total, 'venta', 'ventas')} según SIEERP` : null;
+  };
   const previo = (c) => avisoInusual(valores[c], leerMonto(inicial[c]), 'la actual');
 
   const guardar = (e) => {
@@ -50,7 +64,7 @@ function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, perio
     setIntentado(true);
     if (Object.keys(errores).length) return;
     const codigo = b.codigo.trim();
-    const pasos = [guardarVendedor({ ...b, codigo }, original)];
+    const pasos = [guardarVendedor({ ...b, codigo, locales: elegidos }, original)];
     if (!cerrado) {
       if (original && original !== codigo) pasos.push(fijarCuotas(periodo.id, original, []));
       pasos.push(fijarCuotas(periodo.id, codigo, [valores.cuota1, valores.cuota2]));
@@ -81,6 +95,12 @@ function PanelVendedor({ abierto, original, inicial, recuperado, urlPanel, perio
           <CampoTexto etiqueta="Código en SIEERP" valor={b.codigo} onCambio={cambiar('codigo')} error={errores.codigo} mostrar={intentado} maxLength={6} />
           <CampoFecha etiqueta="Fecha de ingreso" valor={b.fechaIngreso} onCambio={cambiar('fechaIngreso')} />
           <CampoTexto etiqueta="Nombre completo" valor={b.nombre} onCambio={cambiar('nombre')} error={errores.nombre} mostrar={intentado} ancho maxLength={80} />
+        </Seccion>
+
+        <Seccion titulo="Locales">
+          {locales.length
+            ? <Casillas opciones={locales.map((l) => ({ id: l.id, nombre: l.nombre, detalle: enEseLocal(l) }))} elegidas={elegidos} onCambio={elegirLocal} />
+            : <p className="nota">Todavía no hay locales. <Link className="enlace" to={rutaDe('locales', { periodo: periodo.id })}>Registrar locales</Link></p>}
         </Seccion>
 
         <Seccion titulo={`Cuota del periodo del ${nombrePeriodo(periodo).replace(/^Del /, '')}`} columnas={2}>
@@ -135,15 +155,19 @@ export default function VendedoresConfig() {
   };
   const sinRegistrar = useMemo(() => vendedoresSinRegistrar(calculo.lineas, datos.vendedores), [calculo, datos.vendedores]);
 
+  const locales = localesDe(datos);
+  const suyos = (v) => localesDelVendedor(v, locales).map((l) => l.nombre);
+
   const FILTROS = [
     ['', 'Todos', () => true],
     ['activos', 'Activos', (v) => v.estado !== 'retirado'],
     ['retirados', 'Retirados', (v) => v.estado === 'retirado'],
+    ['sin-local', 'Sin local', (v) => v.estado !== 'retirado' && !suyos(v).length],
     ['sin-cuota', 'Sin cuota', (v) => v.estado !== 'retirado' && !cuotas[v.codigo]?.length],
   ];
   const cumple = FILTROS.find(([id]) => id === filtro)?.[2] ?? (() => true);
   const filas = datos.vendedores
-    .filter((v) => cumple(v) && (!q || normalizar(`${v.codigo} ${v.nombre}`).includes(normalizar(q))))
+    .filter((v) => cumple(v) && (!q || normalizar(`${v.codigo} ${v.nombre} ${suyos(v).join(' ')}`).includes(normalizar(q))))
     .sort((a, b) => (a.estado === 'retirado') - (b.estado === 'retirado') || a.codigo.localeCompare(b.codigo));
 
   const original = editar ? datos.vendedores.find((v) => v.codigo === editar) : null;
@@ -170,6 +194,7 @@ export default function VendedoresConfig() {
         </span>
       ),
     },
+    { id: 'locales', titulo: 'Locales', valor: (v) => suyos(v).join(', '), celda: (v) => suyos(v).join(', ') || <SinDato texto="Sin local" /> },
     { id: 'ingreso', prioridad: 3, titulo: 'Ingreso', valor: (v) => v.fechaIngreso ?? '', celda: (v) => (v.fechaIngreso ? fecha(v.fechaIngreso) : <SinDato />) },
     { id: 'c1', titulo: 'Cuota nivel 1', alinear: 'fin', valor: (v) => cuotas[v.codigo]?.[0] ?? null,
       celda: (v) => celdaCuota(v, 0) ?? (v.estado === 'retirado' ? <SinDato texto="Sin cuota" /> : <Chip tono="advertencia">Sin cuota</Chip>) },
@@ -201,8 +226,8 @@ export default function VendedoresConfig() {
           <Boton variante="primario" icono={IconVendedor} data-recorrido="agregar"
             onClick={() => cambiar({ nuevo: '1', codigo: '', nombre: '', editar: '' })}>Agregar vendedor</Boton>
         )}>
-        <Busqueda etiqueta="Buscar vendedor" ejemplo="Nombre o código" valor={q} onCambio={(texto) => cambiar({ q: texto })} />
-        <FiltroSegmentos etiqueta="Filtrar vendedores" valor={filtro} onCambio={(id) => cambiar({ filtro: id })}
+        <Busqueda etiqueta="Buscar vendedor" ejemplo="Nombre, código o local" valor={q} onCambio={(texto) => cambiar({ q: texto })} />
+        <FiltroLista etiqueta="Situación" valor={filtro} onCambio={(id) => cambiar({ filtro: id })}
           opciones={FILTROS.map(([id, nombre, f]) => ({ id, nombre, cantidad: datos.vendedores.filter(f).length }))} />
       </BarraLista>
 

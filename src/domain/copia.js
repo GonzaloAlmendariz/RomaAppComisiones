@@ -57,6 +57,8 @@ const esPeriodo = (p) => p && /^\d{4}-\d{2}$/.test(p.id) && typeof p.desde === '
 /** Los datos sirven si con ellos se puede calcular cada periodo y todos los montos salen completos. */
 function seCalcula(datos) {
   return datos.vendedores.every((v) => typeof v?.codigo === 'string' && typeof v.nombre === 'string')
+    && (datos.locales ?? []).every((l) => typeof l?.id === 'string' && typeof l.nombre === 'string' && Array.isArray(l.puntos))
+    && datos.vendedores.every((v) => v.locales === undefined || Array.isArray(v.locales))
     && new Set(datos.periodos.map((p) => p.id)).size === datos.periodos.length
     && datos.periodos.every((p) => calcularPeriodo(datos, p).liquidaciones.every((l) => Number.isFinite(l.ventas) && Number.isFinite(l.totalAPagar)));
 }

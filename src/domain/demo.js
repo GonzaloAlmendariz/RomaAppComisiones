@@ -51,6 +51,20 @@ const PRODUCTOS = [
 ];
 
 const PUNTOS = ['TIENDA CENTRO', 'TIENDA NORTE', 'TIENDA SUR'];
+// Dónde vende cada uno casi siempre. Una venta de cada veinte sale por cualquier punto de venta.
+const HABITUALES = { '02': [0], '05': [0, 1], '09': [1], 14: [2], 21: [1, 2], 30: [0] };
+// El tercer punto de venta queda sin registrar, para mostrar cómo se propone.
+const LOCALES = [{ id: 'local-1', nombre: 'Tienda Centro', puntos: [PUNTOS[0]] }, { id: 'local-2', nombre: 'Tienda Norte', puntos: [PUNTOS[1]] }];
+const vendedoresDemo = () => VENDEDORES.map(({ cuotas: _, ...v }) => {
+  const locales = HABITUALES[v.codigo].filter((i) => LOCALES[i]).map((i) => LOCALES[i].id);
+  return { estado: 'activo', ...v, ...(locales.length ? { locales } : {}) };
+});
+
+/** u: número al azar de 0 a 1. */
+function puntoDeVenta(codigo, u) {
+  const lista = u < 0.05 ? PUNTOS : HABITUALES[codigo].map((i) => PUNTOS[i]);
+  return lista[Math.floor((u < 0.05 ? u / 0.05 : (u - 0.05) / 0.95) * lista.length)];
+}
 
 function iso(fechaIso, dias) {
   const d = new Date(`${fechaIso}T12:00:00Z`);
@@ -81,7 +95,7 @@ function filasDemo(idPeriodo, semilla, escala = 1) {
         let precio = Math.round(base * (0.965 + r() * 0.12)) / 100;
         if (r() < 0.02) precio = 0;
         filas.push({
-          Emp: r() < 0.6 ? '003' : '010', PUNTO_DE_VENTA: PUNTOS[Math.floor(r() * PUNTOS.length)],
+          Emp: r() < 0.6 ? '003' : '010', PUNTO_DE_VENTA: puntoDeVenta(v.codigo, r()),
           Tdoc: tipo, Serie: tipo === 'BV' ? 'B001' : 'F001', NroDoc: String(nro).padStart(7, '0'), Fecha: fecha,
           Codigo: p[0], 'Descripcion del Articulo': p[1], Unidad: p[2], Cantidad: cantidad, Precio: precio,
           Total: Math.round(cantidad * precio * 100) / 100, FPago: formaPago,
@@ -179,7 +193,8 @@ export async function datosDemoPorPartes(idPeriodoActual = '2026-09', { volumen 
   return {
     version: VERSION_DATOS,
     demo: true,
-    vendedores: VENDEDORES.map(({ cuotas: _, ...v }) => ({ estado: 'activo', ...v })),
+    vendedores: vendedoresDemo(),
+    locales: structuredClone(LOCALES),
     periodos: [cerrado, actual],
     historial: [],
   };
@@ -194,7 +209,8 @@ export function datosDemo(idPeriodoActual = '2026-09', { volumen = 'normal' } = 
   return {
     version: VERSION_DATOS,
     demo: true,
-    vendedores: VENDEDORES.map(({ cuotas: _, ...v }) => ({ estado: 'activo', ...v })),
+    vendedores: vendedoresDemo(),
+    locales: structuredClone(LOCALES),
     periodos: [
       periodoDemo(desplazarPeriodo(idPeriodoActual, -1), 7, 'cerrado', escala),
       periodoDemo(idPeriodoActual, 11, 'en-revision', escala),

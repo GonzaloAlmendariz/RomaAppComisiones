@@ -70,7 +70,11 @@ export const RECORRIDOS = {
   equipo: [
     { en: 'pestanas-config', titulo: 'Configuración', texto: 'Reúne los datos que usa el cálculo (vendedores, cuotas y reglas), las copias de los datos y el perfil.' },
     { en: 'agregar', titulo: 'Registro de un vendedor', texto: 'Registra a un vendedor nuevo con su código de SIEERP y su cuota.' },
-    { en: 'tabla-config', titulo: 'Edición de un vendedor', texto: 'Haz clic en "Editar" para cambiar el nombre o la cuota, o para marcar al vendedor como retirado. Los vendedores retirados conservan su historial.' },
+    { en: 'tabla-config', titulo: 'Edición de un vendedor', texto: 'Haz clic en "Editar" para cambiar el nombre, los locales o la cuota, o para marcar al vendedor como retirado. Los vendedores retirados conservan su historial.' },
+  ],
+  locales: [
+    { en: 'agregar-local', titulo: 'Registro de un local', texto: 'Registra el local con su nombre y elige su punto de venta en SIEERP.' },
+    { en: 'tabla-locales', titulo: 'Locales y vendedores', texto: 'Cada fila muestra los vendedores del local. Se eligen en la ficha de cada vendedor, en la pestaña Vendedores y cuotas.' },
   ],
   productos: [
     { en: 'filtros', titulo: 'Búsqueda y filtros', texto: 'Busca por código, SAP, descripción o marca. Los filtros separan una línea de producto, los productos vendidos en el periodo o los que tienen datos por completar.' },

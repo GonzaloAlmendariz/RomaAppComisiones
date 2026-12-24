@@ -30,6 +30,7 @@ const ListaVendedores = lazy(() => import('./modules/Vendedores.jsx').then((m) =
 const DetalleVendedor = lazy(() => import('./modules/Vendedores.jsx').then((m) => ({ default: m.DetalleVendedor })));
 const Productos = lazy(() => import('./modules/Productos.jsx'));
 const VendedoresConfig = lazy(() => import('./modules/config/Vendedores.jsx'));
+const Locales = lazy(() => import('./modules/config/Locales.jsx'));
 const Reglas = lazy(() => import('./modules/config/Reglas.jsx'));
 const Carga = lazy(() => import('./modules/Carga.jsx'));
 const Datos = lazy(() => import('./modules/config/Datos.jsx'));
@@ -246,6 +247,7 @@ export default function App() {
           <Route path="vendedores" element={<VendedoresConfig />} />
           <Route path="datos" element={<Datos />} />
           <Route path="perfil" element={<Perfil />} />
+          <Route path="locales" element={<Locales />} />
           <Route path="reglas" element={<Reglas />} />
         </Route>
         <Route path="*" element={<Navigate to="/inicio" replace />} />

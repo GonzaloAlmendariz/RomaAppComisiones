@@ -3,6 +3,7 @@
 
 import { calcularPeriodo } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
+import { clavePunto, idsValidos, localesDe } from '../domain/locales.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
 import { configPredeterminada } from '../domain/reglas.js';
 
@@ -94,11 +95,44 @@ export const guardarVendedor = (vendedor, codigoOriginal = null) => (datos) => {
     ...(vendedor.estado === 'retirado' && vendedor.fechaSalida ? { fechaSalida: vendedor.fechaSalida } : {}),
   };
   const clave = codigoOriginal ?? limpio.codigo;
-  const existe = datos.vendedores.some((v) => v.codigo === clave);
+  const previo = datos.vendedores.find((v) => v.codigo === clave);
+  const existe = Boolean(previo);
+  // Sin «locales» quedan los que ya tenía.
+  const locales = idsValidos(vendedor.locales ?? previo?.locales ?? [], localesDe(datos));
+  if (locales.length) limpio.locales = locales;
   return {
     ...datos,
     vendedores: existe ? datos.vendedores.map((v) => (v.codigo === clave ? limpio : v)) : [...datos.vendedores, limpio],
   };
+};
+
+/** Locales de un vendedor: reemplaza los que tenía. */
+export const elegirLocales = (codigo, ids) => (datos) => ({
+  ...datos,
+  vendedores: datos.vendedores.map((v) => {
+    if (v.codigo !== codigo) return v;
+    const { locales: _, ...resto } = v;
+    const locales = idsValidos(ids, localesDe(datos));
+    return locales.length ? { ...resto, locales } : resto;
+  }),
+});
+
+/** Crea o actualiza un local: { id, nombre, puntos }. Un punto de venta pertenece a un solo local. */
+export const guardarLocal = ({ id, nombre, puntos = [] }) => (datos) => {
+  const limpio = { id, nombre: String(nombre).trim(), puntos };
+  const suyos = new Set(puntos.map(clavePunto));
+  const locales = localesDe(datos);
+  const demas = (l) => (l.puntos.some((p) => suyos.has(clavePunto(p))) ? { ...l, puntos: l.puntos.filter((p) => !suyos.has(clavePunto(p))) } : l);
+  return {
+    ...datos,
+    locales: locales.some((l) => l.id === id) ? locales.map((l) => (l.id === id ? limpio : demas(l))) : [...locales.map(demas), limpio],
+  };
+};
+
+/** Quita un local y lo retira de los vendedores que lo tenían. */
+export const quitarLocal = (id) => (datos) => {
+  const sin = { ...datos, locales: localesDe(datos).filter((l) => l.id !== id) };
+  return datos.vendedores.filter((v) => v.locales?.includes(id)).reduce((d, v) => elegirLocales(v.codigo, v.locales)(d), sin);
 };
 
 /** Cuotas de un vendedor en un periodo: [nivel1, nivel2] en céntimos; vacío las quita. */

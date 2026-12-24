@@ -263,6 +263,22 @@ export function Interruptor({ etiqueta, detalle, activo, onCambio, disabled }) {
   );
 }
 
+/** Varias opciones a la vez, cada una con su dato al lado. opciones: [{ id, nombre, detalle? }] */
+export function Casillas({ etiqueta, opciones, elegidas, onCambio }) {
+  const id = useId();
+  return (
+    <div className="casillas" role="group" aria-labelledby={etiqueta ? id : undefined}>
+      {etiqueta && <span className="campo__etiqueta" id={id}>{etiqueta}</span>}
+      {opciones.map((o) => (
+        <label key={o.id} className="casilla">
+          <input type="checkbox" checked={elegidas.includes(o.id)} onChange={(e) => onCambio(o.id, e.target.checked)} />
+          <span>{o.nombre}{o.detalle && <span className="nota">{o.detalle}</span>}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 /** Control segmentado (radio). opciones: [[valor, texto]] */
 export function Segmentado({ etiqueta, valor, onCambio, opciones }) {
   const nombre = useId();

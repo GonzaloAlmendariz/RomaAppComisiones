@@ -177,6 +177,19 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 - Cada carga guarda solo las diferencias (`carga.deshacer`). Las cargas hechas antes de esta función no
   las tienen y no se pueden deshacer.
 
+### Locales de los vendedores (2026-12-24)
+
+- Configuración, Locales registra cada local (`datos.locales`: `id`, `nombre`, `puntos`). La ficha del vendedor
+  guarda los suyos (`vendedor.locales`, lista de `id`) y es el único lugar donde se eligen, además de la propuesta.
+- **Sin efecto en el pago:** el local no entra en el cálculo, las cuotas ni los reportes. Rige para todos los
+  periodos y también se puede cambiar con un periodo cerrado.
+- **Propuesta:** sale del punto de venta de las ventas cargadas (`src/domain/locales.js`). Un vendedor queda
+  marcado desde el 10 % de sus ventas en ese punto. Nada se registra sin "Guardar locales". A un vendedor que ya
+  tiene locales solo se le proponen los de un punto de venta nuevo. El límite se eligió sin datos reales.
+- Un punto de venta pertenece a un solo local y se reconoce sin distinguir mayúsculas, tildes ni espacios.
+- Al quitar un local, los vendedores dejan de tenerlo y su nombre queda en el historial de cambios.
+- Los locales van en las copias. Una copia anterior a esta función se abre sin locales.
+
 ### Paso entre vendedores (2026-12-24)
 
 - El detalle de un vendedor permite pasar al anterior y al siguiente, en el orden de la lista por
