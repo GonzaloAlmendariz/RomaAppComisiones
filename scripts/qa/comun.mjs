@@ -283,6 +283,8 @@ export function rutas() {
         await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
         await p.getByRole('button', { name: 'Deshacer la carga de semana-2.xlsx' }).click();
         await p.locator('.panel .efecto').waitFor();
+        // El botón está abajo: al pulsarlo, la página queda desplazada bajo el panel.
+        await p.locator('.pagina').evaluate((e) => { e.scrollTop = 0; });
       },
     },
     {
