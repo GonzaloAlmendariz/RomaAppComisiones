@@ -214,11 +214,29 @@ export const TAREAS_GUIA = [
   },
   // Cuando llega información
   {
-    id: 'avisos-carga', grupo: 'llegada', dice: ['el archivo tiene filas repetidas', 'salieron ventas duplicadas', 'hay ventas de otro mes en el archivo', 'faltan ventas que antes estaban', 'cambió una venta en sieerp', 'el excel no carga', 'error en el archivo', 'me sale un aviso al cargar', 'ventas que ya no aparecen', 'el archivo no es el correcto', 'columnas distintas', 'contar dos veces la misma venta', 'dice que hay ventas repetidas'],
-    titulo: 'Resolver los avisos de una carga', resumen: 'Filas repetidas, ventas de otras fechas, ventas que cambiaron o que ya no están.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
+    id: 'avisos-carga', grupo: 'llegada', dice: ['el archivo tiene filas repetidas', 'salieron ventas duplicadas', 'cambió una venta en sieerp', 'el excel no carga', 'error en el archivo', 'me sale un aviso al cargar', 'el archivo no es el correcto', 'columnas distintas', 'contar dos veces la misma venta', 'dice que hay ventas repetidas'],
+    titulo: 'Resolver los avisos de una carga', resumen: 'Filas repetidas, ventas que cambiaron y archivos con errores.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
     pasos: [
-      { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-comparacion', titulo: 'Lee cada aviso antes de guardar', texto: 'Después de elegir el archivo, la app separa lo que necesita tu atención. Las filas repetidas se cuentan una sola vez, salvo que lo desactives. Las ventas de otras fechas no entran, salvo que lo pidas.' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-comparacion', titulo: 'Lee cada aviso antes de guardar', texto: 'Después de elegir el archivo, la app separa lo que necesita tu atención. Las filas repetidas se cuentan una sola vez, salvo que lo desactives. Cada venta va al periodo de su fecha.' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-guardar', titulo: 'Guarda solo si estás de acuerdo', texto: 'Las ventas que cambiaron en SIEERP conservan tu corrección y quedan por revisar. Si algo no te convence, haz clic en "Cancelar" y no se guarda nada.' },
+    ],
+  },
+  {
+    id: 'varios-periodos', grupo: 'llegada', dice: ['hay ventas de otro mes en el archivo', 'el excel trae dos meses', 'cargar varios meses juntos', 'el archivo tiene ventas de varios periodos', 'el archivo trae boletas del mes pasado', 'un solo archivo con dos periodos', 'bajé las ventas de todo el año', 'ventas de setiembre y octubre en el mismo excel', 'cargar los meses atrasados', 'no quiero cargar uno de los meses del archivo'],
+    titulo: 'Cargar un Excel con varios periodos', resumen: 'Eliges el archivo una vez y cada venta va al periodo de su fecha.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'En Carga de ventas, elige el archivo tal como sale. No hace falta separarlo por meses ni cambiar de periodo.', practica: 'Para practicar, haz clic en "Usar un ejemplo con dos periodos".' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-periodos', titulo: 'Mira qué recibe cada periodo', texto: 'En "Periodos del archivo" hay una fila por periodo. Haz clic en una para ver su comparación. Si no quieres cargar un periodo, apaga su interruptor en la columna "Cargar". Uno cerrado no cambia.' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-guardar', titulo: 'Carga todos a la vez', texto: 'El botón azul dice cuántas ventas entran y en cuántos periodos. En el historial, cada periodo se puede deshacer por separado.' },
+    ],
+  },
+  {
+    id: 'ventas-ausentes', grupo: 'llegada', dice: ['faltan ventas que antes estaban', 'ventas que ya no aparecen', 'una venta ya no está en sieerp', 'anularon una boleta que ya había cargado', 'ventas ausentes', 'desapareció una venta del archivo', 'el archivo trae menos ventas que antes', 'dice ausente en el archivo', 'ventas que ya no vienen en el excel', 'el excel vino incompleto', 'una venta que cargué ya no sale en sieerp', 'faltan ventas en el archivo nuevo'],
+    titulo: 'Resolver las ventas que ya no vienen en el archivo', resumen: 'Decides si se quedan, si las revisas una por una o si se excluyen.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
+    pasos: [
+      { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-ausentes', titulo: 'Elige qué hacer con ellas', texto: 'Al elegir un archivo en Carga de ventas, la app lista las que cargaste antes y ya no figuran. Si el archivo está incompleto, elige "Dejar como están". Si no lo sabes, "Pasar a Por revisar". Si se anularon, "Excluir".' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-guardar', titulo: 'Guarda la carga', texto: 'Haz clic en el botón azul para aplicar lo que elegiste. Hasta entonces no cambia nada.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Decide una por una', texto: 'Las que pasaste a "Por revisar" tienen el motivo "Ausente en el archivo". Compruébalas en SIEERP. Si se anularon, usa "Excluir venta". Si siguen vigentes, "Marcar como revisada".' },
     ],
   },
   {

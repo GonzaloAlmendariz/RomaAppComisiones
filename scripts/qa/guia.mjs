@@ -99,6 +99,29 @@ const haciendo = () => flujo('haciendo cada paso', '/guia', async (p, comprobar)
   await globo(p).getByText('Eso es todo').waitFor();
 });
 
+const conDosPeriodos = () => flujo('un archivo con dos periodos', '/guia', async (p, comprobar) => {
+  const t = tareaDe('varios-periodos');
+  await empezar(p, t);
+  await enPaso(p, t, 0, comprobar);
+  await p.getByRole('button', { name: 'Usar un ejemplo con dos periodos' }).click();
+  await enPaso(p, t, 1, comprobar);
+  comprobar('el archivo se reparte entre dos periodos', await p.locator('[data-recorrido="carga-periodos"]').getByRole('switch', { checked: true }).count() === 2);
+  await siguiente(p);
+  await enPaso(p, t, 2, comprobar);
+});
+
+const conAusentes = () => flujo('una venta que ya no viene en el archivo', '/guia', async (p, comprobar) => {
+  const t = tareaDe('ventas-ausentes');
+  await empezar(p, t);
+  await enPaso(p, t, 0, comprobar);
+  comprobar('propone pasarla a Por revisar', await p.locator('[data-recorrido="carga-ausentes"]').getByText('quedan en Por revisar').count() === 1);
+  await siguiente(p);
+  await enPaso(p, t, 1, comprobar);
+  await p.getByRole('button', { name: /^Cargar \d+ ventas en 2 periodos/ }).click();
+  await enPaso(p, t, 2, comprobar);
+  comprobar('la venta queda en Por revisar con su motivo', await p.locator('tbody').getByText('Ausente en el archivo').count() === 1);
+});
+
 const pregunta = (p) => p.getByLabel('¿Qué quieres hacer?');
 const region = (p, nombre) => p.getByRole('region', { name: nombre, exact: true });
 
@@ -285,7 +308,7 @@ const copias = () => flujo('sin copias de la práctica', '/configuracion/datos',
 }, { antes: () => sessionStorage.setItem('romaapp:practica', '{}') });
 
 // De a cuatro, para no agotar el equipo.
-const trabajos = [haciendo, inicio, preguntar, conSusDatos, mostrarTodas, cambioDeDatos, mesCompleto, copias, ...TAREAS_GUIA.filter((t) => !t.sinPractica).flatMap((t) => [() => conBotones(t, 1440, 900), () => conBotones(t, 1180, 720)])];
+const trabajos = [haciendo, conDosPeriodos, conAusentes, inicio, preguntar, conSusDatos, mostrarTodas, cambioDeDatos, mesCompleto, copias, ...TAREAS_GUIA.filter((t) => !t.sinPractica).flatMap((t) => [() => conBotones(t, 1440, 900), () => conBotones(t, 1180, 720)])];
 await Promise.all(Array.from({ length: 4 }, async () => { while (trabajos.length) await trabajos.shift()(); }));
 await navegador.close();
 terminar('qa:guia', hallazgos, { medidas: { comprobaciones: pruebas } });

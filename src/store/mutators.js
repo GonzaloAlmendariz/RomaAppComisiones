@@ -15,11 +15,12 @@ const conPeriodo = (datos, idPeriodo, cambio) => ({
 const conLinea = (datos, idPeriodo, idLinea, cambio) =>
   conPeriodo(datos, idPeriodo, (p) => ({ ...p, lineas: p.lineas.map((l) => (l.id === idLinea ? cambio(l) : l)) }));
 
-/** Decidir sobre una venta cierra su consulta y confirma el cambio que trajo una carga. Ambos quedan como registro. */
+/** Decidir sobre una venta cierra su consulta y confirma lo que señaló una carga. Queda como registro. */
 const decidida = (l) => ({
   ...l,
   ...(l.consulta ? { consulta: { ...l.consulta, cerrada: true } } : {}),
   ...(l.cambio ? { cambio: { ...l.cambio, porConfirmar: false } } : {}),
+  ...(l.falta ? { falta: { ...l.falta, porConfirmar: false } } : {}),
 });
 
 export const marcarRevisada = (idPeriodo, idLinea, revisada = true) => (datos) =>

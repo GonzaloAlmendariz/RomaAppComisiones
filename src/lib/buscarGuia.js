@@ -5,7 +5,7 @@
 
 import { ESTADO_LINEA } from '../domain/calculo.js';
 import { tareasPendientes } from '../domain/analisis.js';
-import { accionRecomendada } from '../domain/observaciones.js';
+import { accionRecomendada, OBS } from '../domain/observaciones.js';
 import { moduloDeRuta } from '../navigation.js';
 import { TAREAS_GUIA } from './guia.js';
 import { plural } from './formato.js';
@@ -170,6 +170,7 @@ export function segunLoQueHace(desde, { datos, periodo, calculo }) {
   const linea = calculo.lineas.find((l) => l.id === new URLSearchParams(consulta).get('linea'));
   const lista = [];
   const poner = (id, motivo = null) => { if (!lista.some((x) => x.id === id)) lista.push({ id, motivo }); };
+  if (linea?.observaciones.includes(OBS.AUSENTE_EN_ARCHIVO)) poner('ventas-ausentes', 'Para la venta que tenías abierta');
   if (linea?.estado === ESTADO_LINEA.POR_REVISAR) POR_ACCION[accionRecomendada(linea.observaciones)].forEach((id) => poner(id, 'Para la venta que tenías abierta'));
   else if (linea) poner('quitar-revision', 'Para la venta que tenías abierta');
   const general = !modulo || modulo === 'inicio' || modulo === 'resumen';

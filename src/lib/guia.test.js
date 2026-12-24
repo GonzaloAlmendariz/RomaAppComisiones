@@ -73,7 +73,7 @@ quiero tener un respaldo|guardar-copia
 comprar una impresora|-
 tengo que poner lo que bajé de sieerp|cargar-ventas
 me pasaron las ventas hasta el 15|cargar-ventas
-el archivo trae boletas del mes pasado|avisos-carga
+el archivo trae boletas del mes pasado|varios-periodos
 me olvidé qué excel ya había puesto|historial-cargas
 logística nos avisó de nuevos precios|actualizar-precios
 esta venta está con precio raro|corregir-montos,revisar-venta
@@ -218,6 +218,13 @@ todos dieron su conforme|visto-bueno
 hay que corregir un mes que ya se cerró|reabrir-periodo
 empezar el mes de diciembre|abrir-periodo
 pasar la app a otra máquina|restaurar-copia
+el excel tiene ventas de agosto y setiembre|varios-periodos
+bajé tres meses en un solo archivo|varios-periodos
+una factura que cargué ya no sale en sieerp|ventas-ausentes
+me faltan ventas en el archivo nuevo|ventas-ausentes
+qué significa ausente en el archivo|ventas-ausentes
+quiero cargar solo uno de los dos meses del excel|varios-periodos
+anularon una factura en sieerp después de cargarla|ventas-ausentes,excluir-venta
 reservar un hotel|-`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
 
 test('una pregunta escrita con palabras propias lleva a su tarea', () => {

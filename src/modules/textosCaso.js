@@ -4,7 +4,7 @@
 import { nombrePeriodo } from '../domain/periodo.js';
 import { TEXTO_OBS } from '../domain/observaciones.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
-import { cantidad, fecha, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
+import { cantidad, fecha, fechaHora, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 
 const porUnidad = (l) => `por ${{ MTK: 'm²', UND: 'unidad', MTLIN: 'metro lineal', BOLSA: 'bolsa' }[l.unidad] ?? (nombreUnidad(l.unidad) || 'unidad')}`;
 
@@ -52,6 +52,8 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
     case 'NOTA_DE_CREDITO':
       return `Es una devolución de ${cantidad(Math.abs(l.cantidad), l.unidad)}. ${l.comision < 0 ? `Resta ${soles(Math.abs(l.comision))} de comisión.` : 'No resta comisión.'} ${devuelta?.venta
         ? `Corresponde a la venta ${devuelta.documento}, del ${fecha(devuelta.venta.fecha)}.` : 'La venta original no está entre los datos cargados.'}`;
+    case 'AUSENTE_EN_ARCHIVO':
+      return `La carga del ${fechaHora(l.falta.carga)} trae ventas de esas fechas y no incluye este documento. ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
     case 'ANULADA':
       return `SIEERP marca el documento con el estado "${l.estadoSieerp}". ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
     default:
