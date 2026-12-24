@@ -13,6 +13,7 @@ import './styles/base.css';
 import './styles/identidad.css';
 import './styles/orden.css';
 import './styles/caso.css';
+import './styles/ancho.css';
 import './styles/movimiento.css';
 
 const inicial = await abrirDatos().catch((error) => {

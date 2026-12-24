@@ -5,7 +5,6 @@
 /* ───────── Marco de la página ───────── */
 /* El encabezado mide lo mismo en toda la app: sus botones no cambian de lugar al pasar de pantalla. */
 .pagina > .encabezado { max-inline-size: none; min-block-size: var(--espacio-9); }
-.pagina--documento > :not(.encabezado), .config__documento > * { max-inline-size: var(--ancho-tablero); }
 .pagina--tablero > .encabezado { margin-block-end: var(--espacio-2); }
 .encabezado__antetitulo { display: flex; align-items: center; gap: var(--espacio-3); }
 .pagina > .encabezado { align-items: start; }

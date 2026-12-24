@@ -74,7 +74,7 @@ button, input, select { font: inherit; color: inherit; }
 .pagina { position: relative; }
 .pagina--workbench { overflow: hidden; }
 .pagina--documento { overflow-y: auto; }
-.pagina--documento > * { inline-size: 100%; max-inline-size: var(--ancho-contenido); flex: none; }
+.pagina--documento > * { inline-size: 100%; flex: none; }
 
 .encabezado { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--espacio-4); }
 .encabezado__antetitulo { font-size: var(--texto-nota); color: var(--color-tinta-3); }
@@ -269,7 +269,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ───────── Tablero y tarjetas ───────── */
 .pagina--tablero { overflow-y: auto; gap: var(--espacio-5); }
-.pagina--tablero > * { inline-size: 100%; max-inline-size: var(--ancho-tablero); flex: none; }
+.pagina--tablero > * { inline-size: 100%; flex: none; }
 .pagina__desplazable { display: flex; flex-direction: column; gap: var(--espacio-5); overflow-y: auto; flex: 1; min-block-size: 0; padding-block-end: var(--espacio-2); }
 .pagina__desplazable > * { flex: none; }
 .tablero { display: grid; gap: var(--espacio-4); align-items: stretch; }
@@ -623,7 +623,7 @@ button, input, select { font: inherit; color: inherit; }
 .acceso:active { transform: scale(0.98); }
 
 /* ───────── Perfil ───────── */
-.perfil { display: grid; gap: var(--espacio-4); max-inline-size: calc(var(--ancho-dialogo) * 1.4); }
+.perfil { display: grid; gap: var(--espacio-4); }
 .formulario--plano { background: transparent; padding: 0; gap: var(--espacio-4); }
 .campo__texto { text-align: start !important; }
 .selector { min-block-size: var(--alto-estandar); padding: 0 var(--espacio-2); border: 1px solid var(--color-borde-fuerte); border-radius: var(--radio-control); background: var(--color-superficie-1); }
@@ -646,7 +646,7 @@ button, input, select { font: inherit; color: inherit; }
 .config__contenido { display: flex; flex-direction: column; flex: 1; min-block-size: 0; }
 .config__workbench { display: flex; flex-direction: column; gap: var(--espacio-4); flex: 1; min-block-size: 0; }
 .config__documento { display: flex; flex-direction: column; gap: var(--espacio-4); overflow-y: auto; flex: 1; min-block-size: 0; padding-block-end: var(--espacio-4); }
-.config__documento > * { flex: none; inline-size: 100%; max-inline-size: var(--ancho-contenido); }
+.config__documento > * { flex: none; inline-size: 100%; }
 .config__periodo { color: var(--color-tinta-2); }
 
 /* ───────── Edición: panel lateral y formularios ───────── */

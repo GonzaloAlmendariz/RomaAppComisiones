@@ -1,0 +1,21 @@
+/* Ancho: en un monitor grande las tarjetas se reparten en columnas en vez de dejar vacía la derecha.
+   Todas las páginas llegan al mismo borde derecho que su encabezado. Se carga al final. */
+
+@container (min-width: 90rem) {
+  /* Configuración: dos tarjetas por fila. Un aviso o el nombre del periodo ocupan la fila completa. */
+  .config__documento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .config__documento > :not(.region) { grid-column: 1 / -1; }
+  /* Una última tarjeta sin pareja no deja un hueco a su lado. */
+  .config__documento:not(:has(> .config__periodo)) > .region:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .perfil { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Reportes: las opciones, una al lado de la otra, sobre los dos formatos. */
+  .reporte-opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; column-gap: calc(2 * var(--espacio-5) + var(--junta-pared)); }
+  .reporte-opciones > * { grid-column: auto; }
+
+  /* Un dato y su valor se leen juntos: el resultado de una carga no se estira, y queda sobre sus botones. */
+  .pagina--documento .region .efecto { inline-size: 100%; max-inline-size: calc(var(--ancho-inspector) * 2); margin-inline-start: auto; }
+}
+
+/* Un texto de varias líneas se lee mejor en una columna de ancho moderado. */
+:is(.pagina--documento, .config__documento) .region p { max-inline-size: var(--ancho-contenido); }
