@@ -3,7 +3,11 @@
 
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { calcularPeriodo } from '../../src/domain/calculo.js';
+import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
+import { separar } from '../../src/store/almacen.js';
+import * as m from '../../src/store/mutators.js';
 import { archivo, archivoDeComisiones, archivoDeLista, DIFICIL, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
@@ -22,27 +26,40 @@ export function opciones(argv = process.argv.slice(2)) {
 }
 
 /**
- * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Usa los módulos de la app, así que
- * necesita el servidor de desarrollo. enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
+ * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Los datos se preparan aquí y se
+ * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
+ * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
  */
 export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
-  await p.evaluate(async ([id, hayEnvio, estados, confirmar]) => {
-    const [{ datosDemo }, { calcularPeriodo }, m, { crearAlmacenNavegador }] = await Promise.all(
-      ['/src/domain/demo.js', '/src/domain/calculo.js', '/src/store/mutators.js', '/src/store/almacen.js'].map((x) => import(x)));
-    const inicial = datosDemo(id);
-    const periodoDe = (d) => d.periodos.find((x) => x.id === id);
-    let datos = m.todos(
-      ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(id, l.id)),
-      ...(confirmar ? [m.confirmarReglas(id)] : []), ...(hayEnvio ? [m.cambiarEstadoPeriodo(id, 'en-visto-bueno')] : []),
-    )(inicial);
-    for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
-      const estado = estados[l.codigoVendedor] ?? estados.todos;
-      if (estado) datos = m.registrarVistoBueno(id, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
-    }
-    const almacen = await crearAlmacenNavegador();
-    const previo = await almacen.leer();
-    await almacen.guardar(datos, { anterior: previo?.datos ?? null, revision: previo?.revision ?? 0 });
-  }, [PERIODO, enviado, respuestas, reglas]);
+  const inicial = datosDemo(PERIODO);
+  const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
+  let datos = m.todos(
+    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
+    ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
+  )(inicial);
+  for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
+    const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
+    if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
+  }
+  const { general, periodos } = separar(datos);
+  await p.evaluate(([generales, lista]) => new Promise((ok, no) => {
+    const r = indexedDB.open('romaapp', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('piezas');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => {
+      const t = r.result.transaction('piezas', 'readwrite');
+      const piezas = t.objectStore('piezas');
+      const previa = piezas.get('general');
+      previa.onsuccess = () => {
+        const revision = (previa.result?.revision ?? 0) + 1;
+        piezas.clear();
+        piezas.put({ datos: generales, revision, guardado: new Date().toISOString() }, 'general');
+        for (const x of lista) piezas.put(x, `periodo:${x.id}`);
+      };
+      t.oncomplete = () => { r.result.close(); ok(); };
+      t.onabort = () => no(t.error);
+    };
+  }), [general, [...periodos.values()]]);
   await p.reload({ waitUntil: 'networkidle' });
 }
 
