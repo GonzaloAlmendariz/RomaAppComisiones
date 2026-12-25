@@ -72,12 +72,12 @@ test('la copia trae cada cosa que hace la encargada, también al pasar por el al
     m.corregirLinea(p, b.id, { precioReal: 4100, comision1: 120, comision2: null }, { motivo: 'Precio autorizado', autorizadoPor: 'Finanzas' }),
     m.excluirLinea(p, c.id),
     m.marcarRevisada(p, d.id),
-    ...inicial.periodos.find((x) => x.id === p).lineas.map((l) => m.marcarRevisada(p, l.id)),
     m.confirmarReglas(p),
     m.fijarCuotas(p, a.codigoVendedor, [100000, 200000]),
     m.fijarMonto(p, a.codigoVendedor, 'CELULAR', 4200),
     m.fijarAjusteCuota(p, a.codigoVendedor, { dias: 20, motivoDias: 'Vacaciones' }),
     m.guardarReglas(p, { recargos: [{ formaPago: 'TARJETA', nombre: 'tarjeta', porcentaje: 5 }], retencion: 8 }),
+    m.marcarRevisada(p, inicial.periodos.find((x) => x.id === p).lineas.map((l) => l.id)),
     m.cambiarEstadoPeriodo(p, 'en-visto-bueno'),
   )(inicial);
   const respuestas = calcularPeriodo(revisado, revisado.periodos.find((x) => x.id === p)).liquidaciones

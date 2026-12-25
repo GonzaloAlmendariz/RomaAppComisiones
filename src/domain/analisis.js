@@ -284,6 +284,7 @@ export function explicarLiquidacion(liq, formato) {
   for (const f of liq.filas) {
     if (f.tipo === 'comisiones') {
       pasos.push(`Se suma la comisión de ${ventas === 1 ? 'su venta' : `sus ${ventas} ventas`}: ${formato(f.monto)}.`);
+      if (liq.provis?.agregado) pasos.push(`Ese monto incluye ${formato(liq.provis.agregado)} de comisión Provis escritos a mano.`);
       if (liq.provis?.exceso) pasos.push(`No alcanzó la cuota, así que de su comisión Provis de ${formato(liq.provis.ventas)} no se pagan ${formato(liq.provis.exceso)}.`);
     } else if (f.codigo === CONCEPTO_PROVIS && f.monto !== 0) pasos.push(`Se resta ${formato(Math.abs(f.monto))} de comisión Provis, que se deposita en su tarjeta y no lleva retención.`);
     else if (f.tipo === 'monto' && f.monto !== 0) pasos.push(`${f.monto < 0 ? 'Se resta' : 'Se suma'} ${formato(Math.abs(f.monto))} por el concepto "${f.nombre}".`);

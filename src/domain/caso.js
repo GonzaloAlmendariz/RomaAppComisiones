@@ -51,11 +51,11 @@ export function casoSiguiente(casos, idCaso, resueltas = new Set()) {
 const DATOS = [
   { id: 'vendedor', falta: [OBS.VENDEDOR_DESCONOCIDO], confirmar: [OBS.POSTERIOR_A_SALIDA, OBS.ANTERIOR_A_INGRESO] },
   { id: 'fecha', confirmar: [OBS.FUERA_DE_PERIODO] },
-  { id: 'documento', confirmar: [OBS.ANULADA, OBS.NOTA_DE_CREDITO, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO] },
+  { id: 'documento', confirmar: [OBS.ANULADA, OBS.DEVOLUCION_EXCEDIDA, OBS.NOTA_DE_CREDITO, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO] },
   { id: 'producto', falta: [OBS.PRODUCTO_DESCONOCIDO] },
   { id: 'precioReal', falta: [OBS.SIN_PRECIO_REAL], necesita: 'producto' },
   { id: 'precioVenta', confirmar: [OBS.PRECIO_CERO, OBS.CAMBIO_DE_PRECIO, OBS.BAJO_PRECIO_MINIMO, OBS.SOBREPRECIO_NEGATIVO, OBS.PAQUETE_INCOMPLETO] },
-  { id: 'comision', falta: [OBS.SIN_COMISION_CONFIGURADA, OBS.SIN_COMISION_1], necesita: 'producto' },
+  { id: 'comision', falta: [OBS.SIN_COMISION_CONFIGURADA, OBS.SIN_COMISION_1], confirmar: [OBS.CAMBIO_TRAS_REVISION], necesita: 'producto' },
 ];
 
 /**

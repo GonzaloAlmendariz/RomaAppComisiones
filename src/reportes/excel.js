@@ -270,7 +270,7 @@ function formulasDeConceptos(filas, celdas, rango) {
   let inicio = 0; // desde dónde se suma: la primera fila o el último subtotal
   let base = null; // las comisiones o el último subtotal
   return filas.map((f, i) => {
-    if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')})${f.exceso ? `-${f.exceso / 100}` : ''},2)`; }
+    if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')})${f.exceso ? `-${f.exceso / 100}` : ''}${f.agregado ? `+${f.agregado / 100}` : ''},2)`; }
     if (f.tipo === 'sobreprecio') return `MIN(0,ROUND(SUM(${rango('sp')}),2))`;
     if (f.tipo === 'monto') return f.maximo && f.ingresado > f.maximo ? `${f.monto < 0 ? '-' : ''}MIN(${f.ingresado / 100},${f.maximo / 100})` : null;
     if (f.tipo === 'porcentaje') {

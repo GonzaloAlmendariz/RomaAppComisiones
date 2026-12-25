@@ -187,9 +187,13 @@ function pasoComisiones(liq, lineas, fila) {
     avisos.push(`Incluye ${soles(liq.provis.ventas)} de ${liq.provis.cantidad === 1 ? '1 venta Provis, que lleva comisión' : `${liq.provis.cantidad} ventas Provis, que llevan comisión`} aunque no alcance la cuota.`);
     if (liq.provis.exceso) avisos.push(`Como no alcanzó la cuota, de la comisión Provis se pagan ${soles(liq.provis.deposito)}. Los otros ${soles(liq.provis.exceso)} no se pagan.`);
   }
+  if (liq.provis?.agregado) avisos.push(`Incluye ${soles(liq.provis.agregado)} de comisión Provis escritos a mano, que no están en sus ventas marcadas.`);
   if (liq.porRevisar) avisos.push(liq.porRevisar === 1 ? 'Queda 1 venta por revisar. El monto puede cambiar.' : `Quedan ${liq.porRevisar} ventas por revisar. El monto puede cambiar.`);
+  const ajuste = (liq.provis?.agregado ?? 0) - (liq.provis?.exceso ?? 0);
   return {
-    id: 'comisiones', titulo: 'Comisiones', avisos, provisional: null, operaciones: [],
+    id: 'comisiones', titulo: 'Comisiones', avisos, provisional: null,
+    // Solo hace falta otra cuenta si la comisión Provis no coincide con la de las ventas marcadas.
+    operaciones: ajuste ? [operacion([t('Suma de las ventas', fila.monto - ajuste), masMenos(ajuste > 0 ? 'Comisión Provis escrita a mano' : 'Comisión Provis que no se paga', ajuste)], fila.nombre, fila.monto)] : [],
     texto: 'En cada venta se multiplica la comisión por unidad por la cantidad. Después se suman todas.',
     // De la que más pesa a la que menos, para que las primeras expliquen casi todo el monto.
     ventas: [...vigentes].sort((a, b) => Math.abs(b.comision) - Math.abs(a.comision)),

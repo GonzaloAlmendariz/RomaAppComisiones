@@ -80,14 +80,28 @@ export function rebajaDeEscalon(comision, escalon, { p2, p3 }) {
   return escalon === 'P1' || escalon === 'BAJO_P1' ? comision : 0;
 }
 
+/** Lo que se tuvo a la vista al decidir sobre una venta. La comisión Provis se compara aparte: no sale de la 1 ni la 2. */
+export const loRevisado = (l) => ({
+  motivos: l.observaciones.filter((o) => o !== OBS.CAMBIO_TRAS_REVISION),
+  precioReal: l.precioReal, comision1: l.comision1, comision2: l.comision2, comisionProvis: l.provis ? l.comisionNivel : null,
+});
+
+/** ¿Cambió lo que se revisó o corrigió? Un motivo que ya no está no pide mirar la venta otra vez. */
+function cambioTrasRevision({ revision, revisada, correccion }, ahora) {
+  if (!revision || !(revisada || Object.values(correccion ?? {}).some(tieneValor))) return false;
+  return ahora.motivos.some((o) => !revision.motivos.includes(o))
+    || ['precioReal', 'comision1', 'comision2', 'comisionProvis'].some((c) => (revision[c] ?? null) !== (ahora[c] ?? null));
+}
+
 /**
  * @param linea    línea de venta leída de SIEERP, con correccion/excluida/revisada opcionales
  * @param contexto { periodo, config, productos: Map, vendedores: Map, nivel }
  *                 nivel: nivel de cuota con que se paga la comisión de esta venta (0, 1 o 2)
  *                 paquetes: ventas que forman parte de un paquete (paquetes.js)
  *                 original: en una nota de crédito, la venta que se devuelve, ya calculada
+ *                 devolucion: { vendida, devuelta } si con ella se devolvió más de lo que se vendió
  */
-export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2, original = null, paquetes = null }) {
+export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2, original = null, paquetes = null, devolucion = null }) {
   // Una pregunta abierta, un cambio posterior a la revisión o faltar en el último archivo piden mirar la venta otra vez, aunque ya estuviera resuelta.
   const reabierta = [enConsulta(linea) && OBS.EN_CONSULTA, linea.cambio?.porConfirmar && OBS.CAMBIO_EN_SIEERP, linea.falta?.porConfirmar && OBS.AUSENTE_EN_ARCHIVO].filter(Boolean);
   const obs = [...reabierta];
@@ -111,8 +125,9 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   else if (vendedor.fechaIngreso && linea.fecha < vendedor.fechaIngreso) obs.push(OBS.ANTERIOR_A_INGRESO);
   if (!producto && !sinLista && !original) obs.push(OBS.PRODUCTO_DESCONOCIDO);
   if (linea.tipoDoc === 'NC') obs.push(OBS.NOTA_DE_CREDITO);
+  if (devolucion) obs.push(OBS.DEVOLUCION_EXCEDIDA);
   if (estaAnulada(linea)) obs.push(OBS.ANULADA);
-  if (linea.precioVenta === 0 && !sinLista && paquete?.precioBase !== 0) obs.push(OBS.PRECIO_CERO);
+  if (linea.precioVenta === 0 && !sinLista && !provis && paquete?.precioBase !== 0) obs.push(OBS.PRECIO_CERO);
   if (enPaquete?.faltan || paquete?.sobra) obs.push(OBS.PAQUETE_INCOMPLETO);
 
   if (cambioDePrecio && linea.tipoDoc !== 'NC' && !paquete) obs.push(OBS.CAMBIO_DE_PRECIO);
@@ -169,10 +184,12 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   const ignoradas = new Set(config.observacionesIgnoradas ?? []);
   const observaciones = obs.filter((o) => !ignoradas.has(o));
   const corregida = Object.values(corr).some(tieneValor);
+  const cambio = !excluida && cambioTrasRevision(linea, loRevisado({ observaciones, precioReal, comision1, comision2, provis, comisionNivel: segunNivel }));
+  if (cambio) observaciones.unshift(OBS.CAMBIO_TRAS_REVISION);
 
   let estado = ESTADO_LINEA.CALCULADA;
   if (excluida) estado = ESTADO_LINEA.EXCLUIDA;
-  else if (reabierta.length || faltaProvis) estado = ESTADO_LINEA.POR_REVISAR;
+  else if (reabierta.length || faltaProvis || cambio) estado = ESTADO_LINEA.POR_REVISAR;
   else if (corregida) estado = ESTADO_LINEA.CORREGIDA;
   else if (observaciones.length && !linea.revisada) estado = ESTADO_LINEA.POR_REVISAR;
 
@@ -202,6 +219,7 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
     ...(original ? { copiaDe: { documento: `${original.serie}-${original.numero}`, fecha: original.fecha, excluida: sinPago } } : {}),
     ...(cambioDePrecio && !paquete ? { cambioDePrecio } : {}),
     ...(enPaquete ? { paquete: enPaquete } : {}),
+    ...(devolucion ? { devolucion } : {}),
     observaciones,
     estado,
   };
@@ -220,16 +238,22 @@ export function nivelDeCuota(ventas, cuotas = []) {
 /**
  * Comisión Provis de un vendedor. Se deposita en su tarjeta, hasta el máximo, sin retención y aunque no llegue
  * a la cuota. Por encima del máximo, con la cuota alcanzada, sigue la regla de las demás comisiones.
- * @returns {{ ventas: suma de las ventas Provis, cantidad, deposito, manual: si el monto se escribió a mano, exceso: lo que no se paga }}
+ * @returns {{ ventas: suma de las ventas Provis, cantidad, deposito, manual: si el monto se escribió a mano, exceso: lo que no se paga,
+ *   agregado: lo escrito a mano que no está en las comisiones de sus ventas y se suma para poder depositarlo }}
  */
 function provisDe({ vigentes, conceptos, montos, bajoCuota }) {
+  const comisiones = sumar(vigentes.map((l) => l.comision));
   const suyas = vigentes.filter((l) => l.provis);
   const ventas = Math.max(0, sumar(suyas.map((l) => l.comision)));
   const concepto = conceptos.find((c) => c.codigo === CONCEPTO_PROVIS);
-  if (!concepto) return { ventas, cantidad: suyas.length, deposito: 0, manual: false, exceso: 0 };
+  if (!concepto) return { ventas, cantidad: suyas.length, deposito: 0, manual: false, exceso: 0, agregado: 0 };
   const manual = tieneValor(montos[CONCEPTO_PROVIS]);
   const deposito = Math.min(manual ? montos[CONCEPTO_PROVIS] : ventas, concepto.maximo ?? Infinity);
-  return { ventas, cantidad: suyas.length, deposito, manual, exceso: bajoCuota ? Math.max(0, ventas - deposito) : 0 };
+  return {
+    ventas, cantidad: suyas.length, deposito, manual, exceso: bajoCuota ? Math.max(0, ventas - deposito) : 0,
+    // Con la cuota alcanzada, las ventas sin marcar ya sumaron su comisión: el depósito sale de ahí.
+    agregado: manual ? Math.max(0, deposito - (bajoCuota ? ventas : Math.max(0, comisiones))) : 0,
+  };
 }
 
 /**
@@ -246,7 +270,7 @@ export function calcularLiquidacion({ lineas, conceptos, cuotas = [], cuota = nu
   const nivelCuota = Math.max(nivelAlcanzado, cuota?.nivelConcedido ?? 0);
   const provis = provisDe({ vigentes, conceptos, montos, bajoCuota: cuotas.length > 0 && nivelCuota === 0 });
   // Sin alcanzar la cuota solo se paga lo que va a la tarjeta Provis: el exceso no pasa al resto del pago.
-  const comisiones = sumar(vigentes.map((l) => l.comision)) - provis.exceso;
+  const comisiones = sumar(vigentes.map((l) => l.comision)) - provis.exceso + provis.agregado;
   const sobreprecio = sumar(vigentes.map((l) => l.sobreprecio));
 
   let acumulado = 0;
@@ -267,7 +291,7 @@ export function calcularLiquidacion({ lineas, conceptos, cuotas = [], cuota = nu
     else acumulado += monto;
 
     if (c.tipo === 'comisiones') base = acumulado;
-    return { codigo: c.codigo, nombre: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, maximo: c.maximo, monto, ...origen, ...(c.tipo === 'comisiones' && provis.exceso ? { exceso: provis.exceso } : {}) };
+    return { codigo: c.codigo, nombre: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, maximo: c.maximo, monto, ...origen, ...(c.tipo === 'comisiones' && provis.exceso ? { exceso: provis.exceso } : {}), ...(c.tipo === 'comisiones' && provis.agregado ? { agregado: provis.agregado } : {}) };
   });
 
   return {
@@ -377,6 +401,40 @@ function origenDeNotasDeCredito(datos, ctxActual, nivelActual) {
   };
 }
 
+/**
+ * Notas de crédito que devuelven más de lo que se vendió, por ejemplo dos por la misma venta. Cuentan las de todos
+ * los periodos, de la más antigua a la más reciente, y se señala desde la que pasa de lo vendido.
+ * @returns {Map<string, { vendida, devuelta }>} por identificador de venta, solo las del periodo
+ */
+function devolucionesExcedidas(datos, periodo) {
+  const excedidas = new Map();
+  const claveDe = (doc, l) => `${doc}|${l.codigoProducto}`;
+  const refDe = (l) => claveDe(claveDoc(l.refTipoDoc, l.refSerie, l.refNumero), l);
+  const esDevolucion = (l) => l.tipoDoc === 'NC' && l.refNumero && !estaExcluida(l);
+  const buscadas = new Set(periodo.lineas.filter(esDevolucion).map(refDe));
+  if (!buscadas.size) return excedidas;
+  const periodos = [periodo, ...(datos.periodos ?? []).filter((p) => p.id !== periodo.id)].sort((a, b) => String(a.desde).localeCompare(String(b.desde)));
+  const vendidas = new Map();
+  const notas = [];
+  for (const p of periodos) {
+    for (const l of p.lineas ?? []) {
+      if (l.tipoDoc !== 'NC') {
+        const clave = claveDe(claveDoc(l.tipoDoc, l.serie, l.numero), l);
+        if (buscadas.has(clave)) vendidas.set(clave, (vendidas.get(clave) ?? 0) + l.cantidad);
+      } else if (esDevolucion(l) && buscadas.has(refDe(l))) notas.push([p, l]);
+    }
+  }
+  const devueltas = new Map();
+  for (const [p, l] of notas.sort(([, a], [, b]) => a.fecha.localeCompare(b.fecha))) {
+    const clave = refDe(l);
+    const devuelta = (devueltas.get(clave) ?? 0) + Math.abs(l.cantidad);
+    devueltas.set(clave, devuelta);
+    const vendida = vendidas.get(clave);
+    if (p.id === periodo.id && vendida !== undefined && devuelta > vendida + 0.001) excedidas.set(l.id, { vendida, devuelta });
+  }
+  return excedidas;
+}
+
 /** «Total a pagar», o «Total a pagar provisional» si las reglas del periodo están por confirmar. */
 export const nombreTotal = (periodo) => (periodo.config.porConfirmar ? 'Total a pagar provisional' : 'Total a pagar');
 
@@ -410,9 +468,11 @@ function calcular(datos, periodo) {
   const nivelDe = (codigo) => niveles.get(codigo)?.nivel ?? 0;
   const origenNC = origenDeNotasDeCredito(datos, ctx, nivelDe);
 
+  const excedidas = devolucionesExcedidas(datos, periodo);
+
   const lineas = periodo.lineas.map((l) => {
     const origen = origenNC(l);
-    const r = calcularLinea(l, { ...ctx, nivel: origen?.nivel ?? nivelDe(l.codigoVendedor), original: origen?.original });
+    const r = calcularLinea(l, { ...ctx, nivel: origen?.nivel ?? nivelDe(l.codigoVendedor), original: origen?.original, devolucion: excedidas.get(l.id) });
     return origen?.periodo ? { ...r, periodoOrigen: origen.periodo } : r;
   });
 
@@ -425,6 +485,11 @@ function calcular(datos, periodo) {
   for (const l of lineas) {
     if (!porVendedor.has(l.codigoVendedor)) porVendedor.set(l.codigoVendedor, []);
     porVendedor.get(l.codigoVendedor).push(l);
+  }
+  // Sin ventas en el periodo también puede haber algo que pagar o descontar: un monto escrito o el saldo anterior.
+  for (const { codigo } of datos.vendedores) {
+    if (porVendedor.has(codigo)) continue;
+    if (Object.values(periodo.montos?.[codigo] ?? {}).some(Boolean) || saldoAnterior(datos, periodo, codigo) < 0) porVendedor.set(codigo, []);
   }
   const liquidaciones = [...porVendedor.entries()].map(([codigo, ls]) => {
     const cuota = niveles.get(codigo)?.cuota ?? cuotaDelVendedor(periodo, codigo, vendedores.get(codigo));

@@ -70,6 +70,14 @@ try {
   await ir('/reportes?periodo=2026-09');
   await boton('Reabrir periodo').click();
   await p.getByRole('dialog').getByRole('button', { name: 'Reabrir periodo' }).click();
+  // Con el periodo abierto, la fecha de salida señala ventas ya revisadas. Al quitarla, vuelven a estar resueltas.
+  await region('Periodo cerrado').waitFor({ state: 'detached' });
+  comprobar('al reabrir, un motivo nuevo devuelve ventas a Por revisar', !(await boton('Enviar a visto bueno').count()));
+  await ir('/configuracion/vendedores?editar=14&periodo=2026-09');
+  await p.getByRole('dialog').locator('label', { hasText: 'Activo' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /Guardar/ }).click();
+  await p.locator('.aviso').waitFor();
+  await ir('/reportes?periodo=2026-09');
   await boton('Enviar a visto bueno').click();
   comprobar('al reabrir se borran los vistos buenos', (await pendientes.count()) === antes.length, await pendientes.count());
   await ir('/historial?periodo=2026-09');
