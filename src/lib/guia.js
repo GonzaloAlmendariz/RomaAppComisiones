@@ -348,6 +348,22 @@ export const TAREAS_GUIA = [
     ],
   },
   {
+    id: 'registrar-local', grupo: 'catalogo', dice: ['agregar una tienda', 'abrieron un local nuevo', 'registrar los locales', 'poner las tiendas', 'cambiar el nombre de un local', 'cerraron una tienda', 'quitar un local', 'sucursales', 'punto de venta'],
+    titulo: 'Registrar un local', resumen: 'Su nombre y su punto de venta en SIEERP.',
+    pasos: [
+      { modulo: 'locales', en: 'agregar-local', titulo: 'Abre el registro', texto: 'En Configuración, la tuerca junto a tu nombre, entra a "Locales" y haz clic en "Agregar local". Si arriba aparece "Revisar propuesta", ahí están los locales que ya figuran en tus ventas.' },
+      { modulo: 'locales', consulta: () => ({ nuevo: '1' }), en: 'datos-local', titulo: 'Completa sus datos', texto: 'Escribe el nombre, marca su punto de venta en SIEERP y guarda. Para cambiarlo o quitarlo después, haz clic en su fila.' },
+    ],
+  },
+  {
+    id: 'locales-vendedor', grupo: 'catalogo', dice: ['elegir el local de un vendedor', 'en qué tienda trabaja un vendedor', 'cambiaron de tienda a un vendedor', 'un vendedor trabaja en dos locales', 'asignar locales a un vendedor', 'pasar a un vendedor a otro local', 'rotaron a un vendedor de tienda'],
+    titulo: 'Elegir los locales de un vendedor', resumen: 'Uno o varios. No cambia su comisión ni su cuota.', falta: (c) => (c.vendedor ? null : 'Todavía no hay vendedores con ventas en este periodo.'),
+    pasos: [
+      { modulo: 'equipo', en: 'tabla-config', titulo: 'Busca al vendedor', texto: 'En Configuración, la tuerca junto a tu nombre, haz clic en el vendedor.' },
+      { modulo: 'equipo', consulta: (c) => ({ editar: c.vendedor }), en: 'locales-vendedor', titulo: 'Marca sus locales', texto: 'Junto a cada local dice cuántas de sus ventas salieron de ahí. Marca los que correspondan y guarda.' },
+    ],
+  },
+  {
     id: 'consultar-producto', grupo: 'catalogo', dice: ['cuánto cuesta un producto', 'cuánto comisiona un producto', 'ver el precio de un producto', 'cuánto se vendió de un producto', 'precio mínimo', 'dónde están los precios', 'buscar un producto', 'cuánto paga un producto', 'historial de precios de un producto', 'en cuánto está un producto', 'lista de productos', 'ver los precios', 'a cuánto está un producto'],
     titulo: 'Consultar un producto', resumen: 'Sus precios, su comisión, sus ventas y sus cambios.', falta: conProducto,
     pasos: [

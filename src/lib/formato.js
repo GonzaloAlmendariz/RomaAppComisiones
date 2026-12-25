@@ -93,6 +93,9 @@ export function nombrePropio(texto = '') {
     .map((p, i) => (i > 0 && MINUSCULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(' ');
 }
 
+/** «A, B y C». */
+export const enLista = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
+
 /** Frase corta de la situación de cuota: «Superó el nivel 2», «Le faltan S/ 23 mil para el nivel 1». */
 export function textoCuota({ nivel, faltaPara, falta, concedido, faltaba }, { corto = false } = {}) {
   if (nivel === null) return corto ? 'sin cuota' : 'Sin cuota registrada';

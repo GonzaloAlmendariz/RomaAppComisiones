@@ -36,8 +36,8 @@ test('buscarModulos ignora tildes y usa alias', () => {
   assert.ok(buscarModulos('excel').some((m) => m.id === 'carga'));
 });
 
-test('Configuración agrupa vendedores, reglas, datos y perfil como pestañas', () => {
-  assert.deepEqual(pestanasDe('configuracion').map((m) => m.id), ['equipo', 'reglas', 'datos', 'perfil']);
+test('Configuración agrupa vendedores, locales, reglas, datos y perfil como pestañas', () => {
+  assert.deepEqual(pestanasDe('configuracion').map((m) => m.id), ['equipo', 'locales', 'reglas', 'datos', 'perfil']);
   assert.equal(moduloDeRuta('/configuracion/productos').id, 'productos');
   assert.equal(moduloDeRuta('/productos').id, 'productos');
   assert.equal(moduloDeRuta('/configuracion').id, 'equipo');
