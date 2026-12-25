@@ -1,53 +1,73 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { completarLista } from '../../domain/listaInicial.js';
+import { productosDelPeriodo } from '../../domain/listasPrecios.js';
+import { nombrePeriodo } from '../../domain/periodo.js';
 import { fecha, numero, plural, soles } from '../../lib/formato.js';
 import { useAnotarFalla, useConservarExcel, useDatos } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
-import { ACEPTA_EXCEL, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
+import { ACEPTA_EXCEL, Casillas, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
 
 const MUESTRA = 40;
+const cuantos = (r) => (r ? r.nuevos.length + r.completados : 0);
 const comision = (v) => (v === null ? 'Sin dato' : soles(v));
 
-function leerEnSegundoPlano(file, alTerminar) {
+function leerEnSegundoPlano(file, periodos, alTerminar) {
   const w = new Worker(new URL('../../lib/lista-inicial.worker.js', import.meta.url), { type: 'module' });
   const terminar = (r) => { w.terminate(); alTerminar(r); };
   w.onmessage = (e) => terminar(e.data);
-  w.onerror = () => terminar({ productos: [], error: 'No se pudo leer el archivo. Vuelve a elegirlo.' });
-  w.postMessage(file);
+  w.onerror = () => terminar({ error: 'No se pudo leer el archivo. Vuelve a elegirlo.' });
+  w.postMessage({ file, periodos: periodos.map(({ id, hasta }) => ({ id, hasta })) });
   return () => w.terminate();
 }
 
-/** Completa la lista de precios del periodo con los precios y comisiones del Excel de comisiones. */
+const enPeriodo = (p) => nombrePeriodo(p).replace(/^D/, 'd');
+
+/**
+ * Completa la lista de precios del periodo con los precios y comisiones del Excel de comisiones, y la de los
+ * otros periodos sin cerrar a los que también les faltan. Cada uno usa las ventas hasta su último día.
+ */
 export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
-  const { mutate } = useDatos();
+  const { datos, mutate } = useDatos();
   const [archivo, setArchivo] = useState('');
-  const [leido, setLeido] = useState(null);
+  const [listas, setListas] = useState(null);
+  const [error, setError] = useState('');
+  const [sinCompletar, setSinCompletar] = useState([]);
   const [leyendo, setLeyendo] = useState(false);
-  useAnotarFalla(leido?.error ? 'Excel de comisiones: no se pudo leer' : null);
+  const leido = listas?.[periodo.id];
+  const falla = error || leido?.error;
+  useAnotarFalla(falla ? 'Excel de comisiones: no se pudo leer' : null);
   const cancelar = useRef(null);
   const original = useRef(null);
   const conservarExcel = useConservarExcel();
   useEffect(() => () => cancelar.current?.(), []);
+
+  const otros = datos.periodos.filter((p) => p.id !== periodo.id && p.estado !== 'cerrado');
 
   const leer = (file) => {
     if (!file) return;
     cancelar.current?.();
     original.current = file;
     setArchivo(file.name);
-    setLeido(null);
+    setListas(null);
+    setError('');
+    setSinCompletar([]);
     setLeyendo(true);
-    cancelar.current = leerEnSegundoPlano(file, (r) => { setLeido(r); setLeyendo(false); });
+    cancelar.current = leerEnSegundoPlano(file, [periodo, ...otros], (r) => { setListas(r.listas ?? null); setError(r.error ?? ''); setLeyendo(false); });
   };
 
   const resultado = useMemo(() => (leido && !leido.error ? completarLista(productos, leido.productos) : null), [leido, productos]);
-  const cambian = resultado ? resultado.nuevos.length + resultado.completados : 0;
+  const enOtros = useMemo(() => (listas ? otros.filter((p) => listas[p.id]?.productos.length)
+    .map((p) => ({ periodo: p, resultado: completarLista(productosDelPeriodo(datos, p), listas[p.id].productos) }))
+    .filter((x) => cuantos(x.resultado)) : []), [listas, datos, periodo.id]);
+  const porAplicar = [...(cuantos(resultado) ? [{ periodo, resultado }] : []), ...enOtros.filter((x) => !sinCompletar.includes(x.periodo.id))];
+  const cambian = cuantos(porAplicar[0]?.resultado);
   const porConfirmar = resultado ? resultado.productos.filter((p) => p.porConfirmar).length : 0;
 
   const aplicar = () => {
-    mutate(todos(reemplazarProductos(periodo.id, resultado.productos), registrar({ accion: 'lista-inicial', periodo: periodo.id, archivo, nuevos: resultado.nuevos.length })),
-      { mensaje: `Completaste la lista de precios: ${plural(cambian, 'producto', 'productos')}.` });
-    conservarExcel([periodo], original.current);
+    mutate(todos(...porAplicar.flatMap(({ periodo: p, resultado: r }) => [reemplazarProductos(p.id, r.productos), registrar({ accion: 'lista-inicial', periodo: p.id, archivo, nuevos: r.nuevos.length })])),
+      { mensaje: porAplicar.length > 1 ? `Completaste la lista de precios de ${porAplicar.length} periodos.` : `Completaste la lista de precios: ${plural(cambian, 'producto', 'productos')}.` });
+    conservarExcel(porAplicar.map((x) => x.periodo), original.current);
     onCerrar();
   };
 
@@ -57,16 +77,22 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
         <>
           <Boton onClick={onCerrar}>Cancelar</Boton>
           <Boton variante="primario" onClick={aplicar} disabled={!cambian}
-            motivo={leyendo ? 'Leyendo el archivo' : resultado ? 'La lista ya tiene todos los productos' : 'Falta elegir el archivo'}>
-            {cambian ? `Agregar ${plural(cambian, 'producto', 'productos')}` : 'Agregar productos'}
+            motivo={leyendo ? 'Leyendo el archivo' : resultado ? 'La lista ya tiene todos los productos' : falla ? 'El archivo no sirve para este periodo' : 'Falta elegir el archivo'}>
+            {porAplicar.length > 1 ? `Agregar productos en ${porAplicar.length} periodos` : cambian ? `Agregar ${plural(cambian, 'producto', 'productos')}` : 'Agregar productos'}
           </Boton>
         </>
       )}>
       <div className="formulario-panel" data-recorrido="lista-inicial" aria-busy={leyendo}>
-        <p>Se toman el último precio y la última comisión de cada producto en el Excel de comisiones. Los datos que ya están en la lista no se reemplazan.</p>
+        <p>Se toman el último precio y la última comisión de cada producto en el Excel de comisiones, sin contar las ventas posteriores al {fecha(periodo.hasta)}. Los datos que ya están en la lista no se reemplazan.</p>
         <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(resultado)} onArchivo={leer} titulo={leyendo ? 'Leyendo el archivo' : archivo || 'Elige o arrastra el Excel de comisiones'}
           detalle={resultado ? `${plural(leido.ventas, 'venta', 'ventas')} del ${fecha(leido.desde)} al ${fecha(leido.hasta)}` : 'Es el archivo con una hoja por vendedor. La lectura puede tardar unos segundos'} />
-        {leido?.error && <p className="error" role="alert">{leido.error}</p>}
+        {falla && <p className="error" role="alert">{falla}</p>}
+        {enOtros.length > 0 && (
+          <Casillas etiqueta={enOtros.length === 1 ? 'A otro periodo sin cerrar también le faltan datos' : 'A otros periodos sin cerrar también les faltan datos'}
+            elegidas={enOtros.map((x) => x.periodo.id).filter((id) => !sinCompletar.includes(id))}
+            onCambio={(id, si) => setSinCompletar((xs) => (si ? xs.filter((x) => x !== id) : [...xs, id]))}
+            opciones={enOtros.map((x) => ({ id: x.periodo.id, nombre: `Completar el periodo ${enPeriodo(x.periodo)}`, detalle: `${plural(cuantos(x.resultado), 'producto', 'productos')}, con los precios de sus propias fechas` }))} />
+        )}
 
         {resultado && (
           <>

@@ -2,10 +2,12 @@
 import leerExcel from 'read-excel-file/web-worker';
 import { leerListaInicial } from '../domain/listaInicial.js';
 
-self.onmessage = async (e) => {
+// Recibe { file, periodos: [{ id, hasta }] } y devuelve una lista por periodo, cada una con las ventas hasta su último día.
+self.onmessage = async ({ data: { file, periodos } }) => {
   try {
-    self.postMessage(leerListaInicial(await leerExcel(e.data)));
+    const hojas = await leerExcel(file);
+    self.postMessage({ listas: Object.fromEntries(periodos.map((p) => [p.id, leerListaInicial(hojas, p)])) });
   } catch {
-    self.postMessage({ productos: [], error: 'No se pudo leer el archivo. Ábrelo en Excel, guárdalo otra vez y vuelve a elegirlo.' });
+    self.postMessage({ error: 'No se pudo leer el archivo. Ábrelo en Excel, guárdalo otra vez y vuelve a elegirlo.' });
   }
 };

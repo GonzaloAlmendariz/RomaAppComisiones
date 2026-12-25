@@ -376,7 +376,7 @@ const TAREAS = [
     titulo: 'Llenar la lista con tu Excel de comisiones', resumen: 'La app toma de ahí el precio y la comisión de cada producto.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'completar-excel', titulo: 'Abre la carga de tu Excel', texto: 'En Catálogo de productos, haz clic en "Completar con el Excel de comisiones".' },
-      { modulo: 'productos', consulta: () => ({ inicial: '1' }), en: 'lista-inicial', titulo: 'Elige el archivo', texto: 'Es el que tiene una hoja por vendedor. Los productos que ya tienen datos no se reemplazan. Los que dejan dudas quedan "Por confirmar".' },
+      { modulo: 'productos', consulta: () => ({ inicial: '1' }), en: 'lista-inicial', titulo: 'Elige el archivo', texto: 'Es el que tiene una hoja por vendedor. Los productos que ya tienen datos no se reemplazan. Los que dejan dudas quedan "Por confirmar". Si a otro periodo sin cerrar también le faltan precios, la app ofrece completarlo a la vez.' },
     ],
   },
   // Mientras se revisan las ventas

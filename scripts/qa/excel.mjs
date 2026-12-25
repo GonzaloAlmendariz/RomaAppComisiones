@@ -145,6 +145,16 @@ export function archivoDeComisiones(name) {
   ], COLUMNAS_COMISION);
 }
 
+/** El mismo producto en dos periodos seguidos, con otro precio cada vez. */
+export function comisionesDeDosPeriodos(name) {
+  const fila = (Fecha, PV, C1) => ({ Tdoc: 'BV', Fecha, Codigo: '9200009', 'Descripcion del Articulo': 'PORCELANATO DEMO GRIS', Unidad: 'MTK', FPago: '00 CONTADO', Linea: '01 CERAMICA', Marca: 'DEMO', Est: 'ok', PV, C1 });
+  const pie = { Codigo: 'TOTAL', Unidad: 'CUOTA 1' };
+  return archivo(name, [
+    ...Array.from({ length: 3 }, () => fila('2026-09-01', 20, 0.5)), pie, Object.fromEntries(COLUMNAS_COMISION.map((c) => [c, c])),
+    ...Array.from({ length: 3 }, () => fila('2026-10-01', 30, 0.7)), pie,
+  ], COLUMNAS_COMISION);
+}
+
 /** Un Excel de comisiones ya hecho: una hoja por vendedor con sus ventas y el pie. dias: cuánto se corren sus fechas. */
 export const excelAnterior = (name, hojas, dias = 0) => libro(name, hojas.map(({ sheet, data }) => ({
   nombre: sheet,
