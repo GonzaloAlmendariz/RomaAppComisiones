@@ -135,6 +135,15 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
       return { ok: true };
     }),
 
+    /** Código de administrador nuevo. Desde aquí vale este y deja de servir el anterior, también el que se dio al publicar. */
+    huellaAdmin: () => ajuste('admin'),
+    cambiarCodigo: enTransaccion(({ nuevo, sobreCodigo }) => {
+      poner('admin', nuevo);
+      poner('sobreCodigo', sobreCodigo);
+      anotar('codigo-cambiado');
+      return { ok: true };
+    }),
+
     quitarUsuario: enTransaccion(({ cuenta }) => {
       if (!usuario(cuenta)) return { error: 'dni' };
       sql.exec('DELETE FROM usuarios WHERE cuenta = ?', cuenta);

@@ -7,7 +7,7 @@ import { textoDeError } from './errores.js';
 
 const EVENTOS = {
   'dni-agregado': 'DNI agregado', 'dni-retirado': 'DNI retirado', 'laptop-nueva': 'Primer ingreso en una laptop', 'laptop-retirada': 'Laptop retirada', ingreso: 'Ingreso', 'ingreso-fallido': 'Clave equivocada',
-  'clave-cambiada': 'Clave cambiada', salida: 'Cierre de sesión',
+  'clave-cambiada': 'Clave cambiada', 'codigo-cambiado': 'Código de administrador cambiado', salida: 'Cierre de sesión',
 };
 const iso = (ms) => new Date(ms).toISOString();
 

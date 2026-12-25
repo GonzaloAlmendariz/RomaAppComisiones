@@ -69,11 +69,14 @@ export async function atender(request, nucleo, env) {
       'POST /administrar': {},
       'POST /administrar/poner': { cuenta: HEX, dni: SOBRE, clave: HEX, sobreClave: SOBRE, sobreCodigo: SOBRE },
       'POST /administrar/quitar': { cuenta: HEX },
+      'POST /administrar/codigo': { nuevo: HEX, sobreCodigo: SOBRE },
     }[ruta];
     const c = formas && await campos(request, { ...formas, admin: HEX });
     if (!c) return mal();
-    if (!env.ADMIN_HASH || await huella(c.admin) !== env.ADMIN_HASH) return json({ error: 'administrador' }, 403);
+    const vigente = nucleo.huellaAdmin() ?? env.ADMIN_HASH;
+    if (!vigente || await huella(c.admin) !== vigente) return json({ error: 'administrador' }, 403);
     if (ruta === 'POST /administrar') return json(nucleo.administrar());
+    if (c.nuevo) return json(nucleo.cambiarCodigo({ ...c, nuevo: await huella(c.nuevo) }));
     const r = c.clave ? nucleo.ponerUsuario({ ...c, clave: await huella(c.clave) }) : nucleo.quitarUsuario(c);
     return r.error ? fallo(r) : json(r);
   }

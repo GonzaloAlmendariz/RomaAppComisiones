@@ -32,6 +32,12 @@ export function crearAdministrador({ servicio, codigo }) {
         admin, cuenta, sobreCodigo, clave: c.prueba, sobreClave: await cerrarSobre(c.sobre, contenido, 'clave'), dni: await cerrarTexto(llave, normalizarDni(dni), 'dni'),
       });
     },
+    /** El código nuevo abre la misma llave de datos, así que los accesos y los datos siguen. */
+    async cambiarCodigo(nuevo) {
+      const { admin, contenido } = await abrir();
+      const k = await conCodigo(nuevo);
+      await servicio.enviar('/administrar/codigo', { admin, nuevo: k.prueba, sobreCodigo: await cerrarSobre(k.sobre, contenido, 'codigo') });
+    },
     async quitar(dni) {
       await servicio.enviar('/administrar/quitar', { admin: (await conCodigo(codigo)).prueba, cuenta: await cuentaDe(dni) });
     },

@@ -319,6 +319,8 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   persona compara y elige, y la otra versión se descarga como copia. Los borradores y el perfil van aparte: se
   suman y, en un mismo lugar, queda el más reciente.
 - **Sesión:** se cierra a los 30 minutos sin uso. Los accesos quedan registrados más de 2 años.
+- **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
+  vuelve la anterior.
 - **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.
 
 ## 10. Temas

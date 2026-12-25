@@ -18,6 +18,17 @@ npm run web:publicar
 
 Muestra las cuentas de Cloudflare disponibles y pide elegir una. Va en una cuenta propia, separada de otras apps, y el ingreso a esa cuenta se guarda aparte. La primera vez crea el código de administrador y pide los DNI permitidos con sus claves.
 
+## Publicación automática
+
+Cada cambio integrado en main se publica solo, después de las pruebas y del recorrido con dos laptops (`.github/workflows/publicar.yml`). Los datos, los accesos y los secretos no cambian. Si la versión nueva no responde, vuelve la anterior.
+
+Se conecta una vez, después de la primera publicación desde la terminal:
+
+1. Crea un token en la cuenta de Cloudflare de la app, con el permiso [Workers Scripts, Edit](https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%5D&name=RomaApp%20GitHub).
+2. En el repositorio, en Settings, Secrets and variables, Actions, agrega dos secretos: `CLOUDFLARE_API_TOKEN` con el token y `CLOUDFLARE_ACCOUNT_ID` con el identificador de la cuenta, que son los 32 caracteres después de `dash.cloudflare.com/` en la dirección del panel.
+
+No se usa la conexión con GitHub que ofrece Cloudflare porque pide que una cuenta de GitHub se conecte con una sola cuenta de Cloudflare, y esta es distinta de la de las otras apps.
+
 ## DNI permitidos y claves
 
 ```bash
@@ -26,7 +37,7 @@ npm run web:accesos
 
 Muestra los DNI permitidos y permite agregar uno, cambiar su clave o quitarlo. Los cambios valen al momento, sin publicar otra vez. Todos los DNI ven los mismos datos. La app no permite registrarse ni cambiar la clave.
 
-El código de administrador queda en `~/.comisiones-roma-cloudflare/administrador.json`, fuera del repositorio. Conviene anotarlo en otro lugar: permite abrir los datos y administrar desde otra computadora.
+El código de administrador queda en `~/.comisiones-roma-cloudflare/administrador.json`, fuera del repositorio. La terminal no lo muestra. Conviene guardar una copia de ese archivo en otro lugar: permite abrir los datos y administrar desde otra computadora. Si alguien más lo vio, `npm run web:accesos -- --codigo-nuevo` crea otro y el anterior deja de servir.
 
 La app guarda documentos de clientes, ventas y pagos. Antes de cargar datos reales, comprueba el ingreso en la app publicada.
 
@@ -43,6 +54,7 @@ La app guarda documentos de clientes, ventas y pagos. Antes de cargar datos real
 | `src/worker.js` | Entrada: `/api` va al servidor y lo demás son los archivos de la app |
 | `src/api.js` | Rutas, cookies y validación de cada petición |
 | `src/nucleo.js` | DNI permitidos, laptops, espera por intentos, registro de accesos y datos cifrados |
+| `scripts/desplegar.mjs` | Publicación automática y vuelta a la versión anterior |
 | `scripts/accesos.mjs` | DNI permitidos y claves, desde la terminal |
 | `../src/nube/` | La parte que corre en la laptop: cifrado, ingreso, guardado y envío |
 

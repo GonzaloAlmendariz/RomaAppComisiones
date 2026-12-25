@@ -1,0 +1,44 @@
+# Publica la versión web con cada cambio integrado en main. Los pasos para conectarla están en servidor/LEEME.md.
+# El repositorio es público y este registro también: la dirección de la app y los datos de la cuenta se ocultan.
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# De una en una y en orden: una publicación en curso no se corta.
+concurrency:
+  group: publicar
+
+jobs:
+  web:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_VERSION: 4.177.0
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build:web
+      - run: npx playwright install --with-deps chromium
+      - name: Ingreso y guardado con dos laptops, en un servidor local
+        run: |
+          node servidor/scripts/local.mjs --limpio --sin-compilar > /dev/null &
+          npx wait-on http-get://localhost:8787/api/estado
+          npm run qa:web
+      - name: Publicar en Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node servidor/scripts/desplegar.mjs

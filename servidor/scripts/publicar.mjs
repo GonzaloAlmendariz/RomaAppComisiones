@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { huella } from '../src/api.js';
 import { conCodigo, crearCodigo } from '../../src/nube/cripto.js';
-import { administrarAccesos, guardarAdministrador, leerAdministrador, preguntar, propia } from './accesos.mjs';
+import { administrarAccesos, archivo, cambiarCodigo, codigoVigente, guardarAdministrador, leerAdministrador, preguntar, propia, textoDeFalla } from './accesos.mjs';
 
 const raiz = fileURLToPath(new URL('../../', import.meta.url));
 const resultado = join(propia, 'publicacion.ndjson');
@@ -56,15 +56,26 @@ try { direccion = readFileSync(resultado, 'utf8').match(/https:\/\/[a-z0-9.-]+\.
 
 const secretos = correr(['secret', 'list']);
 if (!secretos.bien) terminar('La app se publicó, pero no se pudo comprobar el código de administrador. Vuelve a ejecutar este comando.');
-let { codigo } = leerAdministrador();
+const guardado = leerAdministrador();
+let { codigo } = guardado;
 const primera = !secretos.salida.includes('ADMIN_HASH');
 if (primera) {
   codigo ??= crearCodigo();
   // Se guarda antes de enviarlo: sin él no se podrían definir los accesos.
   guardarAdministrador({ codigo, direccion });
   if (!correr(['secret', 'put', 'ADMIN_HASH'], { entrada: await huella((await conCodigo(codigo)).prueba) }).bien) terminar('La app se publicó, pero no se pudo guardar el código de administrador. Vuelve a ejecutar este comando.');
-  console.log(`\nCódigo de administrador: ${codigo}\nPermite definir los DNI y sus claves. Quedó guardado en esta computadora. Anótalo también en un lugar seguro.`);
-} else if (codigo && direccion) guardarAdministrador({ codigo, direccion });
-console.log(`\nLa app está en ${direccion ?? 'la dirección que aparece arriba'}`);
-if (primera && direccion) await administrarAccesos({ codigo, direccion });
-else console.log('Para ver o cambiar los DNI permitidos y sus claves: npm run web:accesos');
+  // No se muestra: lo que sale en la terminal se suele copiar y pegar.
+  console.log(`\nEl código de administrador permite definir los DNI y sus claves. Está en ${archivo}`);
+  console.log('Guarda una copia de ese archivo en un lugar seguro y no lo compartas.');
+} else if (codigo && direccion) guardarAdministrador({ ...guardado, direccion });
+console.log(`\nLa app ya se publicó en ${direccion ?? 'la dirección que aparece arriba'}`);
+if (codigo && direccion) {
+  try {
+    codigo = await codigoVigente({ ...guardado, codigo, direccion });
+    if (process.argv.includes('--codigo-nuevo')) codigo = await cambiarCodigo({ codigo, direccion });
+    await administrarAccesos({ codigo, direccion, soloSiFaltan: true });
+  } catch (e) {
+    terminar(`${textoDeFalla(e)}\nLa publicación ya quedó hecha. En unos minutos, define los accesos con: npm run web:accesos${process.argv.includes('--codigo-nuevo') ? ' -- --codigo-nuevo' : ''}`);
+  }
+}
+console.log('\nPara ver o cambiar los DNI permitidos y sus claves: npm run web:accesos');

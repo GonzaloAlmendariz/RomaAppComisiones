@@ -1,5 +1,6 @@
 // DNI permitidos y sus claves en la versión web. Los cambios valen al momento, sin publicar otra vez.
 //   npm run web:accesos             en la app publicada
+//   npm run web:accesos -- --codigo-nuevo  además cambia el código de administrador
 //   npm run web:accesos -- --local  en la de esta computadora (npm run web:local)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -7,14 +8,14 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import { crearAdministrador, servicioEn } from '../../src/nube/administrador.js';
-import { errorDeClave, errorDeDni, normalizarCodigo, normalizarDni } from '../../src/nube/cripto.js';
-import { Rechazo } from '../../src/nube/servicio.js';
+import { crearCodigo, errorDeClave, errorDeDni, normalizarCodigo, normalizarDni } from '../../src/nube/cripto.js';
+import { Rechazo, SinConexion } from '../../src/nube/servicio.js';
 
 /** Solo para pruebas en esta computadora. La publicación genera el suyo. */
 export const CODIGO_LOCAL = '00000-11111-22222-33333-44444';
 /** Carpeta fuera del repositorio: el ingreso a Cloudflare y el código de administrador. */
 export const propia = join(homedir(), '.comisiones-roma-cloudflare');
-const archivo = join(propia, 'administrador.json');
+export const archivo = join(propia, 'administrador.json');
 mkdirSync(propia, { recursive: true, mode: 0o700 });
 
 export const leerAdministrador = () => { try { return JSON.parse(readFileSync(archivo, 'utf8')); } catch { return {}; } };
@@ -34,20 +35,48 @@ const pedir = async (texto, errorDe) => {
 };
 const esperar = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
-/** Recién publicada, la app puede tardar cerca de un minuto en responder. */
+/**
+ * Recién publicada, una dirección nueva tarda en tener su certificado y el código en llegar a todo Cloudflare.
+ * Un rechazo se reintenta menos que una falla de conexión.
+ */
 async function conPaciencia(fn) {
-  for (let i = 0; ; i += 1) {
+  for (let i = 1; ; i += 1) {
     try { return await fn(); } catch (e) {
-      if (i === 12) throw e;
-      if (i === 0) console.log('\nEsperando a que la app responda');
+      if (i >= (e instanceof Rechazo ? 8 : 36)) throw e;
+      if (i === 1) console.log('\nEsperando a que la app responda. Puede tardar hasta 3 minutos.');
       await esperar(5000);
     }
   }
 }
 
-export async function administrarAccesos({ direccion, codigo, paciencia = true }) {
+/** Cambia el código guardado en esta computadora. Anota el nuevo antes de enviarlo, por si se pierde la respuesta. */
+export async function cambiarCodigo({ direccion, codigo }) {
+  const nuevo = crearCodigo();
   const admin = crearAdministrador({ servicio: servicioEn(direccion), codigo });
-  let lista = await (paciencia ? conPaciencia(admin.listar) : admin.listar());
+  await conPaciencia(admin.listar);
+  guardarAdministrador({ codigo, direccion, nuevo });
+  try { await conPaciencia(() => admin.cambiarCodigo(nuevo)); } catch (e) {
+    if (await codigoVigente({ codigo, direccion, nuevo }) !== nuevo) throw e;
+  }
+  guardarAdministrador({ codigo: nuevo, direccion });
+  console.log(`\nEl código de administrador cambió y el anterior ya no sirve. Está en ${archivo}`);
+  return nuevo;
+}
+/** Si la vez anterior se perdió la respuesta, averigua cuál de los dos códigos vale. */
+export async function codigoVigente({ direccion, codigo, nuevo }) {
+  if (!nuevo) return codigo;
+  const vale = await crearAdministrador({ servicio: servicioEn(direccion), codigo: nuevo }).listar().then(() => true, (e) => { if (e instanceof Rechazo) return false; throw e; });
+  guardarAdministrador({ direccion, codigo: vale ? nuevo : codigo });
+  return vale ? nuevo : codigo;
+}
+/** Explica la falla en una línea, sin el error de Node. */
+export const textoDeFalla = (e) => (e instanceof Rechazo && e.motivo === 'administrador' ? 'El código de administrador no es el de esta app.'
+  : e instanceof SinConexion ? 'La app todavía no responde. En una dirección nueva puede tardar varios minutos.' : `No se pudo completar. (${e.message})`);
+
+export async function administrarAccesos({ direccion, codigo, soloSiFaltan = false }) {
+  const admin = crearAdministrador({ servicio: servicioEn(direccion), codigo });
+  let lista = await conPaciencia(admin.listar);
+  if (soloSiFaltan && lista.length) return;
   const ponerClave = async (dni) => {
     const clave = await pedir(`Clave para ${dni} (mínimo 8 caracteres, con letras): `, (c) => errorDeClave(c, dni));
     if (!clave) return;
@@ -86,9 +115,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       await crearAdministrador({ servicio: servicioEn(datos.direccion), codigo: datos.codigo }).listar();
       guardarAdministrador(datos);
     }
-    await administrarAccesos({ ...datos, paciencia: false });
+    datos.codigo = await codigoVigente(datos);
+    if (process.argv.includes('--codigo-nuevo') && !local) datos.codigo = await cambiarCodigo(datos);
+    await administrarAccesos(datos);
   } catch (e) {
-    console.error(e instanceof Rechazo && e.motivo === 'administrador' ? '\nEl código de administrador no es el de esta app.' : `\nNo se pudo completar. Comprueba el internet y vuelve a ejecutar este comando. (${e.message})`);
+    console.error(`\n${textoDeFalla(e)}\nEspera unos minutos y vuelve a ejecutar: npm run web:accesos${process.argv.includes('--codigo-nuevo') ? ' -- --codigo-nuevo' : ''}`);
     process.exit(1);
   }
 }

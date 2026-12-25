@@ -107,6 +107,27 @@ describe('ingreso', () => {
     await trabajo.cuenta.entrar({ dni: DNI, clave: CLAVE });
   });
 
+  it('al cambiar el código de administrador el anterior no sirve, y los accesos y los datos siguen', async () => {
+    const { servidor, trabajo, codigo, a } = await conDos();
+    await a.guardar(demo());
+    await a.enLinea.sincronizar();
+    const nuevo = crearCodigo();
+    await servidor.administrador.cambiarCodigo(nuevo);
+    await assert.rejects(servidor.administrador.listar(), motivo('administrador'));
+    const admin = crearAdministrador({ servicio: trabajo.servicio, codigo: nuevo });
+    assert.deepEqual(await admin.listar(), [DNI]);
+    await admin.poner({ dni: '40000002', clave: OTRA });
+    const otra = crearLaptop(servidor, { red: '10.0.0.4' });
+    const c = otra.almacen(await otra.cuenta.entrar({ dni: '40000002', clave: OTRA }));
+    await c.enLinea.sincronizar();
+    assert.equal((await c.leer()).datos.periodos.length, 2);
+    assert.notEqual(codigo, nuevo);
+    // También sin ningún acceso definido, como recién publicada.
+    const vacio = await crearServidor();
+    await vacio.administrador.cambiarCodigo(nuevo);
+    await assert.rejects(vacio.administrador.poner({ dni: DNI, clave: CLAVE }), motivo('administrador'));
+  });
+
   it('al cambiar la clave se cierran las sesiones, los datos siguen y la anterior no sirve', async () => {
     const { servidor, trabajo, a } = await conDos();
     await a.guardar(demo());
