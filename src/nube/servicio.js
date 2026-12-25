@@ -31,6 +31,7 @@ export function crearServicio({ buscar = (...a) => fetch(...a), tope = 30000 } =
     enviar: (ruta, cuerpo = {}) => leerJson(pedir('POST', ruta, { cuerpo })),
     accesos: () => leerJson(pedir('GET', '/accesos')),
     errores: () => leerJson(pedir('GET', '/errores')),
+    problemas: () => leerJson(pedir('GET', '/problemas')),
     archivos: {
       listar: () => leerJson(pedir('GET', '/archivos')),
       bajar: async (id) => new Uint8Array(await (await pedir('GET', `/archivos/${id}`)).arrayBuffer()),

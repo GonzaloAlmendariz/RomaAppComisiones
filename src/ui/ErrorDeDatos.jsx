@@ -62,11 +62,16 @@ export class LimiteDeError extends Component {
 }
 
 /** Falló una pantalla y el resto de la app sigue: el menú queda disponible. */
-export function ErrorDePantalla() {
+export function ErrorDePantalla({ onReportar }) {
   return (
     <div className="pagina">
       <EmptyState icono={IconSinGuardar} titulo="No se pudo mostrar esta pantalla"
-        accion={<Boton variante="primario" onClick={() => window.location.reload()}>Volver a cargar</Boton>}>
+        accion={(
+          <div className="error-pantalla__acciones">
+            <Boton variante="primario" onClick={() => window.location.reload()}>Volver a cargar</Boton>
+            {onReportar && <Boton onClick={onReportar}>Reportar un problema</Boton>}
+          </div>
+        )}>
         <p>Lo que ya se había guardado se conserva. Las demás secciones del menú siguen disponibles.</p>
       </EmptyState>
     </div>

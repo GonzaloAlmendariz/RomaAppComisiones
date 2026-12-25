@@ -1,7 +1,7 @@
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { desplazarPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
-import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo } from './lib/icons.js';
+import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo, IconProblema } from './lib/icons.js';
 import { modulosDeSeccion, pantallaDe, REDIRECCIONES, rutaDe, SECCIONES } from './navigation.js';
 import { useDatos, usePeriodo, useEnLinea } from './store/DatosContext.jsx';
 import { abrirPeriodo, registrar, todos } from './store/mutators.js';
@@ -41,6 +41,7 @@ const Reportes = lazy(() => import('./modules/Reportes.jsx'));
 // Solo existe en la versión web: en la app instalada no se incluye.
 const Acceso = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/Acceso.jsx')) : null;
 const FranjaSoporte = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/FranjaSoporte.jsx')) : null;
+const ReportarProblema = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/ReportarProblema.jsx')) : null;
 const Historial = lazy(() => import('./modules/Historial.jsx'));
 
 /** Redirección que conserva la consulta (?periodo, ?filtro...). */
@@ -141,7 +142,11 @@ function Shell() {
   const contador = useRef(null);
   const { idPeriodo, periodo, calculo } = usePeriodo();
   const { activa: practica } = usePractica();
-  const deSoporte = Boolean(useEnLinea()?.soporte);
+  const enLinea = useEnLinea();
+  const deSoporte = Boolean(enLinea?.soporte);
+  // Solo en la versión web hay a quién enviarlo. Soporte los recibe.
+  const [reportando, setReportando] = useState(null);
+  const alReportar = ReportarProblema && enLinea && !deSoporte ? () => setReportando(true) : null;
   const guiar = useGuiaDeTareas();
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
   useOnda();
@@ -212,6 +217,11 @@ function Shell() {
         <div className="riel__pie">
           {datos.demo && !practica && <p className="riel__demo"><IconInfo className="icono" aria-hidden="true" /><span>Datos de demostración. Ningún nombre ni monto es real.</span></p>}
           <EstadoGuardado />
+          {alReportar && (
+            <button type="button" className="riel__problema" data-recorrido="reportar-problema" onClick={alReportar}>
+              <IconProblema className="icono" aria-hidden="true" /><span>Reportar un problema</span>
+            </button>
+          )}
           <div className="riel__persona" data-recorrido="persona">
             <NavLink className="riel__persona-enlace" to={`/configuracion/${deSoporte ? 'acceso' : 'perfil'}?periodo=${idPeriodo}`}>
               <Avatar nombre={perfil.nombre || '?'} />
@@ -227,12 +237,13 @@ function Shell() {
         </div>
       </nav>
       <main className="principal" ref={contenido}>
-        <LimiteDeError key={pantallaDe(pathname)} respaldo={<ErrorDePantalla />}>
+        <LimiteDeError key={pantallaDe(pathname)} respaldo={<ErrorDePantalla onReportar={alReportar} />}>
           <Suspense fallback={<Esqueleto />}>
             <Outlet />
           </Suspense>
         </LimiteDeError>
       </main>
+      {alReportar && reportando !== null && <Suspense fallback={null}><ReportarProblema abierto={reportando} onCerrar={() => setReportando(false)} /></Suspense>}
       {bienvenidaAbierta && <Bienvenida onCerrar={(conGuia) => { cerrarBienvenida(); if (conGuia) navegar(rutaDe('guia', { periodo: idPeriodo })); }} />}
       <Presentacion nombre={perfil.nombre} activa={perfil.presentacion && !bienvenidaAbierta} />
       <AnimatePresence>

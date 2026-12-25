@@ -211,6 +211,40 @@ try {
     await a.getByRole('table', { name: 'DNI permitidos' }).getByText(/^Soporte/).waitFor();
     return await a.getByRole('table', { name: 'Registro de errores' }).count() === 0;
   });
+  await paso('un problema se reporta, soporte lo resuelve y la encargada lo ve resuelto', async () => {
+    await a.goto(`${BASE}/revisar?periodo=2026-09`);
+    const abrir = () => a.getByRole('button', { name: 'Reportar un problema' }).click();
+    await abrir();
+    const panel = a.getByRole('dialog', { name: 'Reportar un problema' });
+    await panel.getByRole('button', { name: 'Enviar problema' }).click();
+    await panel.getByText('Escribe qué pasó.').waitFor();
+    // Lo escrito se conserva si el formulario se cierra sin enviar.
+    await campo(panel, '¿Qué pasó?').fill('Corregí el precio de una venta y el total del vendedor no cambió.');
+    await foto(a, '13-reportar');
+    await panel.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await panel.waitFor({ state: 'detached' });
+    await abrir();
+    await panel.getByRole('switch', { name: 'No puedo seguir trabajando' }).click();
+    await panel.getByRole('button', { name: 'Enviar problema' }).click();
+    await panel.getByText('Problema enviado.').waitFor();
+    await panel.getByText('Por resolver').waitFor();
+    if (await campo(panel, '¿Qué pasó?').inputValue()) return false;
+    await foto(a, '14-problema-enviado');
+    await s.goto(`${BASE}/inicio?periodo=2026-09`);
+    await s.getByRole('link', { name: '1 problema por resolver' }).click();
+    const region = s.locator('.region', { has: s.getByRole('heading', { name: 'Problemas reportados' }) });
+    await region.getByText('Impide trabajar').waitFor();
+    if (await region.getByRole('link', { name: 'Abrir pantalla' }).getAttribute('href') !== '/revisar?periodo=2026-09') return false;
+    if (await s.getByRole('button', { name: 'Reportar un problema' }).count()) return false;
+    await foto(s, '15-problemas-soporte');
+    await region.getByRole('button', { name: 'Marcar como resuelto' }).click();
+    await region.getByText('1 problema resuelto').waitFor();
+    await s.getByRole('link', { name: '1 problema por resolver' }).waitFor({ state: 'detached' });
+    await panel.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await abrir();
+    await panel.getByText('Resuelto', { exact: true }).waitFor();
+    return true;
+  });
   await paso('un Excel que no se puede leer llega a soporte, con su original', async () => {
     await a.goto(`${BASE}/carga?periodo=2026-09`);
     const roto = { ...EXCEL, name: 'incompleto.xlsx', buffer: EXCEL.buffer.subarray(0, 200) };

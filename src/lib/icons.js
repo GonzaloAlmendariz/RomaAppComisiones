@@ -1,7 +1,7 @@
 // Registro único de iconos (Lucide). Las pantallas importan el concepto, nunca el glifo.
 import {
   ArrowDown, ArrowLeft, ArrowRight, BookOpen, ChevronDown, CircleHelp, Ban, CircleCheck, History, Hourglass, House, Settings, UserRoundPen, CalendarDays, CalendarRange, Coins, Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardCheck, Download,
-  CloudOff, Copy, KeyRound, Laptop, LogOut, Database, FileSpreadsheet, FileText, LayoutDashboard, LoaderCircle, Maximize2, MessageCircleQuestionMark, Plus, Package, TrendingUp, Wallet, Target, Info, NotebookPen, Pencil, Search, Tag, SlidersHorizontal, Store, Undo2, Upload, UserRound, X,
+  CloudOff, Copy, MessageSquareWarning, KeyRound, Laptop, LogOut, Database, FileSpreadsheet, FileText, LayoutDashboard, LoaderCircle, Maximize2, MessageCircleQuestionMark, Plus, Package, TrendingUp, Wallet, Target, Info, NotebookPen, Pencil, Search, Tag, SlidersHorizontal, Store, Undo2, Upload, UserRound, X,
 } from 'lucide-react';
 
 export const IconGuia = BookOpen;
@@ -38,6 +38,7 @@ export const IconPago = Wallet;
 export const IconVentas = TrendingUp;
 export const IconCuota = Target;
 export const IconInfo = Info;
+export const IconProblema = MessageSquareWarning;
 export const IconExcel = FileSpreadsheet;
 export const IconPdf = FileText;
 
