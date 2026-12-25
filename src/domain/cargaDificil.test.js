@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcularPeriodo } from './calculo.js';
-import { aplicarCarga, compararCarga, esExcelDeComisiones, leerHojasSieerp, reconocerCodigos, ventasQueCambian } from './carga.js';
+import { aplicarCarga, compararCarga, conVersiones, esExcelDeComisiones, leerHojasSieerp, reconocerCodigos, ultimaDescarga, ventasQueCambian } from './carga.js';
+import { compararDeshacer, deshacerCarga } from './deshacerCarga.js';
+import { contarVersiones, elegirVersion, excluirLinea, marcarRevisada } from '../store/mutators.js';
 import { configPredeterminada } from './reglas.js';
 import { periodoPorId } from './periodo.js';
 
@@ -67,7 +69,7 @@ test('una venta que reaparece con otros datos se avisa', () => {
   const r = leerHojasSieerp(hoja([venta(), venta({ NroDoc: '0000002' }), venta({ Precio: 12 })]));
   assert.equal(r.repetidas.length, 0);
   assert.equal(r.distintas.length, 1);
-  assert.equal(r.distintas[0].otra.precioVenta, 1200);
+  assert.deepEqual(r.distintas[0].versiones.map((v) => v.map((l) => l.precioVenta)), [[1000], [1200]]);
 });
 
 test('un archivo que perdió los ceros a la izquierda no suma las ventas otra vez', () => {
@@ -249,4 +251,104 @@ test('reconoce el Excel de comisiones por sus columnas', () => {
   const con = (propias) => leerHojasSieerp([tabla(ANA, {}, [...COLUMNAS, ...propias])]);
   assert.equal(esExcelDeComisiones(con(['PV', 'C1', 'C2', 'COM', 'SP', 'OBS', '.'])), true);
   assert.equal(esExcelDeComisiones(con(['Familia', 'OBS'])), false);
+});
+
+/* ───────── Dos versiones de una misma venta ───────── */
+
+const conDosVersiones = (oculta = true) => {
+  const r = leerHojasSieerp([{ sheet: 'Vieja', oculta, ...hoja([venta({ NroDoc: '0000009' }), venta()])[0] }, { sheet: 'Nueva', ...hoja([venta({ Precio: 12 })])[0] }]);
+  return conVersiones(r.lineas, r.distintas, r.lugares);
+};
+const calculadas = (d) => calcularPeriodo(d, elDe(d)).lineas.filter((l) => l.numero === '0000001');
+const enDuda = (d) => calculadas(d).filter((l) => l.observaciones.includes('VERSIONES')).map((l) => [l.precioVenta, l.estado]);
+const suma = (d) => calculadas(d).filter((l) => !l.excluida).map((l) => l.precioVenta);
+
+test('dos versiones de una venta se cuentan y pasan a Por revisar, con el lugar de cada una', () => {
+  const d = cargar(datosCon(), conDosVersiones());
+  assert.deepEqual(enDuda(d), [[1000, 'por-revisar'], [1200, 'por-revisar']]);
+  assert.deepEqual(calculadas(d).map((l) => l.version.lugar), ['hoja Vieja, fila 3, oculta', 'hoja Nueva, fila 2']);
+  assert.equal(elDe(d).lineas.find((l) => l.numero === '0000009').version, undefined);
+  // Marcarla como revisada no decide qué versión vale.
+  assert.equal(enDuda(marcarRevisada('2026-09', calculadas(d)[0].id)(d)).length, 2);
+});
+
+test('una fila oculta junto a la que la reemplazó también es otra versión, y dos filas a la vista no', () => {
+  const [h] = hoja([venta(), venta({ Precio: 12 })]);
+  assert.equal(leerHojasSieerp([{ ...h, filasOcultas: new Set([2]) }]).distintas.length, 1);
+  assert.equal(leerHojasSieerp([h]).distintas.length, 0);
+});
+
+test('un producto anotado dos veces solo pone en duda la fila que cambió', () => {
+  const r = leerHojasSieerp([hoja([venta(), venta({ Precio: 12 })])[0], hoja([venta(), venta({ Precio: 13 })])[0]]);
+  assert.deepEqual(r.distintas[0].versiones.map((v) => v.map((l) => l.precioVenta)), [[1200], [1300]]);
+});
+
+test('al elegir una versión se excluyen las demás, y cargar otra vez el archivo respeta la decisión', () => {
+  const d = cargar(datosCon(), conDosVersiones());
+  const [vieja, nueva] = calculadas(d);
+  const elegida = elegirVersion('2026-09', nueva.id)(d);
+  assert.deepEqual([suma(elegida), enDuda(elegida)], [[1200], []]);
+  // Las demás observaciones de la venta siguen por decidir.
+  assert.equal(calculadas(elegida)[1].estado, 'por-revisar');
+  assert.ok(calculadas(elegida)[1].observaciones.includes('PRODUCTO_DESCONOCIDO'));
+  assert.equal(ventasQueCambian(comparar(elegida, conDosVersiones())), 0);
+  // Excluir una a mano deja lo mismo, e incluirla otra vez devuelve la duda.
+  const excluida = excluirLinea('2026-09', vieja.id)(d);
+  assert.deepEqual([suma(excluida), enDuda(excluida)], [[1200], []]);
+  assert.equal(enDuda(excluirLinea('2026-09', vieja.id, false)(excluida)).length, 2);
+  const ambas = contarVersiones('2026-09', vieja.id)(d);
+  assert.deepEqual([suma(ambas), enDuda(ambas)], [[1000, 1200], []]);
+  assert.equal(ventasQueCambian(comparar(ambas, conDosVersiones())), 0);
+});
+
+test('una descarga posterior cambia la versión elegida, y si solo trae la descartada, esta vuelve a contar', () => {
+  const d = cargar(datosCon(), conDosVersiones());
+  const elegida = elegirVersion('2026-09', calculadas(d)[1].id)(d);
+  const c = comparar(elegida, leer({ Precio: 14 }, { NroDoc: '0000009' }));
+  assert.deepEqual([c.cambiadas.map((x) => [x.antes.precioVenta, x.despues.precioVenta]), c.ausentes.length], [[[1200, 1400]], 0]);
+  const otra = comparar(elegida, leer({}, { NroDoc: '0000009' }));
+  assert.deepEqual([otra.cambiadas.map((x) => x.regresa), otra.ausentes.length], [[true], 1]);
+  const vuelta = cargar(elegida, leer({}, { NroDoc: '0000009' }), { ausentes: 'revisar' });
+  assert.deepEqual(calculadas(vuelta).map((l) => l.estado), ['por-revisar', 'por-revisar']);
+});
+
+test('otra versión de una venta ya revisada la devuelve a Por revisar, y deshacer la carga la deja como estaba', () => {
+  const base = conLineas(cargar(datosCon(), leer({}, { NroDoc: '0000009' }), {}, '2026-09-09T10:00:00Z'), (l) => ({ ...l, revisada: true }));
+  const c = comparar(base, conDosVersiones());
+  assert.deepEqual([c.nuevas.length, c.soloVersion.length, c.iguales], [1, 1, 2]);
+  const d = cargar(base, conDosVersiones());
+  assert.equal(enDuda(d).length, 2);
+  const id = elDe(d).cargas.at(-1).id;
+  assert.equal(compararDeshacer(d, '2026-09', id).versiones, 1);
+  assert.deepEqual(elDe(deshacerCarga('2026-09', id)(d)).lineas, elDe(base).lineas);
+  // La que se descartó por la versión que sale vuelve a contar.
+  const elegida = elegirVersion('2026-09', calculadas(d)[1].id)(d);
+  assert.deepEqual(suma(deshacerCarga('2026-09', id)(elegida)), [1000]);
+});
+
+/* ───────── Archivos anteriores ───────── */
+
+test('se recuerdan todos los archivos del periodo, aunque salgan del historial', () => {
+  let d = datosCon();
+  const semana = [1, 2, 3, 4, 5, 6, 7];
+  for (const n of semana) d = cargar(d, leer({ cdVend: `0${n}`, NroDoc: `000000${n}` }), { archivo: `v${n}.xlsx`, modificado: `2026-09-1${n}T08:00:00Z` }, `2026-09-1${n}T10:00:00.000Z`);
+  assert.equal(elDe(d).cargas.length, 5);
+  assert.equal(ultimaDescarga(elDe(d), ['01']).archivo, 'v1.xlsx');
+  assert.equal(ultimaDescarga(elDe(d), ['99']), null);
+  const deshecha = deshacerCarga('2026-09', '2026-09-17T10:00:00.000Z')(d);
+  assert.equal(ultimaDescarga(elDe(deshecha), ['07']), null);
+  // Lo cargado antes de guardar esta lista se lee del historial.
+  const { descargas: _, ...antiguo } = elDe(d);
+  assert.equal(ultimaDescarga(antiguo, ['06']).archivo, 'v6.xlsx');
+});
+
+test('una venta que vuelve a un dato ya reemplazado se señala, aunque el archivo sea de hoy', () => {
+  let d = cargar(datosCon(), leer({}), {}, '2026-09-10T10:00:00Z');
+  assert.equal(comparar(d, leer({ Precio: 12 })).cambiadas[0].vuelve, false);
+  d = cargar(d, leer({ Precio: 12 }), {}, '2026-09-11T10:00:00Z');
+  d = cargar(d, leer({ Precio: 13 }), {}, '2026-09-12T10:00:00Z');
+  assert.deepEqual([10, 12, 14].map((Precio) => comparar(d, leer({ Precio })).cambiadas[0].vuelve), [true, true, false]);
+  // Después de deshacer una carga, cargar otra vez su archivo no es volver atrás.
+  const deshecha = deshacerCarga('2026-09', '2026-09-12T10:00:00Z')(d);
+  assert.equal(comparar(deshecha, leer({ Precio: 13 })).cambiadas[0].vuelve, false);
 });
