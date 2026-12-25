@@ -69,6 +69,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Vendedor que no respondió, con su motivo | Sin respuesta | omitido |
 | Periodo terminado | Cerrado | finalizado, bloqueado, archivado |
 | Vendedor que ya no trabaja | Retirado | inactivo, eliminado, dado de baja |
+| Cambio que el servidor ya confirmó (versión web) | Guardado en línea | sincronizado, subido, en la nube |
+| Cambio guardado en la laptop que aún no se envió (versión web) | Pendiente de envío | offline, en cola |
 
 ## Acciones (botones: verbo + objeto)
 
@@ -99,10 +101,17 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Volver a una copia | Restaurar copia | Importar, Recuperar |
 | Elegir dónde quedan las copias, los Excel cargados y los reportes | Elegir carpeta | Vincular, Sincronizar |
 | Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
+| Entrar a la versión web | Ingresar | Login, Iniciar sesión, Acceder |
+| Salir de la versión web | Cerrar sesión | Logout, Desconectar |
+| Cerrar la sesión de otra laptop y sacarla de la lista | Retirar | Eliminar, Revocar |
+| Ver lo que cambió en cada laptop y elegir | Comparar versiones | Resolver conflicto |
 | Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
 
 «Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
 columna `Linea` de SIEERP y así la conoce el equipo.
+
+En la versión web se dice **clave**, no contraseña. Los **DNI permitidos** y sus claves los define
+quien administra la app.
 
 ## Redacción de los textos visibles
 

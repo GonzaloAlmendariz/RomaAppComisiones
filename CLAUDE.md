@@ -23,3 +23,8 @@ Las reglas del repositorio valen sobre las de los skills cuando son más especí
 ## Comprobación
 
 `npm run check` y, si cambia una pantalla, `npm run qa` con `npm run dev` abierto.
+
+## Integrar es publicar
+
+Cada merge a main publica la versión web (`servidor/LEEME.md`, "Publicación automática"). Por eso ningún PR se integra
+sin consultar antes a Gonzalo, aunque sus pruebas estén en verde. Su sí vale para los PR que nombra.

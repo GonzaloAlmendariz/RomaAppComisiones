@@ -10,6 +10,7 @@ npm run check        # build + tests de dominio + gate estático de tokens
 npm run dev          # en otra terminal: la app con datos de demostración
 npm run qa           # los ocho gates en el navegador, con resumen
 npm run qa:carga     # tiempos de carga sobre el build de producción
+npm run qa:web       # versión web, con «npm run web:local -- --limpio» en otra terminal
 ```
 
 Cada gate acepta `--ruta <id>`, `--json`, `--ancho N --alto N`. Salidas: 0 verde,
@@ -42,6 +43,7 @@ paneles de edición. Los gates de choques y diálogos miden en 1440×900 y 1180�
 | `qa:guia` | la guía responde, pregunta o dice que no entendió; muestra cada tarea sobre los datos propios sin cambiarlos; cada tarea se recorre completa en el mes de práctica, señala su elemento y su texto cabe en la ventana; al hacer lo que pide el paso, avanza solo; un mes completo se revisa, se responde y se cierra; ni los datos guardados ni los borradores cambian, tampoco al recargar. En 1180 y 1440 px | sin medir | 0 (247 comprobaciones) | un paso sin su elemento: falla |
 | `qa:carga` | ninguna tarea de más de 150 ms en la segunda carga, también con el volumen de un periodo real (unas 4 000 ventas) | sin medir | con volumen real 105–158 ms, intermitente en CI (170–187 ms); desde el 2026-09-29, 0–107 ms en local | tarea de 250 ms al cargar: falla |
 | `qa:escritorio` | la app de escritorio lee un Excel, guarda las ventas y las muestra al cerrarla y volver a abrirla; al cerrar escribe la copia pendiente; la página no puede conectarse a internet ni abrir otra ventana | sin medir | 0 | una carpeta de datos distinta en cada apertura: falla |
+| `qa:web` | dos laptops contra el servidor real en esta computadora: ingresar solo con un DNI permitido y su clave, ver en una lo que se guardó en la otra, trabajar sin internet, elegir entre dos versiones con copia de la otra, pasar un borrador, restaurar una copia en línea, exportar, cambiar la clave desde la terminal, y que al cerrar sesión no quede nada legible. Necesita `npm run web:local -- --limpio` abierto | no existía | 0 (16 comprobaciones) | los borradores en el navegador y no en la cuenta: falla |
 
 ## Qué se corrigió al montar los gates
 

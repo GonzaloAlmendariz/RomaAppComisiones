@@ -37,6 +37,8 @@ export const MODULOS = Object.freeze([
     alias: ['factor', 'retención', 'liquidación'] },
   { id: 'datos', padre: 'configuracion', nombre: 'Datos', ruta: '/configuracion/datos', icono: 'datos',
     alias: ['guardado', 'copia de seguridad', 'respaldo', 'restaurar'] },
+  { id: 'acceso', padre: 'configuracion', nombre: 'Acceso', ruta: '/configuracion/acceso', icono: 'clave', soloWeb: true,
+    alias: ['clave', 'código de autorización', 'laptops', 'cerrar sesión', 'registro de accesos'] },
   { id: 'perfil', padre: 'configuracion', nombre: 'Perfil', ruta: '/configuracion/perfil', icono: 'perfil',
     alias: ['nombre', 'usuario', 'saludo', 'cuenta'] },
 ]);
@@ -58,9 +60,9 @@ export function modulosDeSeccion(idSeccion) {
   return MODULOS.filter((m) => m.seccion === idSeccion);
 }
 
-/** Pestañas que viven dentro de un módulo (por ejemplo, las de Configuración). */
-export function pestanasDe(idModulo) {
-  return MODULOS.filter((m) => m.padre === idModulo);
+/** Pestañas que viven dentro de un módulo (por ejemplo, las de Configuración). «web» incluye las que solo tiene la versión web. */
+export function pestanasDe(idModulo, { web = false } = {}) {
+  return MODULOS.filter((m) => m.padre === idModulo && (web || !m.soloWeb));
 }
 
 /** Módulo más específico que corresponde a la ruta (una pestaña gana sobre su módulo padre). */

@@ -352,6 +352,40 @@ Copias de seguridad/
   nombre. La restauración queda en el historial.
 - Los datos de demostración y la práctica de la guía no dejan archivos en la carpeta.
 
+### Versión web (2026-12-24)
+
+Pedido de Gonzalo: que la encargada trabaje en la laptop del trabajo y en la de casa, con su DNI y una clave,
+sin costo y en una cuenta de Cloudflare separada de sus otras apps. Es la forma principal de usar la app y no
+requiere instalar nada ni elegir una carpeta. La app de escritorio sale del mismo código, sin ingreso ni internet.
+La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME.md`.
+
+- **Datos reales:** se cargan después de comprobar la app publicada. Gonzalo decidió que no hace falta una
+  aprobación escrita previa (2026-12-25).
+- **Ingreso:** solo DNI y clave, en cualquier laptop. La clave es la única barrera: por eso tiene un mínimo de
+  8 caracteres con letras, no admite las más comunes ni el DNI, y los intentos se limitan. Desde una laptop
+  desconocida, 8 cada 15 minutos por red y 60 entre todas. En una que ya ingresó, una espera que se duplica
+  desde el quinto fallo.
+- **DNI permitidos:** Gonzalo define la lista y las claves con `npm run web:accesos`, desde su computadora. La app
+  no permite registrarse, cambiar la clave ni reponerla. Todos los DNI ven los mismos datos, y el registro de
+  accesos muestra cuál ingresó. Cambiar una clave o quitar un DNI cierra sus sesiones.
+- **Código de administrador:** se crea al publicar y queda en la computadora de quien publica, fuera del
+  repositorio. Permite definir los accesos y abre los datos.
+- **Cifrado:** los datos se cifran en la laptop. El servidor no recibe el DNI, la clave ni el código en forma
+  legible, y guarda piezas ilegibles. Consecuencia: si se pierden todas las claves y el código de administrador,
+  solo queda restaurar una copia descargada.
+- **Guardado:** cada cambio se escribe primero en la laptop, cifrado, y después se envía. Sin internet se puede
+  seguir trabajando. "Guardado en línea" aparece solo cuando el servidor lo confirmó.
+- **Copias:** quedan en línea, cifradas, una por cada día con cambios. Se conservan las 30 más recientes y la última
+  de cada mes. Una copia señala las mismas piezas que los datos, así que solo ocupa lo que cambió. Antes de
+  restaurar se guarda lo actual. Los reportes se descargan y el Excel original de SIEERP no se conserva.
+- **Dos versiones:** si las dos laptops cambiaron los datos sin recibirse, no se mezclan ni gana la última. La
+  persona compara y elige, y la otra versión se descarga como copia. Los borradores y el perfil van aparte: se
+  suman y, en un mismo lugar, queda el más reciente.
+- **Sesión:** se cierra a los 30 minutos sin uso. Los accesos quedan registrados más de 2 años.
+- **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
+  vuelve la anterior.
+- **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.
+
 ## 10. Temas
 
 Estado: **tomada**. Solo tema claro en la etapa 1. Los tokens se nombran por

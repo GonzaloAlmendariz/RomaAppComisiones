@@ -6,6 +6,7 @@ import { cerrarPeriodo } from '../store/mutators.js';
 import { entender, segunLoQueHace } from './buscarGuia.js';
 import { calcularPeriodo, ESTADO_LINEA } from '../domain/calculo.js';
 import { datosDemo } from '../domain/demo.js';
+import { tareasWeb } from './guiaWeb.js';
 import { GRUPOS_GUIA, prepararTarea, TAREAS_GUIA } from './guia.js';
 
 const mes = datosPractica();
@@ -310,4 +311,16 @@ test('primero van las tareas de la venta abierta, después lo pendiente y la pan
   assert.equal(ids('/productos')[0], 'completar-producto');
   assert.equal(ids('/configuracion/perfil')[0], 'perfil');
   assert.ok(ids('').length <= 4 && ids('').includes('revisar-venta'));
+});
+
+test('la guía de la versión web no manda a instalar ni a elegir una carpeta', () => {
+  const web = tareasWeb(TAREAS_GUIA);
+  const modulos = new Set(MODULOS.map((m) => m.id));
+  assert.equal(new Set(web.map((t) => t.id)).size, web.length);
+  for (const t of web) {
+    assert.ok(t.pasos.length && t.pasos.every((p) => modulos.has(p.modulo) && p.titulo && p.texto && (p.en || t.sinPractica)), t.id);
+    const visible = [t.titulo, t.resumen, ...t.pasos.flatMap((p) => [p.titulo, p.texto])].join(' ');
+    assert.doesNotMatch(visible, /elegir carpeta|carpeta que elegiste|elige una carpeta|instala|disco externo/i, t.id);
+    assert.ok(t.pasos.every((p) => p.en !== 'copia-automatica'), t.id);
+  }
 });
