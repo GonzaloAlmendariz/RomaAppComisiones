@@ -2,6 +2,9 @@ import { Component, useState } from 'react';
 import { abrirCopia, resumenDatos } from '../domain/copia.js';
 import { fechaHora, plural } from '../lib/formato.js';
 import { IconSinGuardar } from '../lib/icons.js';
+import { borradores } from '../store/borradoresEquipo.js';
+import { restaurarCopia } from '../store/mutators.js';
+import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_COPIA, ZonaArchivo } from './formulario.jsx';
 import { Boton, EmptyState } from './ui.jsx';
 
@@ -14,9 +17,14 @@ const TEXTO = {
 function RestaurarAqui({ onRestaurar }) {
   const [copia, setCopia] = useState(null);
   const [falla, setFalla] = useState(false);
+  const { perfil, reponer } = usePerfil();
   const elegir = async (archivo) => { if (archivo) { setFalla(false); setCopia(await abrirCopia(archivo)); } };
   const r = copia?.datos && resumenDatos(copia.datos);
-  const restaurar = () => onRestaurar(copia.datos).then(() => window.location.assign('/inicio'), () => setFalla(true));
+  const restaurar = () => onRestaurar(restaurarCopia(copia, perfil.nombre || copia.perfil?.nombre)()).then(() => {
+    borradores.reponer(copia.borradores);
+    reponer(copia.perfil);
+    window.location.assign('/inicio');
+  }, () => setFalla(true));
   return (
     <div className="error-datos__copia">
       <ZonaArchivo accept={ACEPTA_COPIA} lista={Boolean(r)} onArchivo={elegir}

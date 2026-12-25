@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { nombreTotal } from '../../domain/calculo.js';
 import { redondear } from '../../domain/dinero.js';
 import { RECARGOS_PREDETERMINADOS } from '../../domain/reglas.js';
@@ -7,7 +6,9 @@ import { leerDecimal, validarReglas } from '../../domain/validacion.js';
 import { numero, soles } from '../../lib/formato.js';
 import { useDatos, useEfecto, usePeriodo } from '../../store/DatosContext.jsx';
 import { confirmarReglas, guardarReglas, registrar, todos } from '../../store/mutators.js';
+import { useBorrador } from '../../store/useBorrador.js';
 import { usePerfil } from '../../store/PerfilContext.jsx';
+import { BorradorRecuperado } from '../../ui/borrador.jsx';
 import { Banner, BarraCambios, CampoTexto, Efecto, Seccion } from '../../ui/formulario.jsx';
 import { Boton, Chip, Region } from '../../ui/ui.jsx';
 
@@ -22,10 +23,11 @@ const TIPO = {
 
 const recargosDe = (config) => config.recargos ?? RECARGOS_PREDETERMINADOS;
 
+/** Lo escrito en cada campo. */
 function aBorrador(config) {
   const ret = config.conceptos.find((c) => c.codigo === 'RETENCION');
   return {
-    recargos: Object.fromEntries(recargosDe(config).map((r) => [r.formaPago, String(r.porcentaje).replace('.', ',')])),
+    ...Object.fromEntries(recargosDe(config).map((r) => [`recargo-${r.formaPago}`, String(r.porcentaje).replace('.', ',')])),
     retencion: String(ret?.porcentaje ?? 0),
   };
 }
@@ -36,12 +38,12 @@ export default function ReglasConfig() {
   const { periodo, calculo } = usePeriodo();
   const cerrado = periodo.estado === 'cerrado';
   const inicial = aBorrador(periodo.config);
-  const [b, setB] = useState(inicial);
-  const [base, setBase] = useState(periodo.id);
-  if (base !== periodo.id) { setBase(periodo.id); setB(inicial); }
+  const borrador = useBorrador({ tipo: 'reglas', periodo: periodo.id, id: 'reglas' }, inicial, { activo: !cerrado });
+  const b = cerrado ? inicial : borrador.b;
+  const { setB } = borrador;
 
   const valores = {
-    recargos: recargosDe(periodo.config).map((r) => ({ ...r, porcentaje: leerDecimal(b.recargos[r.formaPago]) })),
+    recargos: recargosDe(periodo.config).map((r) => ({ ...r, porcentaje: leerDecimal(b[`recargo-${r.formaPago}`]) })),
     retencion: leerDecimal(b.retencion),
   };
   const errores = validarReglas(valores);
@@ -52,6 +54,7 @@ export default function ReglasConfig() {
 
   const guardar = () => {
     if (Object.keys(errores).length) return;
+    borrador.terminar();
     mutate(todos(guardarReglas(periodo.id, valores), registrar({ accion: 'editar-reglas', periodo: periodo.id, ...valores })),
       { mensaje: 'Guardaste las reglas del periodo y se recalcularon las comisiones.', pagos: { periodo, calculo } });
   };
@@ -74,11 +77,12 @@ export default function ReglasConfig() {
 
       <Region titulo="Cálculo" data-recorrido="reglas-calculo">
         <form className="formulario-panel" onSubmit={(e) => { e.preventDefault(); guardar(); }} noValidate>
+          <BorradorRecuperado borrador={borrador} />
           <Seccion titulo="Recargo sobre el precio de lista" columnas={2}>
             {valores.recargos.map((r) => [
-              <CampoTexto key={r.formaPago} etiqueta={`Recargo con ${r.nombre} (%)`} valor={b.recargos[r.formaPago]}
+              <CampoTexto key={r.formaPago} etiqueta={`Recargo con ${r.nombre} (%)`} valor={b[`recargo-${r.formaPago}`]}
                 inputMode="decimal" disabled={cerrado}
-                onCambio={(v) => setB((x) => ({ ...x, recargos: { ...x.recargos, [r.formaPago]: v } }))}
+                onCambio={(v) => setB((x) => ({ ...x, [`recargo-${r.formaPago}`]: v }))}
                 error={hayCambios ? errores[`recargo-${r.formaPago}`] : undefined} />,
               <div key={`${r.formaPago}-ejemplo`} className="campo">
                 <span className="campo__etiqueta">Ejemplo</span>

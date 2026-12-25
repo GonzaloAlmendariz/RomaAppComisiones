@@ -1,10 +1,12 @@
 // Copia automática: un archivo por día en una carpeta que la persona elige una vez.
 // Los datos viven en el navegador de un solo equipo, así que la copia es lo que permite
 // recuperarlos. Donde el navegador no da acceso a carpetas queda la copia descargada.
+// En la misma carpeta quedan ordenados por periodo los Excel cargados y los reportes (domain/archivos.js).
 //
 // estado: 'sin-carpeta' | 'al-dia' | 'pendiente' | 'copiando' | 'sin-permiso' | 'error'
 
-import { bytesDeCopia, nombreAparte, nombreAutomatica, nombresPorQuitar, ordenarCopias } from '../domain/copia.js';
+import { CARPETA_COPIAS, nombreLibre } from '../domain/archivos.js';
+import { bytesDeCopia, esCopia, nombreAparte, nombreAutomatica, nombresPorQuitar, ordenarCopias } from '../domain/copia.js';
 import { hoyIso } from '../domain/periodo.js';
 
 const BASE = 'romaapp-copias';
@@ -45,7 +47,7 @@ async function escribirArchivo(carpeta, nombre, partes) {
     throw e;
   }
   // Un disco externo o una carpeta en la nube pueden aceptar el archivo y dejarlo incompleto.
-  if ((await archivo.getFile()).size !== bytes) throw new Error(`La copia quedó incompleta: ${nombre}`);
+  if ((await archivo.getFile()).size !== bytes) throw new Error(`El archivo quedó incompleto: ${nombre}`);
 }
 
 async function nombresDe(carpeta) {
@@ -54,9 +56,22 @@ async function nombresDe(carpeta) {
   return nombres;
 }
 
+async function mismoContenido(a, b) {
+  if (a.size !== b.size) return false;
+  const [x, y] = await Promise.all([a, b].map(async (f) => new Uint8Array(await f.arrayBuffer())));
+  return x.every((v, i) => v === y[i]);
+}
+
+/** Distingue si cambiaron los borradores o el perfil, que no tienen revisión propia. */
+function huellaDe(extras) {
+  let h = 5381;
+  for (const letra of JSON.stringify(extras ?? null)) h = (h * 33 + letra.codePointAt(0)) % 4294967296;
+  return h;
+}
+
 /**
- * memoria: { leer, guardar }. leerDatos() → { datos, revision } de lo que ya está guardado,
- * o null si no hay nada que copiar (por ejemplo, con datos de demostración).
+ * memoria: { leer, guardar }. leerDatos() → { datos, revision, extras } de lo que ya está guardado,
+ * o null si no hay nada que copiar (por ejemplo, con datos de demostración). extras: { borradores, perfil }.
  */
 export function crearCopias({ memoria, leerDatos, elegirCarpeta = null, ahora = () => new Date(), espera = ESPERA }) {
   const oyentes = new Set();
@@ -73,17 +88,35 @@ export function crearCopias({ memoria, leerDatos, elegirCarpeta = null, ahora = 
   const releer = async () => { guardada = { ...guardada, ...await memoria.leer() }; };
   const recordar = async (cambios) => { await releer(); guardada = { ...guardada, ...cambios }; await memoria.guardar(guardada); };
   const permiso = async () => (await guardada.carpeta.queryPermission?.({ mode: 'readwrite' }) ?? 'granted') === 'granted';
+  // Quien elige la propia carpeta de copias no recibe otra dentro.
+  const carpetaDeCopias = () => (guardada.carpeta.name === CARPETA_COPIAS ? guardada.carpeta : guardada.carpeta.getDirectoryHandle(CARPETA_COPIAS, { create: true }));
+
+  /**
+   * Antes las copias quedaban sueltas en la carpeta elegida. Cada una se escribe completa en su lugar nuevo
+   * y solo entonces se quita la suelta. Si algo falla, se queda donde está y sigue en la lista.
+   */
+  async function ordenarSueltas(copias) {
+    if (copias === guardada.carpeta) return;
+    for (const nombre of (await nombresDe(guardada.carpeta)).filter(esCopia)) {
+      try {
+        const suelta = await (await guardada.carpeta.getFileHandle(nombre)).getFile();
+        const ocupado = (await nombresDe(copias)).includes(nombre);
+        await escribirArchivo(copias, ocupado ? nombreAparte('anterior', new Date(suelta.lastModified)) : nombre, [suelta]);
+        await guardada.carpeta.removeEntry(nombre);
+      } catch (e) { console.error(e); }
+    }
+  }
 
   /**
    * La carpeta puede traer una copia de hoy que no hizo esta app: por ejemplo, si los datos se perdieron
    * y se empezó de nuevo. Se conserva con otro nombre en lugar de escribir encima.
    */
-  async function apartarAjena(nombre, momento) {
+  async function apartarAjena(copias, nombre, momento) {
     const { ultima } = guardada;
     if (ultima?.medio === 'carpeta' && hoyIso(new Date(ultima.fecha)) === hoyIso(momento)) return;
-    if (!(await nombresDe(guardada.carpeta)).includes(nombre)) return;
-    const ajena = await (await guardada.carpeta.getFileHandle(nombre)).getFile();
-    if (ajena.size) await escribirArchivo(guardada.carpeta, nombreAparte('anterior', momento), [ajena]);
+    if (!(await nombresDe(copias)).includes(nombre)) return;
+    const ajena = await (await copias.getFileHandle(nombre)).getFile();
+    if (ajena.size) await escribirArchivo(copias, nombreAparte('anterior', momento), [ajena]);
   }
 
   async function copiar() {
@@ -94,21 +127,28 @@ export function crearCopias({ memoria, leerDatos, elegirCarpeta = null, ahora = 
     try {
       if (!await permiso()) { poner('sin-permiso'); return; }
       const lo = leerDatos();
-      if (!lo || lo.revision === guardada.ultima?.revision && guardada.ultima.medio === 'carpeta') { poner('al-dia'); return; }
+      if (!lo) { poner('al-dia'); return; }
+      const huella = huellaDe(lo.extras);
+      const { ultima } = guardada;
+      if (ultima?.medio === 'carpeta' && ultima.revision === lo.revision && ultima.huella === huella) { poner('al-dia'); return; }
       poner('copiando');
       const momento = ahora();
       const nombre = nombreAutomatica(hoyIso(momento));
-      await apartarAjena(nombre, momento);
-      await escribirArchivo(guardada.carpeta, nombre, bytesDeCopia(lo.datos, momento.toISOString()));
-      await recordar({ ultima: { fecha: momento.toISOString(), revision: lo.revision, medio: 'carpeta' } });
-      poner(leerDatos()?.revision === lo.revision ? 'al-dia' : 'pendiente');
+      const copias = await carpetaDeCopias();
+      await ordenarSueltas(copias);
+      await apartarAjena(copias, nombre, momento);
+      await escribirArchivo(copias, nombre, bytesDeCopia(lo.datos, momento.toISOString(), lo.extras));
+      await recordar({ ultima: { fecha: momento.toISOString(), revision: lo.revision, huella, medio: 'carpeta' } });
+      const ahoraHay = leerDatos();
+      poner(ahoraHay?.revision === lo.revision && huellaDe(ahoraHay.extras) === huella ? 'al-dia' : 'pendiente');
       // Quitar las más antiguas no debe convertir en falla una copia que ya se escribió.
-      for (const n of nombresPorQuitar(await nombresDe(guardada.carpeta).catch(() => []))) await guardada.carpeta.removeEntry(n).catch(() => {});
+      for (const n of nombresPorQuitar(await nombresDe(copias).catch(() => []))) await copias.removeEntry(n).catch(() => {});
     } catch (e) {
       console.error(e);
       poner('error');
     }
   }
+  let turnoArchivos = Promise.resolve(); // aparte: un reporte no espera a que termine una copia
   const enTurno = (fn) => { const r = turno.then(fn); turno = r.catch(() => {}); return r; };
 
   return {
@@ -118,7 +158,7 @@ export function crearCopias({ memoria, leerDatos, elegirCarpeta = null, ahora = 
       guardada = await memoria.leer() ?? {};
       await enTurno(copiar);
     },
-    /** Los datos cambiaron: la copia se escribe cuando pasa la espera sin otro cambio. */
+    /** Los datos o un borrador cambiaron: la copia se escribe cuando pasa la espera sin otro cambio. */
     avisarCambio() {
       if (!guardada.carpeta || actual.estado === 'sin-permiso') return;
       if (actual.estado !== 'copiando') poner('pendiente');
@@ -127,7 +167,7 @@ export function crearCopias({ memoria, leerDatos, elegirCarpeta = null, ahora = 
     },
     copiarAhora: () => enTurno(copiar),
     /** Al ocultar o cerrar la ventana no se espera más. Termina cuando la copia en curso está escrita. */
-    apurar: () => (reloj ? enTurno(copiar) : turno),
+    apurar: () => Promise.all([reloj ? enTurno(copiar) : turno, turnoArchivos]),
     /** Requiere una pulsación. Devuelve false si la persona cerró el selector. */
     async elegir() {
       let carpeta;
@@ -154,9 +194,44 @@ export function crearCopias({ memoria, leerDatos, elegirCarpeta = null, ahora = 
     /** Copias que hay en la carpeta, de la más reciente a la más antigua. */
     async listar() {
       if (!guardada.carpeta || !await permiso()) return [];
-      return ordenarCopias(await nombresDe(guardada.carpeta));
+      return ordenarCopias([...new Set([...await nombresDe(await carpetaDeCopias()), ...await nombresDe(guardada.carpeta)])]);
     },
-    abrir: async (nombre) => (await guardada.carpeta.getFileHandle(nombre)).getFile(),
+    async abrir(nombre) {
+      const copias = await carpetaDeCopias();
+      const lugar = (await nombresDe(copias)).includes(nombre) ? copias : guardada.carpeta;
+      return (await lugar.getFileHandle(nombre)).getFile();
+    },
+    /**
+     * Pide permiso para la carpeta si hace falta. Va al inicio de una pulsación: el navegador no pregunta después.
+     * @returns {Promise<boolean>} si se puede escribir en ella
+     */
+    async pedirPermiso() {
+      await releer().catch(() => {});
+      if (!guardada.carpeta) return false;
+      return await permiso() || await guardada.carpeta.requestPermission?.({ mode: 'readwrite' }) === 'granted';
+    },
+    /**
+     * Guarda un archivo dentro de la carpeta elegida, sin reemplazar otro del mismo nombre.
+     * @param ruta       carpetas que lo contienen, desde la elegida: se crean si faltan
+     * @param unico      si alguno termina en ese texto y es igual, no se guarda otra vez
+     * @returns { nombre, ruta } con el nombre que quedó
+     */
+    guardarArchivo(ruta, nombre, contenido, { unico = null } = {}) {
+      const guardar = async () => {
+        let lugar = guardada.carpeta;
+        for (const c of ruta) lugar = await lugar.getDirectoryHandle(c, { create: true });
+        const existentes = await nombresDe(lugar);
+        for (const n of unico ? existentes.filter((x) => x.endsWith(unico)) : []) {
+          if (await mismoContenido(await (await lugar.getFileHandle(n)).getFile(), contenido)) return { nombre: n, ruta };
+        }
+        const libre = nombreLibre(nombre, existentes);
+        try { await escribirArchivo(lugar, libre, [contenido]); } catch (e) { await lugar.removeEntry(libre).catch(() => {}); throw e; }
+        return { nombre: libre, ruta };
+      };
+      const r = turnoArchivos.then(guardar);
+      turnoArchivos = r.catch(() => {});
+      return r;
+    },
     /** Conserva lo actual antes de reemplazarlo, en un archivo que la copia del día no pisa. */
     async conservarActuales() {
       const lo = leerDatos();
@@ -164,7 +239,7 @@ export function crearCopias({ memoria, leerDatos, elegirCarpeta = null, ahora = 
       if (!await permiso()) throw new Error('Falta el permiso para usar la carpeta.');
       const momento = ahora();
       const nombre = nombreAparte('antes de restaurar', momento);
-      await enTurno(() => escribirArchivo(guardada.carpeta, nombre, bytesDeCopia(lo.datos, momento.toISOString())));
+      await enTurno(async () => escribirArchivo(await carpetaDeCopias(), nombre, bytesDeCopia(lo.datos, momento.toISOString(), lo.extras)));
       return nombre;
     },
   };

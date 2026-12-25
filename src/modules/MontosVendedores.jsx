@@ -6,6 +6,7 @@ import { ESPERA_CAUSA } from '../lib/movimiento.js';
 import { montoSinSimbolo, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { fijarCuotas, fijarMonto, registrar, todos } from '../store/mutators.js';
+import { useTextosSinGuardar } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CifraAnimada, Region } from '../ui/ui.jsx';
 
@@ -13,7 +14,7 @@ const clave = (codigo, columna) => `${codigo}|${columna}`;
 const aTexto = (c) => (c === null || c === undefined ? '' : numero(c / 100, c % 100 ? 2 : 0));
 
 /** «Descuento por celular» → «Celular»: el grupo de la columna ya dice que se resta. */
-const enColumna = (nombre) => { const t = nombre.replace(/^Descuento por /, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+const enColumna = (nombre) => { const t = nombre.replace(/^Descuento por /, '').replace(/ u otros gastos$/, ' y otros').replace(/^Saldo en contra del periodo anterior$/, 'Saldo anterior').replace(/ de otro periodo$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 /**
  * Cuotas y descuentos de todos los vendedores en una sola tabla, como en el Excel.
@@ -22,7 +23,7 @@ const enColumna = (nombre) => { const t = nombre.replace(/^Descuento por /, '');
 export function MontosVendedores({ periodo, calculo }) {
   const { datos, mutate } = useDatos();
   const { perfil } = usePerfil();
-  const [borrador, setBorrador] = useState({}); // { «código|columna»: texto } sin guardar
+  const [borrador, setBorrador] = useTextosSinGuardar({ tipo: 'montos', periodo: periodo.id, id: 'tabla' }); // { «código|columna»: texto }
   const [activa, setActiva] = useState(null);
   const [aviso, setAviso] = useState('');
   const tabla = useRef(null);
@@ -115,7 +116,12 @@ export function MontosVendedores({ periodo, calculo }) {
     }
   };
 
-  const pendientes = filas.flatMap((f) => Object.entries(revisarFila(textosDe(f.codigo, borrador), f.valores, maximos).errores).map(([c, mensaje]) => ({ id: clave(f.codigo, c), mensaje, nombre: f.nombre, columna: columnas.find((x) => x.id === c)?.nombre })))
+  // Un monto que se entiende solo queda pendiente si la app se cerró mientras se escribía.
+  const porGuardar = (f) => {
+    const { valores, errores } = revisarFila(textosDe(f.codigo, borrador), f.valores, maximos);
+    return Object.entries({ ...Object.fromEntries(Object.keys(valores).map((c) => [c, 'Entra a la celda y presiona Enter para guardarlo.'])), ...errores });
+  };
+  const pendientes = (cerrado ? [] : filas).flatMap((f) => porGuardar(f).map(([c, mensaje]) => ({ id: clave(f.codigo, c), mensaje, nombre: f.nombre, columna: columnas.find((x) => x.id === c)?.nombre })))
     .filter((p) => p.id !== activa);
   const error = (id) => pendientes.find((p) => p.id === id);
 
@@ -143,13 +149,13 @@ export function MontosVendedores({ periodo, calculo }) {
             <tbody>
               {filas.map((f, i) => (
                 <tr key={f.codigo}>
-                  <th scope="row"><span className="celda-doble"><strong>{f.nombre}</strong><span className="nota">Código {f.codigo}{f.dias ? `, cuota por ${f.dias}` : f.sinCuota ? ', sin cuota' : ''}</span></span></th>
+                  <th scope="row"><span className="celda-doble"><strong>{f.nombre}</strong><span className="nota">Código {f.codigo}{f.dias ? `, ${f.dias}` : f.sinCuota ? ', sin cuota' : ''}</span></span></th>
                   {columnas.map((c, j) => {
                     const id = clave(f.codigo, c.id);
                     return (
                       <td key={c.id}>
                         <input className="celda-monto" inputMode="decimal" autoComplete="off" data-celda={`${i}-${j}`} aria-label={`${c.nombre} de ${f.nombre}`}
-                          disabled={cerrado} placeholder={c.id === CONCEPTO_PROVIS && f.provis?.ventas ? aTexto(Math.min(f.provis.ventas, c.maximo ?? Infinity)) : undefined} value={borrador[id] ?? aTexto(f.valores[c.id])} aria-invalid={error(id) ? true : undefined} aria-describedby={error(id) ? 'montos-errores' : undefined}
+                          disabled={cerrado} placeholder={c.id === CONCEPTO_PROVIS && f.provis?.ventas ? aTexto(Math.min(f.provis.ventas, c.maximo ?? Infinity)) : undefined} value={(cerrado ? null : borrador[id]) ?? aTexto(f.valores[c.id])} aria-invalid={error(id) ? true : undefined} aria-describedby={error(id) ? 'montos-errores' : undefined}
                           onFocus={(e) => { setActiva(id); e.target.select(); }} onBlur={() => alSalir(f, c)}
                           onChange={(e) => setBorrador((x) => ({ ...x, [id]: e.target.value }))}
                           onPaste={(e) => alPegar(e, i, j)} onKeyDown={(e) => alPresionar(e, i, j, f, c)} />

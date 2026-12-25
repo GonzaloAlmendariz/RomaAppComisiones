@@ -2,6 +2,7 @@
 // si hace falta, se practica sobre el mes inventado (src/domain/practica.js), donde se puede cambiar todo.
 // Para sumar una tarea, basta con agregarla aquí:
 //   dice       cómo la pediría ella, con sus palabras. Con esto y el título se la encuentra (buscarGuia.js)
+//   corrige    qué se arregla con esta tarea, para cuando escribe que se equivocó en algo
 //   falta(c)   por qué no se puede hacer ahora en el periodo, o null
 //   sirve(c)   condición que solo importa al practicar
 //   momento    si el mes de práctica no la permite, en qué momento empieza el que se prepara (MOMENTO)
@@ -75,7 +76,7 @@ export const GRUPOS_GUIA = [
 
 export const TAREAS_GUIA = [
   {
-    id: 'cargar-ventas', grupo: 'llegada', dice: ['subir el excel de ventas', 'importar las ventas de sieerp', 'meter el archivo nuevo', 'actualizar las ventas de la semana', 'cargar otra vez el archivo', 'tengo el reporte de ventas del sistema', 'jalar las ventas', 'pegar las ventas del excel', 'traer las boletas y facturas', 'agregar las ventas nuevas', 'cargar la data', 'dónde pongo el archivo', 'me pasaron las ventas', 'poner lo que bajé de sieerp'],
+    id: 'cargar-ventas', grupo: 'llegada', dice: ['subir el excel de ventas', 'importar las ventas de sieerp', 'meter el archivo nuevo', 'actualizar las ventas de la semana', 'cargar otra vez el archivo', 'tengo el reporte de ventas del sistema', 'jalar las ventas', 'pegar las ventas del excel', 'traer las boletas y facturas', 'agregar las ventas nuevas', 'cargar la data', 'dónde pongo el archivo', 'me pasaron las ventas', 'poner lo que bajé de sieerp', 'descargué el reporte de sieerp', 'falta una venta'],
     titulo: 'Cargar las ventas de SIEERP', resumen: 'Eliges el Excel descargado y la app separa lo nuevo de lo que ya estaba.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
     pasos: [
       { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'Descarga las ventas en SIEERP desde el inicio del periodo y elige el archivo en Carga de ventas, tal como sale. No hace falta quitar las que ya cargaste.', practica: 'Para practicar, haz clic en "Usar un archivo de ejemplo".' },
@@ -85,7 +86,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'actualizar-precios', grupo: 'llegada', dice: ['llegó una lista de precios nueva', 'logística mandó los precios', 'subieron los precios', 'comunicado de precios', 'cambiar todos los precios', 'cambió la lista de precios', 'el excel de logística', 'nueva lista desde una fecha', 'los precios están viejos', 'precios desactualizados'],
+    id: 'actualizar-precios', grupo: 'llegada', corrige: ['lista', 'fecha'], dice: ['llegó una lista de precios nueva', 'logística mandó los precios', 'subieron los precios', 'comunicado de precios', 'cambiar todos los precios', 'cambió la lista de precios', 'el excel de logística', 'nueva lista desde una fecha', 'los precios están viejos', 'precios desactualizados'],
     titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
@@ -104,7 +105,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'corregir-montos', grupo: 'revision', dice: ['el precio está mal', 'la comisión salió mal', 'se equivocaron en el monto', 'cambiar la comisión de una venta', 'precio equivocado', 'sobreprecio negativo', 'poner el precio real correcto', 'cambiar un monto a mano', 'la venta tiene otro precio', 'escribir la comisión correcta', 'sale más comisión de la que toca', 'la comisión no es esa', 'la comisión de la boleta no es esa'],
+    id: 'corregir-montos', grupo: 'revision', corrige: ['precio', 'comisión', 'monto', 'venta', 'boleta'], dice: ['el precio está mal', 'la comisión salió mal', 'se equivocaron en el monto', 'cambiar la comisión de una venta', 'precio equivocado', 'sobreprecio negativo', 'poner el precio real correcto', 'cambiar un monto a mano', 'la venta tiene otro precio', 'escribir la comisión correcta', 'sale más comisión de la que toca', 'la comisión no es esa', 'la comisión de la boleta no es esa', 'puse un precio que no era'],
     titulo: 'Corregir un precio o una comisión', resumen: 'Escribes el monto correcto y ves cuánto cambia el pago antes de guardar.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Abre la corrección', texto: 'Con la venta abierta, haz clic en "Corregir montos".' },
@@ -121,7 +122,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'registrar-vendedor', grupo: 'catalogo', dice: ['entró un vendedor nuevo', 'agregar a una persona al equipo', 'vendedor que no está en la lista', 'código no registrado', 'no reconoce a un vendedor', 'contratamos a alguien', 'alta de vendedor', 'sale un código que no conozco', 'incorporar un vendedor', 'tenemos un vendedor más', 'ingresó un practicante'],
+    id: 'registrar-vendedor', grupo: 'catalogo', dice: ['entró un vendedor nuevo', 'agregar a una persona al equipo', 'vendedor que no está en la lista', 'código no registrado', 'no reconoce a un vendedor', 'contratamos a alguien', 'alta de vendedor', 'sale un código que no conozco', 'incorporar un vendedor', 'tenemos un vendedor más', 'ingresó un practicante', 'falta un vendedor'],
     titulo: 'Registrar un vendedor nuevo', resumen: 'Agregas su código de SIEERP y su cuota.',
     pasos: [
       { modulo: 'equipo', en: 'agregar', titulo: 'Abre el registro', texto: 'En Configuración, la tuerca junto a tu nombre, haz clic en "Agregar vendedor".' },
@@ -137,7 +138,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'cuotas-descuentos', grupo: 'liquidacion', dice: ['poner las metas', 'descontar el celular', 'préstamo', 'adelanto', 'provis', 'descuentos del mes', 'pegar las cuotas del excel', 'cuánto debe vender cada uno', 'llenar las cuotas', 'le presté plata a un vendedor', 'poner los descuentos de todos', 'gastos de celular', 'pegar una columna de excel', 'falta la cuota de un vendedor', 'anotar las cuotas nuevas'],
+    id: 'cuotas-descuentos', grupo: 'liquidacion', corrige: ['cuota', 'descuento', 'celular', 'préstamo', 'monto', 'adelanto', 'provis'], dice: ['poner las metas', 'descontar el celular', 'préstamo', 'adelanto', 'provis', 'descuentos del mes', 'pegar las cuotas del excel', 'cuánto debe vender cada uno', 'llenar las cuotas', 'le presté plata a un vendedor', 'poner los descuentos de todos', 'gastos de celular', 'pegar una columna de excel', 'falta la cuota de un vendedor', 'anotar las cuotas nuevas', 'subir la cuota', 'bajar la cuota'],
     titulo: 'Registrar cuotas y descuentos', resumen: 'Se llenan en una tabla, como en Excel. También puedes pegar un bloque copiado.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'pestanas-lista', titulo: 'Abre la tabla de montos', texto: 'En Vendedores, haz clic en "Cuotas y descuentos".' },
@@ -145,7 +146,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'dias-trabajados', grupo: 'liquidacion', dice: ['salió de vacaciones', 'faltó varios días', 'tuvo permiso', 'descanso médico', 'entró a mitad de mes', 'trabajó menos días', 'cuota proporcional', 'estuvo enfermo', 'entró a medio mes', 'se le baja la cuota por los días', 'licencia', 'proporcional a los días', 'entró el día 10', 'solo trabajó dos semanas', 'contar solo días laborables', 'sin contar los domingos'],
+    id: 'dias-trabajados', grupo: 'liquidacion', corrige: ['días', 'vacaciones'], dice: ['salió de vacaciones', 'faltó varios días', 'tuvo permiso', 'descanso médico', 'entró a mitad de mes', 'trabajó menos días', 'cuota proporcional', 'estuvo enfermo', 'entró a medio mes', 'se le baja la cuota por los días', 'licencia', 'proporcional a los días', 'entró el día 10', 'solo trabajó dos semanas', 'contar solo días laborables', 'sin contar los domingos'],
     titulo: 'Ajustar la cuota por días trabajados', resumen: 'Escribes los días y la app hace la regla de tres.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en el que tuvo vacaciones o permisos.' },
@@ -154,7 +155,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'comprobar-liquidacion', grupo: 'liquidacion', dice: ['de dónde sale este monto', 'cómo se calculó la comisión', 'no me cuadra el total', 'revisar el pago de un vendedor', 'ver cuánto le toca a un vendedor', 'la fórmula del cálculo', 'cuánto ganó un vendedor', 'explicarle a un vendedor su pago', 'ver las fórmulas', 'por qué le sale ese monto', 'cuánto comisionó', 'el excel me da otro resultado', 'por qué le sale tan poco', 'cómo saco la comisión de un vendedor', 'no entiendo cómo salió ese pago'],
+    id: 'comprobar-liquidacion', grupo: 'liquidacion', corrige: ['total', 'pago', 'cálculo', 'liquidación'], dice: ['de dónde sale este monto', 'cómo se calculó la comisión', 'no me cuadra el total', 'revisar el pago de un vendedor', 'ver cuánto le toca a un vendedor', 'la fórmula del cálculo', 'cuánto ganó un vendedor', 'explicarle a un vendedor su pago', 'ver las fórmulas', 'por qué le sale ese monto', 'cuánto comisionó', 'el excel me da otro resultado', 'por qué le sale tan poco', 'cómo saco la comisión de un vendedor', 'no entiendo cómo salió ese pago'],
     titulo: 'Comprobar la liquidación de un vendedor', resumen: 'Sigues el total a pagar hasta la venta de la que sale cada monto.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en "Ver detalle" en su fila.' },
@@ -175,11 +176,11 @@ export const TAREAS_GUIA = [
     titulo: 'Exportar las liquidaciones', resumen: 'PDF para firmar el visto bueno o Excel con fórmulas.', falta: conVentas,
     pasos: [
       { modulo: 'reportes', en: 'reporte-opciones', titulo: 'Elige de quién', texto: 'En Reportes, deja "Todos los vendedores" o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
-      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador.' },
+      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
     ],
   },
   {
-    id: 'visto-bueno', grupo: 'cierre', dice: ['mandar a los vendedores para que aprueben', 'el vendedor ya firmó', 'registrar la conformidad', 'un vendedor reclamó', 'no está de acuerdo con su pago', 'ya terminé de revisar', 'qué sigue después de revisar', 'no me contestó el vendedor', 'enviar las liquidaciones', 'que firmen los vendedores', 'entregar las hojas para que firmen', 'falta que me contesten los vendedores', 'aprobaron su liquidación', 'ya me firmaron todos'],
+    id: 'visto-bueno', grupo: 'cierre', corrige: ['firmar', 'visto', 'respuesta'], dice: ['mandar a los vendedores para que aprueben', 'el vendedor ya firmó', 'registrar la conformidad', 'un vendedor reclamó', 'no está de acuerdo con su pago', 'ya terminé de revisar', 'qué sigue después de revisar', 'no me contestó el vendedor', 'enviar las liquidaciones', 'que firmen los vendedores', 'entregar las hojas para que firmen', 'falta que me contesten los vendedores', 'aprobaron su liquidación', 'ya me firmaron todos'],
     titulo: 'Registrar el visto bueno', resumen: 'Envías las liquidaciones y anotas la respuesta de cada vendedor.',
     falta: (c) => conVentas(c) ?? (c.revisado ? null : 'Todavía quedan ventas por revisar.'), sirve: (c) => !c.enviado, momento: MOMENTO.REVISADO,
     pasos: [
@@ -208,8 +209,16 @@ export const TAREAS_GUIA = [
     id: 'guardar-copia', grupo: 'app', dice: ['respaldo', 'backup', 'guardar todo por si se malogra la computadora', 'no quiero perder la información', 'copia de seguridad', 'dónde se guarda la información', 'sacar una copia', 'guardar en un usb', 'tengo miedo de perder todo'],
     titulo: 'Guardar una copia de los datos', resumen: 'Para recuperar todo si el equipo se daña.',
     pasos: [
-      { modulo: 'datos', en: 'copia-automatica', titulo: 'Elige una carpeta', texto: 'En Configuración, Datos, eliges la carpeta una sola vez. Cada día con cambios, la app guarda ahí una copia. Usa un disco externo o la nube de la empresa.', practica: 'En la práctica el botón está apagado.' },
+      { modulo: 'datos', en: 'copia-automatica', titulo: 'Elige una carpeta', texto: 'En Configuración, Datos, eliges la carpeta una sola vez. Cada día con cambios, la app guarda ahí una copia con todo, también lo que dejaste escrito sin guardar. Usa un disco externo o la nube de la empresa.', practica: 'En la práctica el botón está apagado.' },
       { modulo: 'datos', en: 'copia-archivo', titulo: 'Descarga o recupera una copia', texto: '"Descargar copia" guarda todo en un archivo. Para volver a esos datos, usa "Restaurar una copia" y elige el archivo.' },
+    ],
+  },
+  {
+    id: 'encontrar-archivos', grupo: 'app', dice: ['dónde quedó el pdf que exporté', 'encontrar el excel que cargué', 'en qué carpeta están los reportes', 'buscar un reporte de otro mes', 'dónde están mis archivos', 'tener los archivos ordenados', 'abrir la carpeta de los archivos', 'volver a ver el excel original'],
+    titulo: 'Encontrar los archivos de cada periodo', resumen: 'Los Excel que cargaste y los reportes quedan ordenados en tu carpeta.',
+    pasos: [
+      { modulo: 'datos', en: 'copia-automatica', titulo: 'Mira qué carpeta elegiste', texto: 'En Configuración, Datos, aparece su nombre. Si todavía no hay una, haz clic en "Elegir carpeta" antes de cargar ventas: los Excel que cargaste antes no se guardan ahí.', practica: 'En la práctica el botón está apagado.' },
+      { modulo: 'datos', en: 'copia-automatica', titulo: 'Ábrela en tu computadora', texto: 'Cada periodo tiene su carpeta, que empieza con el año y el mes. Dentro, "Archivos cargados" tiene los Excel originales y "Reportes", los PDF y Excel que exportaste.' },
     ],
   },
   // Cuando llega información
@@ -240,7 +249,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'deshacer-carga', grupo: 'llegada', sinPractica: true, dice: ['deshacer una carga', 'cargué el archivo equivocado', 'subí otro excel por error', 'quitar las ventas que cargué', 'borrar una carga', 'el archivo que puse estaba mal', 'eliminar el excel que cargué', 'cargué el mes que no era', 'volver a como estaba antes de cargar'],
+    id: 'deshacer-carga', grupo: 'llegada', sinPractica: true, corrige: ['archivo', 'excel', 'cargar'], dice: ['deshacer una carga', 'cargué el archivo equivocado', 'subí otro excel por error', 'quitar las ventas que cargué', 'borrar una carga', 'el archivo que puse estaba mal', 'eliminar el excel que cargué', 'cargué el mes que no era', 'volver a como estaba antes de cargar'],
     titulo: 'Deshacer una carga', resumen: 'Salen las ventas que trajo ese archivo y las demás recuperan sus datos.', falta: (c) => abierto(c) ?? (c.carga ? null : 'Este periodo no tiene cargas de archivos para deshacer.'),
     pasos: [
       { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'En Carga de ventas, el historial está al final. En la fila del archivo, haz clic en "Deshacer".' },
@@ -265,7 +274,7 @@ export const TAREAS_GUIA = [
   },
   // Mientras se revisan las ventas
   {
-    id: 'excluir-venta', grupo: 'revision', dice: ['quitar una venta', 'borrar una venta', 'eliminar una boleta', 'esta venta no comisiona', 'factura anulada', 'el cliente devolvió la mercadería', 'nota de crédito', 'volver a incluir una venta', 'no debería estar esta boleta', 'no contar una venta', 'anular una venta', 'la venta no es de este vendedor', 'devolución', 'esta venta no tiene que pagar comisión'],
+    id: 'excluir-venta', grupo: 'revision', corrige: ['excluir'], dice: ['quitar una venta', 'borrar una venta', 'eliminar una boleta', 'esta venta no comisiona', 'factura anulada', 'el cliente devolvió la mercadería', 'nota de crédito', 'volver a incluir una venta', 'no debería estar esta boleta', 'no contar una venta', 'anular una venta', 'la venta no es de este vendedor', 'devolución', 'esta venta no tiene que pagar comisión', 'la venta es de otro vendedor', 'pasar una venta a otro vendedor', 'borré una venta por error', 'borré una venta sin querer'],
     titulo: 'Excluir una venta', resumen: 'Deja de sumar comisión, pero no se borra.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Excluye la venta', texto: 'Con la venta abierta, haz clic en "Excluir venta". Sirve para una venta anulada o que no corresponde.' },
@@ -273,7 +282,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'quitar-revision', grupo: 'revision', dice: ['marqué como revisada por error', 'cambiar una decisión', 'quitar una corrección', 'volver a revisar una venta', 'me arrepentí de lo que decidí', 'revisar de nuevo', 'cambié el precio por error', 'volver a poner como estaba una venta', 'revisé mal una venta', 'le di revisada y no debía'],
+    id: 'quitar-revision', grupo: 'revision', corrige: ['venta', 'revisar', 'excluir', 'anular', 'decisión', 'corrección', 'aprobar'], dice: ['marqué como revisada por error', 'cambiar una decisión', 'quitar una corrección', 'volver a revisar una venta', 'me arrepentí de lo que decidí', 'revisar de nuevo', 'cambié el precio por error', 'volver a poner como estaba una venta', 'revisé mal una venta', 'le di revisada y no debía'],
     titulo: 'Cambiar una decisión ya tomada', resumen: 'Quitas la revisión o la corrección de una venta.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'lineas' }), en: 'filtros-ventas', titulo: 'Busca la venta', texto: 'En Vendedores, abre al vendedor y entra a "Ventas". Filtra por "Corregida" o busca su documento.' },
@@ -306,7 +315,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'respuesta-consulta', grupo: 'revision', dice: ['ya me contestaron', 'me respondieron la consulta', 'copiar las preguntas para enviarlas', 'ver lo que está en consulta', 'mandar todas las consultas juntas', 'gerencia ya me confirmó', 'anotar lo que me dijeron', 'copiar las consultas para el whatsapp'],
+    id: 'respuesta-consulta', grupo: 'revision', corrige: ['consulta', 'respuesta'], dice: ['ya me contestaron', 'me respondieron la consulta', 'copiar las preguntas para enviarlas', 'ver lo que está en consulta', 'mandar todas las consultas juntas', 'gerencia ya me confirmó', 'anotar lo que me dijeron', 'copiar las consultas para el whatsapp'],
     titulo: 'Enviar las consultas y anotar la respuesta', resumen: 'Copias todas las preguntas juntas y cada respuesta queda en su venta.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Copia las preguntas', texto: 'Si hay ventas en consulta, sobre la lista aparece un botón para copiar todas las preguntas. Pégalas en tu correo o en tu chat.' },
@@ -331,7 +340,7 @@ export const TAREAS_GUIA = [
   },
   // Vendedores y productos
   {
-    id: 'editar-vendedor', grupo: 'catalogo', dice: ['renunció un vendedor', 'se fue un vendedor', 'despedir', 'dar de baja', 'vendedor retirado', 'cambiar el nombre de un vendedor', 'corregir la fecha de ingreso', 'eliminar un vendedor', 'ya no trabaja con nosotros', 'baja de vendedor', 'fecha de salida', 'cesó un vendedor', 'se retiró un vendedor', 'alguien se fue de la empresa'],
+    id: 'editar-vendedor', grupo: 'catalogo', corrige: ['vendedor', 'nombre', 'fecha', 'ingreso'], dice: ['renunció un vendedor', 'se fue un vendedor', 'despedir', 'dar de baja', 'vendedor retirado', 'cambiar el nombre de un vendedor', 'corregir la fecha de ingreso', 'eliminar un vendedor', 'ya no trabaja con nosotros', 'baja de vendedor', 'fecha de salida', 'cesó un vendedor', 'se retiró un vendedor', 'alguien se fue de la empresa'],
     titulo: 'Cambiar los datos de un vendedor', resumen: 'Su nombre, su cuota, su ingreso o su salida.', falta: (c) => (c.vendedor ? null : 'Todavía no hay vendedores con ventas en este periodo.'),
     pasos: [
       { modulo: 'equipo', en: 'tabla-config', titulo: 'Busca al vendedor', texto: 'En Configuración, la tuerca junto a tu nombre, haz clic en el vendedor.' },
@@ -347,7 +356,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'registrar-producto', grupo: 'catalogo', dice: ['llegó un producto nuevo', 'agregar un producto', 'el producto no está en la lista', 'código de producto desconocido', 'crear un artículo', 'poner un producto que acaba de llegar', 'sku nuevo', 'vendimos algo que no está en la lista de precios', 'un modelo que no figura en precios'],
+    id: 'registrar-producto', grupo: 'catalogo', dice: ['llegó un producto nuevo', 'agregar un producto', 'el producto no está en la lista', 'código de producto desconocido', 'crear un artículo', 'poner un producto que acaba de llegar', 'sku nuevo', 'vendimos algo que no está en la lista de precios', 'un modelo que no figura en precios', 'falta un producto'],
     titulo: 'Registrar un producto nuevo', resumen: 'Su código, sus precios y su comisión.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'agregar-producto', titulo: 'Abre el registro', texto: 'En Catálogo de productos, haz clic en "Agregar producto". Si ya se vendió, arriba aparece un aviso con "Registrar producto" y su código ya escrito.' },
@@ -363,7 +372,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'cambiar-producto', grupo: 'catalogo', dice: ['cambiar el precio de un solo producto', 'cambiar la comisión de un producto', 'este producto no paga comisión', 'no comisiona', 'editar un producto', 'subió el precio de un producto', 'la comisión de un producto está mal', 'corregir el precio en la lista', 'poner otra comisión a un producto', 'un producto que ya no comisiona'],
+    id: 'cambiar-producto', grupo: 'catalogo', corrige: ['precio', 'comisión', 'producto', 'lista'], dice: ['cambiar el precio de un solo producto', 'cambiar la comisión de un producto', 'este producto no paga comisión', 'no comisiona', 'editar un producto', 'subió el precio de un producto', 'la comisión de un producto está mal', 'corregir el precio en la lista', 'poner otra comisión a un producto', 'un producto que ya no comisiona', 'puse un precio que no era'],
     titulo: 'Cambiar el precio o la comisión de un producto', resumen: 'Todas sus ventas del periodo usan el dato nuevo.', falta: (c) => abierto(c) ?? conProducto(c),
     pasos: [
       { modulo: 'productos', consulta: (c) => ({ producto: c.producto }), en: 'ficha-producto', titulo: 'Abre el producto', texto: 'En Catálogo de productos, haz clic en el producto y después en "Editar producto".' },
@@ -372,7 +381,7 @@ export const TAREAS_GUIA = [
   },
   // Para armar las liquidaciones
   {
-    id: 'descuentos-vendedor', grupo: 'liquidacion', dice: ['descontarle a un vendedor', 'agregar un descuento a una persona', 'bono', 'devolverle dinero a un vendedor', 'quitarle un monto a su pago', 'sumarle algo a un vendedor', 'el descuento de una sola persona'],
+    id: 'descuentos-vendedor', grupo: 'liquidacion', corrige: ['descuento', 'bono'], dice: ['descontarle a un vendedor', 'agregar un descuento a una persona', 'bono', 'devolverle dinero a un vendedor', 'quitarle un monto a su pago', 'sumarle algo a un vendedor', 'el descuento de una sola persona'],
     titulo: 'Editar los descuentos de un vendedor', resumen: 'Desde su liquidación, con el total a la vista.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos".' },
@@ -380,7 +389,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'venta-provis', grupo: 'revision', dice: ['venta provis', 'marcar como provis', 'producto con comisión provis', 'poner PR en una venta', 'la comisión provis', 'es de provis y salió a cero', 'pagar el provis', 'depósito en la tarjeta provis', 'provis aunque no llegue a la cuota'],
+    id: 'venta-provis', grupo: 'revision', corrige: ['provis'], dice: ['venta provis', 'marcar como provis', 'producto con comisión provis', 'poner PR en una venta', 'la comisión provis', 'es de provis y salió a cero', 'pagar el provis', 'depósito en la tarjeta provis', 'provis aunque no llegue a la cuota'],
     titulo: 'Marcar una venta Provis', resumen: 'Lleva su comisión completa, sin depender de la cuota y sin retención.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Marca la venta', texto: 'Abre la venta y haz clic en "Marcar Provis". Es lo que en el Excel anotabas como PR.' },
@@ -392,14 +401,14 @@ export const TAREAS_GUIA = [
     titulo: 'Liquidar a un vendedor sin cuota', resumen: 'Gana la Comisión 1 por cada venta.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en el que vende sin cuota.' },
-      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'franja-vendedor', titulo: 'Indica que no tiene cuota', texto: 'Si no tiene montos en su cuota, aquí aparece el botón "Vende sin cuota". Si los tiene, bórralos primero en "Cuotas y descuentos".' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'franja-vendedor', titulo: 'Indica que no tiene cuota', texto: 'Si no tiene montos en su cuota, en "Avance de cuota" aparece el botón "Vende sin cuota". Si los tiene, bórralos primero en "Cuotas y descuentos".' },
     ],
   },
   {
     id: 'compensar-sobreprecio', grupo: 'liquidacion', dice: ['vendió más barato', 'con qué se compensó', 'recuperar la diferencia con otros productos', 'vendió bajo el precio', 'por qué le descuentan', 'lo vendió más barato en un paquete', 'a quién se le descuenta el sobreprecio'],
     titulo: 'Ver cómo se compensó un precio más bajo', resumen: 'Qué ventas recuperaron la diferencia y cuánto se descuenta.', falta: conVentas,
     pasos: [
-      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'sobreprecio', titulo: 'Mira el sobreprecio', texto: 'En Vendedores, abre al vendedor. Aquí ves cuánto vendió por debajo del precio real, cuánto recuperó y cuánto se le descuenta.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'sobreprecio', titulo: 'Mira el sobreprecio', texto: 'En Vendedores, abre al vendedor. En "Sobreprecio del periodo" ves cuánto vendió por debajo del precio real, cuánto recuperó y cuánto se le descuenta.' },
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'calculo' }), en: 'mapa-calculo', titulo: 'Abre el paso Sobreprecio', texto: 'En la tabla de ese paso, cada venta más barata figura junto a las ventas que cubrieron su diferencia.' },
     ],
   },
@@ -420,7 +429,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'reconocer-nivel', grupo: 'liquidacion', dice: ['le faltó poco para la meta', 'casi llegó a la cuota', 'darle el nivel de cuota', 'hacer una excepción con la cuota', 'consideración', 'el gerente autorizó pagarle el nivel', 'igual páguele el nivel 2', 'no llegó por poco'],
+    id: 'reconocer-nivel', grupo: 'liquidacion', corrige: ['nivel'], dice: ['le faltó poco para la meta', 'casi llegó a la cuota', 'darle el nivel de cuota', 'hacer una excepción con la cuota', 'consideración', 'el gerente autorizó pagarle el nivel', 'igual páguele el nivel 2', 'no llegó por poco'],
     titulo: 'Reconocer un nivel de cuota por consideración', resumen: 'Cuando se quedó cerca y alguien lo autoriza.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'ajustar-cuota', titulo: 'Abre su cuota', texto: 'En Vendedores, abre al vendedor y haz clic en "Ajustar cuota". Ahí figura cuánto le faltó.' },
@@ -438,7 +447,7 @@ export const TAREAS_GUIA = [
   },
   // Al empezar y al terminar un periodo
   {
-    id: 'reabrir-periodo', grupo: 'cierre', dice: ['corregir algo de un mes cerrado', 'abrir otra vez el mes pasado', 'ya cerré y me falta algo', 'desbloquear el periodo', 'volver a abrir el periodo', 'cerré antes de tiempo', 'modificar un mes que ya pagué', 'tocar un mes cerrado'],
+    id: 'reabrir-periodo', grupo: 'cierre', corrige: ['cerrar', 'periodo'], dice: ['corregir algo de un mes cerrado', 'abrir otra vez el mes pasado', 'ya cerré y me falta algo', 'desbloquear el periodo', 'volver a abrir el periodo', 'cerré antes de tiempo', 'modificar un mes que ya pagué', 'tocar un mes cerrado'],
     titulo: 'Reabrir un periodo cerrado', resumen: 'Para corregir algo después del cierre.', falta: (c) => (c.abierto ? 'El periodo a la vista ya está abierto. Elige el periodo cerrado en la barra lateral.' : null),
     pasos: [
       { modulo: 'reportes', en: 'cerrar-periodo', titulo: 'Abre la reapertura', texto: 'Elige el periodo en la barra lateral y, en Reportes, haz clic en "Reabrir periodo".' },
@@ -446,14 +455,14 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'cambiar-periodo', grupo: 'cierre', dice: ['ver el mes pasado', 'ver un mes anterior', 'ir a otro mes', 'cambiar de mes', 'comparar con el mes anterior', 'las comisiones de meses anteriores', 'regresar a otro mes', 'consultar un periodo pasado'],
+    id: 'cambiar-periodo', grupo: 'cierre', corrige: ['periodo'], dice: ['ver el mes pasado', 'ver un mes anterior', 'ir a otro mes', 'cambiar de mes', 'comparar con el mes anterior', 'las comisiones de meses anteriores', 'regresar a otro mes', 'consultar un periodo pasado'],
     titulo: 'Ver otro periodo', resumen: 'Todas las pantallas pasan al que elijas.', falta: (c) => (c.hayAnterior ? null : 'Por ahora hay un solo periodo.'),
     pasos: [
       { modulo: 'inicio', en: 'periodo', titulo: 'Elige el periodo', texto: 'Haz clic en el periodo, arriba en la barra lateral, y elige otro. Cada uno dice en qué estado está.' },
     ],
   },
   {
-    id: 'reglas', grupo: 'cierre', dice: ['cambiar el porcentaje de la tarjeta', 'recargo con tarjeta', 'cambiar la retención', 'confirmar las reglas', 'cómo calcula la app', 'los montos son provisionales', 'qué porcentaje se aplica con tarjeta', 'cuánto se retiene', 'cambiar la fórmula de la comisión', 'dice reglas provisionales', 'de cuánto es la retención'],
+    id: 'reglas', grupo: 'cierre', corrige: ['regla', 'retención', 'tarjeta', 'porcentaje'], dice: ['cambiar el porcentaje de la tarjeta', 'recargo con tarjeta', 'cambiar la retención', 'confirmar las reglas', 'cómo calcula la app', 'los montos son provisionales', 'qué porcentaje se aplica con tarjeta', 'cuánto se retiene', 'cambiar la fórmula de la comisión', 'dice reglas provisionales', 'de cuánto es la retención'],
     titulo: 'Revisar las reglas de cálculo', resumen: 'El recargo por tarjeta, la retención y el orden de los conceptos.',
     pasos: [
       { modulo: 'reglas', en: 'reglas-calculo', titulo: 'Revisa los porcentajes', texto: 'En Configuración, "Reglas de cálculo", están los recargos y la retención. Si cambias uno, ves cuánto se mueve el pago antes de guardar.' },
@@ -462,11 +471,11 @@ export const TAREAS_GUIA = [
   },
   // Tus datos y la app
   {
-    id: 'restaurar-copia', grupo: 'app', dice: ['recuperar mis datos', 'se borró todo', 'pasar los datos a otra computadora', 'cambié de computadora', 'volver a una copia anterior', 'se malogró mi computadora', 'formatearon la máquina', 'usar la app en otra computadora', 'perdí toda la información'],
+    id: 'restaurar-copia', grupo: 'app', corrige: ['copia'], dice: ['recuperar mis datos', 'se borró todo', 'pasar los datos a otra computadora', 'cambié de computadora', 'volver a una copia anterior', 'se malogró mi computadora', 'formatearon la máquina', 'usar la app en otra computadora', 'perdí toda la información'],
     titulo: 'Recuperar los datos de una copia', resumen: 'También sirve para pasar a otra computadora.',
     pasos: [
-      { modulo: 'datos', en: 'copia-archivo', titulo: 'Abre la restauración', texto: 'En Configuración, "Datos", haz clic en "Restaurar una copia" y elige el archivo. En otra computadora, abre ahí la app y haz lo mismo.', practica: 'En la práctica el botón está apagado.' },
-      { modulo: 'datos', en: 'copia-archivo', titulo: 'Compara antes de reemplazar', texto: 'La app muestra qué tienes ahora y qué trae la copia. Al confirmar, la copia reemplaza todos los datos actuales.' },
+      { modulo: 'datos', en: 'copia-archivo', titulo: 'Abre la restauración', texto: 'En Configuración, "Datos", haz clic en "Restaurar una copia" y elige una fecha de la lista o el archivo, que está en "Copias de seguridad". En otra computadora, abre ahí la app y haz lo mismo.', practica: 'En la práctica el botón está apagado.' },
+      { modulo: 'datos', en: 'copia-archivo', titulo: 'Compara antes de reemplazar', texto: 'La app muestra qué tienes ahora y qué trae la copia. Al confirmar, la app guarda primero una copia de lo actual y después lo reemplaza.' },
     ],
   },
   {
@@ -479,7 +488,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'perfil', grupo: 'app', dice: ['cambiar mi nombre', 'está mal mi nombre', 'cómo me llamo', 'cambiar el saludo', 'quitar la animación del inicio', 'ver otra vez la bienvenida', 'mi cargo', 'sale otro nombre', 'poner mi nombre', 'cambiar de usuario'],
+    id: 'perfil', grupo: 'app', corrige: ['nombre', 'saludo'], dice: ['cambiar mi nombre', 'está mal mi nombre', 'cómo me llamo', 'cambiar el saludo', 'quitar la animación del inicio', 'ver otra vez la bienvenida', 'mi cargo', 'sale otro nombre', 'poner mi nombre', 'cambiar de usuario'],
     titulo: 'Cambiar tu nombre o la presentación', resumen: 'El saludo del Inicio usa tu nombre.',
     pasos: [
       { modulo: 'perfil', en: 'form-perfil', titulo: 'Abre tu perfil', texto: 'Haz clic en tu nombre, al pie de la barra lateral. Cambia tu nombre o tu cargo, decide si quieres la presentación al abrir la app y guarda.' },

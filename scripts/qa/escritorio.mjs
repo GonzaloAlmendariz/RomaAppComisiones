@@ -74,7 +74,7 @@ await cerrada;
 await pagina.goto(`${origen.protocol}//${origen.host}/carga?periodo=2026-09`);
 if (!await pagina.getByText('semana-1.xlsx').first().waitFor({ timeout: 5000 }).then(() => true, () => false)) falla('datos', 'la carga no aparece al volver a abrir la app');
 const copiadas = await pagina.evaluate(async () => {
-  const carpeta = await (await navigator.storage.getDirectory()).getDirectoryHandle('Copias');
+  const carpeta = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Copias')).getDirectoryHandle('Copias de seguridad');
   for await (const [, a] of carpeta.entries()) return (await new Response((await a.getFile()).stream().pipeThrough(new DecompressionStream('gzip'))).json()).datos.periodos.flatMap((p) => p.lineas).filter((l) => l.excluida).length;
   return 0;
 });
