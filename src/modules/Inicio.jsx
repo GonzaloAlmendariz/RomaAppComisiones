@@ -3,6 +3,7 @@ import { liquidacionAgregada, progresoRevision, tareasPendientes } from '../doma
 import { nombreTotal } from '../domain/calculo.js';
 import { situacionDelCierre } from '../domain/cierre.js';
 import { sumar } from '../domain/dinero.js';
+import { productosDelPeriodo } from '../domain/listasPrecios.js';
 import { diasEntre, fechaObjetivoCierre, hoyIso, nombrePeriodo } from '../domain/periodo.js';
 import { bienvenida, fechaLarga, saludoSegunHora } from '../domain/saludo.js';
 import { fecha, fechaCorta, fechaHora, numero, plural, porcentajeTexto, soles } from '../lib/formato.js';
@@ -17,6 +18,7 @@ import { CampoTexto } from '../ui/formulario.jsx';
 import { Boton, CifraAnimada, Region } from '../ui/ui.jsx';
 import { BotonRecorrido } from '../ui/Recorrido.jsx';
 import { PreguntaGuia } from '../ui/PreguntaGuia.jsx';
+import { PrimerosPasos } from '../ui/PrimerosPasos.jsx';
 import { AvisoCopia } from '../ui/AvisoCopia.jsx';
 import { useState } from 'react';
 import { Insignia, Medidor, Pano, Pasos } from '../ui/viz.jsx';
@@ -147,7 +149,10 @@ export default function Inicio() {
 
   const ir = (modulo, extra = {}) => navegar(rutaDe(modulo, { periodo: periodo.id, ...extra }));
 
-  const resumen = cerrado
+  // Sin ninguna venta en ningún periodo todavía no hay un periodo que revisar.
+  const vacia = !cerrado && datos.periodos.every((p) => !p.lineas.length);
+
+  const resumen = vacia ? 'Todavía no hay datos.' : cerrado
     ? 'Este periodo ya está cerrado. Puedes consultar sus resultados y reportes.'
     : pendientes.length
       ? `Tienes ${plural(pendientes.length, 'tarea pendiente', 'tareas pendientes')} en el periodo del ${nombrePeriodo(periodo).replace(/^Del /, '')}.`
@@ -182,31 +187,33 @@ export default function Inicio() {
       <AvisoCopia onDatos={(extra) => ir('datos', extra)} />
 
       <div className="tablero tablero--siete-cinco">
-        <Region data-recorrido="tareas" titulo="Tareas pendientes" subtitulo={pendientes.some((t) => t.ventas > 0) ? 'Primero aparecen los datos que afectan a varias ventas.' : undefined}>
-          {pendientes.length > 0 ? (
-            <ul className="tareas">
-              {pendientes.map((t) => (
-                <Tarea key={t.id} tarea={t} onIr={() => ir(t.modulo, { ...t.filtro, ...FILTRO_TAREA[t.id] })} />
-              ))}
-            </ul>
-          ) : (
-            <div className="todo-listo">
-              <IconAlDia className="todo-listo__icono" aria-hidden="true" />
-              <p><strong>Sin tareas pendientes</strong></p>
-              <p className="nota">{cerrado ? 'El periodo está cerrado y ya no se modifica.' : 'No falta ningún dato ni queda ninguna venta por revisar.'}</p>
-            </div>
-          )}
-          {!cerrado && alDia.length > 0 && (
-            <details className="al-dia">
-              <summary>{plural(alDia.length, 'tarea completada', 'tareas completadas')}</summary>
-              <ul>
-                {alDia.map((t) => (
-                  <li key={t.id}><IconAlDia className="icono" aria-hidden="true" /> {TEXTO_TAREA[t.id].listo}</li>
+        {vacia ? <PrimerosPasos conLista={productosDelPeriodo(datos, periodo).length > 0} onIr={ir} /> : (
+          <Region data-recorrido="tareas" titulo="Tareas pendientes" subtitulo={pendientes.some((t) => t.ventas > 0) ? 'Primero aparecen los datos que afectan a varias ventas.' : undefined}>
+            {pendientes.length > 0 ? (
+              <ul className="tareas">
+                {pendientes.map((t) => (
+                  <Tarea key={t.id} tarea={t} onIr={() => ir(t.modulo, { ...t.filtro, ...FILTRO_TAREA[t.id] })} />
                 ))}
               </ul>
-            </details>
-          )}
-        </Region>
+            ) : (
+              <div className="todo-listo">
+                <IconAlDia className="todo-listo__icono" aria-hidden="true" />
+                <p><strong>Sin tareas pendientes</strong></p>
+                <p className="nota">{cerrado ? 'El periodo está cerrado y ya no se modifica.' : 'No falta ningún dato ni queda ninguna venta por revisar.'}</p>
+              </div>
+            )}
+            {!cerrado && alDia.length > 0 && (
+              <details className="al-dia">
+                <summary>{plural(alDia.length, 'tarea completada', 'tareas completadas')}</summary>
+                <ul>
+                  {alDia.map((t) => (
+                    <li key={t.id}><IconAlDia className="icono" aria-hidden="true" /> {TEXTO_TAREA[t.id].listo}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </Region>
+        )}
 
         <div className="columna">
           <Region titulo="Accesos directos" data-recorrido="acciones">

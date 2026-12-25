@@ -5,6 +5,7 @@ const EQUIPO = '__Host-equipo';
 const SESION = '__Host-sesion';
 const HEX = /^[0-9a-f]{64}$/;
 const SOBRE = /^[A-Za-z0-9_-]{40,400}$/;
+const CIFRADO = /^[A-Za-z0-9_-]{40,4000}$/;
 const ID = /^[0-9a-f-]{36}$/;
 const PIEZA = /^(general|extras|periodo:\d{4}-\d{2})$/;
 const CANALES = ['datos', 'extras'];
@@ -38,6 +39,12 @@ async function campos(request, formas) {
   }
   return r;
 }
+/** Contenido de una pieza o de un archivo, o null si está vacío o pasa del límite. */
+async function cuerpoDe(request) {
+  if (Number(request.headers.get('content-length') ?? 0) > LIMITES.pieza) return null;
+  const bytes = await request.arrayBuffer();
+  return bytes.byteLength && bytes.byteLength <= LIMITES.pieza ? bytes : null;
+}
 const nombreEquipo = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 60;
 const nombresDePieza = (v) => Array.isArray(v) && v.length <= 600 && v.every((n) => typeof n === 'string' && PIEZA.test(n));
 
@@ -61,13 +68,13 @@ export async function atender(request, nucleo, env) {
   const cookieEquipo = galleta(EQUIPO, equipo ? galletas[EQUIPO] : nuevoEquipo, 390);
   const mal = () => json({ error: 'peticion' }, 400);
 
-  if (ruta === 'GET /estado') return json({ cuenta: nucleo.hayUsuarios(), sesion: Boolean(sesion) });
+  if (ruta === 'GET /estado') return json({ cuenta: nucleo.hayUsuarios(), sesion: Boolean(sesion), soporte: Boolean(sesion?.soporte), soloLectura: Boolean(sesion?.soloLectura) });
 
   // Los DNI permitidos se definen desde la terminal de quien publica (servidor/scripts/accesos.mjs), nunca desde la app.
   if (ruta.startsWith('POST /administrar')) {
     const formas = {
       'POST /administrar': {},
-      'POST /administrar/poner': { cuenta: HEX, dni: SOBRE, clave: HEX, sobreClave: SOBRE, sobreCodigo: SOBRE },
+      'POST /administrar/poner': { cuenta: HEX, dni: SOBRE, clave: HEX, sobreClave: SOBRE, sobreCodigo: SOBRE, soporte: (v) => typeof v === 'boolean' },
       'POST /administrar/quitar': { cuenta: HEX },
       'POST /administrar/codigo': { nuevo: HEX, sobreCodigo: SOBRE },
     }[ruta];
@@ -92,6 +99,32 @@ export async function atender(request, nucleo, env) {
   if (!sesion) return json({ error: 'sin-sesion' }, 401);
 
   if (ruta === 'POST /salir') { nucleo.salir(huellaSesion, equipo, sesion.cuenta); return json({ ok: true }, 200, [galleta(SESION, '', 0)]); }
+  if (ruta === 'POST /edicion') {
+    const c = await campos(request, { activa: (v) => typeof v === 'boolean' });
+    if (!c) return mal();
+    const r = nucleo.edicion(sesion, equipo, c.activa);
+    return r.error ? fallo(r) : json(r);
+  }
+  if (ruta === 'POST /errores') {
+    const c = await campos(request, { lista: (v) => Array.isArray(v) && v.length > 0 && v.length <= 10 && v.every((t) => typeof t === 'string' && CIFRADO.test(t)) });
+    return c ? json(nucleo.anotarErrores(c.lista)) : mal();
+  }
+  // El acceso de soporte no modifica nada hasta pedirlo: lo decide el servidor, no la pantalla.
+  if (sesion.soloLectura && request.method !== 'GET') return json({ error: 'solo-lectura' }, 403);
+
+  if (ruta === 'GET /errores') return json(nucleo.errores());
+  if (ruta === 'GET /archivos') return json(nucleo.archivos());
+  const [, archivo] = url.pathname.match(/^\/api\/archivos\/([0-9a-f-]{36})$/) ?? [];
+  if (archivo && request.method === 'GET') {
+    const trozos = nucleo.archivo(archivo);
+    return trozos ? piezaEn(trozos) : json({ error: 'ruta' }, 404);
+  }
+  if (archivo && request.method === 'PUT') {
+    const ficha = url.searchParams.get('ficha') ?? '';
+    const bytes = CIFRADO.test(ficha) ? await cuerpoDe(request) : null;
+    return bytes ? json(nucleo.guardarArchivo(archivo, ficha, bytes)) : json({ error: 'tamano' }, 413);
+  }
+
   if (ruta === 'GET /accesos') return json(nucleo.accesos(equipo));
   if (ruta === 'POST /retirar') {
     const c = await campos(request, { id: ID });
@@ -119,9 +152,8 @@ export async function atender(request, nucleo, env) {
   const [envio, nombre] = (resto ?? '').split('/').map(decodeURIComponent);
   if (!ID.test(envio)) return json({ error: 'ruta' }, 404);
   if (request.method === 'PUT' && PIEZA.test(nombre ?? '')) {
-    if (Number(request.headers.get('content-length') ?? 0) > LIMITES.pieza) return json({ error: 'tamano' }, 413);
-    const bytes = await request.arrayBuffer();
-    if (!bytes.byteLength || bytes.byteLength > LIMITES.pieza) return json({ error: 'tamano' }, 413);
+    const bytes = await cuerpoDe(request);
+    if (!bytes) return json({ error: 'tamano' }, 413);
     const r = nucleo.recibir(envio, nombre, bytes);
     return r.error ? fallo(r) : json(r);
   }

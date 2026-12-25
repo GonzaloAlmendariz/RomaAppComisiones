@@ -4,8 +4,8 @@
 import { abrirSobre, conClave, cuentaDe, llaveDeDatos } from './cripto.js';
 import { Rechazo, SinConexion } from './servicio.js';
 
-const LAPTOP = 'laptop'; // { cuenta, sobreClave }: permite ingresar sin internet.
-const SESION = 'sesion'; // { llave, usada }
+const LAPTOP = 'laptop'; // { cuenta, sobreClave, soporte }: permite ingresar sin internet.
+const SESION = 'sesion'; // { llave, usada, edicion }
 export const MINUTOS_SIN_USO = 30;
 const vigente = (s, ahora) => Boolean(s) && ahora - s.usada < MINUTOS_SIN_USO * 60000;
 
@@ -19,9 +19,9 @@ export function nombreDeLaptop(agente = '') {
 export function crearCuenta({ servicio, deposito, nombre = 'Laptop', ahora = () => Date.now() }) {
   let enMemoria = null; // { cuenta, clave } para renovar la sesión del servidor al volver la conexión.
 
-  const entrarCon = async (cuenta, c, contenido, sobreClave) => {
+  const entrarCon = async (cuenta, c, contenido, { sobreClave, soporte = false }) => {
     const llave = await llaveDeDatos(contenido);
-    await deposito.poner(LAPTOP, { cuenta, sobreClave });
+    await deposito.poner(LAPTOP, { cuenta, sobreClave, soporte });
     await deposito.poner(SESION, { llave, usada: ahora() });
     enMemoria = { cuenta, clave: c.prueba };
     return llave;
@@ -47,27 +47,40 @@ export function crearCuenta({ servicio, deposito, nombre = 'Laptop', ahora = () 
     async entrar({ dni, clave }) {
       const cuenta = await cuentaDe(dni);
       const c = await conClave(cuenta, clave);
-      let sobreClave;
+      let sobre;
       try {
-        ({ sobreClave } = await servicio.enviar('/entrar', { cuenta, clave: c.prueba, equipo: nombre }));
+        sobre = await servicio.enviar('/entrar', { cuenta, clave: c.prueba, equipo: nombre });
       } catch (e) {
         const laptop = await deposito.leer(LAPTOP);
         if (!(e instanceof SinConexion) || !laptop) throw e;
-        sobreClave = laptop.sobreClave;
+        sobre = laptop;
       }
-      return entrarCon(cuenta, c, await contenidoCon(c, sobreClave), sobreClave);
+      return entrarCon(cuenta, c, await contenidoCon(c, sobre.sobreClave), sobre);
     },
 
     /** Vuelve a abrir la sesión del servidor después de trabajar sin internet. */
     async renovar() {
       if (!enMemoria) return false;
-      return servicio.enviar('/entrar', { ...enMemoria, equipo: nombre }).then(() => true, (e) => {
+      return servicio.enviar('/entrar', { ...enMemoria, equipo: nombre }).then(async () => {
+        if ((await deposito.leer(SESION))?.edicion) await servicio.enviar('/edicion', { activa: true });
+        return true;
+      }).catch((e) => {
         // Clave cambiada o DNI retirado: repetir el intento solo haría esperar a quien ingrese con la nueva.
         if (e instanceof Rechazo) enMemoria = null;
         return false;
       });
     },
 
+    /** Qué puede hacer quien ingresó: un acceso de soporte ve todo y no modifica hasta pedirlo. */
+    async permisos() {
+      const [laptop, sesion] = [await deposito.leer(LAPTOP), await deposito.leer(SESION)];
+      const soporte = Boolean(laptop?.soporte);
+      return { persona: laptop?.cuenta, soporte, soloLectura: soporte && !sesion?.edicion };
+    },
+    async permitirCambios(activa) {
+      await servicio.enviar('/edicion', { activa });
+      await deposito.poner(SESION, { ...await deposito.leer(SESION), edicion: activa });
+    },
     usar: async () => { const s = await deposito.leer(SESION); if (s) await deposito.poner(SESION, { ...s, usada: ahora() }); },
     vencida: async () => !vigente(await deposito.leer(SESION), ahora()),
     async salir() {

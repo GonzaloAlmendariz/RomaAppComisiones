@@ -3,7 +3,7 @@ import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigenci
 import { FORMATOS } from '../../domain/formatos.js';
 import { fechaEnPeriodo, nombrePeriodo } from '../../domain/periodo.js';
 import { fecha, plural, soles } from '../../lib/formato.js';
-import { useConservarExcel, useDatos, usePeriodo } from '../../store/DatosContext.jsx';
+import { useAnotarFalla, useConservarExcel, useDatos, usePeriodo } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
 import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, Interruptor, PanelLateral, Segmentado, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
@@ -39,6 +39,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const [archivo, setArchivo] = useState(null);
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
+  useAnotarFalla(error ? 'Lista de precios: no se pudo leer' : null);
   const [vaciaNoPaga, setVaciaNoPaga] = useState(true);
   const [filaElegida, setFilaElegida] = useState({}); // de un producto repetido: { [primera fila]: fila que rige }
   const original = useRef(null);

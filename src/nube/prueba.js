@@ -71,6 +71,6 @@ export function crearLaptop(servidor, { red = '10.0.0.1' } = {}) {
   };
   laptop.servicio = crearServicio({ buscar });
   laptop.cuenta = crearCuenta({ servicio: laptop.servicio, deposito, ahora: () => servidor.reloj.ahora });
-  laptop.almacen = (llave) => crearAlmacenNube({ llave, deposito, canal: laptop.servicio.canal('datos'), copias: laptop.servicio.copias, automatico: false, avisar: null });
+  laptop.almacen = (llave, mas = {}) => crearAlmacenNube({ ...mas, llave, deposito, canal: laptop.servicio.canal('datos'), copias: laptop.servicio.copias, automatico: false, avisar: null });
   return laptop;
 }
