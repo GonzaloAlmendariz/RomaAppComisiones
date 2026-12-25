@@ -109,8 +109,16 @@ const TAREAS = [
     titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
-      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Antes de aplicarla ves cuántas ventas cambian de comisión, de qué vendedores y cómo queda el total. Hasta entonces no cambia nada.' },
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Antes de aplicarla ves cuántas ventas cambian de comisión, de qué vendedores y cómo queda el total. Hasta entonces no cambia nada. Si rige en un periodo que todavía no abres, la app la guarda y te la propone al abrirlo.' },
       { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba un precio', texto: 'Busca el producto y haz clic en él. Su ficha muestra el precio actual y las fechas en que cambió.' },
+    ],
+  },
+  {
+    id: 'quitar-lista', grupo: 'llegada', corrige: ['lista'], dice: ['apliqué la lista equivocada', 'quitar una lista de precios', 'deshacer una lista', 'me equivoqué de comunicado', 'volver a los precios de antes', 'cargué mal los precios', 'borrar una lista'],
+    titulo: 'Quitar una lista aplicada por error', resumen: 'Los productos vuelven al precio que tenían antes de esa lista.', falta: abierto,
+    pasos: [
+      { modulo: 'productos', en: 'listas-con-fecha', titulo: 'Busca la lista', texto: 'En Catálogo de productos, abre "listas aplicadas en el periodo". Junto a cada una está "Quitar lista".' },
+      { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba antes de quitarla', texto: 'La app muestra cuántos productos vuelven a su precio anterior y cómo queda el total. Los precios que corregiste después se conservan.' },
     ],
   },
   {

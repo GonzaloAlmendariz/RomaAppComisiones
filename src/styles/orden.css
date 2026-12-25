@@ -158,9 +158,9 @@
 
 /* Lista de precios: cada lista con fecha, en columnas. */
 .lista-cabecera { align-items: start; }
-.listas-con-fecha { list-style: none; margin: var(--espacio-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, max-content); gap: var(--espacio-1) var(--espacio-6); font-size: var(--texto-nota); color: var(--color-tinta-2); }
-.listas-con-fecha li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
-.listas-con-fecha li > :last-child { text-align: end; }
+.listas-con-fecha { list-style: none; margin: var(--espacio-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, max-content); gap: var(--espacio-1) var(--espacio-6); font-size: var(--texto-nota); color: var(--color-tinta-2); }
+.listas-con-fecha li { align-items: center; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.listas-con-fecha li > :nth-child(3) { text-align: end; }
 .listas-con-fecha strong { color: var(--color-tinta-1); font-weight: var(--peso-medio); }
 
 @container (max-width: 48rem) { .tabla__orden { text-wrap: balance; } }

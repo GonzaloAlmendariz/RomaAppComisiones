@@ -477,6 +477,23 @@ Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea u
   datos y propone completarlo a la vez. La casilla viene marcada y se puede quitar. Un periodo cerrado no se toca.
 - Lo que ya está en la lista no se reemplaza, en ningún periodo.
 
+### Listas aplicadas, guardadas y promociones (2026-12-25)
+
+Estado: **tomada**, a partir de las propuestas menores aprobadas por Gonzalo ese día.
+
+- **Quitar una lista completa:** el periodo anota qué precio había antes de cada lista. "Quitar lista", en el catálogo,
+  muestra el efecto en los pagos y devuelve esos precios. Un precio que cambió después, a mano o con otra lista, se
+  conserva y se nombra. Las listas aplicadas antes de este cambio se pueden quitar si rigen desde una fecha.
+- **Precio corregido a mano:** si la lista lo reemplazaría en el mismo lugar, se pregunta cuál vale y, sin respuesta,
+  queda el corregido. Una lista que rige desde otra fecha no lo toca y no pregunta.
+- **Lista de un periodo posterior:** se guarda y no cambia nada hasta que ese periodo se abre. Entonces el Inicio y el
+  catálogo proponen aplicarla, con sus cambios a la vista. Si ya está abierto, la lista se abre ahí.
+- **Comunicado tardío:** si el periodo siguiente ya está abierto, se pregunta si se aplica también ahí. Solo cambia lo
+  que ese periodo heredó. Un producto con otro precio propio lo conserva, y un periodo cerrado no se toca.
+- **Promociones:** no cambian precios. Se guardan con su fecha y, si una venta por debajo de la lista coincide con una,
+  la revisión lo dice. La encargada decide si vale y si lleva comisión. Como el comunicado no dice hasta cuándo valen,
+  también se citan en el periodo siguiente.
+
 ### Ventas que se resuelven juntas y decisiones anteriores (2026-12-25)
 
 Estado: **tomada**, a partir de las propuestas aprobadas por Gonzalo ese día. La app propone con su motivo y la

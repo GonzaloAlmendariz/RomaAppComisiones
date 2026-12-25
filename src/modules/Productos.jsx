@@ -3,16 +3,20 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useConsulta } from '../lib/consulta.js';
 import { nombreLinea, productosSinRegistrar } from '../domain/analisis.js';
 import { buscarProductos, pendientesDeProducto, ventasPorProducto } from '../domain/catalogo.js';
+import { listasDelPeriodo, listasEnEspera, listasPorAplicar } from '../domain/listasAplicadas.js';
 import { alCierre, cambiosDentroDelPeriodo, compararListas, productosDelPeriodo, resumenCambios } from '../domain/listasPrecios.js';
-import { nombrePeriodo } from '../domain/periodo.js';
+import { nombrePeriodo, periodoDeFecha } from '../domain/periodo.js';
 import { fecha, fechaCorta, numero, plural } from '../lib/formato.js';
-import { IconBuscar, IconCargar, IconProducto } from '../lib/icons.js';
+import { IconBuscar, IconCargar, IconInfo, IconProducto } from '../lib/icons.js';
+import { rutaDe } from '../navigation.js';
 import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
+import { quitarListaGuardada, registrar, todos } from '../store/mutators.js';
 import { Banner } from '../ui/formulario.jsx';
 import { Boton, Chip, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { BarraLista, Busqueda, FiltroLista } from '../ui/lista.jsx';
 import { ActualizarLista } from './config/ActualizarLista.jsx';
 import { ListaInicial } from './config/ListaInicial.jsx';
+import { QuitarLista } from './config/QuitarLista.jsx';
 import { FichaProducto } from './FichaProducto.jsx';
 import { borradorDe, PanelProducto } from './PanelProducto.jsx';
 
@@ -20,9 +24,9 @@ const NOMBRE_PENDIENTE = { 'sin-precio': 'Sin precio', 'sin-comision': 'Sin comi
 
 /** Catálogo de productos: la lista de precios del periodo y la ficha de cada producto. */
 export default function Productos() {
-  const { datos } = useDatos();
+  const { datos, mutate } = useDatos();
   const { periodo, calculo } = usePeriodo();
-  const [params, cambiar] = useConsulta(['producto', 'editar', 'nuevo', 'actualizar', 'inicial']);
+  const [params, cambiar] = useConsulta(['producto', 'editar', 'nuevo', 'actualizar', 'inicial', 'quitar']);
   const [ordenElegido, setOrden] = useState(null);
   const q = params.get('q') ?? '';
   const filtro = params.get('filtro') ?? '';
@@ -45,6 +49,11 @@ export default function Productos() {
     () => (anterior ? compararListas(productosDelPeriodo(datos, anterior).map(alCierre), productos.map(alCierre)) : null),
     [datos, anterior, productos],
   );
+  const listas = useMemo(() => listasDelPeriodo({ ...periodo, productos }), [periodo, productos]);
+  const porQuitar = cerrado ? null : listas.find((l) => l.id === params.get('quitar')) ?? null;
+  const porAplicar = listasPorAplicar(datos, periodo);
+  const enEspera = periodo === datos.periodos.at(-1) ? listasEnEspera(datos) : [];
+  const guardada = porAplicar.find((l) => l.id === params.get('guardada')) ?? null;
   const listasConFecha = useMemo(() => cambiosDentroDelPeriodo(productos), [productos]);
   const cambioDe = useMemo(() => {
     const m = new Map();
@@ -156,6 +165,10 @@ export default function Productos() {
   };
   const activoCumple = (p) => pendientesDeProducto(alCierre(p)).includes(activo.id);
 
+  const descartar = (l) => mutate(todos(quitarListaGuardada(l.id), registrar({ accion: 'descartar-lista-precios', periodo: periodo.id, lista: l.nombre, desde: l.desde })), { mensaje: `Descartaste ${l.nombre}.` });
+  // Se guardó para otro periodo. Si ya está abierto, se sigue ahí con la misma lista.
+  const alGuardarLista = (l, otro) => (otro ? navegar(rutaDe('productos', { periodo: otro.id, actualizar: '1', guardada: l.id })) : cambiar({ actualizar: '', guardada: '' }));
+
   const origenes = [...new Set(productos.map((p) => p.origen).filter(Boolean))];
 
   return (
@@ -168,13 +181,14 @@ export default function Productos() {
             {anterior ? `Lista de precios basada en la del periodo anterior: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.` : productos.length ? 'Primera lista de precios registrada.' : 'Sin lista de precios.'}
             {origenes.length > 0 && ` Actualizada con ${origenes.join(' y ')}.`}
           </p>
-          {listasConFecha.length > 0 && (
+          {listas.length > 0 && (
             <details data-recorrido="listas-con-fecha">
-              <summary>{plural(listasConFecha.length, 'lista empezó', 'listas empezaron')} a regir durante el periodo</summary>
-              <ul className="listas-con-fecha" aria-label="Listas que cambian dentro del periodo">
-                {listasConFecha.map((l) => (
-                  <li key={`${l.desde}-${l.lista}`}>
+              <summary>{plural(listas.length, 'lista aplicada', 'listas aplicadas')} en el periodo</summary>
+              <ul className="listas-con-fecha" aria-label="Listas aplicadas en el periodo">
+                {listas.map((l) => (
+                  <li key={l.id}>
                     <strong>{l.lista}</strong> <span>Desde el {fecha(l.desde)}</span> <span>{plural(l.productos, 'producto', 'productos')}</span>
+                    {!cerrado && <Boton variante="fantasma" aria-label={`Quitar ${l.lista}, desde el ${fecha(l.desde)}`} onClick={() => cambiar({ quitar: l.id, producto: '', editar: '', nuevo: '' })}>Quitar lista</Boton>}
                   </li>
                 ))}
               </ul>
@@ -189,6 +203,16 @@ export default function Productos() {
         )}
       </div>
 
+      {porAplicar.map((l) => (
+        <Banner key={l.id} accion={<><Boton onClick={() => descartar(l)}>Descartar</Boton><Boton variante="primario" onClick={() => cambiar({ actualizar: '1', guardada: l.id, editar: '', nuevo: '', producto: '' })}>Ver y aplicar</Boton></>}>
+          <strong>{l.nombre} rige desde el {fecha(l.desde)} y todavía no se aplica.</strong> La guardaste para este periodo.
+        </Banner>
+      ))}
+      {enEspera.map((l) => (
+        <Banner key={l.id} tono="info" icono={IconInfo} accion={<Boton onClick={() => descartar(l)}>Descartar</Boton>}>
+          <strong>{l.nombre} está guardada para el periodo {nombrePeriodo(periodoDeFecha(l.desde)).replace(/^D/, 'd')}.</strong> Cuando lo abras, la app te propone aplicarla.
+        </Banner>
+      ))}
       {!cerrado && productos.length > 0 && sinRegistrar.slice(0, 3).map((x) => (
         <Banner key={x.codigo} accion={<Boton onClick={() => cambiar({ nuevo: '1', codigo: x.codigo, editar: '' })}>Registrar producto</Boton>}>
           <strong>El producto {x.codigo} no está en la lista.</strong> {x.descripcion} aparece en {plural(x.ventas, 'venta', 'ventas')} de este periodo.
@@ -232,8 +256,9 @@ export default function Productos() {
         porConfirmar={original?.porConfirmar ? original : null} productos={productos} recargo={recargo} lineas={lineasSieerp} periodo={periodo} soloLectura={cerrado} onGuardado={alGuardar}
         onCerrar={() => (lugar.state?.volver ? navegar(lugar.state.volver) : cambiar({ editar: '', nuevo: '', codigo: '' }))} />
       <ListaInicial key={inicialAbierta ? 'lista-abierta' : 'lista-cerrada'} abierto={inicialAbierta} periodo={periodo} productos={productos} onCerrar={() => cambiar({ inicial: '' })} />
-      <ActualizarLista key={actualizando ? 'abierto' : 'cerrado'} abierto={actualizando} periodo={periodo} productos={productos}
-        onCerrar={() => cambiar({ actualizar: '' })} />
+      <ActualizarLista key={actualizando ? `abierto|${periodo.id}|${params.get('guardada') ?? ''}` : 'cerrado'} abierto={actualizando} periodo={periodo} productos={productos} guardada={guardada} onGuardada={alGuardarLista}
+        onCerrar={() => cambiar({ actualizar: '', guardada: '' })} />
+      <QuitarLista key={periodo.id} lista={porQuitar} periodo={periodo} calculo={calculo} onCerrar={() => cambiar({ quitar: '' })} />
     </div>
   );
 }

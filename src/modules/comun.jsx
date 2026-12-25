@@ -16,7 +16,7 @@ import { anotarMotivo, completarProducto, confirmarCliente, consultarLinea, cont
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
 import { useBorrador, useBorradoresDeVentas, useQuitarBorrador } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
-import { CambioVenta, CompararVenta, ConsultaVenta, documento, FormularioConsulta, versionesDe, VersionesVenta } from './apoyoRevision.jsx';
+import { CambioVenta, CompararVenta, ConsultaVenta, documento, FormularioConsulta, PromocionDeLaVenta, versionesDe, VersionesVenta } from './apoyoRevision.jsx';
 import { Antecedentes, OtrasProvis } from './antecedentes.jsx';
 import { BorradoresDeVenta } from './borradoresVenta.jsx';
 import { useMotivo } from './motivoDecision.jsx';
@@ -499,6 +499,7 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
                 {linea.estado === 'por-revisar' && <p className="guia__hacer"><span>Recomendación</span>{SUGERENCIA_OBS[o].texto}</p>}
               </div>
             ))}
+            <PromocionDeLaVenta linea={linea} periodo={periodo} />
           </div>
         )}
 

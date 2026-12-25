@@ -91,6 +91,12 @@ export const listaSinFecha = () => archivo('lista-demo.xlsx', [{ Código: '91000
 export const listaConPrecioErrado = () => archivo('comunicado-demo.xlsx', [
   { Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 16, P2: 17, P3: 19, COMI: 0.5 }, { Código: '9100008', Producto: 'PEGAMENTO 25KG DEMO BLANCO FLEXIBLE', P1: 260, P2: 270, P3: 275, COMI: 1 },
 ], ['Código', 'Producto', 'P1', 'P2', 'P3', 'COMI']);
+/** Una lista del periodo que sigue al de la demostración, y otra con una promoción de precio reconocible. */
+export const listaDelSiguiente = () => archivo('comunicado-95.xlsx', [{ Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 16, P2: 17, P3: 19 }], ['Código', 'Producto', 'P1', 'P2', 'P3']);
+export const listaConPromocion = () => libro('comunicado-96.xlsx', [{ nombre: 'Hoja1', filas: [
+  ['COMUNICADO N° 96 - 2026'], ['VIGENTE DESDE EL 22 AGOSTO DEL 2026'], ['PROMOCIÓN DEMO'], ['CÓDIGO', 'DESCRIPCIÓN', 'P1', 'P2', 'P3'], ['9100009', 'PEGAMENTO 25KG DEMO GRIS', null, null, 13],
+  ['CÓDIGO', 'DESCRIPCIÓN', 'P1', 'P2', 'P3'], ['9100009', 'PEGAMENTO 25KG DEMO GRIS', 17, 18, 20],
+] }]);
 export const listaConDosPrecios = () => archivo('lista-doble.xlsx', [{ Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 19, P2: 20, P3: 22, 'P3 NUEVO': 25 }], ['Código', 'Producto', 'P1', 'P2', 'P3', 'P3 NUEVO']);
 
 /** Un comunicado con promociones antes de la lista, la primera columna vacía y una comisión combinada. */

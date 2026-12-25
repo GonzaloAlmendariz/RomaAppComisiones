@@ -62,6 +62,9 @@ const ACCIONES = {
   'confirmar-producto': ['productos', 'Producto confirmado'],
   'quitar-vigencia': ['productos', 'Lista de precios quitada de un producto'],
   'aplicar-lista-precios': ['productos', 'Lista de precios aplicada'],
+  'quitar-lista-precios': ['productos', 'Lista de precios quitada'],
+  'guardar-lista-precios': ['productos', 'Lista de precios guardada para otro periodo'],
+  'descartar-lista-precios': ['productos', 'Lista de precios guardada, descartada'],
   'lista-inicial': ['productos', 'Lista de precios completada con el Excel de comisiones'],
   'cargar-ventas': ['carga', 'Ventas cargadas'],
   'confirmar-carga': ['carga', 'Carga confirmada como completa'],
@@ -257,7 +260,8 @@ function notasDe(e) {
   if (e.accion === 'elegir-con-excel') return [`${e.motivo}: vale ${e.vale === 'excel' ? 'el Excel' : 'la app'}.`];
   if (e.accion === 'quitar-eleccion-excel') return [`${e.motivo}.`];
   if (e.accion === 'lista-inicial') return [e.archivo && `Archivo ${e.archivo}.`, e.nuevos !== undefined && `${plural(e.nuevos, 'producto nuevo', 'productos nuevos')}.`];
-  if (e.accion === 'aplicar-lista-precios') return [e.archivo && `Archivo ${e.archivo}.`];
+  if (e.accion === 'aplicar-lista-precios' || e.accion === 'guardar-lista-precios') return [e.archivo && `Archivo ${e.archivo}.`, e.siguientes && 'También en los periodos abiertos que siguen.'];
+  if (e.accion === 'quitar-lista-precios') return [e.siguientes && 'También en los periodos abiertos que siguen.'];
   if (e.accion === 'quitar-vigencia') return [e.lista && `Lista quitada: ${e.lista}`];
   if (e.accion === 'cambiar-precio') return [e.lista && `Comunicado o lista: ${e.lista}`];
   if (e.accion === 'registrar-visto-bueno') return [{ recibido: 'Dio su visto bueno.', consulta: 'Tiene una consulta.', 'sin-respuesta': 'No respondió.' }[e.respuesta], e.nota];
@@ -332,7 +336,7 @@ export function leerHistorial(datos) {
         destino: e.accion === 'registrar-visto-bueno' ? { modulo: 'reportes', periodo } : ficha ? { modulo: 'equipo', periodo, q: e.vendedor } : { modulo: 'vendedores', codigo: e.vendedor, periodo } }];
     }
     if (e.local) return [{ ...fila, sobre: { nombre: e.nombreLocal ?? 'Local', detalle: 'Local' }, destino: { modulo: 'locales', periodo } }];
-    if (e.accion === 'aplicar-lista-precios') return [{ ...fila, sobre: { nombre: e.lista || 'Lista de precios', desde: e.desde ?? null }, destino: { modulo: 'productos', periodo } }];
+    if (e.accion.endsWith('-lista-precios')) return [{ ...fila, sobre: { nombre: e.lista || 'Lista de precios', desde: e.desde ?? null }, destino: { modulo: 'productos', periodo } }];
     if (['enviar-a-visto-bueno', 'cerrar-periodo', 'reabrir-periodo'].includes(e.accion)) return [{ ...fila, destino: { modulo: 'reportes', periodo } }];
     return [{ ...fila, destino: { modulo: { productos: 'productos', reglas: 'reglas' }[grupo] ?? 'carga', periodo } }];
   });

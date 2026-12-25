@@ -8,7 +8,7 @@ import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
 import { separar } from '../../src/store/almacen.js';
 import * as m from '../../src/store/mutators.js';
-import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones, conMarcaPR, DIFICIL, porHoja, SEMANA_1, SEMANA_2 } from './excel.mjs';
+import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones, conMarcaPR, DIFICIL, listaDelSiguiente, porHoja, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
 const PERIODO = '2026-09';
@@ -460,6 +460,18 @@ export function rutas() {
       },
     },
     { id: 'panel-lista', url: '/productos?actualizar=1', dialogo: true },
+    {
+      id: 'listas-aplicadas', url: '/productos',
+      preparar: async (p) => { await p.locator('[data-recorrido="listas-con-fecha"] summary').click(); },
+    },
+    {
+      id: 'panel-quitar-lista', url: '/productos', dialogo: true,
+      preparar: async (p) => { await p.locator('[data-recorrido="listas-con-fecha"] summary').click(); await p.getByRole('button', { name: /^Quitar / }).first().click(); await p.locator('.panel .efecto').waitFor(); },
+    },
+    {
+      id: 'panel-lista-posterior', url: '/productos?actualizar=1', panel: true,
+      preparar: async (p) => { await p.setInputFiles('.panel .zona-archivo input', listaDelSiguiente()); await p.locator('.panel').getByLabel('Rige desde').fill('2026-09-25'); await p.getByText('Todavía no está abierto').waitFor(); },
+    },
     {
       id: 'carga-por-vendedor', url: '/carga',
       preparar: async (p) => { await p.setInputFiles('.zona-archivo input', await porHoja()); await p.locator('.resumen-cambios').waitFor(); },

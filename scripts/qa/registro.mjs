@@ -5,7 +5,7 @@ import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
 import { abrir, conAvisos, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, conMarcaPR, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, conMarcaPR, excelAnterior, listaConDosPrecios, listaConPromocion, listaDelSiguiente, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -1038,6 +1038,72 @@ const efectoDeLista = () => flujo('efecto de la lista', '/productos?periodo=2026
   await p.getByRole('table', { name: 'Ventas por revisar' }).getByText('0000401').first().waitFor();
 });
 
+// Una lista que rige después se guarda, se propone en su periodo y se puede quitar completa.
+const listaDespues = () => flujo('lista del periodo siguiente', '/productos?periodo=2026-09&actualizar=1', async (p) => {
+  const panel = p.locator('.panel');
+  const pie = panel.locator('.panel__pie .boton--primario');
+  const origen = new URL(p.url()).origin;
+  const guardado = () => p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await p.setInputFiles('.panel .zona-archivo input', listaDelSiguiente());
+  await panel.getByLabel('Rige desde').fill('2026-09-25');
+  await panel.getByText('Todavía no está abierto').waitFor();
+  comprobar('una lista posterior se guarda para su periodo', /Guardar para ese periodo/.test(await pie.innerText()) && !/ya tiene los precios/.test(await panel.innerText()), await panel.innerText());
+  await pie.click();
+  await p.locator('.banner', { hasText: 'está guardada para el periodo' }).waitFor();
+  await guardado();
+  await p.reload();
+  comprobar('la lista guardada sigue al recargar', await p.locator('.banner', { hasText: 'está guardada para el periodo' }).waitFor().then(() => true, () => false));
+  await p.goto(`${origen}/inicio?periodo=2026-09`);
+  await p.locator('.selector-periodo').click();
+  await p.getByText(/Abrir/).last().click();
+  await p.goto(`${origen}/inicio?periodo=2026-10`);
+  await p.getByRole('button', { name: /^Aplicar / }).click();
+  await panel.locator('.resumen-cambios').waitFor();
+  comprobar('el Inicio la propone y se abre ya leída', (await panel.getByLabel('Rige desde').inputValue()) === '2026-09-25' && await pie.isEnabled(), await panel.innerText());
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('al aplicarla deja de estar pendiente', !(await p.locator('.banner', { hasText: 'todavía no se aplica' }).count()));
+  await p.locator('[data-recorrido="listas-con-fecha"] summary').click();
+  await p.getByRole('button', { name: /^Quitar / }).click();
+  await panel.getByText('1 producto vuelve al precio').waitFor();
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('quitar una lista la retira del periodo', !(await p.locator('[data-recorrido="listas-con-fecha"]').count()));
+  await deshacer(p);
+  await p.locator('[data-recorrido="listas-con-fecha"]').waitFor();
+});
+
+// Un precio corregido a mano no se pierde al aplicar una lista, y la promoción se cita en la venta.
+const listaYCorreccion = () => flujo('lista y precio corregido', '/productos?periodo=2026-09&editar=9100009', async (p) => {
+  const panel = p.locator('.panel');
+  const pie = panel.locator('.panel__pie .boton--primario');
+  const origen = new URL(p.url()).origin;
+  const guardado = () => p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await panel.getByLabel('Precio por corregir').selectOption('');
+  await panel.getByLabel(/^Precio público/).fill('21,30');
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  await guardado();
+  await p.goto(`${origen}/carga?periodo=2026-09`);
+  await p.setInputFiles('.zona-archivo input', archivo('promo.xlsx', [venta({ NroDoc: '0000451', Fecha: '2026-08-24', Precio: 13, cdVend: '05', NOMBRE_VENDEDOR: 'LUIS PAREDES SOTO' })]));
+  await p.locator('.carga__acciones .boton--primario').click();
+  await guardado();
+  await p.goto(`${origen}/productos?periodo=2026-09&actualizar=1`);
+  await p.setInputFiles('.panel .zona-archivo input', await listaConPromocion());
+  const corregidos = panel.locator('[data-recorrido="lista-corregidos"]');
+  await corregidos.waitFor();
+  comprobar('pregunta por el precio corregido', /corregiste S\/\s?21,30 y la lista trae S\/\s?20,00/.test(await corregidos.innerText()) && await corregidos.getByRole('radio', { name: 'El que corregí' }).isChecked(), await corregidos.innerText());
+  await corregidos.getByText('El de la lista').click();
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  await guardado();
+  await p.goto(`${origen}/vendedores/05?periodo=2026-09&vista=lineas&q=0000451`);
+  await p.locator('tbody tr[data-index="0"]').click();
+  const cita = p.locator('[data-recorrido="promocion-venta"]');
+  await cita.waitFor();
+  comprobar('la venta dice con qué promoción coincide', /PROMOCIÓN DEMO/.test(await cita.innerText()) && /Lista 96/.test(await cita.innerText()), await cita.innerText());
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
@@ -1045,5 +1111,6 @@ await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCamb
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
+await Promise.all([listaDespues(), listaYCorreccion()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });
