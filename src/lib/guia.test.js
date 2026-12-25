@@ -64,6 +64,8 @@ qué cosas modifiqué la semana pasada|consultar-cambios
 me falta la cuota de dos vendedores|cuotas-descuentos
 tuvo permiso por cinco días|dias-trabajados
 cómo saco su comisión de Pedro|comprobar-liquidacion
+en mi excel sale otro total|comparar-excel,comprobar-liquidacion
+quiero ver si la app paga igual que mi excel|comparar-excel
 cuánta plata sale este mes en comisiones|ver-total
 quiero el pdf de un solo vendedor|exportar-reportes
 ya me firmaron todos|visto-bueno

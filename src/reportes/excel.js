@@ -3,12 +3,16 @@
 // a pagar, y de la hoja de cada vendedor al resumen. Cada hoja queda lista para imprimir en A4 horizontal. Las ventas excluidas van en una tabla aparte,
 // para que la suma de "Total de la venta" sea siempre la cifra de ventas de la liquidación.
 //
-// Presentación: membrete azul con el título, tarjetas con las cifras principales, encabezados
-// agrupados, nivel de cuota como etiqueta de color, avance con barra dentro de la celda y
-// totales con raya simple arriba y doble abajo, como en un estado financiero.
+// La hoja del vendedor sigue el orden del Excel que la encargada armaba a mano: las ventas con sus columnas de
+// cálculo y, al pie, la cuota y la liquidación.
+//
+// Presentación: membrete azul con el título, encabezados agrupados, nivel de cuota como etiqueta de
+// color, avance con barra dentro de la celda y totales con raya simple arriba y doble abajo, como en
+// un estado financiero. El resumen lleva además tarjetas con las cifras principales.
 
-import { notasDelReporte, pasosDelVendedor } from '../domain/reporte.js';
-import { fecha, nombreUnidad } from '../lib/formato.js';
+import { BAJO_LA_CUOTA, notasDelReporte } from '../domain/reporte.js';
+import { OBS, TEXTO_OBS } from '../domain/observaciones.js';
+import { fecha, nombreUnidad, soles } from '../lib/formato.js';
 
 // En las tablas van solo las cifras, con los negativos en rojo y el cero como un guion: el símbolo repetido
 // en cada celda ensancha las columnas y achica la letra al imprimir. El membrete dice que son soles.
@@ -92,8 +96,21 @@ function bloque(hoja, fila, desde, hasta, valor, estilo = {}) {
   return celda;
 }
 
+/** Estado del periodo, fecha de emisión y quién lo elaboró. */
+const datosDeEmision = (reporte) => `Estado del periodo: ${reporte.periodo.estadoNombre}.   Emitido el ${fecha(reporte.generado.slice(0, 10), 0)} a las ${horaDe(reporte.generado)}.${reporte.elaboradoPor ? `   Elaborado por ${reporte.elaboradoPor}.` : ''}`;
+
+/** Un renglón amarillo por cada motivo para no tomar los montos como definitivos. */
+function renglonesDeAviso(hoja, p, avisos, columnas) {
+  for (const aviso of avisos) {
+    const r = hoja.addRow([]);
+    r.height = 20;
+    bloque(hoja, r.number, 1, columnas, aviso,
+      { fill: p.aviso, font: p.letra(p.c['advertencia-texto'], { size: 9, bold: true }), alignment: { vertical: 'middle', horizontal: 'left', indent: 1 } });
+  }
+}
+
 /** Membrete azul con el título, los datos del documento y un renglón por aviso. */
-function membrete(hoja, p, reporte, { titulo, subtitulo, avisos = reporte.avisos }, columnas) {
+function membrete(hoja, p, reporte, { titulo, subtitulo }, columnas) {
   const { c } = p;
   const fila = (alto) => { const r = hoja.addRow([]); r.height = alto; return r.number; };
   const izquierda = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -102,15 +119,20 @@ function membrete(hoja, p, reporte, { titulo, subtitulo, avisos = reporte.avisos
   bloque(hoja, fila(30), 1, columnas, titulo, { fill: p.azul, font: p.letra(c['sobre-primario'], { size: 20, bold: true }), alignment: izquierda });
   bloque(hoja, fila(20), 1, columnas, subtitulo, { fill: p.azul, font: p.letra(c['sobre-primario-suave'], { size: 11, italic: true }), alignment: { ...izquierda, vertical: 'top' } });
   bloque(hoja, fila(6), 1, columnas, null, { fill: p.azul });
-  const autor = reporte.elaboradoPor ? `   Elaborado por ${reporte.elaboradoPor}.` : '';
-  bloque(hoja, fila(20), 1, columnas,
-    `Estado del periodo: ${reporte.periodo.estadoNombre}.   Emitido el ${fecha(reporte.generado.slice(0, 10), 0)} a las ${horaDe(reporte.generado)}.${autor}   Montos en soles.`,
+  bloque(hoja, fila(20), 1, columnas, `${datosDeEmision(reporte)}   Montos en soles.`,
     { fill: p.gris, font: p.letra(c['tinta-3'], { size: 9 }), alignment: izquierda });
-  for (const aviso of avisos) {
-    bloque(hoja, fila(20), 1, columnas, aviso,
-      { fill: p.aviso, font: p.letra(c['advertencia-texto'], { size: 9, bold: true }), alignment: izquierda });
-  }
+  renglonesDeAviso(hoja, p, reporte.avisos, columnas);
   fila(10);
+}
+
+/** Membrete breve de la hoja de un vendedor: queda fijo al bajar por las ventas. Lo demás va al pie. */
+function membreteBreve(hoja, p, { titulo, subtitulo, avisos }, columnas) {
+  const { c } = p;
+  const fila = (alto) => { const r = hoja.addRow([]); r.height = alto; return r.number; };
+  bloque(hoja, fila(28), 1, columnas, titulo, { fill: p.azul, font: p.letra(c['sobre-primario'], { size: 16, bold: true }), alignment: { vertical: 'bottom', horizontal: 'left', indent: 1 } });
+  bloque(hoja, fila(20), 1, columnas, subtitulo, { fill: p.azul, font: p.letra(c['sobre-primario-suave'], { size: 10 }), alignment: { vertical: 'top', horizontal: 'left', indent: 1 } });
+  renglonesDeAviso(hoja, p, avisos, columnas);
+  fila(6);
 }
 
 /**
@@ -232,7 +254,11 @@ function barraDeAvance(hoja, p, letra, primera, ultima) {
   });
 }
 
-/** Estado de la liquidación: restas con sangría, raya en el subtotal y doble raya en el total. */
+/** Por qué las comisiones no son la suma de la columna: parte de la comisión Provis no se paga o se escribió a mano. */
+const notaDeProvis = (f) => (f.exceso ? `Bajo la cuota, no se pagan ${soles(f.exceso)} de comisión Provis`
+  : f.agregado ? `Incluye ${soles(f.agregado)} de comisión Provis escritos a mano` : null);
+
+/** Estado de la liquidación: raya en el subtotal y doble raya en el total. */
 function estadoLiquidacion(hoja, p, filas, fila0, [colEtq, colFinEtq, colMonto]) {
   const { c } = p;
   bloque(hoja, fila0, colEtq, colMonto, 'Liquidación', { font: p.letra(c.primario, { size: 12, bold: true }), border: { bottom: p.linea(c['borde-fuerte']) } });
@@ -245,16 +271,19 @@ function estadoLiquidacion(hoja, p, filas, fila0, [colEtq, colFinEtq, colMonto])
     const color = cero ? c['tinta-3'] : c['tinta-1'];
     const etq = bloque(hoja, n, colEtq, colFinEtq, nombre, {
       font: p.letra(color, { bold: fuerte, size: f.tipo === 'total' ? 11 : 10 }),
-      alignment: { vertical: 'middle', horizontal: 'left', indent: f.monto < 0 && !fuerte ? 2 : 0 },
+      alignment: { vertical: 'middle', horizontal: 'left', indent: 1, shrinkToFit: true },
     });
     const monto = hoja.getCell(n, colMonto);
     monto.value = aSoles(f.monto);
-    monto.numFmt = FORMATO_SOLES;
+    monto.numFmt = FORMATO_MONTO;
     monto.font = p.letra(f.tipo === 'total' ? c.primario : color, { bold: fuerte, size: f.tipo === 'total' ? 12 : 10 });
-    monto.alignment = { vertical: 'middle' };
+    monto.alignment = { vertical: 'middle', horizontal: 'right' };
     const borde = f.tipo === 'total' ? { top: p.linea(c['tinta-1']), bottom: p.linea(c['tinta-1'], 'double') }
       : f.tipo === 'subtotal' ? { top: p.linea(c['tinta-2']) } : { bottom: p.linea(c.borde, 'hair') };
     for (let col = colEtq; col <= colMonto; col += 1) hoja.getCell(n, col).border = borde;
+    // El motivo de un descuento o pago, si se anotó, va al lado de su monto.
+    const nota = f.nota || notaDeProvis(f);
+    if (nota) bloque(hoja, n, colMonto + 1, colMonto + 2, nota, { font: p.letra(c['tinta-3'], { size: 9, italic: true }), alignment: { vertical: 'middle', horizontal: 'left', indent: 1, shrinkToFit: true } });
     if (f.tipo === 'total') { etq.fill = p.azulSuave; monto.fill = p.azulSuave; for (let col = colEtq; col <= colMonto; col += 1) hoja.getCell(n, col).fill = p.azulSuave; }
   });
   return fila0 + filas.length;
@@ -293,26 +322,11 @@ function listaDeDatos(hoja, p, titulo, datos, fila0, [colEtq, colVal, colFinVal]
     const v = bloque(hoja, n, colVal, colFinVal, valor, {
       font: p.letra(c['tinta-1']), alignment: { vertical: 'middle', horizontal: 'right', wrapText: true },
     });
-    if (formato) v.numFmt = formato;
+    // El mismo margen derecho que los montos, para que cifras y textos terminen en la misma vertical.
+    v.numFmt = formato ?? '@_ ';
     for (let col = colEtq; col <= colFinVal; col += 1) hoja.getCell(n, col).border = { bottom: p.linea(c.borde, 'hair') };
   });
   return fila0 + datos.length;
-}
-
-/** El cálculo en frases, una por renglón o dos si no entra. Las filas son las mismas de la liquidación. */
-function pasos(hoja, p, frases, fila0, [desde, hasta]) {
-  const { c } = p;
-  bloque(hoja, fila0, desde, hasta, 'Cálculo paso a paso', { font: p.letra(c.primario, { size: 12, bold: true }), alignment: { horizontal: 'left', indent: 2 } });
-  let ancho = 0;
-  for (let col = desde; col <= hasta; col += 1) ancho += hoja.getColumn(col).width;
-  frases.forEach((texto, i) => {
-    const n = fila0 + 1 + i;
-    const completo = `${i + 1}.  ${texto}`;
-    bloque(hoja, n, desde, hasta, completo, { font: p.letra(c['tinta-2'], { size: 9.5 }), alignment: { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 2 } });
-    const renglones = Math.ceil(completo.length / (ancho * 1.1));
-    if (renglones > 1) hoja.getRow(n).height = Math.max(hoja.getRow(n).height ?? 0, renglones * 13 + 4);
-  });
-  return fila0 + frases.length;
 }
 
 const moneda = (id, titulo, valor, extra = {}) => ({ id, titulo, valor, numero: true, formato: FORMATO_MONTO, ancho: 11, ...extra });
@@ -322,7 +336,15 @@ const ANCHO_PRODUCTO = 38;
 /** Fórmula de un monto por cantidad. Una venta excluida suma cero, así que lleva el valor. */
 const porCantidad = (monto, porUnidad, d, operacion) => (redondeoDeExcel((porUnidad / 100) * d.cantidad) === monto ? `ROUND(${operacion},2)` : null);
 
-/** Columnas de una venta, iguales en la hoja del vendedor y en la de todas las ventas. */
+/** Lo que la encargada escribe en su columna de observaciones: PR en una venta Provis y, si hay dudas, que falta revisarla. */
+function observacionesDe(d, callar = []) {
+  // Que una venta Provis vaya a precio cero es lo habitual: la marca PR ya lo explica.
+  const notas = d.observaciones.filter((o) => !callar.includes(o) && !(d.provis && o === TEXTO_OBS[OBS.PRECIO_CERO].nombre)).map((o) => (o === 'Venta Provis' ? 'PR' : o));
+  return `${d.porRevisar ? 'Por revisar: ' : ''}${notas.join('. ')}`;
+}
+const senalarPorRevisar = (p) => (celda, d) => { if (d.porRevisar) { celda.fill = p.aviso; celda.font = p.letra(p.c['advertencia-texto']); } };
+
+/** Columnas de una venta en la hoja con todas las ventas, con lo que no cabe en la hoja del vendedor. */
 const COLUMNAS_VENTA = [
   { id: 'fecha', titulo: 'Fecha', valor: (d) => aFecha(d.fecha), formato: FORMATO_FECHA, centro: true, ancho: 11 },
   { id: 'documento', titulo: 'Documento', valor: (d) => `${d.tipo} ${d.documento}`, ancho: 27 },
@@ -339,8 +361,39 @@ const COLUMNAS_VENTA = [
     formula: (d, ref) => (d.precioReal === null ? null : porCantidad(d.sobreprecio, d.precioVenta - d.precioReal, d, `ROUND(${ref('pv')}-${ref('pr')},2)*${ref('cantidad')}`)) }),
   moneda('total', 'Total de la venta', (d) => aSoles(d.total), { ancho: 12 }),
   { id: 'estado', titulo: 'Estado', valor: (d) => d.estado, ancho: 12 },
-  { id: 'obs', titulo: 'Observaciones', valor: (d) => d.observaciones.join('. '), ancho: 50, encoger: true },
+  { id: 'obs', titulo: 'Observaciones', valor: (d) => observacionesDe(d), ancho: 50, encoger: true },
 ];
+
+/**
+ * Comisión 1 y 2 de una venta como van en su hoja, y de cuál sale lo que se paga. Una venta Provis no depende del
+ * nivel: su comisión ocupa la Comisión 1.
+ */
+function comisionesDe(d) {
+  if (d.provis) return { c1: d.comisionUnidad, c2: null, usa: 'c1', rebaja: 0 };
+  const base = d.comisionUnidad + d.rebaja;
+  const usa = d.nivelComision >= 2 && d.comision2 === base ? 'c2' : d.comision1 === base ? 'c1' : null;
+  return { c1: d.comision1, c2: d.comision2, usa, rebaja: d.rebaja };
+}
+
+const columnaVenta = (id, cambios = {}) => ({ ...COLUMNAS_VENTA.find((c) => c.id === id), ...cambios });
+
+/** Columnas de la hoja de un vendedor: lo que viene de SIEERP, el cálculo y las observaciones. */
+const columnasDelVendedor = (p) => [
+  columnaVenta('fecha'), columnaVenta('documento', { ancho: 25 }), columnaVenta('codigo', { ancho: 13 }), columnaVenta('producto'), columnaVenta('cantidad'), columnaVenta('pv'),
+  columnaVenta('total', { ancho: 14, formula: (d, ref) => porCantidad(d.total, d.precioVenta, d, `${ref('pv')}*${ref('cantidad')}`) }),
+  columnaVenta('pr', { ancho: 12 }),
+  moneda('c1', 'Comisión 1', (d) => aSoles(comisionesDe(d).c1), { ancho: 12 }),
+  moneda('c2', 'Comisión 2', (d) => aSoles(comisionesDe(d).c2), { ancho: 12 }),
+  columnaVenta('com', { ancho: 14, formula: (d, ref) => {
+    const { usa, rebaja } = comisionesDe(d);
+    if (!usa || !d.comisionUnidad) return null;
+    return porCantidad(d.comision, d.comisionUnidad, d, `${rebaja ? `(${ref(usa)}-${rebaja / 100})` : ref(usa)}*${ref('cantidad')}`);
+  } }),
+  columnaVenta('sp'),
+  // Si no llegó a la cuota, lo dice el pie: repetirlo en cada venta taparía lo que sí hay que mirar.
+  columnaVenta('obs', { ancho: 42, valor: (d) => observacionesDe(d, [BAJO_LA_CUOTA]), estilo: senalarPorRevisar(p) }),
+];
+const GRUPOS_VENDEDOR = [['Datos de SIEERP', 1, 7], ['Cálculo', 8, 12], ['Anotaciones', 13, 13]];
 const TOTALES_VENTA = { com: true, sp: true, total: true };
 
 /** «celdas» da, por código de vendedor, las celdas de su hoja: así cada cifra del resumen lleva a su origen. */
@@ -397,72 +450,62 @@ function hojaResumen(hoja, p, reporte, celdas) {
   prepararImpresion(hoja, `${reporte.titulo}. ${reporte.periodo.nombre}`, encabezado);
 }
 
-/** Hoja de un vendedor. Devuelve las celdas que usa el resumen: { ventas, dias, c1, c2, avance, k0…, sobreprecio }. */
+/**
+ * Hoja de un vendedor: sus ventas y, al pie, la cuota a la izquierda y la liquidación bajo la columna «Comisión».
+ * Devuelve las celdas que usa el resumen: { ventas, dias, c1, c2, avance, k0…, sobreprecio }.
+ */
 function hojaVendedor(libro, p, reporte, v, usados) {
   const { c } = p;
-  const hoja = libro.addWorksheet(nombreHoja(`${v.codigo} ${v.nombre}`, usados), { properties: { tabColor: { argb: argb(c['primario-borde']) } }, views: [{ showGridLines: false }] });
-  membrete(hoja, p, reporte, { titulo: v.nombre, subtitulo: `Código ${v.codigo}. ${reporte.periodo.nombre}`, avisos: v.avisos }, COLUMNAS_VENTA.length);
-  // Los anchos mandan sobre los bloques de arriba, que se apoyan en las columnas de la tabla de ventas.
-  COLUMNAS_VENTA.forEach((col, i) => { hoja.getColumn(i + 1).width = col.ancho; });
-  const [total, comisiones, ventas] = tarjetas(hoja, p, [
-    [reporte.nombreTotal, aSoles(v.totalAPagar), FORMATO_SOLES, [1, 2]],
-    ['Comisiones', aSoles(v.comisiones), FORMATO_SOLES, [3, 4]],
-    ['Ventas', aSoles(v.ventas), FORMATO_SOLES, [5, 8]],
-    ['Nivel', v.nivel, null, [9, 12]],
-  ]);
+  const columnas = columnasDelVendedor(p);
+  const hoja = libro.addWorksheet(nombreHoja(`${v.codigo} ${v.nombre}`, usados), { properties: { tabColor: { argb: argb(c['primario-borde']) } } });
+  membreteBreve(hoja, p, { titulo: v.nombre, subtitulo: `Código ${v.codigo}. ${reporte.periodo.nombre}. Montos en soles.`, avisos: v.avisos }, columnas.length);
+  const { encabezado, rango } = tabla(hoja, p, columnas, v.detalle, { totales: TOTALES_VENTA, grupos: GRUPOS_VENDEDOR });
+  hoja.views = [{ state: 'frozen', ySplit: encabezado, showGridLines: false }];
+  hoja.addRow([]).height = 12;
 
-  // Liquidación (A a C), cálculo paso a paso (D a I) y cuota (K a O), lado a lado y separados por una sangría o una columna libre.
   const fila0 = hoja.lastRow.number + 1;
   const cuota = v.cuota;
   const concedido = v.nivelCuota > v.nivelAlcanzado;
+  const conDias = cuota?.proporcional || cuota?.motivoDias;
   // [id, etiqueta, valor, formato, fórmula]. La fórmula recibe la celda de cada dato y el rango de una columna de ventas.
   const datos = [
-    ['ventas', 'Ventas', aSoles(v.ventas), FORMATO_SOLES, (_, rango) => `SUM(${rango('total')})`],
-    ...(cuota ? [['dias', 'Días trabajados', cuota.dias, '0'], ['diasPeriodo', 'Días del periodo', cuota.diasPeriodo, '0']] : []),
+    ['ventas', 'Ventas', aSoles(v.ventas), FORMATO_MONTO, (_, col) => `SUM(${col('total')})`],
+    ...(conDias ? [['dias', 'Días trabajados', cuota.dias, '0_ '], ['diasPeriodo', 'Días del periodo', cuota.diasPeriodo, '0_ ']] : []),
     ...(cuota?.motivoDias ? [['motivoDias', 'Motivo de los días', cuota.motivoDias]] : []),
-    ...(cuota?.proporcional ? v.cuotas.map((_, i) => [`completa${i + 1}`, `Cuota nivel ${i + 1} completa`, aSoles(cuota.completas[i]), FORMATO_SOLES]) : []),
-    ...v.cuotas.map((q, i) => [`c${i + 1}`, `Cuota nivel ${i + 1}${cuota?.proporcional ? ' (proporcional)' : ''}`, aSoles(q), FORMATO_SOLES,
+    ...(cuota?.proporcional ? v.cuotas.map((_, i) => [`completa${i + 1}`, `Cuota nivel ${i + 1} completa`, aSoles(cuota.completas[i]), FORMATO_MONTO]) : []),
+    ...v.cuotas.map((q, i) => [`c${i + 1}`, `Cuota nivel ${i + 1}${cuota?.proporcional ? ' (proporcional)' : ''}`, aSoles(q), FORMATO_MONTO,
       cuota?.proporcional && redondeoDeExcel((cuota.completas[i] / 100) * cuota.dias / cuota.diasPeriodo) === q
         ? (celda) => `ROUND(${celda[`completa${i + 1}`]}*${celda.dias}/${celda.diasPeriodo},2)` : null]),
-    ['avance', 'Avance de cuota', v.avance ?? v.nivel, formatoAvance(v.avance), v.avance === null ? null : (celda) => `${celda.ventas}/${celda.c1}`],
+    ...(v.avance === null ? [] : [['avance', 'Avance de cuota', v.avance, `${formatoAvance(v.avance)}_ `, (celda) => `${celda.ventas}/${celda.c1}`]]),
     ['nivel', 'Nivel', v.nivel],
     ...(concedido ? [['motivoNivel', 'Motivo del nivel', cuota.motivoNivel ?? ''], ['autorizadoPor', 'Confirmado por', cuota.autorizadoPor ?? '']] : []),
-    ...(v.provis?.deposito ? [['provis', 'Depósito en tarjeta Provis', aSoles(v.provis.deposito), FORMATO_SOLES]] : []),
-    ['sobreprecio', 'Saldo de sobreprecio', aSoles(v.sobreprecio), FORMATO_SOLES, (_, rango) => `ROUND(SUM(${rango('sp')}),2)`],
+    ...(v.provis?.deposito ? [['provis', 'Depósito en tarjeta Provis', aSoles(v.provis.deposito), FORMATO_MONTO]] : []),
+    ['sobreprecio', 'Saldo de sobreprecio', aSoles(v.sobreprecio), FORMATO_MONTO, (_, col) => `ROUND(SUM(${col('sp')}),2)`],
   ];
-  const finLiq = estadoLiquidacion(hoja, p, v.filas, fila0, [1, 2, 3]);
-  const finCuota = listaDeDatos(hoja, p, 'Cuota', datos.map(([, ...dato]) => dato), fila0, [11, 14, 15], 13);
-  const finPasos = pasos(hoja, p, pasosDelVendedor(v, enFrase), fila0, [4, 9]);
-  const fin = Math.max(finLiq, finCuota, finPasos);
-  while (hoja.lastRow.number < fin) hoja.addRow([]);
-  const titulo = (texto) => {
-    hoja.addRow([]).height = 14;
-    bloque(hoja, hoja.addRow([]).number, 1, 6, texto, { font: p.letra(c.primario, { size: 12, bold: true }) });
-  };
-  titulo(`Ventas del periodo (${v.detalle.length})`);
-  const { encabezado, rango } = tabla(hoja, p, COLUMNAS_VENTA, v.detalle, { totales: TOTALES_VENTA });
+  const finCuota = listaDeDatos(hoja, p, 'Cuota', datos.map(([, ...dato]) => dato), fila0, [1, 4, 4], 3);
+  const finLiquidacion = estadoLiquidacion(hoja, p, v.filas, fila0, [8, 10, 11]);
+  while (hoja.lastRow.number < Math.max(finCuota, finLiquidacion)) hoja.addRow([]);
 
-  // Las fórmulas se escriben al final, cuando ya se sabe en qué filas quedaron las ventas.
-  const conceptos = v.filas.map((_, i) => `C${fila0 + 1 + i}`);
-  const celda = Object.fromEntries(datos.map(([id], i) => [id, `N${fila0 + 1 + i}`]));
+  const conceptos = v.filas.map((_, i) => `K${fila0 + 1 + i}`);
+  const celda = Object.fromEntries(datos.map(([id], i) => [id, `D${fila0 + 1 + i}`]));
   const poner = (donde, formula) => { if (formula) hoja.getCell(donde).value = conFormula(formula, hoja.getCell(donde).value); };
   if (v.detalle.length) {
     formulasDeConceptos(v.filas, conceptos, rango).forEach((formula, i) => poner(conceptos[i], formula));
     datos.forEach(([id, , , , formula]) => poner(celda[id], formula?.(celda, rango)));
   }
-  poner(total.address, conceptos[v.filas.findIndex((f) => f.tipo === 'total')]);
-  poner(comisiones.address, conceptos[v.filas.findIndex((f) => f.tipo === 'comisiones')]);
-  poner(ventas.address, celda.ventas);
   if (v.excluidas.length) {
-    titulo(`Ventas excluidas (${v.excluidas.length}). No suman en las ventas, la cuota ni la comisión.`);
-    tabla(hoja, p, COLUMNAS_VENTA, v.excluidas, { filtro: false });
+    hoja.addRow([]).height = 14;
+    bloque(hoja, hoja.addRow([]).number, 1, columnas.length, `Ventas excluidas (${v.excluidas.length}). No suman en las ventas, la cuota ni la comisión.`, { font: p.letra(c.primario, { size: 12, bold: true }) });
+    tabla(hoja, p, columnas, v.excluidas, { filtro: false });
   }
+  hoja.addRow([]).height = 10;
+  bloque(hoja, hoja.addRow([]).number, 1, columnas.length, datosDeEmision(reporte), { font: p.letra(c['tinta-3'], { size: 9 }), alignment: { vertical: 'middle', horizontal: 'left', indent: 1 } });
   prepararImpresion(hoja, `${v.nombre}. ${reporte.periodo.nombre}`, encabezado);
 
   // Referencias fijas: si se ordena el resumen, cada fila conserva las cifras de su vendedor.
   const deEstaHoja = (direccion) => `'${hoja.name.replace(/'/g, "''")}'!$${direccion[0]}$${direccion.slice(1)}`;
-  const visibles = { ventas: celda.ventas, dias: celda.dias, c1: celda.c1, c2: celda.c2, avance: v.avance === null ? null : celda.avance, sobreprecio: celda.sobreprecio };
-  return Object.fromEntries([...Object.entries(visibles), ...conceptos.map((c, i) => [`k${i}`, c])].filter(([, d]) => d).map(([id, d]) => [id, deEstaHoja(d)]));
+  const visibles = { ventas: celda.ventas, dias: celda.dias, c1: celda.c1, c2: celda.c2, avance: celda.avance, sobreprecio: celda.sobreprecio };
+  return Object.fromEntries([...Object.entries(visibles), ...conceptos.map((k, i) => [`k${i}`, k])].filter(([, d]) => d).map(([id, d]) => [id, deEstaHoja(d)]));
 }
 
 /** Una fila por venta de todos los vendedores, para filtrar o resumir. grupo: detalle o excluidas. */

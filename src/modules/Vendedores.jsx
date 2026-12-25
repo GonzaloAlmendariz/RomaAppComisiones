@@ -29,6 +29,7 @@ import { GraficoBarras } from '../ui/charts.jsx';
 import { motion } from 'motion/react';
 import { comisionPorLineaProducto, conteoPorEstado, principalesYResto, situacionCuota } from '../domain/analisis.js';
 import { CalculoVendedor } from './CalculoVendedor.jsx';
+import { CompararExcel } from './CompararExcel.jsx';
 import { MontosVendedores } from './MontosVendedores.jsx';
 import { colaDeVentas, documento, EstadoLinea, ESTADOS_LINEA, InspectorLinea, ReglasPorConfirmar } from './comun.jsx';
 
@@ -41,12 +42,12 @@ export function segmentosEstado(lineas) {
   return SEGMENTOS_ESTADO.map(([id, tono]) => ({ id, nombre: ESTADOS_LINEA[id].nombre, valor: c[id], tono }));
 }
 
-const VISTAS = [['', 'Liquidaciones'], ['montos', 'Cuotas y descuentos']];
+const VISTAS = [['', 'Liquidaciones'], ['montos', 'Cuotas y descuentos'], ['comparar', 'Comparar con un Excel']];
 
 export function ListaVendedores() {
   const [params, setParams] = useSearchParams();
-  const vista = params.get('vista') === 'montos' ? 'montos' : '';
-  const elegir = (id) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('vista', id); else n.delete('vista'); return n; });
+  const vista = VISTAS.some(([id]) => id === params.get('vista')) ? params.get('vista') : '';
+  const elegir = (id) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('vista', id); else n.delete('vista'); n.delete('comparado'); n.delete('ejemplo'); return n; });
   const { periodo, calculo } = usePeriodo();
   const navegar = useNavigate();
   const lineasDe = (codigo) => calculo.lineas.filter((l) => l.codigoVendedor === codigo);
@@ -97,7 +98,7 @@ export function ListaVendedores() {
           </button>
         ))}
       </div>
-      {vista === 'montos' ? <MontosVendedores key={periodo.id} periodo={periodo} calculo={calculo} /> : !calculo.liquidaciones.length ? (
+      {vista === 'montos' ? <MontosVendedores key={periodo.id} periodo={periodo} calculo={calculo} /> : vista === 'comparar' ? <CompararExcel periodo={periodo} calculo={calculo} /> : !calculo.liquidaciones.length ? (
         <section className="tarjeta tarjeta--vacia">
           <EmptyState icono={IconVendedor} titulo="El periodo no tiene ventas"
             accion={<Boton variante="primario" onClick={() => navegar(rutaDe('carga', { periodo: periodo.id }))}>Ir a Carga de ventas</Boton>} />

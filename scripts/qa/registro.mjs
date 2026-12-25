@@ -1,8 +1,11 @@
 // Gate de registro: recorre en el navegador cómo se corrige una venta, cómo se llenan los montos de los
 // vendedores y qué devuelve «Deshacer». Usa los datos de demostración.
 
+import { calcularPeriodo } from '../../src/domain/calculo.js';
+import { datosDemo } from '../../src/domain/demo.js';
+import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
 import { abrir, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, listaConDosPrecios, listaConPrecioErrado, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -815,6 +818,32 @@ const locales = () => flujo('locales de los vendedores', '/configuracion/locales
   comprobar('el historial registra el local y los locales del vendedor', historial.includes('Local registrado') && historial.includes('Locales: de Tienda Centro a Tienda Centro, Tienda del Sur'), historial);
 });
 
+const compararExcel = () => flujo('comparar con un Excel', '/vendedores?periodo=2026-09&vista=comparar', async (p) => {
+  const datos = datosDemo('2026-09');
+  const hojas = hojasDeExcelAnterior(calcularPeriodo(datos, datos.periodos.at(-1)));
+  const elegir = (a) => p.setInputFiles('.zona-archivo input', a);
+  const mensaje = p.locator('.comparar-excel__elegir [role="alert"]');
+  await elegir(archivo('ventas.xlsx', [venta()]));
+  await mensaje.waitFor();
+  comprobar('un archivo sin pagos dice qué le falta', (await mensaje.innerText()).includes('"TOTAL A PAGAR"'), await mensaje.innerText());
+  await elegir(await excelAnterior('otro-periodo.xlsx', hojas, -62));
+  await mensaje.filter({ hasText: 'no tiene pagos del periodo' }).waitFor();
+  comprobar('un Excel de otro periodo dice cuál trae', /Tiene del 22 de \w+ al 21 de \w+/.test(await mensaje.innerText()), await mensaje.innerText());
+  await elegir(await excelAnterior('comisiones.xlsx', hojas));
+  const resumen = p.locator('.comparar-excel__resumen');
+  await resumen.waitFor();
+  comprobar('primero dice cuántos pagos coinciden', /^\d+ de \d+ pagos coinciden\. Hay 2 por comprobar\./.test(await resumen.innerText()), await resumen.innerText());
+  const filas = p.getByRole('table', { name: 'Total de cada vendedor en la app y en el Excel' }).locator('tbody tr');
+  const primeras = (await filas.allInnerTexts()).slice(0, 2).join(' ');
+  comprobar('los distintos van primero, con su motivo', primeras.includes('1 venta con otra comisión') && primeras.includes('Descuento por celular'), primeras);
+  await filas.filter({ hasText: 'otra comisión' }).click();
+  await p.getByRole('dialog').getByRole('link').first().click();
+  await p.locator('.inspector').waitFor();
+  await p.goBack();
+  await resumen.waitFor();
+  comprobar('al volver de la venta, la comparación sigue ahí', (await filas.count()) > 2);
+});
+
 const versiones = () => flujo('versiones de una venta', '/carga?periodo=2026-09', async (p) => {
   const cargarArchivo = async () => { await p.setInputFiles('.zona-archivo input', await conDosVersiones()); await p.locator('[data-recorrido="carga-comparacion"]').waitFor(); };
   await cargarArchivo();
@@ -909,6 +938,6 @@ await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), in
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), listaConPromociones(), locales()]);
-await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista()]);
+await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });
