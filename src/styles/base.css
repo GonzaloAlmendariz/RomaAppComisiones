@@ -630,6 +630,8 @@ button, input, select { font: inherit; color: inherit; }
 .casilla { display: flex; gap: var(--espacio-3); align-items: start; cursor: pointer; }
 .casilla input { flex: none; margin-block-start: var(--espacio-1); inline-size: var(--espacio-4); block-size: var(--espacio-4); accent-color: var(--color-primario); }
 .casilla > span { display: grid; gap: 2px; }
+.casillas { display: grid; gap: var(--espacio-3); }
+.lista-simple { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--espacio-2); }
 .boton:disabled { opacity: 0.5; cursor: default; }
 
 @container (max-width: 56rem) {
