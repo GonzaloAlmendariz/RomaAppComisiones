@@ -37,8 +37,37 @@ export const responderConsulta = (idPeriodo, idLinea, respuesta) => (datos) =>
 export const quitarConsulta = (idPeriodo, idLinea) => (datos) =>
   conLinea(datos, idPeriodo, idLinea, ({ consulta: _, ...l }) => l);
 
-export const excluirLinea = (idPeriodo, idLinea, excluida = true) => (datos) =>
-  conLinea(datos, idPeriodo, idLinea, ({ ausente: _, ...l }) => ({ ...(excluida ? decidida(l) : l), excluida }));
+const mismoGrupo = (l, { version }) => Boolean(version && l.version?.grupo === version.grupo);
+
+/** Cambia las demás versiones de una venta, que pueden estar en otro periodo si traen otra fecha. */
+const conVersiones = (datos, elegida, cambio) => datos.periodos.reduce((d, p) => (p.lineas.some((l) => mismoGrupo(l, elegida))
+  ? conPeriodo(d, p.id, (x) => ({ ...x, lineas: x.lineas.map((l) => (mismoGrupo(l, elegida) ? cambio(l) : l)) })) : d), datos);
+
+const lineaDe = (datos, idPeriodo, idLinea) => datos.periodos.find((p) => p.id === idPeriodo)?.lineas.find((l) => l.id === idLinea);
+const descartar = (l) => ({ ...decidida(l), excluida: true, version: { ...l.version, porConfirmar: false, descartada: true } });
+const sinDuda = ({ version: { descartada: _, ...version }, ...l }) => ({ ...l, version: { ...version, porConfirmar: false } });
+
+/** Vale la versión de esta venta: las demás se excluyen. Sus otras observaciones siguen por decidir. */
+export const elegirVersion = (idPeriodo, idLinea) => (datos) => {
+  const elegida = lineaDe(datos, idPeriodo, idLinea);
+  if (!elegida?.version) return datos;
+  return conVersiones(datos, elegida, (l) => (l.version.n === elegida.version.n ? sinDuda(l) : descartar(l)));
+};
+
+/** No son versiones de una venta sino ventas distintas: cuentan todas las que no estén excluidas. */
+export const contarVersiones = (idPeriodo, idLinea) => (datos) => {
+  const elegida = lineaDe(datos, idPeriodo, idLinea);
+  return elegida?.version ? conVersiones(datos, elegida, (l) => (l.excluida ? l : sinDuda(l))) : datos;
+};
+
+export const excluirLinea = (idPeriodo, idLinea, excluida = true) => (datos) => {
+  const antes = lineaDe(datos, idPeriodo, idLinea);
+  const con = conLinea(datos, idPeriodo, idLinea, ({ ausente: _, ...l }) => (excluida && l.version?.porConfirmar ? descartar(l) : { ...(excluida ? decidida(l) : l), excluida }));
+  if (!antes?.version || (excluida ? !antes.version.porConfirmar : !antes.version.descartada)) return con;
+  // Al excluir una versión, la duda termina si queda una sola. Al incluirla otra vez, vuelve.
+  const quedan = new Set(con.periodos.flatMap((p) => p.lineas.filter((l) => mismoGrupo(l, antes) && !l.excluida).map((l) => l.version.n)));
+  return conVersiones(con, antes, (l) => (l.excluida ? l : quedan.size > 1 ? { ...sinDuda(l), version: { ...sinDuda(l).version, porConfirmar: true } } : sinDuda(l)));
+};
 
 /**
  * correccion: { precioReal?, comision1?, comision2? } en céntimos; null quita ese campo.
