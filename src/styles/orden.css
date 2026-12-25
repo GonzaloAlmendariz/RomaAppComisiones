@@ -431,19 +431,58 @@
 }
 
 /* ───────── Comparación con un Excel anterior ───────── */
-.barra-vista > .comparar-excel__resumen { flex: 1; min-inline-size: 0; }
+.barra-vista > .comparar-excel__resumen { flex: 1; min-inline-size: 0; display: flex; flex-wrap: wrap; column-gap: var(--espacio-3); }
 .comparar-excel__elegir { padding: var(--espacio-5); }
-.comparar-excel__detalle .seccion-form__titulo { float: none; margin-block-end: var(--espacio-2); }
-.comparar-excel__resumen .nota { margin-inline-start: var(--espacio-2); }
-.comparar-excel__motivos { margin: 0; padding-inline-start: var(--espacio-5); display: grid; gap: var(--espacio-1); }
 .comparar-excel__distinto td { background: var(--color-advertencia-fondo); }
 .tabla-cambios.comparar-excel__tabla :is(th, td):first-child { padding-inline-start: var(--espacio-2); }
 .tabla-cambios.comparar-excel__tabla :is(th, td):last-child { padding-inline-end: var(--espacio-2); }
-.comparar-excel__precios, .comparar-excel__codigo { display: block; }
+.comparar-excel__codigo { display: block; }
 /* Los títulos de los montos en dos líneas dejan lugar al motivo. */
 .comparar-excel__region .tabla th.fin { min-inline-size: 0; }
 .comparar-excel__region .tabla th.fin .tabla__orden { white-space: normal; text-align: end; text-wrap: balance; }
 .comparar-excel__motivo { display: block; min-inline-size: 19ch; white-space: normal; color: var(--color-advertencia-texto); font-weight: var(--peso-medio); }
+.comparar-excel__total { display: grid; gap: var(--espacio-3); }
+.barras-excel { margin: 0; display: grid; gap: var(--espacio-2); }
+.barras-excel__fila { display: grid; grid-template-columns: var(--alto-avatar-grande) minmax(0, 1fr); align-items: center; gap: var(--espacio-3); }
+.barras-excel__fila dt { color: var(--color-tinta-2); font-size: var(--texto-nota); }
+.barras-excel__fila dd { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--ancho-valor-grafico); align-items: center; gap: var(--espacio-3); }
+.barras-excel__fila strong { text-align: end; font-variant-numeric: tabular-nums; }
+.barras-excel__pista { position: relative; block-size: var(--espacio-4); border-radius: var(--radio-interior); background: var(--color-dato-pista); overflow: hidden; }
+.barras-excel__barra { position: absolute; inset-block: 0; border-radius: var(--radio-interior); transition: inline-size var(--duracion-lenta) var(--curva-salida), inset-inline-start var(--duracion-lenta) var(--curva-salida); }
+.barras-excel__barra--app { background: var(--color-dato-total); }
+.barras-excel__barra--excel { background: var(--color-dato-listo); }
+.barras-excel__barra--negativo { background: var(--color-dato-negativo); }
+
+.diferencias-juntas { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--espacio-2); }
+.diferencias-juntas > span { margin-inline-end: auto; }
+.diferencia { display: grid; gap: var(--espacio-3); padding: var(--espacio-4); border: 1px solid var(--color-borde); border-radius: var(--radio-tarjeta); background: var(--color-superficie-1); }
+.diferencia__cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-1) var(--espacio-3); }
+.diferencia__cabecera h3 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
+.diferencia__cabecera .chip { margin-inline-start: auto; }
+.diferencia__lados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espacio-3); }
+.lado { display: grid; grid-template-rows: auto auto 1fr auto; gap: var(--espacio-1); padding: var(--espacio-3); text-align: start; border: 1px solid var(--color-borde-fuerte); border-radius: var(--radio-control); background: var(--color-superficie-1); color: var(--color-tinta-1); cursor: pointer; font: inherit; }
+.lado:hover:not(:disabled) { border-color: var(--color-primario); }
+.lado:active:not(:disabled) { background: var(--color-superficie-3); }
+.lado:disabled { cursor: default; color: var(--color-tinta-2); }
+.lado[aria-pressed="true"] { border-color: var(--color-primario); background: var(--color-primario-suave); box-shadow: inset 0 0 0 1px var(--color-primario); }
+.lado__nombre { display: flex; align-items: center; gap: var(--espacio-2); font-size: var(--texto-nota); font-weight: var(--peso-medio); color: var(--color-tinta-2); }
+.lado__marca { inline-size: var(--espacio-4); block-size: var(--espacio-4); border: 1px solid var(--color-borde-fuerte); border-radius: var(--radio-pildora); background: var(--color-superficie-1); }
+.lado[aria-pressed="true"] .lado__marca { border: var(--espacio-1) solid var(--color-primario); }
+.lado__valor { font-size: var(--texto-seccion); font-variant-numeric: tabular-nums; }
+.lado__que, .lado__resultado { font-size: var(--texto-nota); color: var(--color-tinta-2); }
+.lado__resultado { padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde); font-variant-numeric: tabular-nums; }
+.lado__resultado strong { color: var(--color-tinta-1); white-space: nowrap; }
+.diferencia__aparte { display: grid; gap: var(--espacio-3); }
+.diferencia__acciones, .diferencia__pie { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.diferencia__pie:empty { display: none; }
+.diferencia__ventas { margin: var(--espacio-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--espacio-2); font-size: var(--texto-nota); }
+.diferencia__ventas li { display: flex; justify-content: space-between; gap: var(--espacio-3); }
+.diferencia__ventas .nota { display: block; }
+.eleccion-breve { display: inline-flex; gap: var(--espacio-1); }
+.eleccion-breve__lado { min-block-size: var(--alto-chip); padding-inline: var(--espacio-2); border: 1px solid var(--color-borde-fuerte); border-radius: var(--radio-interior); background: var(--color-superficie-1); color: var(--color-tinta-1); font: inherit; font-size: var(--texto-nota); cursor: pointer; }
+.eleccion-breve__lado:hover:not(:disabled) { background: var(--color-primario-suave); }
+.eleccion-breve__lado[aria-pressed="true"] { background: var(--color-primario); border-color: var(--color-primario); color: var(--color-sobre-primario); }
+.eleccion-breve__lado:disabled { cursor: default; color: var(--color-tinta-3); border-color: var(--color-borde); }
 .tabla-cambios__producto a { color: var(--color-primario); }
 
 /* ───────── Ventas que se resuelven juntas y decisiones anteriores ───────── */

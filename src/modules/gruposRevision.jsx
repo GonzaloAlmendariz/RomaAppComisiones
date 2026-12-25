@@ -35,7 +35,7 @@ export function posiblesPorVendedor(datos, periodo, calculo) {
 
 function BajoPrecio({ grupo, vendedor, nombre, periodo, calculo, onHecho }) {
   const { mutate } = useDatos();
-  const { ventas, diferencia, aFavor, enContra, porDescontar, altas, productos } = grupo;
+  const { ventas, diferencia, aFavor, enContra, porDescontar, altas, productos, elegido } = grupo;
   const demas = enContra + diferencia; // «diferencia» es negativa
   const aceptar = () => {
     const ids = ventas.map((l) => l.id);
@@ -44,7 +44,7 @@ function BajoPrecio({ grupo, vendedor, nombre, periodo, calculo, onHecho }) {
     onHecho();
   };
   return (
-    <Grupo data-recorrido="grupo-bajo-precio" titulo={porDescontar ? `A ${nombre} se le descontarían ${soles(porDescontar)}` : `El sobreprecio de ${nombre} compensa sus ventas bajo el precio real`}
+    <Grupo data-recorrido="grupo-bajo-precio" titulo={elegido !== undefined ? `A ${nombre} se le ${elegido ? `descuentan ${soles(elegido)}` : 'descuenta S/ 0,00'}, como en el Excel de comisiones` : porDescontar ? `A ${nombre} se le descontarían ${soles(porDescontar)}` : `El sobreprecio de ${nombre} compensa sus ventas bajo el precio real`}
       acciones={<Boton variante="primario" icono={IconMarcarRevisada} onClick={aceptar}>Marcar las {ventas.length} como revisadas</Boton>}>
       <p>
         Estas {ventas.length} ventas suman {soles(diferencia)}{demas > 0 ? ` y otras de sus ventas, ${soles(-demas)}` : ''}. Su sobreprecio a favor en el periodo es {soles(aFavor)}.
@@ -89,7 +89,7 @@ function Devoluciones({ notas, otras, periodo, calculo, onHecho }) {
 export function useGrupoPorRevisar({ periodo, calculo, obs, vendedor, carga, nombreDe, cambiar }) {
   const { datos } = useDatos();
   const vendedores = useMemo(() => vendedoresBajoPrecio(calculo.lineas), [calculo]);
-  const grupo = useMemo(() => (vendedor && obs === OBS.SOBREPRECIO_NEGATIVO ? grupoBajoPrecio(calculo.lineas, vendedor) : null), [calculo, vendedor, obs]);
+  const grupo = useMemo(() => (vendedor && obs === OBS.SOBREPRECIO_NEGATIVO ? grupoBajoPrecio(calculo.lineas, vendedor, calculo.liquidaciones.find((l) => l.codigoVendedor === vendedor)) : null), [calculo, vendedor, obs]);
   const notas = useMemo(() => devolucionesQueCoinciden(datos, calculo.lineas), [datos, calculo]);
   const provis = useMemo(() => posiblesPorVendedor(datos, periodo, calculo), [datos, periodo, calculo]);
   // Un grupo es de todo el periodo: con el filtro de una carga mostraría ventas que no están en la lista.

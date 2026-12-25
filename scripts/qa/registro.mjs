@@ -5,7 +5,7 @@ import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
 import { abrir, conAvisos, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, conMarcaPR, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -235,6 +235,31 @@ const repartoYAusentes = () => flujo('reparto', '/carga', async (p) => {
   comprobar('la ausente espera una decisión', /Ausente en el archivo/.test(detalle) && /0000102/.test(detalle), detalle);
   await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
   await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
+});
+
+// La marca "PR" del Excel llega después que las ventas: se agrega sin repetirlas y se puede deshacer.
+const marcaPR = () => flujo('marca PR', '/carga', async (p) => {
+  const historial = p.locator('[data-recorrido="carga-anteriores"] tbody tr');
+  const boton = p.locator('.carga__acciones .boton--primario');
+  const elegir = async (sinMarca) => { await p.setInputFiles('.zona-archivo input', await conMarcaPR(sinMarca)); await p.locator('.carga__acciones').waitFor(); };
+  await elegir(true);
+  comprobar('sin la marca no se propone nada', (await p.locator('[data-recorrido="carga-provis"]').count()) === 0);
+  await boton.click();
+  await historial.first().waitFor();
+  await elegir(false);
+  const opcion = p.getByRole('switch', { name: /Marcar como Provis/ });
+  comprobar('propone marcar las que tienen PR', (await opcion.getAttribute('aria-checked')) === 'true' && (await boton.innerText()) === 'Marcar 1 venta como Provis', await boton.innerText());
+  await opcion.click();
+  comprobar('sin la opción no queda nada por cargar', await boton.isDisabled());
+  await opcion.click();
+  await boton.click();
+  await p.locator('.aviso').getByText(/1 marcada como Provis/).waitFor();
+  await elegir(false);
+  comprobar('al volver a cargar no se marca otra vez', (await p.locator('[data-recorrido="carga-provis"]').count()) === 0 && await boton.isDisabled());
+  await p.getByRole('button', { name: 'Cancelar' }).click();
+  await p.getByRole('button', { name: /^Deshacer la carga de comisiones-de-elena/ }).first().click();
+  const panel = p.getByRole('dialog', { name: 'Deshacer carga' });
+  comprobar('al deshacer se quita la marca', /1 venta deja de estar marcada como Provis/.test(await panel.innerText()), await panel.innerText());
 });
 
 const nombre = () => flujo('nombre', '/inicio', async (p) => {
@@ -872,17 +897,58 @@ const compararExcel = () => flujo('comparar con un Excel', '/vendedores?periodo=
   await elegir(await excelAnterior('comisiones.xlsx', hojas));
   const resumen = p.locator('.comparar-excel__resumen');
   await resumen.waitFor();
-  comprobar('primero dice cuántos pagos coinciden', /^\d+ de \d+ pagos coinciden\. Hay 2 por comprobar\./.test(await resumen.innerText()), await resumen.innerText());
+  comprobar('primero dice cuántos pagos coinciden', /^\d+ de \d+ pagos coinciden\. Falta elegir en 2 vendedores\./.test(await resumen.innerText()), await resumen.innerText());
   const filas = p.getByRole('table', { name: 'Total de cada vendedor en la app y en el Excel' }).locator('tbody tr');
   const primeras = (await filas.allInnerTexts()).slice(0, 2).join(' ');
-  comprobar('los distintos van primero, con su motivo', primeras.includes('1 venta con otra comisión') && primeras.includes('Descuento por celular'), primeras);
-  await filas.filter({ hasText: 'otra comisión' }).click();
+  comprobar('los que faltan elegir van primero, con su motivo', primeras.includes('Sin nivel en la app y nivel 1 en el Excel') && primeras.includes('Descuento por celular'), primeras);
+
+  const panel = p.getByRole('dialog');
+  const nivel = panel.locator('[data-tipo="nivel"]');
+  const cifra = (t) => t.match(/−?S\/\s[\d\s]+,\d\d/)?.[0];
+  await filas.filter({ hasText: 'en la app y nivel' }).click();
+  await nivel.locator('.lado__resultado', { hasText: 'S/' }).first().waitFor();
+  comprobar('nada viene elegido', !(await panel.locator('[aria-pressed="true"]').count()));
+  const promesa = cifra(await nivel.locator('.lado').nth(1).innerText());
+  await nivel.locator('.lado').nth(1).click();
+  await panel.getByText('El total es el mismo en la app y en el Excel').waitFor();
+  comprobar('el pago queda en el total que anunciaba la opción', cifra(await panel.locator('.barras-excel').innerText()) === promesa, promesa);
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await nivel.getByRole('button', { name: 'Quitar lo elegido' }).click();
+  await nivel.getByText('Por elegir').waitFor();
+  await nivel.locator('.lado').first().click();
+  await panel.getByText('Ya elegiste en todas sus diferencias').waitFor();
+
+  await panel.getByRole('button', { name: /^Siguiente:/ }).click();
+  await panel.locator('[data-tipo="monto:CELULAR"] .lado').nth(1).click();
+  await panel.getByText('El total es el mismo en la app y en el Excel').waitFor();
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await p.goto(`${new URL(p.url()).origin}/vendedores?periodo=2026-09&vista=comparar`);
+  await p.getByText('del Excel de comisiones.', { exact: false }).first().waitFor();
+  await p.getByRole('button', { name: 'Quitar lo elegido' }).click();
+  await p.getByRole('button', { name: 'Quitar lo elegido' }).waitFor({ state: 'detached' });
+  comprobar('sin el Excel a la vista también se puede quitar todo lo elegido', true);
+});
+
+const elegirConExcel = () => flujo('elegir en varias diferencias', '/vendedores?vista=comparar&ejemplo=1', async (p) => {
+  const panel = p.getByRole('dialog');
+  await p.getByRole('table', { name: 'Total de cada vendedor en la app y en el Excel' }).locator('tbody tr', { hasText: '2 diferencias' }).click();
+  await panel.getByRole('button', { name: 'Usar el Excel', exact: true }).click();
+  await panel.getByText('El total es el mismo en la app y en el Excel').waitFor();
+  comprobar('un clic resuelve todas las diferencias de un vendedor', !(await panel.getByText('Por elegir', { exact: true }).count()));
+  await p.keyboard.press('Escape');
+  await p.getByText('Por motivo', { exact: true }).click();
+  const motivos = p.getByRole('table', { name: 'Diferencias con el Excel por motivo' }).locator('tbody tr');
+  comprobar('por motivo, primero lo que falta elegir', /por elegir/.test(await motivos.first().innerText()), await motivos.first().innerText());
+  await motivos.filter({ hasText: '"PR"' }).click();
+  await panel.locator('summary').first().click();
+  await panel.locator('.eleccion-breve').first().getByRole('button', { name: 'Excel' }).click();
+  await panel.getByText('Vale el Excel').waitFor();
   await p.getByRole('dialog').getByRole('link').first().click();
   await p.locator('.inspector').waitFor();
   await p.goBack();
-  await resumen.waitFor();
-  comprobar('al volver de la venta, la comparación sigue ahí', (await filas.count()) > 2);
-});
+  await motivos.first().waitFor();
+  comprobar('al volver de la venta, la comparación sigue ahí', (await motivos.count()) > 2);
+}, { antes: () => sessionStorage.setItem('romaapp:practica', '{}') });
 
 const versiones = () => flujo('versiones de una venta', '/carga?periodo=2026-09', async (p) => {
   const cargarArchivo = async () => { await p.setInputFiles('.zona-archivo input', await conDosVersiones()); await p.locator('[data-recorrido="carga-comparacion"]').waitFor(); };
@@ -977,7 +1043,7 @@ await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), histor
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
-await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
-await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel()]);
+await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
+await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

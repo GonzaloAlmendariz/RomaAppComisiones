@@ -39,6 +39,9 @@ export function PanelLateral({ abierto, antetitulo, titulo, onCerrar, hayCambios
     return () => { origen.current?.focus?.(); };
   }, [abierto]);
 
+  // Si el botón pulsado desaparece con su propia acción, el foco vuelve al panel. Si no, Esc y Tab dejarían de responder.
+  useEffect(() => { if (abierto && document.activeElement === document.body) panel.current?.focus({ preventScroll: true }); });
+
   const alPresionar = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); cerrar(); return; }
     if (e.key !== 'Tab') return;

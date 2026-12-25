@@ -8,8 +8,8 @@ import { CAMPOS_DE_CARGA, CAMPOS_PROPIOS } from './carga.js';
 /** Por qué una carga no se puede deshacer. */
 export const IMPEDIMENTO = Object.freeze({ CERRADO: 'cerrado', POSTERIOR: 'posterior', SIN_DATOS: 'sin-datos' });
 
-/** Una venta en la que la persona decidió algo: marcarla, corregirla, excluirla o dejarla en consulta. */
-const decidida = (l) => Boolean(l.revisada || l.provis || l.noProvis || l.correccion || l.consulta || (l.excluida && !l.ausente));
+/** Una venta en la que la persona decidió algo: marcarla, corregirla, excluirla o dejarla en consulta. La marca que puso la carga no cuenta. */
+const decidida = (l) => Boolean((!l.marcaExcel && (l.revisada || l.provis)) || l.noProvis || l.correccion || l.consulta || (l.excluida && !l.ausente));
 
 const sinDecision = (l) => {
   const r = { ...l };
@@ -74,7 +74,7 @@ function compartenVentas(periodo, carga, posterior) {
  * Qué pasa si se deshace una carga, sin cambiar nada todavía.
  * @returns {null | { carga, impedimento: string|null, posterior: object|null, salen: object[], decididas: object[],
  *   vuelven: { antes, despues, campos, regresa }[], incluidas: object[], sinSenal: object[], conSenal: object[], vendedores: object[], porConfirmar: number,
- *   sinMarca: number, informativas: number, versiones: number, periodo: object }}
+ *   sinMarca: number, informativas: number, versiones: number, sinProvis: number, periodo: object }}
  *   salen        ventas que trajo la carga
  *   decididas    las de «salen» en las que ya se decidió algo: se guarda por si vuelven a cargarse
  *   vuelven      ventas que recuperan sus datos anteriores
@@ -85,6 +85,7 @@ function compartenVentas(periodo, carga, posterior) {
  *   porConfirmar ventas de «vuelven» que conservan una decisión posterior y pasan a Por revisar
  *   sinMarca     ventas de «vuelven» que pierden la marca de revisada
  *   versiones    ventas que ya estaban y dejan de tener otra versión
+ *   sinProvis    ventas que ya estaban y dejan de ser Provis, porque la marca venía del archivo
  *   periodo      el periodo como queda
  *   null si la carga ya no está en el historial.
  */
@@ -94,7 +95,7 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   if (!carga) return null;
   const posterior = periodo.cargas.filter((c) => c.fecha > carga.fecha && compartenVentas(periodo, carga, c)).reduce((m, c) => (c.fecha > (m?.fecha ?? '') ? c : m), null);
   const impedimento = periodo.estado === 'cerrado' ? IMPEDIMENTO.CERRADO : !carga.deshacer ? IMPEDIMENTO.SIN_DATOS : posterior ? IMPEDIMENTO.POSTERIOR : null;
-  const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], sinSenal: [], conSenal: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, versiones: 0, periodo };
+  const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], sinSenal: [], conSenal: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, versiones: 0, sinProvis: 0, periodo };
   if (impedimento) return r;
 
   const { previas, ausentes } = carga.deshacer;
@@ -109,15 +110,18 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
       r.incluidas.push(incluida);
       lineas.push(incluida);
     } else if (previas[l.id]) {
-      const previa = previas[l.id];
+      // Si después se decidió sobre una venta que la carga solo marcó, vale esa decisión.
+      const suya = previas[l.id].senal === 'marca' && l.marcaExcel !== idCarga;
+      const previa = suya ? { datos: previas[l.id].datos } : previas[l.id];
       const despues = devolver(l, previa, idCarga);
       if (previa.senal === 'version') r.versiones += 1;
+      else if (previa.senal === 'marca') r.sinProvis += 1;
       else if (previa.senal) (previa.senal === 'puesta' ? r.sinSenal : r.conSenal).push(l);
       else if (previa.campos) {
         r.vuelven.push({ antes: l, despues, campos: previa.campos, regresa: previa.regresa });
         if (despues.cambio?.deshecha && despues.cambio.porConfirmar) r.porConfirmar += 1;
         else if (l.revisada && !despues.revisada) r.sinMarca += 1;
-      } else r.informativas += 1;
+      } else if (!suya) r.informativas += 1;
       lineas.push(despues);
     } else lineas.push(l);
   }
@@ -162,7 +166,7 @@ export function compararDeshacerVarias(datos, idPeriodo, ids) {
     salen, decididas: unicas('decididas'), vuelven: [...vuelven.values()], incluidas: quedan('incluidas'), sinSenal: quedan('sinSenal'), conSenal: quedan('conSenal'),
     vendedores: pasos.flatMap((r) => r.vendedores),
     porConfirmar: [...vuelven.values()].filter((v) => v.despues.cambio?.deshecha && v.despues.cambio.porConfirmar).length,
-    sinMarca: suma('sinMarca'), informativas: suma('informativas'), versiones: suma('versiones'),
+    sinMarca: suma('sinMarca'), informativas: suma('informativas'), versiones: suma('versiones'), sinProvis: suma('sinProvis'),
   };
 }
 

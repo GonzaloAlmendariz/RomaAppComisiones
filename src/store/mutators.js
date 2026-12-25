@@ -4,6 +4,7 @@
 import { calcularPeriodo, loRevisado } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
 import { CONCEPTO_DIFERENCIA } from '../domain/diferenciaCerrado.js';
+import { elegir, quitarEleccion, ventasQueCambian } from '../domain/eleccionExcel.js';
 import { clavePunto, idsValidos, localesDe } from '../domain/locales.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
 import { conArrastre, configPredeterminada } from '../domain/reglas.js';
@@ -34,8 +35,8 @@ const sinRevision = ({ revision: _, ...l }) => l;
 const conLinea = (datos, idPeriodo, idLinea, cambio) =>
   conPeriodo(datos, idPeriodo, (p) => ({ ...p, lineas: p.lineas.map((l) => (l.id === idLinea ? cambio(l) : l)) }));
 
-/** Decidir sobre una venta cierra su consulta y confirma lo que señaló una carga. Queda como registro. */
-const decidida = (l) => ({
+/** Decidir sobre una venta cierra su consulta y confirma lo que señaló o marcó una carga. Queda como registro. */
+const decidida = ({ marcaExcel: _, ...l }) => ({
   ...l,
   ...(l.consulta ? { consulta: { ...l.consulta, cerrada: true } } : {}),
   ...(l.cambio ? { cambio: { ...l.cambio, porConfirmar: false } } : {}),
@@ -44,6 +45,7 @@ const decidida = (l) => ({
 
 /** El motivo es de la decisión: si se quita, se va con ella. */
 const sinMotivo = ({ motivoDecision: _, ...l }) => l;
+const sinMarcaExcel = ({ marcaExcel: _, ...l }) => l;
 const sinRespuestaDeCliente = ({ clienteCuenta: _, ...l }) => l;
 
 /** lineas: identificador de una venta, o de varias que se marcan juntas. */
@@ -65,10 +67,13 @@ export const anotarMotivo = (idPeriodo, idLinea, detalle) => (datos) =>
 export const descartarProvis = (idPeriodo, ids) => (datos) =>
   conLineas(datos, idPeriodo, new Set(ids), (l) => ({ ...l, noProvis: true }));
 
-/** Una venta Provis lleva su comisión aparte de la cuota. Marcarla la da por revisada. */
+/**
+ * Una venta Provis lleva su comisión aparte de la cuota. Marcarla la da por revisada. Al quitarle la marca no se
+ * vuelve a proponer, y tampoco la marca una carga posterior del mismo Excel.
+ */
 export const marcarProvis = (idPeriodo, lineas, provis = true) => (datos) => {
   const ids = new Set([lineas].flat());
-  const marcadas = conLineas(datos, idPeriodo, ids, ({ provis: _, revision: __, noProvis: ___, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...sinMotivo(l), revisada: false }));
+  const marcadas = conLineas(datos, idPeriodo, ids, ({ provis: _, revision: __, noProvis: ___, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...sinMotivo(sinMarcaExcel(l)), noProvis: true, revisada: false }));
   return provis ? conLoRevisado(marcadas, idPeriodo, ids) : marcadas;
 };
 
@@ -121,6 +126,8 @@ export const excluirLinea = (idPeriodo, idLinea, excluida = true) => (datos) => 
 export const corregirLinea = (idPeriodo, idLinea, correccion, detalle = null) => (datos) => conLoRevisado(
   conLinea(datos, idPeriodo, idLinea, (l) => {
     const c = { ...(l.correccion ?? {}), ...correccion };
+    // La comisión del Excel deja de valer con cualquier nivel si después se escribe otra.
+    if ('comision1' in correccion || 'comision2' in correccion) delete c.fija;
     for (const k of Object.keys(c)) if (c[k] === null || c[k] === undefined) delete c[k];
     const { correccion: _, detalleCorreccion: previo, ...resto } = decidida(l);
     if (!Object.keys(c).length) return resto;
@@ -183,6 +190,14 @@ export const decidirDiferencia = (idPeriodo, { de, vendedor, ventas, monto, nota
 /** Da por bueno un aviso del periodo con el valor que se vio (confirmados.js). */
 export const confirmarAviso = (idPeriodo, clave, valor) => (datos) =>
   conPeriodo(datos, idPeriodo, (p) => ({ ...p, confirmados: { ...p.confirmados, [clave]: valor } }));
+
+/**
+ * Elige, ante unas diferencias con el Excel de comisiones, el dato de la app o el del Excel (eleccionExcel.js).
+ * vale null quita la elección y vuelve a lo que había.
+ */
+export const elegirDelExcel = (idPeriodo, casos, vale, sello = {}) => (datos) => conLoRevisado(
+  conPeriodo(datos, idPeriodo, (p) => (vale ? elegir(p, casos, vale, sello) : quitarEleccion(p, casos))), idPeriodo,
+  ventasQueCambian(datos.periodos.find((p) => p.id === idPeriodo) ?? {}, casos, vale));
 
 /** Agrega una entrada al historial de cambios. */
 export const registrar = (entrada, ahora = new Date().toISOString()) => (datos) => ({

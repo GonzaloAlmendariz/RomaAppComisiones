@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { CONCEPTO_PROVIS } from '../domain/reglas.js';
+import { CONCEPTO_PROVIS, esAjuste } from '../domain/reglas.js';
 import { useNavigate } from 'react-router-dom';
 import { leerPegado, revisarFila } from '../domain/registro.js';
 import { nombreTotal } from '../domain/calculo.js';
@@ -37,7 +37,7 @@ export function MontosVendedores({ periodo, calculo }) {
   const cerrado = periodo.estado === 'cerrado';
 
   const grupos = useMemo(() => {
-    const montos = periodo.config.conceptos.filter((c) => c.tipo === 'monto').map((c) => ({ id: c.codigo, nombre: c.nombre, corto: enColumna(c.nombre), signo: c.signo ?? 1, maximo: c.maximo }));
+    const montos = periodo.config.conceptos.filter((c) => c.tipo === 'monto' && !esAjuste(c.codigo)).map((c) => ({ id: c.codigo, nombre: c.nombre, corto: enColumna(c.nombre), signo: c.signo ?? 1, maximo: c.maximo }));
     return [
       { nombre: 'Cuota del periodo completo', columnas: [{ id: 'cuota1', nombre: 'Cuota nivel 1', corto: 'Nivel 1' }, { id: 'cuota2', nombre: 'Cuota nivel 2', corto: 'Nivel 2' }] },
       { nombre: 'Descuentos', columnas: montos.filter((c) => c.signo === -1) },

@@ -104,7 +104,8 @@ export function explicarVenta(l) {
   const aMano = tiene(corr.comision1) || tiene(corr.comision2);
   const c = comisionQueCorresponde(aMano ? { ...l, copiaDe: null } : l);
   const unidad = { id: 'comision-unidad', titulo: 'Comisión por unidad', texto: c.texto, operaciones: [], resultado: t('Comisión por unidad', l.comisionUnidad) };
-  if (aMano) unidad.texto += ' La comisión es una corrección manual y no se rebaja por precio.';
+  if (aMano && corr.fija) unidad.texto = 'Es la comisión que se eligió tomar del Excel de comisiones. No depende de la cuota ni del precio de venta.';
+  else if (aMano) unidad.texto += ' La comisión es una corrección manual y no se rebaja por precio.';
   if (l.rebajaEscalon > 0 && !l.copiaDe) {
     if (l.escalon === 'P2') {
       const diferencia = l.precioPublico - l.precioTienda;
@@ -207,7 +208,7 @@ function pasoSobreprecio(liq, lineas, fila, porConfirmar) {
   const seguimiento = seguimientoDelSobreprecio(lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA));
   return {
     id: 'sobreprecio', titulo: 'Sobreprecio',
-    texto: `En cada venta, el sobreprecio es la diferencia entre el precio de venta y el precio real, por la cantidad. Las ventas por encima del precio real compensan las ventas por debajo. ${
+    texto: fila.elegido ? `El saldo de sobreprecio de sus ventas es ${soles(liq.sobreprecio)}. Se eligió lo que descuenta el Excel de comisiones: ${soles(Math.abs(fila.monto))}.` : `En cada venta, el sobreprecio es la diferencia entre el precio de venta y el precio real, por la cantidad. Las ventas por encima del precio real compensan las ventas por debajo. ${
       liq.sobreprecio < 0 ? 'El saldo es negativo, así que se descuenta.' : 'El saldo no es negativo, así que no se descuenta ni se paga.'}`,
     seguimiento,
     operaciones: [operacion([
@@ -215,7 +216,7 @@ function pasoSobreprecio(liq, lineas, fila, porConfirmar) {
       t('Por debajo del precio real', Math.abs(sumar(montos.filter((m) => m < 0))), 'soles', { operador: '−' }),
     ], 'Saldo de sobreprecio', liq.sobreprecio)],
     avisos: sinDato ? [sinDato === 1 ? '1 venta sin precio real no entra en esta suma.' : `${sinDato} ventas sin precio real no entran en esta suma.`] : [],
-    provisional: porConfirmar && liq.sobreprecio < 0 ? 'Falta confirmar si se descuenta antes o después de la retención. Hoy se descuenta después.' : null,
+    provisional: porConfirmar && liq.sobreprecio < 0 && !fila.elegido ? 'Falta confirmar si se descuenta antes o después de la retención. Hoy se descuenta después.' : null,
     resultado: t('Se descuenta', Math.abs(fila.monto)),
   };
 }

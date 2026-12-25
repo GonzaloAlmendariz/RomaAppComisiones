@@ -4,6 +4,8 @@
 const porPeriodo = new WeakMap();
 
 /** Motivos de una exclusión que se deben al cliente y no a esa venta: con uno basta para preguntar por la siguiente. */
+import { MOTIVO_NO_ESTA } from './eleccionExcel.js';
+
 export const MOTIVOS_DEL_CLIENTE = ['Compra de trabajador', 'Transferencia'];
 /** Motivos que son de esa venta: no dicen nada del cliente. */
 export const MOTIVOS_DE_LA_VENTA = ['Documento equivocado', 'Venta de otro periodo'];
@@ -17,7 +19,7 @@ export const esClientePropio = (l) => {
 };
 
 /** «ausente»: la excluyó una carga porque el documento dejó de figurar. «descartada»: valió otra versión de la misma venta. */
-const excluidaPorCliente = (l) => l.excluida === true && !l.ausente && !l.version?.descartada && l.tipoDoc !== 'NC' && esClientePropio(l) && !MOTIVOS_DE_LA_VENTA.includes(l.motivoDecision?.motivo);
+const excluidaPorCliente = (l) => l.excluida === true && !l.ausente && !l.version?.descartada && l.tipoDoc !== 'NC' && esClientePropio(l) && l.motivoDecision?.motivo !== MOTIVO_NO_ESTA && !MOTIVOS_DE_LA_VENTA.includes(l.motivoDecision?.motivo);
 
 /** Exclusiones hechas a mano y clientes confirmados de un periodo. Los datos no se modifican en su lugar: se lee una vez. */
 function resumenDe(periodo) {

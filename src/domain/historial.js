@@ -46,6 +46,9 @@ const ACCIONES = {
   'diferencia-de-cierre': ['vendedores', 'Diferencia de un periodo cerrado'],
   'cuota-pendiente': ['vendedores', 'Cuota por registrar'],
   'ajustar-cuota': ['vendedores', 'Cuota ajustada'],
+  'elegir-con-excel': ['vendedores', 'Diferencia con el Excel elegida'],
+  'quitar-eleccion-excel': ['vendedores', 'Elección con el Excel quitada'],
+  'quitar-elecciones-excel': ['vendedores', 'Elecciones con el Excel quitadas'],
   'registrar-vendedor': ['vendedores', 'Vendedor registrado'],
   'editar-vendedor': ['vendedores', 'Vendedor editado'],
   'registrar-local': ['vendedores', 'Local registrado'],
@@ -242,7 +245,7 @@ function cambiosAnteriores(e) {
 function notasDe(e) {
   const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   if (e.accion === 'cargar-ventas') {
-    return [e.archivo && `Archivo ${e.archivo}.`, `${[plural(e.nuevas ?? 0, 'venta nueva', 'ventas nuevas'), e.cambiadas && plural(e.cambiadas, 'cambiada', 'cambiadas'), e.excluidas && plural(e.excluidas, 'excluida', 'excluidas'), e.senaladas && plural(e.senaladas, 'ausente por revisar', 'ausentes por revisar')].filter(Boolean).join(', ')}.`];
+    return [e.archivo && `Archivo ${e.archivo}.`, `${[plural(e.nuevas ?? 0, 'venta nueva', 'ventas nuevas'), e.cambiadas && plural(e.cambiadas, 'cambiada', 'cambiadas'), e.provis && plural(e.provis, 'marcada como Provis', 'marcadas como Provis'), e.excluidas && plural(e.excluidas, 'excluida', 'excluidas'), e.senaladas && plural(e.senaladas, 'ausente por revisar', 'ausentes por revisar')].filter(Boolean).join(', ')}.`];
   }
   if (e.accion === 'deshacer-carga') {
     return [e.archivo && `Archivo ${e.archivo}.`, [
@@ -251,6 +254,8 @@ function notasDe(e) {
       e.incluidas && plural(e.incluidas, 'incluida otra vez', 'incluidas otra vez'),
     ].filter(Boolean).join(', ').concat('.')];
   }
+  if (e.accion === 'elegir-con-excel') return [`${e.motivo}: vale ${e.vale === 'excel' ? 'el Excel' : 'la app'}.`];
+  if (e.accion === 'quitar-eleccion-excel') return [`${e.motivo}.`];
   if (e.accion === 'lista-inicial') return [e.archivo && `Archivo ${e.archivo}.`, e.nuevos !== undefined && `${plural(e.nuevos, 'producto nuevo', 'productos nuevos')}.`];
   if (e.accion === 'aplicar-lista-precios') return [e.archivo && `Archivo ${e.archivo}.`];
   if (e.accion === 'quitar-vigencia') return [e.lista && `Lista quitada: ${e.lista}`];
