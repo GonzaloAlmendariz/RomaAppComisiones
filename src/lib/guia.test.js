@@ -225,6 +225,9 @@ me faltan ventas en el archivo nuevo|ventas-ausentes
 qué significa ausente en el archivo|ventas-ausentes
 quiero cargar solo uno de los dos meses del excel|varios-periodos
 anularon una factura en sieerp después de cargarla|ventas-ausentes,excluir-venta
+dónde quedó guardado el pdf de agosto|encontrar-archivos,exportar-reportes
+en qué carpeta están los excel que subí|encontrar-archivos
+no encuentro el reporte que exporté ayer|encontrar-archivos,exportar-reportes
 reservar un hotel|-`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
 
 test('una pregunta escrita con palabras propias lleva a su tarea', () => {

@@ -120,9 +120,10 @@ try {
   await pagina.goto(`${BASE}/configuracion/datos?restaurar=1`);
   await pagina.setInputFiles('.panel input[type=file]', { name: 'copia.json.gz', mimeType: 'application/gzip', buffer: copia });
   await pagina.locator('.panel').getByRole('button', { name: 'Restaurar copia' }).click();
+  await pagina.locator('.panel').waitFor({ state: 'detached' }); // antes se descarga lo actual
   await guardado();
   await pagina.reload();
-  comprobar('copia restaurada', (await pagina.locator('.ficha').innerText()).includes('1 periodo, 6 ventas'), await pagina.locator('.ficha').innerText());
+  comprobar('copia restaurada', (await pagina.locator('.ficha').first().innerText()).includes('1 periodo, 6 ventas'), await pagina.locator('.ficha').first().innerText());
 
   // Reporte en Excel: se descarga, se abre y anuncia las reglas por confirmar.
   await pagina.goto(`${BASE}/reportes?periodo=2026-09`);

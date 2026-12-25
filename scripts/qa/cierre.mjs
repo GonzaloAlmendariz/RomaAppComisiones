@@ -26,6 +26,10 @@ try {
   await boton('Guardar respuesta').click();
   comprobar('una consulta pide su texto', (await p.locator('.panel .campo__error').count()) === 1);
   await p.getByLabel('Consulta del vendedor').fill('Falta la venta del 5 de setiembre.');
+  await p.keyboard.press('Escape');
+  await p.locator('.panel').waitFor({ state: 'detached' });
+  await boton(/^Otra respuesta de/).first().click();
+  comprobar('lo escrito sigue ahí después de cerrar el panel', await p.getByLabel('Consulta del vendedor').inputValue() === 'Falta la venta del 5 de setiembre.');
   await boton('Guardar respuesta').click();
   await p.getByText('Falta la venta del 5 de setiembre.').waitFor();
   const pendientes = boton(/^Registrar visto bueno de/);

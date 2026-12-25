@@ -176,7 +176,7 @@ export const TAREAS_GUIA = [
     titulo: 'Exportar las liquidaciones', resumen: 'PDF para firmar el visto bueno o Excel con fórmulas.', falta: conVentas,
     pasos: [
       { modulo: 'reportes', en: 'reporte-opciones', titulo: 'Elige de quién', texto: 'En Reportes, deja "Todos los vendedores" o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
-      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador.' },
+      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
     ],
   },
   {
@@ -209,8 +209,16 @@ export const TAREAS_GUIA = [
     id: 'guardar-copia', grupo: 'app', dice: ['respaldo', 'backup', 'guardar todo por si se malogra la computadora', 'no quiero perder la información', 'copia de seguridad', 'dónde se guarda la información', 'sacar una copia', 'guardar en un usb', 'tengo miedo de perder todo'],
     titulo: 'Guardar una copia de los datos', resumen: 'Para recuperar todo si el equipo se daña.',
     pasos: [
-      { modulo: 'datos', en: 'copia-automatica', titulo: 'Elige una carpeta', texto: 'En Configuración, Datos, eliges la carpeta una sola vez. Cada día con cambios, la app guarda ahí una copia. Usa un disco externo o la nube de la empresa.', practica: 'En la práctica el botón está apagado.' },
+      { modulo: 'datos', en: 'copia-automatica', titulo: 'Elige una carpeta', texto: 'En Configuración, Datos, eliges la carpeta una sola vez. Cada día con cambios, la app guarda ahí una copia con todo, también lo que dejaste escrito sin guardar. Usa un disco externo o la nube de la empresa.', practica: 'En la práctica el botón está apagado.' },
       { modulo: 'datos', en: 'copia-archivo', titulo: 'Descarga o recupera una copia', texto: '"Descargar copia" guarda todo en un archivo. Para volver a esos datos, usa "Restaurar una copia" y elige el archivo.' },
+    ],
+  },
+  {
+    id: 'encontrar-archivos', grupo: 'app', dice: ['dónde quedó el pdf que exporté', 'encontrar el excel que cargué', 'en qué carpeta están los reportes', 'buscar un reporte de otro mes', 'dónde están mis archivos', 'tener los archivos ordenados', 'abrir la carpeta de los archivos', 'volver a ver el excel original'],
+    titulo: 'Encontrar los archivos de cada periodo', resumen: 'Los Excel que cargaste y los reportes quedan ordenados en tu carpeta.',
+    pasos: [
+      { modulo: 'datos', en: 'copia-automatica', titulo: 'Mira qué carpeta elegiste', texto: 'En Configuración, Datos, aparece su nombre. Si todavía no hay una, haz clic en "Elegir carpeta" antes de cargar ventas: los Excel que cargaste antes no se guardan ahí.', practica: 'En la práctica el botón está apagado.' },
+      { modulo: 'datos', en: 'copia-automatica', titulo: 'Ábrela en tu computadora', texto: 'Cada periodo tiene su carpeta, que empieza con el año y el mes. Dentro, "Archivos cargados" tiene los Excel originales y "Reportes", los PDF y Excel que exportaste.' },
     ],
   },
   // Cuando llega información
@@ -426,8 +434,8 @@ export const TAREAS_GUIA = [
     id: 'restaurar-copia', grupo: 'app', corrige: ['copia'], dice: ['recuperar mis datos', 'se borró todo', 'pasar los datos a otra computadora', 'cambié de computadora', 'volver a una copia anterior', 'se malogró mi computadora', 'formatearon la máquina', 'usar la app en otra computadora', 'perdí toda la información'],
     titulo: 'Recuperar los datos de una copia', resumen: 'También sirve para pasar a otra computadora.',
     pasos: [
-      { modulo: 'datos', en: 'copia-archivo', titulo: 'Abre la restauración', texto: 'En Configuración, "Datos", haz clic en "Restaurar una copia" y elige el archivo. En otra computadora, abre ahí la app y haz lo mismo.', practica: 'En la práctica el botón está apagado.' },
-      { modulo: 'datos', en: 'copia-archivo', titulo: 'Compara antes de reemplazar', texto: 'La app muestra qué tienes ahora y qué trae la copia. Al confirmar, la copia reemplaza todos los datos actuales.' },
+      { modulo: 'datos', en: 'copia-archivo', titulo: 'Abre la restauración', texto: 'En Configuración, "Datos", haz clic en "Restaurar una copia" y elige una fecha de la lista o el archivo, que está en "Copias de seguridad". En otra computadora, abre ahí la app y haz lo mismo.', practica: 'En la práctica el botón está apagado.' },
+      { modulo: 'datos', en: 'copia-archivo', titulo: 'Compara antes de reemplazar', texto: 'La app muestra qué tienes ahora y qué trae la copia. Al confirmar, la app guarda primero una copia de lo actual y después lo reemplaza.' },
     ],
   },
   {

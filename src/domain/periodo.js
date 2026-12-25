@@ -15,6 +15,9 @@ function partes(iso) {
   return { anio: Number(m[1]), mes: Number(m[2]), dia: Number(m[3]) };
 }
 
+/** Nombre del mes de una fecha ISO. */
+export const mesDe = (iso) => MESES[partes(iso).mes - 1];
+
 /** Periodo que termina en el mes indicado. idPeriodo = «AAAA-MM». */
 export function periodoPorId(idPeriodo) {
   const m = /^(\d{4})-(\d{2})$/.exec(idPeriodo ?? '');

@@ -43,7 +43,11 @@ export function PerfilProvider({ children }) {
       return nuevo;
     });
   }, []);
-  const valor = useMemo(() => ({ perfil, guardar, bienvenidaAbierta, abrirBienvenida, cerrarBienvenida }), [perfil, guardar, bienvenidaAbierta, abrirBienvenida, cerrarBienvenida]);
+  /** El de una copia solo completa un perfil sin nombre: en otro equipo, o tras borrarse los datos de la app. */
+  const reponer = useCallback((copiado) => {
+    if (!perfil.nombre && copiado?.nombre) guardar({ nombre: copiado.nombre, cargo: CARGOS[copiado.cargo] ? copiado.cargo : perfil.cargo });
+  }, [perfil, guardar]);
+  const valor = useMemo(() => ({ perfil, guardar, reponer, bienvenidaAbierta, abrirBienvenida, cerrarBienvenida }), [perfil, guardar, reponer, bienvenidaAbierta, abrirBienvenida, cerrarBienvenida]);
   return <PerfilCtx.Provider value={valor}>{children}</PerfilCtx.Provider>;
 }
 
