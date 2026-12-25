@@ -1,12 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigencia, leerHojasDePrecios, paquetesConLista, preciosEnFecha, resumenCambios } from '../../domain/listasPrecios.js';
 import { FORMATOS } from '../../domain/formatos.js';
+import { nombrePrecio, preciosPorComprobar, ventasQueCambiaLaLista } from '../../domain/efectoLista.js';
+import { nombreTotal } from '../../domain/calculo.js';
 import { fechaEnPeriodo, nombrePeriodo } from '../../domain/periodo.js';
-import { fecha, plural, soles } from '../../lib/formato.js';
-import { useAnotarFalla, useConservarExcel, useDatos, usePeriodo } from '../../store/DatosContext.jsx';
-import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
-import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, Interruptor, PanelLateral, Segmentado, ZonaArchivo } from '../../ui/formulario.jsx';
+import { fecha, nombrePropio, numero, plural, soles } from '../../lib/formato.js';
+import { useAnotarFalla, useConservarExcel, useDatos, useEfecto, usePeriodo } from '../../store/DatosContext.jsx';
+import { reemplazarProductos, registrar, revisarPorLista, todos } from '../../store/mutators.js';
+import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, Efecto, Interruptor, PanelLateral, Segmentado, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
+import { ListaVentas } from '../apoyoCarga.jsx';
 import { BotonPlantilla, FormatoArchivo } from '../FormatoArchivo.jsx';
 
 const nombreColumna = (campo) => FORMATOS.precios.columnas.find((c) => c.campo === campo)?.columna ?? campo;
@@ -32,6 +35,91 @@ function variacion(antes, despues) {
   return `${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1).replace('.', ',')} %`;
 }
 
+const APLICAR = 'aplicar';
+const OMITIR = 'omitir';
+const POR_VEZ = 5;
+
+const veces = (n) => numero(n, n < 10 ? 1 : 0);
+const conPorcentaje = (x) => `${x < 0 ? 'baja' : 'sube'} ${numero(Math.abs(x) * 100, 0)} %`;
+
+/** Por qué conviene comprobar un precio, con el dato con que se comparó. */
+function motivoDe(p) {
+  const nombre = nombrePrecio(p.campo);
+  const vendido = p.vendido && ` En este periodo se vendió ${p.vendido.minimo === p.vendido.maximo ? `a ${soles(p.vendido.minimo)}` : `entre ${soles(p.vendido.minimo)} y ${soles(p.vendido.maximo)}`}.`;
+  const texto = {
+    cero: () => `El ${nombre} es ${soles(p.precio)}.`,
+    actual: () => `El ${nombre} es ${soles(p.precio)}, ${veces(p.veces)} veces ${p.mayor ? '' : 'menor que '}el actual, de ${soles(p.referencia)}.`,
+    orden: () => `El ${nombre}, de ${soles(p.precio)}, es mayor que el ${nombrePrecio(p.contra)}, de ${soles(p.referencia)}.`,
+    vendido: () => `El producto es nuevo en la lista y su ${nombre} es ${soles(p.precio)}.`,
+    habitual: () => `El ${nombre} ${conPorcentaje(p.variacion)}, de ${soles(p.referencia)} a ${soles(p.precio)}. ${Math.abs(p.habitual) < 0.005 ? 'Lo habitual en esta lista es que no cambie' : `Lo habitual en esta lista es que ${p.habitual < 0 ? 'baje' : 'suba'} ${numero(Math.abs(p.habitual) * 100, 0)} %`}.`,
+  }[p.motivo]();
+  return `${texto}${vendido ?? ''}`;
+}
+
+/** Una pregunta por producto: si su precio es correcto o si queda fuera de esta lista. */
+function PreciosPorComprobar({ precios, decisiones, onDecidir }) {
+  const pregunta = (p) => (
+    <div key={p.codigo} className="por-comprobar">
+      <strong>{p.descripcion}</strong>
+      <p>{motivoDe(p)}</p>
+      <Segmentado etiqueta="¿El precio es correcto?" valor={decisiones[p.codigo] ?? ''} onCambio={(v) => onDecidir(p.codigo, v)}
+        opciones={[[APLICAR, 'Sí, aplicarlo'], [OMITIR, 'No, dejarlo fuera']]} />
+    </div>
+  );
+  return (
+    <section className="formulario-panel" aria-label="Precios por comprobar" data-recorrido="lista-comprobar">
+      <h3 className="seccion-form__titulo">{plural(precios.length, 'precio por comprobar', 'precios por comprobar')}</h3>
+      <p className="nota">{precios.length === 1 ? 'Compáralo' : 'Compáralos'} con el comunicado. Un producto que se deja fuera conserva el precio que tenía. Si no eliges, se aplica el de la lista.</p>
+      {precios.slice(0, POR_VEZ).map(pregunta)}
+      {precios.length > POR_VEZ && (
+        <details className="detalle-plegable">
+          <summary>{plural(precios.length - POR_VEZ, 'precio más', 'precios más')}</summary>
+          <div className="formulario-panel">{precios.slice(POR_VEZ).map(pregunta)}</div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** Qué pasa con las ventas ya cargadas si se aplica la lista: primero el resultado y el detalle solo si se abre. */
+function EfectoEnVentas({ ventas, efecto, periodo, desde, aRevisar, onARevisar }) {
+  const { productos, vendedores, revisadas } = ventas;
+  const [mayor] = productos;
+  const bajoMinimo = productos.reduce((n, p) => n + p.bajoMinimo, 0);
+  return (
+    <section className="formulario-panel" aria-label="Efecto en las ventas ya cargadas" data-recorrido="lista-efecto">
+      <h3 className="seccion-form__titulo">Efecto en las ventas ya cargadas</h3>
+      {!ventas.ventas && !vendedores.length ? <p>Ninguna venta cargada cambia de comisión con esta lista.</p> : (
+        <p>
+          {ventas.ventas > 0 && <><strong>Cambia la comisión de {plural(ventas.ventas, 'venta', 'ventas')}.</strong> El mayor cambio es de {mayor.descripcion}: {mayor.ventas === 1 ? 'su venta pasa' : `sus ${mayor.ventas} ventas pasan`} de {soles(mayor.antes)} a {soles(mayor.despues)} de comisión. </>}
+          {vendedores.length > 0 && `Cambia el total de ${plural(vendedores.length, 'vendedor', 'vendedores')}: ${vendedores.slice(0, 4).map((v) => nombrePropio(v.nombre)).join(', ')}${vendedores.length > 4 ? ` y ${vendedores.length - 4} más` : ''}.`}
+        </p>
+      )}
+      {bajoMinimo > 0 && <Banner><strong>{plural(bajoMinimo, 'venta queda', 'ventas quedan')} por debajo del precio mínimo nuevo.</strong> Sin la aprobación de gerencia no {bajoMinimo === 1 ? 'lleva' : 'llevan'} comisión.</Banner>}
+      {efecto.ventas > 0 && <Efecto titulo="Resultado al aplicar" filas={[['Ventas por revisar', aRevisar ? { ...efecto.porRevisar, despues: efecto.porRevisar.despues + revisadas.length } : efecto.porRevisar, (n) => numero(n, 0)], [nombreTotal(periodo), efecto.total]]} />}
+      {ventas.ventas > 0 && (
+        <details className="detalle-plegable">
+          <summary>Comisión por producto, antes y ahora</summary>
+          <table className="tabla-cambios">
+            <thead><tr><th scope="col">Producto</th><th scope="col" className="fin">Ventas desde el {fecha(desde)}</th><th scope="col" className="fin">Antes</th><th scope="col" className="fin">Ahora</th></tr></thead>
+            <tbody>{productos.slice(0, 60).map((p) => (
+              <tr key={p.codigo}><td><strong>{p.descripcion}</strong></td><td className="fin">{numero(p.ventas, 0)}</td><td className="fin">{soles(p.antes)}</td><td className="fin"><strong>{soles(p.despues)}</strong></td></tr>
+            ))}</tbody>
+          </table>
+          {productos.length > 60 && <p className="nota">Y {plural(productos.length - 60, 'producto más', 'productos más')}.</p>}
+        </details>
+      )}
+      {revisadas.length > 0 && (
+        <>
+          <Interruptor etiqueta={revisadas.length === 1 ? 'Volver a revisar la venta que ya estaba revisada y cambia' : `Volver a revisar las ${numero(revisadas.length, 0)} ventas ya revisadas que cambian`} activo={aRevisar} onCambio={onARevisar}
+            detalle={aRevisar ? 'Pasan a Por revisar con la comisión de antes y la de ahora.' : 'Conservan la marca de revisada y se pagan con la comisión nueva.'} />
+          <ListaVentas titulo={plural(revisadas.length, 'venta ya revisada', 'ventas ya revisadas')} ventas={revisadas} notaDe={(l) => `Comisión de ${soles(l.comision)} a ${soles(efecto.lineas.get(l.id).comision)}`} />
+        </>
+      )}
+    </section>
+  );
+}
+
 /** Actualiza la lista de precios del periodo con el archivo que envía logística. */
 export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const { mutate } = useDatos();
@@ -42,6 +130,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   useAnotarFalla(error ? 'Lista de precios: no se pudo leer' : null);
   const [vaciaNoPaga, setVaciaNoPaga] = useState(true);
   const [filaElegida, setFilaElegida] = useState({}); // de un producto repetido: { [primera fila]: fila que rige }
+  const [decisiones, setDecisiones] = useState({}); // sobre los precios por comprobar: { [código]: aplicar u omitir }
+  const [aRevisar, setARevisar] = useState(false);
   const original = useRef(null);
   const conservarExcel = useConservarExcel();
   const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
@@ -60,6 +150,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
     setLista(null);
     setVaciaNoPaga(true);
     setFilaElegida({});
+    setDecisiones({});
+    setARevisar(false);
     original.current = file;
     setArchivo(file.name);
     if (!/\.xlsx$/i.test(file.name)) { setError('El archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.'); return; }
@@ -90,9 +182,15 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   // La lista con las filas que se eligieron de los productos repetidos.
   const elegida = useMemo(() => lista && { ...lista, items: [...lista.items, ...lista.repetidos.flatMap((g) => g.filter((it) => String(it.fila) === filaElegida[g[0].fila]))] }, [lista, filaElegida]);
   const vacias = elegida?.items.filter((it) => it.comisionVacia).length ?? 0;
-  const resultado = useMemo(
+  const completa = useMemo(
     () => (elegida ? aplicarListaPrecios(productos, elegida, { origen, desde: vigente, inicioPeriodo: periodo.desde, vaciaNoPaga }) : null),
     [elegida, productos, origen, vigente, periodo.desde, vaciaNoPaga],
+  );
+  const porComprobar = useMemo(() => (completa ? preciosPorComprobar(productos, completa, periodo.lineas, vigente) : []), [completa, productos, periodo.lineas, vigente]);
+  const omitidos = porComprobar.filter((p) => decisiones[p.codigo] === OMITIR).map((p) => p.codigo).join('|');
+  const resultado = useMemo(
+    () => (omitidos ? aplicarListaPrecios(productos, elegida, { origen, desde: vigente, inicioPeriodo: periodo.desde, vaciaNoPaga, sinAplicar: new Set(omitidos.split('|')) }) : completa),
+    [completa, omitidos],
   );
   // Se compara lo que regía en la fecha de vigencia con lo que regirá desde ella.
   const diferencias = useMemo(() => {
@@ -104,9 +202,17 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const cambianPaquetes = Boolean(paquetes) && JSON.stringify(paquetes) !== JSON.stringify(periodo.paquetes ?? []);
   const hayCambios = fechaValida && Boolean(diferencias && (diferencias.cambios.length || diferencias.nuevos.length || cambianPaquetes));
 
+  const efecto = useEfecto(calculo, periodo.id, hayCambios ? reemplazarProductos(periodo.id, resultado.productos, paquetes) : null,
+    JSON.stringify([archivo, lectura.current, vigente, vaciaNoPaga, filaElegida, omitidos]));
+  const ventas = useMemo(
+    () => (efecto && diferencias ? ventasQueCambiaLaLista(calculo, efecto, { desde: vigente, codigos: new Set([...diferencias.cambios, ...diferencias.nuevos].map((p) => p.codigo)) }) : null),
+    [efecto, calculo, diferencias, vigente],
+  );
+
   const aplicar = () => {
     if (!hayCambios) return;
     const pasos = [reemplazarProductos(periodo.id, resultado.productos, paquetes)];
+    if (aRevisar && ventas?.revisadas.length) pasos.push(revisarPorLista(periodo.id, new Map(ventas.revisadas.map((l) => [l.id, l.comision])), { lista: origen, desde: vigente }));
     pasos.push(registrar({ accion: 'aplicar-lista-precios', periodo: periodo.id, lista: origen, desde: vigente, archivo }));
     mutate(todos(...pasos), {
       mensaje: `Aplicaste ${origen}${conFecha ? ` desde el ${fecha(vigente)}` : ''}: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.`,
@@ -178,6 +284,9 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
               </div>
             </div>
 
+            {porComprobar.length > 0 && <PreciosPorComprobar precios={porComprobar} decisiones={decisiones} onDecidir={(codigo, v) => setDecisiones((d) => ({ ...d, [codigo]: v }))} />}
+            {ventas && <EfectoEnVentas ventas={ventas} efecto={efecto} periodo={periodo} desde={vigente} aRevisar={aRevisar} onARevisar={setARevisar} />}
+
             {vacias > 0 && (
               <section className="formulario-panel" aria-label="Productos con la comisión vacía">
                 <Interruptor etiqueta={vacias === 1 ? 'No pagar comisión por el producto con la celda vacía' : `No pagar comisión por los ${vacias} productos con la celda vacía`} activo={vaciaNoPaga} onCambio={setVaciaNoPaga}
@@ -237,8 +346,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
             )}
 
             {cambiosVisibles.length > 0 && (
-              <section aria-label="Productos con cambios">
-                <h3 className="seccion-form__titulo">Productos con cambios</h3>
+              <details className="detalle-plegable">
+                <summary>{plural(diferencias.cambios.length, 'producto con cambios', 'productos con cambios')}, dato por dato</summary>
                 <table className="tabla-cambios">
                   <thead>
                     <tr><th scope="col">Producto</th><th scope="col">Dato</th><th scope="col" className="fin">Antes</th><th scope="col" className="fin">Ahora</th><th scope="col" className="fin">Variación</th></tr>
@@ -258,7 +367,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
                 {diferencias.cambios.length > cambiosVisibles.length && (
                   <p className="nota">Y {plural(diferencias.cambios.length - cambiosVisibles.length, 'producto más', 'productos más')}.</p>
                 )}
-              </section>
+              </details>
             )}
 
             {diferencias.nuevos.length > 0 && (

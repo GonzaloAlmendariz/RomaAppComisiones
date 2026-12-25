@@ -91,7 +91,7 @@ const TAREAS = [
     titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
-      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Antes de aplicarla ves cuántas ventas cambian de comisión, de qué vendedores y cómo queda el total. Hasta entonces no cambia nada.' },
       { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba un precio', texto: 'Busca el producto y haz clic en él. Su ficha muestra el precio actual y las fechas en que cambió.' },
     ],
   },
@@ -248,6 +248,21 @@ const TAREAS = [
     ],
   },
   {
+    id: 'vendedor-atrasado', grupo: 'llegada', dice: ['me falta cargar un vendedor', 'falta el archivo de un vendedor', 'de quién me falta bajar las ventas', 'un vendedor no vendió esta semana', 'qué vendedor quedó atrás', 'hasta qué día está cargado cada vendedor', 'un vendedor está de vacaciones y no tiene ventas', 'ya cargué a todos los vendedores', 'cuál vendedor no he cargado', 'indicar que un vendedor no vendió', 'dice por confirmar en un vendedor'],
+    titulo: 'Ver qué vendedor falta cargar', resumen: 'La app dice quién no tiene ventas recientes. Cargas su archivo o indicas que no vendió.', falta: abierto,
+    pasos: [
+      { modulo: 'carga', en: 'carga-vendedores', titulo: 'Mira quién quedó atrás', texto: 'En Carga de ventas, "Ventas por vendedor" muestra la última venta de quienes no llegan a la fecha de los demás. Con "Cargar su archivo" eliges su Excel. Si no vendió, haz clic en "No vendió".' },
+    ],
+  },
+  {
+    id: 'precio-por-comprobar', grupo: 'llegada', dice: ['la lista trae un precio errado', 'el comunicado vino con un error', 'precio mal puesto en el comunicado', 'un precio de la lista está mal', 'el comunicado tiene un precio equivocado', 'no aplicar un producto de la lista', 'dejar fuera un producto del comunicado', 'dice precio por comprobar', 'un precio de la lista es demasiado alto', 'logística se equivocó en un precio', 'la lista tiene un cero de más'],
+    titulo: 'Comprobar un precio de la lista nueva', resumen: 'La app señala el precio que se aleja de lo conocido. Lo confirmas o dejas fuera ese producto.', falta: abierto,
+    pasos: [
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Si un precio se aleja mucho del actual, de lo vendido o del resto de la lista, figura en "Precios por comprobar" con el motivo. Compáralo con el comunicado y elige si se aplica o se deja fuera. El que se deja fuera conserva su precio.' },
+      { modulo: 'productos', en: 'tabla-productos', titulo: 'Corrige el precio después', texto: 'Cuando logística confirme el precio correcto, busca el producto aquí, haz clic en él y escríbelo en su ficha.' },
+    ],
+  },
+  {
     id: 'ver-formato', grupo: 'llegada', dice: ['qué columnas debe tener el excel', 'formato del archivo', 'cómo debe ser el excel', 'descargar una plantilla', 'qué datos necesita el archivo', 'plantilla de ventas', 'plantilla de precios', 'plantilla de cuotas', 'columnas distintas', 'qué columnas son obligatorias', 'ejemplo del archivo', 'no sé qué formato usar'],
     titulo: 'Ver el formato de cada archivo', resumen: 'Las columnas de ventas, precios y cuotas, con un ejemplo y su plantilla.',
     pasos: [
@@ -284,7 +299,7 @@ const TAREAS = [
     id: 'deshacer-carga', grupo: 'llegada', sinPractica: true, corrige: ['archivo', 'excel', 'cargar'], dice: ['deshacer una carga', 'cargué el archivo equivocado', 'subí otro excel por error', 'quitar las ventas que cargué', 'borrar una carga', 'el archivo que puse estaba mal', 'eliminar el excel que cargué', 'cargué el mes que no era', 'volver a como estaba antes de cargar'],
     titulo: 'Deshacer una carga', resumen: 'Salen las ventas que trajo ese archivo y las demás recuperan sus datos.', falta: (c) => abierto(c) ?? (c.carga ? null : 'Este periodo no tiene cargas de archivos para deshacer.'),
     pasos: [
-      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'En Carga de ventas, el historial está al final. En la fila del archivo, haz clic en "Deshacer".' },
+      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'En Carga de ventas, el historial está al final. Los archivos de un mismo día van juntos. Haz clic en "Deshacer" en la fila del día para quitarlos todos, o en la de un archivo para quitar solo ese.' },
       { modulo: 'carga', consulta: (c) => ({ deshacer: c.carga }), en: 'deshacer-carga', titulo: 'Mira qué cambia y confirma', texto: 'Antes de aplicarlo ves qué ventas salen y cuáles vuelven a sus datos anteriores. Lo que ya decidiste se recupera si la venta llega en otra carga. Si después cargaste otro archivo con ventas de los mismos vendedores, primero se deshace ese.' },
     ],
   },
@@ -293,7 +308,7 @@ const TAREAS = [
     titulo: 'Ver qué archivos se cargaron', resumen: 'Cada carga con su fecha, su periodo y lo que quedó por revisar.',
     pasos: [
       { modulo: 'carga', en: 'carga-informacion', titulo: 'Mira hasta qué fecha hay ventas', texto: 'En Carga de ventas, arriba, figuran la última carga de SIEERP y la última lista de precios.' },
-      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'El historial guarda las cinco cargas más recientes. Haz clic en "Revisar" para ver solo las ventas pendientes de esa carga.' },
+      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'El historial guarda los cinco días de carga más recientes, con los archivos de cada día. Haz clic en "Revisar" para ver solo las ventas pendientes de esa carga.' },
     ],
   },
   {

@@ -47,6 +47,8 @@ const ACCIONES = {
   'lista-inicial': ['productos', 'Lista de precios completada con el Excel de comisiones'],
   'cargar-ventas': ['carga', 'Ventas cargadas'],
   'deshacer-carga': ['carga', 'Carga de ventas deshecha'],
+  'sin-ventas': ['carga', 'Vendedor sin ventas confirmado'],
+  'quitar-sin-ventas': ['carga', 'Confirmación de vendedor sin ventas quitada'],
   'abrir-periodo': ['carga', 'Periodo abierto'],
   'pasar-a-revision': ['carga', 'Periodo pasado a revisión'],
   'enviar-a-visto-bueno': ['carga', 'Periodo enviado a visto bueno'],

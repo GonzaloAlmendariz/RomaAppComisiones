@@ -201,8 +201,8 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
   archivo" muestra cada uno, permite dejarlo fuera y, al elegir su fila, muestra su comparación.
 - Un periodo cerrado se muestra y no cambia. Uno sin abrir se abre al cargar. Si es futuro o tiene menos
   del 5 % del archivo, aparece desactivado, porque suele ser una fecha mal escrita.
-- Cada periodo guarda su propia carga y se deshace por separado. En el historial, el archivo cuenta una
-  sola vez para el tope de cinco (`carga.grupo`).
+- Cada periodo guarda su propia carga y se deshace por separado. En el historial, las partes de un archivo
+  quedan en el mismo día (`carga.grupo`).
 - **Ausentes:** una venta ya cargada que el archivo no trae puede ser un documento anulado o un archivo
   incompleto. La app nunca la excluye por su cuenta. Las opciones son "Dejar como están", "Pasar a Por
   revisar" y "Excluir".
@@ -253,12 +253,38 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   ventas y el de archivo anterior al último cargado.
 - Una venta que está en dos hojas o archivos se cuenta una vez, como las copias de una misma hoja.
 - Para saber si un archivo es anterior a lo cargado se recuerdan todos los del periodo (`periodo.descargas`), y
-  no solo los cinco del historial. Si el archivo se volvió a guardar, su fecha no sirve: se avisa de las ventas
+  no solo los del historial. Si el archivo se volvió a guardar, su fecha no sirve: se avisa de las ventas
   que vuelven a un dato que otra carga ya había reemplazado (`linea.previos`).
 - Las columnas que no se usan se nombran. Las ventas de filas u hojas ocultas se cuentan, se avisa y se
   pueden dejar fuera (`src/lib/libro.js`).
 - Un archivo con más de tres periodos es un histórico: no se propone abrir los anteriores al primero que
   se usa en la app.
+
+### Avance por vendedor e historial por día (2026-12-25)
+
+- "Ventas por vendedor", en Carga de ventas, muestra la última venta y la última carga de cada uno
+  (`src/domain/avanceVentas.js`). Quien queda más de tres días por detrás de la fecha más reciente se muestra
+  "Por confirmar", salvo que su archivo llegara el mismo día que el último: entonces se sabe que no vendió. Los
+  demás van plegados.
+- La app no supone que el archivo falta: la persona carga su archivo o indica "No vendió". La marca
+  (`periodo.sinVentas`) vale hasta la fecha confirmada y deja de valer si después el vendedor vuelve a quedar atrás
+  o llegan ventas suyas. No cambia ningún monto.
+- El historial agrupa los archivos por día de carga, en la hora de la computadora, y conserva cinco días. Antes
+  conservaba cinco archivos, y una sola descarga de seis vendedores ya borraba el primero.
+- Un día se deshace completo o archivo por archivo, con las reglas de "Deshacer una carga".
+
+### Efecto de una lista en las ventas cargadas (2026-12-25)
+
+- Antes de aplicar una lista se lee en una oración cuántas ventas cambian de comisión, el producto que más
+  cambia y a cuántos vendedores les cambia el total (`src/domain/efectoLista.js`). El detalle se abre aparte.
+- Una venta ya revisada conserva su marca, y la persona puede pedir que vuelva a Por revisar. Entonces lleva la
+  observación "Precio posterior a la revisión", con la comisión de antes y la de ahora (`linea.precioNuevo`).
+- **Precio por comprobar:** un precio en cero, un orden equivocado entre mínimo, tienda y público, o uno
+  muy lejos del actual, de los precios a los que se vendió o del cambio habitual de la misma lista. Se pregunta
+  por cada producto si se aplica o se deja fuera. Sin respuesta, se aplica el de la lista.
+- El cambio habitual se usa desde ocho productos con precio anterior, y señala lo que se aparta más de 15 %. Si se
+  aparta más de la quinta parte de la lista, no hay un cambio habitual y esta referencia no se usa.
+- Un producto que se deja fuera conserva su precio y no cuenta como aplicado.
 
 ### Versiones de una misma venta (2026-12-25)
 

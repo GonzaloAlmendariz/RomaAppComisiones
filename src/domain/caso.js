@@ -55,7 +55,7 @@ const DATOS = [
   { id: 'producto', falta: [OBS.PRODUCTO_DESCONOCIDO] },
   { id: 'precioReal', falta: [OBS.SIN_PRECIO_REAL], necesita: 'producto' },
   { id: 'precioVenta', confirmar: [OBS.PRECIO_CERO, OBS.BAJO_PRECIO_MINIMO, OBS.SOBREPRECIO_NEGATIVO] },
-  { id: 'comision', falta: [OBS.SIN_COMISION_CONFIGURADA, OBS.SIN_COMISION_1], necesita: 'producto' },
+  { id: 'comision', falta: [OBS.SIN_COMISION_CONFIGURADA, OBS.SIN_COMISION_1], confirmar: [OBS.PRECIO_POSTERIOR], necesita: 'producto' },
 ];
 
 /**

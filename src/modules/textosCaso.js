@@ -56,6 +56,8 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
       return `La carga del ${fechaHora(l.falta.carga)} trae ventas de esas fechas y no incluye este documento. ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
     case 'VERSIONES':
       return `El Excel trae este producto del documento más de una vez, con datos distintos. ${l.comision ? `Todas cuentan hasta que decidas, y esta suma ${soles(l.comision)} de comisión.` : 'Esta no suma comisión.'}`;
+    case 'PRECIO_POSTERIOR':
+      return `${l.precioNuevo.lista || 'Una lista de precios'} rige desde el ${fecha(l.precioNuevo.desde)} y llegó después de la revisión. La comisión era de ${soles(l.precioNuevo.antes)} y ahora es de ${soles(l.comision)}.`;
     case 'ANULADA':
       return `SIEERP marca el documento con el estado "${l.estadoSieerp}". ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
     default:

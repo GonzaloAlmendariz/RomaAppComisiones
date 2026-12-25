@@ -591,6 +591,7 @@ export function fechaDeVigencia(vigente, periodo) {
  * los agrega como vigencia, y las ventas anteriores a esa fecha conservan los que tenían.
  * @param opciones { origen: string, desde?: 'AAAA-MM-DD', inicioPeriodo?: 'AAAA-MM-DD', vaciaNoPaga?: boolean }
  *   vaciaNoPaga  con false, una celda vacía conserva la comisión registrada
+ *   sinAplicar   Set de códigos que la persona dejó fuera: conservan su precio
  * @returns además de los productos:
  *   paquetes            de la lista, con el código registrado de cada producto. paquetesSinCodigo no se pueden aplicar
  *   sinComisionNueva    productos que dejan de pagar comisión: [{ codigo, descripcion, comision1, comision2 }]
@@ -599,7 +600,7 @@ export function fechaDeVigencia(vigente, periodo) {
  *   comisionConservada  códigos que conservan su comisión porque la lista no la trae
  *   comisionParcial     productos a los que la lista cambia una sola: [{ codigo, descripcion, conservada, monto }]
  */
-export function aplicarListaPrecios(productos, lista, { origen = '', desde = null, inicioPeriodo = null, vaciaNoPaga = true } = {}) {
+export function aplicarListaPrecios(productos, lista, { origen = '', desde = null, inicioPeriodo = null, vaciaNoPaga = true, sinAplicar = new Set() } = {}) {
   const conFecha = Boolean(desde && inicioPeriodo && desde > inicioPeriodo);
   const porCodigo = new Map(productos.map((p) => [p.codigo, p]));
   // Excel puede quitar los ceros a la izquierda del código. Si dos productos solo difieren en los ceros, no se adivina.
@@ -619,6 +620,7 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
 
   for (const item of lista.items) {
     const existente = registrado(item);
+    if (sinAplicar.has(existente?.codigo ?? item.codigo)) continue;
     const precios = {
       precioBase: item.p3 ?? item.p2 ?? item.p1 ?? null,
       precioTienda: item.p2 ?? null,

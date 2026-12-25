@@ -72,6 +72,8 @@ quiero revisar las comisiones de enero|cambiar-periodo,comprobar-liquidacion
 la retención es del ocho por ciento|reglas
 quiero tener un respaldo|guardar-copia
 comprar una impresora|-
+de qué vendedor me falta el archivo|vendedor-atrasado
+el comunicado vino con un precio mal puesto|precio-por-comprobar
 tengo que poner lo que bajé de sieerp|cargar-ventas
 me pasaron las ventas hasta el 15|cargar-ventas
 el archivo trae boletas del mes pasado|varios-periodos

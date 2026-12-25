@@ -22,6 +22,7 @@ const decidida = (l) => ({
   ...(l.consulta ? { consulta: { ...l.consulta, cerrada: true } } : {}),
   ...(l.cambio ? { cambio: { ...l.cambio, porConfirmar: false } } : {}),
   ...(l.falta ? { falta: { ...l.falta, porConfirmar: false } } : {}),
+  ...(l.precioNuevo ? { precioNuevo: { ...l.precioNuevo, porConfirmar: false } } : {}),
 });
 
 export const marcarRevisada = (idPeriodo, idLinea, revisada = true) => (datos) =>
@@ -104,6 +105,19 @@ export const fijarMonto = (idPeriodo, codigoVendedor, codigoConcepto, centimos) 
     ...p,
     montos: { ...p.montos, [codigoVendedor]: { ...(p.montos?.[codigoVendedor] ?? {}), [codigoConcepto]: centimos } },
   }));
+
+/** Pasa a Por revisar las ventas ya revisadas que cambian con una lista. comisiones: Map(id de venta → comisión antes de aplicarla). */
+export const revisarPorLista = (idPeriodo, comisiones, { lista, desde }) => (datos) =>
+  conPeriodo(datos, idPeriodo, (p) => ({
+    ...p, lineas: p.lineas.map((l) => (comisiones.has(l.id) ? { ...l, precioNuevo: { lista, desde, antes: comisiones.get(l.id), porConfirmar: true } } : l)),
+  }));
+
+/** Un vendedor no vendió hasta esa fecha: { ultima: su última venta o null, hasta }. Sin datos, quita la marca. */
+export const marcarSinVentas = (idPeriodo, codigo, marca = null) => (datos) =>
+  conPeriodo(datos, idPeriodo, (p) => {
+    const { [codigo]: _, ...resto } = p.sinVentas ?? {};
+    return { ...p, sinVentas: marca ? { ...resto, [codigo]: marca } : resto };
+  });
 
 /** Agrega una entrada al historial de cambios. */
 export const registrar = (entrada, ahora = new Date().toISOString()) => (datos) => ({

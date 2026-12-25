@@ -40,7 +40,7 @@ function devolver(linea, { datos, campos, regresa, propios }, idCarga) {
     : propios.cambio;
   return {
     ...limpia,
-    ...Object.fromEntries(['correccion', 'detalleCorreccion', 'consulta', 'carga'].filter((c) => l[c] !== undefined).map((c) => [c, l[c]])),
+    ...Object.fromEntries(['correccion', 'detalleCorreccion', 'consulta', 'precioNuevo', 'carga'].filter((c) => l[c] !== undefined).map((c) => [c, l[c]])),
     ...(excluida ? { excluida } : {}),
     ...(senalada ? { falta: senalada } : regresa ? { ausente: true } : {}),
     ...(cambio ? { cambio } : {}),
@@ -127,6 +127,50 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   r.vendedores = vendedoresQueSalen(datos, carga.deshacer.vendedores, datos.periodos.map((p) => (p === periodo ? r.periodo : p)));
   return r;
 }
+
+/**
+ * Qué pasa si se deshacen varias cargas de un periodo, como los archivos de un mismo día: de la última a la
+ * primera, porque cada una se comparó con las ventas de las anteriores.
+ * @returns lo mismo que compararDeshacer, con el efecto de todas juntas. Si una no se puede deshacer, su impedimento.
+ */
+export function compararDeshacerVarias(datos, idPeriodo, ids) {
+  const cargas = (datos.periodos.find((p) => p.id === idPeriodo)?.cargas ?? []).filter((c) => ids.includes(c.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  if (cargas.length < 2) return cargas.length ? compararDeshacer(datos, idPeriodo, cargas[0].id) : null;
+  const pasos = [];
+  let d = datos;
+  for (const c of cargas) {
+    const r = compararDeshacer(d, idPeriodo, c.id);
+    if (r.impedimento) return r;
+    pasos.push(r);
+    d = deshacerCarga(idPeriodo, c.id)(d);
+  }
+  const unicas = (campo) => [...new Map(pasos.flatMap((r) => r[campo]).map((l) => [l.id, l])).values()];
+  const salen = unicas('salen');
+  const fuera = new Set(salen.map((l) => l.id));
+  // Una venta que cambió en dos archivos del día pasa del dato de ahora al que tenía antes del primero.
+  const vuelven = new Map();
+  for (const v of pasos.flatMap((r) => r.vuelven)) {
+    if (fuera.has(v.antes.id)) continue;
+    const ya = vuelven.get(v.antes.id);
+    vuelven.set(v.antes.id, ya ? { antes: ya.antes, despues: v.despues, campos: [...new Set([...ya.campos, ...v.campos])], regresa: ya.regresa || v.regresa } : v);
+  }
+  const suma = (campo) => pasos.reduce((n, r) => n + r[campo], 0);
+  const quedan = (campo) => unicas(campo).filter((l) => !fuera.has(l.id));
+  return {
+    ...pasos.at(-1), carga: cargas[0], cargas,
+    salen, decididas: unicas('decididas'), vuelven: [...vuelven.values()], incluidas: quedan('incluidas'), sinSenal: quedan('sinSenal'), conSenal: quedan('conSenal'),
+    vendedores: pasos.flatMap((r) => r.vendedores),
+    porConfirmar: [...vuelven.values()].filter((v) => v.despues.cambio?.deshecha && v.despues.cambio.porConfirmar).length,
+    sinMarca: suma('sinMarca'), informativas: suma('informativas'), versiones: suma('versiones'),
+  };
+}
+
+/** Deshace varias cargas de un periodo, o ninguna si una no se puede deshacer. */
+export const deshacerCargas = (idPeriodo, ids, ahora) => (datos) => {
+  const r = compararDeshacerVarias(datos, idPeriodo, ids);
+  if (!r || r.impedimento) return datos;
+  return (r.cargas ?? [r.carga]).reduce((d, c) => deshacerCarga(idPeriodo, c.id, ahora)(d), datos);
+};
 
 /** Deshace una carga. No hace nada si el periodo está cerrado, si hay una carga posterior de los mismos vendedores o si ya no está en el historial. */
 export const deshacerCarga = (idPeriodo, idCarga, ahora = new Date().toISOString()) => (datos) => {
