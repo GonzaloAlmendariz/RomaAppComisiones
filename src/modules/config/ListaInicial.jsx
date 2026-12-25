@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { completarLista } from '../../domain/listaInicial.js';
 import { fecha, numero, plural, soles } from '../../lib/formato.js';
-import { useConservarExcel, useDatos } from '../../store/DatosContext.jsx';
+import { useAnotarFalla, useConservarExcel, useDatos } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
 import { ACEPTA_EXCEL, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
@@ -24,6 +24,7 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
   const [archivo, setArchivo] = useState('');
   const [leido, setLeido] = useState(null);
   const [leyendo, setLeyendo] = useState(false);
+  useAnotarFalla(leido?.error ? 'Excel de comisiones: no se pudo leer' : null);
   const cancelar = useRef(null);
   const original = useRef(null);
   const conservarExcel = useConservarExcel();

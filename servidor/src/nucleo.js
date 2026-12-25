@@ -24,12 +24,18 @@ export const LIMITES = {
   /** Copias diarias que se conservan. De los meses anteriores queda además la última de cada uno. */
   copias: 30,
   pieza: 24 * 1024 * 1024,
+  /** Excel originales: los más recientes, dentro de los 5 GB del plan gratuito. */
+  archivos: 60, archivosEnTotal: 1024 * 1024 * 1024,
+  errores: 300,
 };
 
 export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) => fn() } = {}) {
   for (const tabla of [
     'ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)',
     'usuarios (cuenta TEXT PRIMARY KEY, dni TEXT NOT NULL, clave TEXT NOT NULL, sobreClave TEXT NOT NULL)',
+    // Un DNI de soporte ve todo y no modifica nada, salvo que lo pida en esa sesión.
+    'soporte (cuenta TEXT PRIMARY KEY)',
+    'ediciones (sesion TEXT PRIMARY KEY)',
     'equipos (id TEXT PRIMARY KEY, huella TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, creado INTEGER NOT NULL, usado INTEGER NOT NULL, fallos INTEGER NOT NULL DEFAULT 0, espera INTEGER NOT NULL DEFAULT 0)',
     'sesiones (huella TEXT PRIMARY KEY, equipo TEXT NOT NULL, cuenta TEXT NOT NULL, creada INTEGER NOT NULL, usada INTEGER NOT NULL)',
     'intentos (red TEXT NOT NULL, fecha INTEGER NOT NULL)',
@@ -38,6 +44,9 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     'piezas (canal TEXT NOT NULL, nombre TEXT NOT NULL, revision INTEGER NOT NULL, envio TEXT NOT NULL, PRIMARY KEY (canal, nombre))',
     'copias (id TEXT PRIMARY KEY, fecha TEXT NOT NULL, tipo TEXT NOT NULL)',
     'copias_piezas (copia TEXT NOT NULL, nombre TEXT NOT NULL, envio TEXT NOT NULL, PRIMARY KEY (copia, nombre))',
+    'archivos (id TEXT PRIMARY KEY, fecha INTEGER NOT NULL, ficha TEXT NOT NULL, tamano INTEGER NOT NULL)',
+    'archivos_trozos (id TEXT NOT NULL, n INTEGER NOT NULL, contenido BLOB NOT NULL, PRIMARY KEY (id, n))',
+    'errores (n INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, contenido TEXT NOT NULL)',
     'trozos (envio TEXT NOT NULL, nombre TEXT NOT NULL, n INTEGER NOT NULL, contenido BLOB NOT NULL, fecha INTEGER NOT NULL, PRIMARY KEY (envio, nombre, n))',
   ]) sql.exec(`CREATE TABLE IF NOT EXISTS ${tabla}`);
 
@@ -71,7 +80,8 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     return 0;
   };
   const usuario = (cuenta) => una('SELECT cuenta, clave, sobreClave FROM usuarios WHERE cuenta = ?', cuenta);
-  const usuarios = () => filas('SELECT cuenta, dni FROM usuarios ORDER BY rowid');
+  const esSoporte = (cuenta) => Boolean(una('SELECT 1 AS si FROM soporte WHERE cuenta = ?', cuenta));
+  const usuarios = () => filas('SELECT cuenta, dni FROM usuarios ORDER BY rowid').map((u) => ({ ...u, soporte: esSoporte(u.cuenta) }));
   const contarIntento = (red, evento) => { sql.exec('INSERT INTO intentos (red, fecha) VALUES (?, ?)', red, ahora()); anotar(evento); };
   /** Comprueba la clave en una laptop que ya ingresó antes y aplica la espera por fallos. Devuelve el error, o null si es correcta. */
   const revisarClave = (equipo, bien) => {
@@ -117,19 +127,22 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
       const s = una('SELECT cuenta, creada, usada FROM sesiones WHERE huella = ? AND equipo = ?', huella, equipo.id);
       if (!s || ahora() - s.usada > LIMITES.sesionSinUso || ahora() - s.creada > LIMITES.sesionMaxima) return null;
       if (ahora() - s.usada > MINUTO) sql.exec('UPDATE sesiones SET usada = ? WHERE huella = ?', ahora(), huella);
-      return { equipo: equipo.id, cuenta: s.cuenta };
+      const soporte = esSoporte(s.cuenta);
+      return { equipo: equipo.id, cuenta: s.cuenta, huella, soporte, soloLectura: soporte && !una('SELECT 1 AS si FROM ediciones WHERE sesion = ?', huella) };
     },
 
     /** Lo que necesita quien administra: el sobre con la llave de datos y los DNI permitidos, que vienen cifrados. */
     administrar: () => ({ sobreCodigo: ajuste('sobreCodigo'), usuarios: usuarios() }),
 
     /** Agrega un DNI o cambia su clave, y cierra las sesiones que tenía abiertas. */
-    ponerUsuario: enTransaccion(({ cuenta, dni, clave, sobreClave, sobreCodigo }) => {
+    ponerUsuario: enTransaccion(({ cuenta, dni, clave, sobreClave, sobreCodigo, soporte }) => {
       // Todos los sobres deben contener la misma llave de datos.
       if ((ajuste('sobreCodigo') ?? sobreCodigo) !== sobreCodigo) return { error: 'cambio' };
       poner('sobreCodigo', sobreCodigo);
       const estaba = usuario(cuenta);
       sql.exec('INSERT OR REPLACE INTO usuarios (cuenta, dni, clave, sobreClave) VALUES (?, ?, ?, ?)', cuenta, dni, clave, sobreClave);
+      sql.exec('DELETE FROM soporte WHERE cuenta = ?', cuenta);
+      if (soporte) sql.exec('INSERT INTO soporte (cuenta) VALUES (?)', cuenta);
       sql.exec('DELETE FROM sesiones WHERE cuenta = ?', cuenta);
       anotar(estaba ? 'clave-cambiada' : 'dni-agregado', '', cuenta);
       return { ok: true };
@@ -147,6 +160,7 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     quitarUsuario: enTransaccion(({ cuenta }) => {
       if (!usuario(cuenta)) return { error: 'dni' };
       sql.exec('DELETE FROM usuarios WHERE cuenta = ?', cuenta);
+      sql.exec('DELETE FROM soporte WHERE cuenta = ?', cuenta);
       sql.exec('DELETE FROM sesiones WHERE cuenta = ?', cuenta);
       anotar('dni-retirado', '', cuenta);
       return { ok: true };
@@ -169,7 +183,44 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
       }
       abrirSesion(huellaSesion, equipo?.id ?? agregarLaptop(huellaEquipo, nombre), cuenta);
       anotar(equipo ? 'ingreso' : 'laptop-nueva', equipo?.nombre ?? nombre, cuenta);
-      return { sobreClave: quien.sobreClave };
+      return { sobreClave: quien.sobreClave, soporte: esSoporte(cuenta) };
+    }),
+
+    /** Permite o deja de permitir cambios en esta sesión de soporte. Queda en el registro de accesos. */
+    edicion: enTransaccion((sesion, equipo, activa) => {
+      if (!sesion.soporte) return { error: 'soporte' };
+      sql.exec('DELETE FROM ediciones WHERE sesion = ? OR sesion NOT IN (SELECT huella FROM sesiones)', sesion.huella);
+      if (activa) sql.exec('INSERT INTO ediciones (sesion) VALUES (?)', sesion.huella);
+      anotar(activa ? 'soporte-modifica' : 'soporte-solo-ve', equipo.nombre, sesion.cuenta);
+      return { ok: true };
+    }),
+
+    /** Excel originales que se eligieron en la app, del más reciente al más antiguo. La ficha viene cifrada. */
+    archivos: () => filas('SELECT id, fecha, ficha FROM archivos ORDER BY fecha DESC, rowid DESC'),
+    archivo(id) {
+      const trozos = filas('SELECT contenido FROM archivos_trozos WHERE id = ? ORDER BY n', id).map((t) => t.contenido);
+      return trozos.length ? trozos : null;
+    },
+    guardarArchivo: enTransaccion((id, ficha, bytes) => {
+      sql.exec('DELETE FROM archivos_trozos WHERE id = ?', id);
+      sql.exec('INSERT OR REPLACE INTO archivos (id, fecha, ficha, tamano) VALUES (?, ?, ?, ?)', id, ahora(), ficha, bytes.byteLength);
+      for (let n = 0; n * TROZO < bytes.byteLength; n += 1) sql.exec('INSERT INTO archivos_trozos (id, n, contenido) VALUES (?, ?, ?)', id, n, bytes.slice(n * TROZO, (n + 1) * TROZO));
+      let suma = 0;
+      filas('SELECT id, tamano FROM archivos ORDER BY fecha DESC, rowid DESC').forEach((a, i) => {
+        suma += a.tamano;
+        if (i < LIMITES.archivos && suma <= LIMITES.archivosEnTotal) return;
+        sql.exec('DELETE FROM archivos_trozos WHERE id = ?', a.id);
+        sql.exec('DELETE FROM archivos WHERE id = ?', a.id);
+      });
+      return { ok: true };
+    }),
+
+    /** Fallas de la app, cifradas. Quedan las más recientes. */
+    errores: () => filas('SELECT fecha, contenido FROM errores ORDER BY n DESC'),
+    anotarErrores: enTransaccion((lista) => {
+      for (const contenido of lista) sql.exec('INSERT INTO errores (fecha, contenido) VALUES (?, ?)', ahora(), contenido);
+      sql.exec('DELETE FROM errores WHERE n <= (SELECT MAX(n) FROM errores) - ?', LIMITES.errores);
+      return { ok: true };
     }),
 
     salir: enTransaccion((huella, equipo, cuenta) => { sql.exec('DELETE FROM sesiones WHERE huella = ?', huella); anotar('salida', equipo.nombre, cuenta); }),

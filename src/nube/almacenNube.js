@@ -22,18 +22,24 @@ const hayCambios = (e) => Object.keys(e.sucias).length + Object.keys(e.borradas)
 const hastaRevision = (marcas, hasta) => Object.fromEntries(Object.entries(marcas).filter(([, r]) => r > hasta));
 const enTurno = (fn) => (globalThis.navigator?.locks ? navigator.locks.request('romaapp-web:envio', fn) : fn());
 
-export function crearAlmacenNube({ llave, deposito, canal, copias = null, espera = 1200, automatico = true, avisar = globalThis.BroadcastChannel && new BroadcastChannel('romaapp-web:datos'), idNuevo = () => crypto.randomUUID() }) {
+export function crearAlmacenNube({ llave, deposito, canal, copias = null, soloLectura = false, espera = 1200, automatico = true, avisar = globalThis.BroadcastChannel && new BroadcastChannel('romaapp-web:datos'), idNuevo = () => crypto.randomUUID() }) {
   const oyentes = new Set();
   const enLinea = new Set();
   let ultimo = VACIO; // Respaldo por si el navegador borra lo guardado con la app abierta.
   let actual = { estado: 'enviado', enviado: null, sinConexion: false };
   let reloj = null;
+  let probando = false; // Acceso de soporte con cambios que no se guardan.
   let turno = Promise.resolve();
 
   const poner = (estado, mas = {}) => { actual = { ...actual, ...mas, estado }; enLinea.forEach((f) => f()); };
   const leerEstado = async () => { ultimo = await deposito.leer(ESTADO) ?? VACIO; return ultimo; };
   const cifrarTodas = (pares) => Promise.all(pares.map(async ([nombre, valor]) => [nombre, await cifrar(llave, nombre, valor)]));
-  const avisarCambio = (local) => { oyentes.forEach((f) => f(local)); avisar?.postMessage(local); };
+  const avisarCambio = (local) => {
+    // Lo que se está probando no se reemplaza con lo que llega: se sale de la prueba volviendo a cargar.
+    if (probando) return;
+    oyentes.forEach((f) => f(local));
+    avisar?.postMessage(local);
+  };
   const programar = (en = espera) => { clearTimeout(reloj); if (automatico) reloj = setTimeout(() => sincronizar(), en); };
 
   /** Trae lo que cambió en el servidor. No toca nada si mientras tanto se guardó algo aquí. */
@@ -90,6 +96,8 @@ export function crearAlmacenNube({ llave, deposito, canal, copias = null, espera
       const indice = await canal.indice();
       if (estado.envio && indice.envio === estado.envio.id) { await acusar(estado.envio, indice.revision); estado = await leerEstado(); }
       const pendiente = hayCambios(estado);
+      // Son cambios de otra persona que usó esta laptop: se envían cuando ella ingrese.
+      if (pendiente && soloLectura) return 'pendiente';
       if (indice.revision !== estado.base) {
         if (pendiente) return 'conflicto';
         await bajar(estado, indice);
@@ -162,6 +170,10 @@ export function crearAlmacenNube({ llave, deposito, canal, copias = null, espera
     },
 
     async guardar(datos, { anterior = null, revision = 0 } = {}) {
+      if (soloLectura) {
+        if (!probando) { probando = true; poner(actual.estado, { probando }); }
+        return { revision, guardado: ultimo.guardado };
+      }
       const hay = await deposito.leer(ESTADO);
       if (hay && hay.local !== revision) throw conflicto();
       // Si el navegador borró lo guardado con la app abierta, se escribe completo lo que hay en la ventana.
@@ -175,6 +187,7 @@ export function crearAlmacenNube({ llave, deposito, canal, copias = null, espera
     },
 
     async restaurar(datos) {
+      if (soloLectura) throw new Rechazo(403, { error: 'solo-lectura' });
       const { general, periodos } = separar(datos);
       const piezas = await cifrarTodas([[GENERAL, general], ...[...periodos].map(([id, p]) => [PERIODO + id, p])]);
       await escribir({ piezas, borrar: [], revision: (await leerEstado()).local, completo: true });
@@ -191,7 +204,7 @@ export function crearAlmacenNube({ llave, deposito, canal, copias = null, espera
     enLinea: {
       estado: () => actual,
       suscribir: (f) => { enLinea.add(f); return () => enLinea.delete(f); },
-      hayPendientes: () => hayCambios(ultimo),
+      hayPendientes: () => !soloLectura && hayCambios(ultimo),
       sincronizar,
       /** Los datos del servidor, para comparar antes de elegir en un conflicto. */
       async verServidor() {

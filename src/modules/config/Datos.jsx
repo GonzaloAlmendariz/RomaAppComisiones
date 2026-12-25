@@ -11,7 +11,7 @@ import { useCopias, useDatos, useEnLinea, useGuardado } from '../../store/DatosC
 import { empezarConDatosPropios, restaurarCopia } from '../../store/mutators.js';
 import { usePerfil } from '../../store/PerfilContext.jsx';
 import { ACEPTA_COPIA, CampoSelect, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
-import { Boton, Ficha, Region } from '../../ui/ui.jsx';
+import { Boton, DataTable, Ficha, Region } from '../../ui/ui.jsx';
 
 const ESTADO = {
   guardado: 'Guardado', guardando: 'Guardando', error: 'No se pudo guardar', conflicto: 'Otra ventana guardó cambios después', 'sin-guardado': 'No se guarda en esta ventana',
@@ -145,6 +145,25 @@ function CopiasEnLinea({ practica, onRestaurar, onDescargar }) {
   );
 }
 
+function ExcelElegidos({ enLinea }) {
+  const { archivos, abrirArchivo, enviado } = enLinea;
+  const [lista, setLista] = useState(null);
+  const [falla, setFalla] = useState('');
+  useEffect(() => { archivos().then(setLista, () => {}); }, [archivos, enviado]);
+  const bajar = (a) => abrirArchivo(a.id).then((bytes) => { setFalla(''); descargar(new Blob([bytes]), a.nombre); }, () => setFalla(`No se pudo descargar "${a.nombre}". Comprueba la conexión.`));
+  return (
+    <Region titulo="Excel elegidos" subtitulo="Los 60 más recientes, como se eligieron, también los que no se pudieron leer">
+      {falla && <p className="error" role="alert">{falla}</p>}
+      <DataTable etiqueta="Excel elegidos" filas={lista ?? []} vacio={<p role="status">{lista ? 'Todavía no hay archivos.' : 'Se muestran con conexión.'}</p>}
+        columnas={[
+          { id: 'nombre', titulo: 'Archivo', valor: (a) => a.nombre },
+          { id: 'fecha', titulo: 'Fecha', valor: (a) => a.fecha, celda: (a) => fechaHora(new Date(a.fecha).toISOString()) },
+          { id: 'accion', titulo: 'Acción', celda: (a) => <Boton onClick={() => bajar(a)}>Descargar</Boton> },
+        ]} />
+    </Region>
+  );
+}
+
 function CopiaAutomatica() {
   const { estado, carpeta, ultima, disponible, copias } = useCopias();
   const [falla, setFalla] = useState(false);
@@ -225,6 +244,7 @@ export default function Datos() {
       </Region>
 
       {WEB && (!datos.demo || datos.practica) && <CopiasEnLinea practica={datos.practica} onRestaurar={() => poner(true)} onDescargar={descargarCopia} />}
+      {WEB && enLinea && <ExcelElegidos enLinea={enLinea} />}
       {!WEB && (!datos.demo || datos.practica) && <CopiaAutomatica />}
 
       {(!WEB || (datos.demo && !datos.practica)) && (
