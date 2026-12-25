@@ -95,11 +95,11 @@ function cuotaProporcional() {
     + v('prop-cuenta', `<span>S/ 100 000</span>${s('prop-op', '× 20 ÷ 31')}${s('prop-op', '=')}<strong>S/ 64 516</strong>`));
 }
 
-/** Provis: tope y momento en que se resta. */
+/** Provis: tope de la tarjeta y momento en que sale del total. */
 function provis() {
   return v('provis',
     v('provis-pista', v('provis-barra', '', `width:64%;${orden(0)}`) + v('provis-tope', s('marca-texto', 'Máximo S/ 500')))
-    + v('provis-leyenda', `${s('provis-uso', 'Consumo de S/ 320')}${s('provis-dato', 'Se resta antes de la retención')}`)
+    + v('provis-leyenda', `${s('provis-uso', 'Comisión Provis de S/ 320')}${s('provis-dato', 'Se resta antes de la retención')}`)
     + v('pie', 'Celular, facturas anuladas y préstamo se restan después de la retención.'));
 }
 

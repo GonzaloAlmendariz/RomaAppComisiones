@@ -292,6 +292,11 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 - Las filas que comparten una celda de comisión combinada son un paquete: se venden juntas y la comisión es una
   sola. El paquete se guarda en el periodo con sus productos y precios, y rige hasta que otra lista trae uno de
   esos productos. Si el producto figura también solo, su precio es el de esa fila.
+- Un paquete se vendió completo si todos sus productos están en el mismo documento. Su comisión se suma una vez
+  por paquete, en una de esas ventas, y cada producto se compara con el precio que tiene en el paquete. Si cada
+  uno se vendió a su propio precio, no hubo paquete y cada uno paga su comisión.
+- Si falta un producto o las cantidades no coinciden, sus ventas quedan por revisar. Se paga la comisión de los
+  paquetes que se completan.
 - En las demás columnas, una celda combinada hacia abajo vale para todas sus filas, salvo un código SAP, que
   no se asigna a ninguna. En la columna SAP solo se aceptan valores con
   cifras y sin espacios.

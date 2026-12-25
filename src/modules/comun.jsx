@@ -11,8 +11,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { rutaDe } from '../navigation.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaHora, numero, plural, soles } from '../lib/formato.js';
-import { IconAmpliar, IconAnterior, IconCerrar, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
-import { completarProducto, consultarLinea, contarVersiones, corregirLinea, elegirVersion, excluirLinea, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
+import { IconAmpliar, IconAnterior, IconCerrar, IconComision, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
+import { completarProducto, consultarLinea, contarVersiones, corregirLinea, elegirVersion, excluirLinea, marcarProvis, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
 import { useBorrador, useBorradoresDeVentas, useQuitarBorrador } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
@@ -346,11 +346,37 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         const ids = [linea.id, ...equivalentes.map((l) => l.id)];
         lista.push({ id: 'equivalentes', boton: (
           <Boton icono={IconMarcarRevisada} onClick={() => {
-            mutate(conRespuesta(todos(...ids.map((id) => marcarRevisada(idPeriodo, id)), registrar({ accion: 'marcar-revisadas', lineas: ids }))),
+            mutate(conRespuesta(todos(marcarRevisada(idPeriodo, ids), registrar({ accion: 'marcar-revisadas', lineas: ids }))),
               { mensaje: `Marcaste como revisadas ${ids.length} ventas de ${linea.descripcion}.`, volver });
             onResuelta?.(new Set(ids));
           }}>
             Marcar las {ids.length} ventas iguales
+          </Boton>
+        ) });
+      }
+    }
+    // En una devolución manda la venta original.
+    if (linea.estado !== ESTADO_LINEA.EXCLUIDA && linea.tipoDoc !== 'NC' && !enDuda) {
+      lista.push({ id: 'provis', boton: linea.provis
+        ? (
+          <Boton icono={IconDeshacer} onClick={() => mutate(
+            todos(marcarProvis(idPeriodo, linea.id, false), registrar({ accion: 'quitar-provis', linea: linea.id })),
+            { mensaje: `Quitaste la marca de venta Provis de ${desc}.`, volver, pagos })}>Quitar Provis</Boton>
+        ) : (
+          <Boton variante={variante('provis')} icono={IconComision} onClick={() => hecho(
+            todos(marcarProvis(idPeriodo, linea.id), registrar({ accion: 'marcar-provis', linea: linea.id })), `Marcaste como venta Provis ${desc}.`)}>
+            Marcar Provis
+          </Boton>
+        ) });
+      if (recomendada === 'provis' && equivalentes.length) {
+        const ids = [linea.id, ...equivalentes.map((l) => l.id)];
+        lista.push({ id: 'equivalentes', boton: (
+          <Boton icono={IconComision} onClick={() => {
+            mutate(conRespuesta(todos(marcarProvis(idPeriodo, ids), registrar({ accion: 'marcar-provis', lineas: ids }))),
+              { mensaje: `Marcaste como Provis ${ids.length} ventas de ${linea.descripcion}.`, volver, pagos });
+            onResuelta?.(new Set(ids));
+          }}>
+            Marcar Provis las {ids.length} iguales
           </Boton>
         ) });
       }
@@ -386,7 +412,9 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
           todos(excluirLinea(idPeriodo, linea.id), registrar({ accion: 'excluir-linea', linea: linea.id })),
           `Excluiste ${desc}. Ya no suma comisión.`)}>Excluir venta</Boton>
       ) });
-    const orden = (x) => (x.id === recomendada ? 0 : 1);
+    // A precio cero se decide entre Provis y corregir el precio: dar por buena la venta queda al final.
+    const aPrecioCero = ['provis', 'equivalentes', 'corregir', 'consultar', 'revisada', 'excluir'];
+    const orden = (x) => (recomendada === 'provis' ? aPrecioCero.indexOf(x.id) : x.id === recomendada ? 0 : 1);
     return lista.sort((a, b) => orden(a) - orden(b));
   };
 
@@ -440,6 +468,8 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
 
       <div className="inspector__cuerpo" ref={cuerpo}>
         <EstadoLinea estado={linea.estado} />
+        {linea.provis && <p className="nota"><Chip tono="info">Venta Provis</Chip> Su comisión no depende de la cuota y se deposita en su tarjeta.</p>}
+        {linea.paquete && !linea.paquete.faltan && <p className="nota"><Chip tono="info">Paquete</Chip> Se vendió con {linea.paquete.otras.join(' y ')}. {linea.paquete.lleva ? 'La comisión del paquete va en esta venta.' : 'La comisión del paquete va en otra de sus ventas.'}</p>}
         {borradores}
         {formularioConsulta}
         {consulta}

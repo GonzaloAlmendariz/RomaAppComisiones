@@ -8,7 +8,7 @@ import { CAMPOS_DE_CARGA, CAMPOS_PROPIOS } from './carga.js';
 export const IMPEDIMENTO = Object.freeze({ CERRADO: 'cerrado', POSTERIOR: 'posterior', SIN_DATOS: 'sin-datos' });
 
 /** Una venta en la que la persona decidió algo: marcarla, corregirla, excluirla o dejarla en consulta. */
-const decidida = (l) => Boolean(l.revisada || l.correccion || l.consulta || (l.excluida && !l.ausente));
+const decidida = (l) => Boolean(l.revisada || l.provis || l.correccion || l.consulta || (l.excluida && !l.ausente));
 
 const sinDecision = (l) => {
   const r = { ...l };

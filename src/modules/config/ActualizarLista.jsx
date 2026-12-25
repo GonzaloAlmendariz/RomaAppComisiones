@@ -206,7 +206,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
             {lista.paquetes.length > 0 && (
               <details className="detalle-plegable" open>
                 <summary>{plural(lista.paquetes.length, 'paquete con una sola comisión', 'paquetes con una sola comisión')}</summary>
-                <p className="nota">Sus filas comparten la celda de comisión. La comisión corresponde al paquete completo, y no a cada producto. Un producto que solo figura en un paquete toma ese precio y conserva su comisión. El paquete queda guardado, pero el cálculo todavía no suma su comisión.</p>
+                <p className="nota">Sus filas comparten la celda de comisión. La comisión corresponde al paquete completo, y no a cada producto. Un producto que solo figura en un paquete toma ese precio y conserva su comisión. Cuando un documento trae el paquete completo, la app paga esa comisión una sola vez.</p>
                 <ul>{lista.paquetes.map((p) => (
                   <li key={p.filas[0].fila}><strong>Comisión de {soles(p.comision1)}</strong>{resultado.paquetesSinCodigo.some((x) => x.filas === p.filas) && <span className="nota"> No se aplica: un producto no tiene código interno y su código SAP no está registrado.</span>}
                     <ul>{p.filas.map((f) => <li key={f.fila}>{f.descripcion} <span className="nota">Precio público {soles(f.p3)}, fila {f.fila}</span></li>)}</ul>

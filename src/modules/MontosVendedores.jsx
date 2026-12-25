@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { CONCEPTO_PROVIS } from '../domain/reglas.js';
 import { leerPegado, revisarFila } from '../domain/registro.js';
 import { nombreTotal } from '../domain/calculo.js';
 import { ESPERA_CAUSA } from '../lib/movimiento.js';
@@ -14,7 +15,7 @@ const clave = (codigo, columna) => `${codigo}|${columna}`;
 const aTexto = (c) => (c === null || c === undefined ? '' : numero(c / 100, c % 100 ? 2 : 0));
 
 /** «Descuento por celular» → «Celular»: el grupo de la columna ya dice que se resta. */
-const enColumna = (nombre) => { const t = nombre.replace(/^Descuento por /, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+const enColumna = (nombre) => { const t = nombre.replace(/^Descuento por /, '').replace(/ u otros gastos$/, ' y otros').replace(/^Saldo en contra del periodo anterior$/, 'Saldo anterior').replace(/ de otro periodo$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 /**
  * Cuotas y descuentos de todos los vendedores en una sola tabla, como en el Excel.
@@ -48,7 +49,7 @@ export function MontosVendedores({ periodo, calculo }) {
     return [...m].map(([codigo, nombre]) => {
       const cuotas = periodo.config.cuotas[codigo] ?? [];
       const c = liquidaciones.get(codigo)?.cuota;
-      return { codigo, nombre, dias: c?.proporcional ? `${c.dias} de ${c.diasPeriodo} días` : null, total: liquidaciones.get(codigo)?.totalAPagar ?? null, valores: { cuota1: cuotas[0] ?? null, cuota2: cuotas[1] ?? null, ...periodo.montos?.[codigo] } };
+      return { codigo, nombre, sinCuota: Boolean(c?.sinCuota), dias: c?.proporcional ? `${c.dias} de ${c.diasPeriodo} días${c.laborables ? ' laborables' : ''}` : null, total: liquidaciones.get(codigo)?.totalAPagar ?? null, provis: liquidaciones.get(codigo)?.provis, valores: { cuota1: cuotas[0] ?? null, cuota2: cuotas[1] ?? null, ...periodo.montos?.[codigo] } };
     }).sort((a, b) => a.codigo.localeCompare(b.codigo));
   }, [datos.vendedores, calculo, periodo]);
 
@@ -61,12 +62,12 @@ export function MontosVendedores({ periodo, calculo }) {
     const cambios = [];
     for (const f of filas.filter((x) => codigos.has(x.codigo))) {
       const { valores } = revisarFila(textosDe(f.codigo, origen), f.valores, maximos);
-      const distintos = Object.keys(valores).filter((c) => (valores[c] ?? 0) !== (f.valores[c] ?? 0));
+      const distintos = Object.keys(valores).filter((c) => (c === CONCEPTO_PROVIS ? (valores[c] ?? null) !== (f.valores[c] ?? null) : (valores[c] ?? 0) !== (f.valores[c] ?? 0)));
       if (distintos.some((c) => c.startsWith('cuota'))) {
         pasos.push(fijarCuotas(periodo.id, f.codigo, ['cuota1', 'cuota2'].map((c) => (c in valores ? valores[c] : f.valores[c]))));
       }
       for (const c of distintos) {
-        if (!c.startsWith('cuota')) pasos.push(fijarMonto(periodo.id, f.codigo, c, valores[c] ?? 0));
+        if (!c.startsWith('cuota')) pasos.push(fijarMonto(periodo.id, f.codigo, c, valores[c] ?? (c === CONCEPTO_PROVIS ? null : 0)));
         cambios.push({ vendedor: f.codigo, dato: c, antes: f.valores[c] ?? null, ahora: valores[c] });
       }
       Object.keys(valores).forEach((c) => delete pendiente[clave(f.codigo, c)]);
@@ -129,7 +130,7 @@ export function MontosVendedores({ periodo, calculo }) {
   return (
     <>
       <div className="montos__cabecera">
-        <p className="nota">{cerrado ? 'El periodo está cerrado. Los montos no se pueden cambiar.' : 'Cada monto se guarda al salir de su celda. También se puede pegar una tabla copiada de Excel. Con sus encabezados y la columna de códigos, cada monto va a su vendedor y a su columna.'}</p>
+        <p className="nota">{cerrado ? 'El periodo está cerrado. Los montos no se pueden cambiar.' : 'Cada monto se guarda al salir de su celda. También se puede pegar una tabla copiada de Excel. Con sus encabezados y la columna de códigos, cada monto va a su vendedor y a su columna. La tarjeta Provis se llena sola con la comisión de las ventas Provis.'}</p>
         {!cerrado && <div className="informacion__acciones"><BotonFormato de="cuotas por vendedor" onClick={() => setFormato('cuotas')} /><BotonPlantilla id="cuotas" /></div>}
       </div>
       {pendientes.length > 0 && (
@@ -153,13 +154,13 @@ export function MontosVendedores({ periodo, calculo }) {
             <tbody>
               {filas.map((f, i) => (
                 <tr key={f.codigo}>
-                  <th scope="row"><span className="celda-doble"><strong>{f.nombre}</strong><span className="nota">Código {f.codigo}{f.dias ? `, cuota por ${f.dias}` : ''}</span></span></th>
+                  <th scope="row"><span className="celda-doble"><strong>{f.nombre}</strong><span className="nota">Código {f.codigo}{f.dias ? `, ${f.dias}` : f.sinCuota ? ', sin cuota' : ''}</span></span></th>
                   {columnas.map((c, j) => {
                     const id = clave(f.codigo, c.id);
                     return (
                       <td key={c.id}>
                         <input className="celda-monto" inputMode="decimal" autoComplete="off" data-celda={`${i}-${j}`} aria-label={`${c.nombre} de ${f.nombre}`}
-                          disabled={cerrado} value={(cerrado ? null : borrador[id]) ?? aTexto(f.valores[c.id])} aria-invalid={error(id) ? true : undefined} aria-describedby={error(id) ? 'montos-errores' : undefined}
+                          disabled={cerrado} placeholder={c.id === CONCEPTO_PROVIS && f.provis?.ventas ? aTexto(Math.min(f.provis.ventas, c.maximo ?? Infinity)) : undefined} value={(cerrado ? null : borrador[id]) ?? aTexto(f.valores[c.id])} aria-invalid={error(id) ? true : undefined} aria-describedby={error(id) ? 'montos-errores' : undefined}
                           onFocus={(e) => { setActiva(id); e.target.select(); }} onBlur={() => alSalir(f, c)}
                           onChange={(e) => setBorrador((x) => ({ ...x, [id]: e.target.value }))}
                           onPaste={(e) => alPegar(e, i, j)} onKeyDown={(e) => alPresionar(e, i, j, f, c)} />

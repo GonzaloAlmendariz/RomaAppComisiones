@@ -54,7 +54,7 @@ const primero = (o, prueba) => Object.entries(o).filter(([k, v]) => prueba(k) &&
 /** Al guardar un descuento: cambia su fila, después el subtotal y al final el total. */
 const descuento = async () => {
   const { pagina: p, contexto } = await pagina('/vendedores/21?editar=descuentos');
-  await p.getByLabel(/Tarjeta Provis/).fill('100');
+  await p.getByLabel(/^Tarjeta Provis, hasta/).fill('100');
   await limpiar(p);
   await p.waitForTimeout(100);
   await p.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -72,7 +72,7 @@ const descuento = async () => {
 
 const reducido = async () => {
   const { pagina: p, contexto } = await pagina('/vendedores/21?editar=descuentos', 'reduce');
-  await p.getByLabel(/Tarjeta Provis/).fill('100');
+  await p.getByLabel(/^Tarjeta Provis, hasta/).fill('100');
   await limpiar(p);
   await p.waitForTimeout(100);
   await p.getByRole('button', { name: 'Guardar cambios' }).click();

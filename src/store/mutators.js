@@ -1,17 +1,34 @@
 // Cada cambio al estado es una función pura (datos) => datos.
 // La interfaz solo llama a mutate(mutador(...)).
 
-import { calcularPeriodo } from '../domain/calculo.js';
+import { calcularPeriodo, loRevisado } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
 import { clavePunto, idsValidos, localesDe } from '../domain/locales.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
-import { configPredeterminada } from '../domain/reglas.js';
+import { conArrastre, configPredeterminada } from '../domain/reglas.js';
 
 /** Cambia un periodo. Un periodo cerrado no se modifica: primero hay que reabrirlo. */
 const conPeriodo = (datos, idPeriodo, cambio) => ({
   ...datos,
   periodos: datos.periodos.map((p) => (p.id !== idPeriodo || p.estado === 'cerrado' ? p : cambio(p))),
 });
+
+/**
+ * Guarda con qué motivos, precio y comisión se decidió sobre unas ventas, ya con la decisión puesta. Si después
+ * cambian, por ejemplo por una lista nueva, el cálculo las devuelve a Por revisar.
+ */
+function conLoRevisado(datos, idPeriodo, ids) {
+  const periodo = datos.periodos.find((p) => p.id === idPeriodo);
+  if (!periodo?.config || periodo.estado === 'cerrado') return datos;
+  const vistas = new Map(calcularPeriodo(datos, periodo).lineas.filter((l) => ids.has(l.id)).map((l) => [l.id, loRevisado(l)]));
+  return conPeriodo(datos, idPeriodo, (p) => ({ ...p, lineas: p.lineas.map((l) => (vistas.has(l.id) ? { ...l, revision: vistas.get(l.id) } : l)) }));
+}
+
+/** Cambia varias ventas con la misma decisión. */
+const conLineas = (datos, idPeriodo, ids, cambio) =>
+  conPeriodo(datos, idPeriodo, (p) => ({ ...p, lineas: p.lineas.map((l) => (ids.has(l.id) ? cambio(l) : l)) }));
+
+const sinRevision = ({ revision: _, ...l }) => l;
 
 const conLinea = (datos, idPeriodo, idLinea, cambio) =>
   conPeriodo(datos, idPeriodo, (p) => ({ ...p, lineas: p.lineas.map((l) => (l.id === idLinea ? cambio(l) : l)) }));
@@ -24,8 +41,19 @@ const decidida = (l) => ({
   ...(l.falta ? { falta: { ...l.falta, porConfirmar: false } } : {}),
 });
 
-export const marcarRevisada = (idPeriodo, idLinea, revisada = true) => (datos) =>
-  conLinea(datos, idPeriodo, idLinea, (l) => ({ ...decidida(l), revisada }));
+/** lineas: identificador de una venta, o de varias que se marcan juntas. */
+export const marcarRevisada = (idPeriodo, lineas, revisada = true) => (datos) => {
+  const ids = new Set([lineas].flat());
+  const marcadas = conLineas(datos, idPeriodo, ids, (l) => ({ ...sinRevision(decidida(l)), revisada }));
+  return revisada ? conLoRevisado(marcadas, idPeriodo, ids) : marcadas;
+};
+
+/** Una venta Provis lleva su comisión aparte de la cuota. Marcarla la da por revisada. */
+export const marcarProvis = (idPeriodo, lineas, provis = true) => (datos) => {
+  const ids = new Set([lineas].flat());
+  const marcadas = conLineas(datos, idPeriodo, ids, ({ provis: _, revision: __, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...l, revisada: false }));
+  return provis ? conLoRevisado(marcadas, idPeriodo, ids) : marcadas;
+};
 
 /** consulta: { a, pregunta, persona, fecha }. Reemplaza a la anterior, si la había. */
 export const consultarLinea = (idPeriodo, idLinea, consulta) => (datos) =>
@@ -73,7 +101,7 @@ export const excluirLinea = (idPeriodo, idLinea, excluida = true) => (datos) => 
  * correccion: { precioReal?, comision1?, comision2? } en céntimos; null quita ese campo.
  * detalle: { motivo?, persona?, fecha? } queda junto a la corrección para entenderla después.
  */
-export const corregirLinea = (idPeriodo, idLinea, correccion, detalle = null) => (datos) =>
+export const corregirLinea = (idPeriodo, idLinea, correccion, detalle = null) => (datos) => conLoRevisado(
   conLinea(datos, idPeriodo, idLinea, (l) => {
     const c = { ...(l.correccion ?? {}), ...correccion };
     for (const k of Object.keys(c)) if (c[k] === null || c[k] === undefined) delete c[k];
@@ -81,7 +109,7 @@ export const corregirLinea = (idPeriodo, idLinea, correccion, detalle = null) =>
     if (!Object.keys(c).length) return resto;
     const d = detalle ?? previo;
     return { ...resto, correccion: c, ...(d ? { detalleCorreccion: d } : {}) };
-  });
+  }), idPeriodo, new Set([idLinea]));
 
 /**
  * Completa o cambia montos de un producto en la lista del periodo, sin tocar lo demás.
@@ -95,8 +123,8 @@ export const completarProducto = (idPeriodo, codigo, campos, desde = null) => (d
       : { ...x, ...campos })),
   }));
 
-export const quitarCorreccion = (idPeriodo, idLinea) => (datos) =>
-  conLinea(datos, idPeriodo, idLinea, ({ correccion: _, detalleCorreccion: __, ...resto }) => resto);
+export const quitarCorreccion = (idPeriodo, idLinea) => (datos) => conLoRevisado(
+  conLinea(datos, idPeriodo, idLinea, ({ correccion: _, detalleCorreccion: __, ...resto }) => resto), idPeriodo, new Set([idLinea]));
 
 /** Monto de un concepto de la liquidación para un vendedor (ej. CELULAR). */
 export const fijarMonto = (idPeriodo, codigoVendedor, codigoConcepto, centimos) => (datos) =>
@@ -233,7 +261,7 @@ export const reabrirPeriodo = (idPeriodo) => (datos) => ({
   periodos: datos.periodos.map((p) => {
     if (p.id !== idPeriodo || p.estado !== 'cerrado') return p;
     const { cierre: _, vistosBuenos: __, ...resto } = p;
-    return { ...resto, estado: 'en-revision' };
+    return { ...resto, estado: 'en-revision', config: { ...resto.config, conceptos: conArrastre(resto.config.conceptos) } };
   }),
 });
 
@@ -247,7 +275,7 @@ export const restaurarCopia = ({ datos, creada }, persona = '') => () =>
 
 /**
  * Ajustes de la cuota de un vendedor en un periodo: días trabajados y nivel concedido.
- * cambios: { dias?, motivoDias?, nivel?, motivoNivel? }; null quita ese dato.
+ * cambios: { dias?, diasBase?, motivoDias?, nivel?, motivoNivel? }; null quita ese dato.
  */
 export const fijarAjusteCuota = (idPeriodo, codigo, cambios) => (datos) =>
   conPeriodo(datos, idPeriodo, (p) => {

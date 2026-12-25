@@ -136,7 +136,7 @@ necesito anular una factura|excluir-venta
 cómo calculan la retención|reglas,comprobar-liquidacion
 el sistema no reconoce a un vendedor|registrar-vendedor
 quiero darle un bono a alguien|descuentos-vendedor
-un cliente devolvió la mercadería|excluir-venta,revisar-venta
+un cliente devolvió la mercadería|devolucion
 trabajó solo quince días|dias-trabajados
 necesito el excel para contabilidad|exportar-reportes
 quién va ganando este mes|ver-total
@@ -207,7 +207,7 @@ qué pasa si cargo dos veces lo mismo|avisos-carga
 me llegó un correo de logística con precios|actualizar-precios
 le pusieron un precio que no era a la venta|corregir-montos
 hay una venta rara, voy a preguntarle a mi gerente|dejar-consulta
-un cliente devolvió todo|excluir-venta
+un cliente devolvió todo|devolucion
 marqué la venta equivocada|quitar-revision,deshacer
 quiero ver las ventas de cada vendedor una tras otra|pantalla-completa,buscar-venta
 una clienta reclama por su factura, cómo la ubico|buscar-venta
