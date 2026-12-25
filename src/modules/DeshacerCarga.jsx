@@ -86,6 +86,9 @@ function VistaPrevia({ r, efecto, origen }) {
       {r.versiones > 0 && (
         <p className="nota">{plural(r.versiones, 'venta queda', 'ventas quedan')} sin las otras versiones que trajo el archivo.</p>
       )}
+      {r.sinProvis > 0 && (
+        <p className="nota">{plural(r.sinProvis, 'venta deja', 'ventas dejan')} de estar {r.sinProvis === 1 ? 'marcada' : 'marcadas'} como Provis, porque la marca venía del archivo.</p>
+      )}
       {r.sinSenal.length > 0 && (
         <p className="nota">{plural(r.sinSenal.length, 'venta deja', 'ventas dejan')} de figurar como ausente y recupera su estado anterior, salvo que ya se haya decidido sobre ella.</p>
       )}

@@ -49,6 +49,7 @@ test('después de cerrar el mes de práctica, se prepara otro para seguir', () =
 const PREGUNTAS = `ya tengo el archivo de esta quincena, cómo lo paso|cargar-ventas
 al poner el excel me dice que hay repetidas|avisos-carga
 cuál fue el último archivo que puse|historial-cargas
+en mi excel ya puse cuáles son PR|cargar-marca-pr
 los precios cambiaron el lunes|actualizar-precios
 la comisión de esta boleta no es esa|corregir-montos
 no estoy segura de esta venta|dejar-consulta,revisar-venta

@@ -11,7 +11,7 @@
 import { aCentimos, lecturasDeNumero } from './dinero.js';
 import { FORMATOS, letraDe, reconocerColumnas } from './formatos.js';
 import { periodoPorId, sumarDias } from './periodo.js';
-import { conArrastre, migrarReglas } from './reglas.js';
+import { conArrastre, migrarReglas, sinAjustes } from './reglas.js';
 import { sinCeros } from './sieerp.js';
 
 export const VERSION_DATOS = 4;
@@ -110,7 +110,7 @@ export function nuevoPeriodoDesde(anterior, idNuevo) {
   return {
     ...periodoPorId(idNuevo),
     estado: 'en-carga',
-    config: { ...JSON.parse(JSON.stringify(anterior.config)), conceptos: conArrastre(anterior.config.conceptos).map((c) => ({ ...c })) },
+    config: { ...JSON.parse(JSON.stringify(anterior.config)), conceptos: conArrastre(sinAjustes(anterior.config.conceptos)).map((c) => ({ ...c })) },
     montos: {},
     // De qué periodo vienen las cuotas, para pedir que se confirmen (cuotasPorConfirmar.js).
     ...(Object.keys(anterior.config.cuotas ?? {}).length && anterior.id ? { cuotasDe: anterior.id } : {}),

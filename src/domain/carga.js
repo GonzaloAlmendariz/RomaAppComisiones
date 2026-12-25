@@ -4,6 +4,7 @@
 import { conAusentesDecididas } from './decisionesDeCarga.js';
 import { sumar } from './dinero.js';
 import { letraDe, reconocerColumnas, simple } from './formatos.js';
+import { columnaDeObservaciones, decididaAntes, esMarcaPR, marcarDesdeExcel, sinMarcaPR } from './marcaProvis.js';
 import { esListaDePrecios, productosDelPeriodo } from './listasPrecios.js';
 import { diasEntre, fechaEnPeriodo, hoyIso, periodoDeFecha, sumarDias } from './periodo.js';
 import { recargoDe } from './reglas.js';
@@ -20,7 +21,7 @@ const CONSERVA_SI_VACIO = Object.values(COLUMNAS_SIEERP).filter((c) => !CAMPOS_D
 /** Lo que la persona decidió sobre una venta: ninguna carga lo reemplaza. */
 export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'revision', 'consulta', 'provis', 'noProvis', 'motivoDecision', 'clienteCuenta'];
 /** De qué carga vino la venta y qué le cambió la última que la modificó. */
-export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta', 'version', 'previos'];
+export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta', 'version', 'previos', 'marcaExcel'];
 
 const texto = (v) => String(v ?? '').replace(/\u00a0/g, ' ').trim();
 const falla = (mensaje) => ({ lineas: [], errores: [{ fila: 0, columna: '', mensaje }] });
@@ -84,7 +85,7 @@ export function buscarRepetidas(lineas, inicios = new Set(), ocultas = new Set()
     if (grupo.length < 2) continue;
     const iguales = new Map();
     for (const x of grupo) {
-      const { id: _, filaOrigen: __, ...datos } = x.l;
+      const { id: _, filaOrigen: __, marcaPR: ___, ...datos } = x.l;
       const k = JSON.stringify({ ...datos, ...Object.fromEntries(CODIGOS.map((c) => [c, sinCeros(datos[c])])) });
       if (!iguales.has(k)) iguales.set(k, new Map());
       const porTramo = iguales.get(k);
@@ -94,7 +95,9 @@ export function buscarRepetidas(lineas, inicios = new Set(), ocultas = new Set()
     const apariciones = new Set(grupo.map((x) => x.tramo)).size;
     for (const porTramo of iguales.values()) {
       const tramos = [...porTramo.values()];
-      const vale = tramos.reduce((m, t) => (t.length > m.length ? t : m));
+      // Entre copias iguales, la que lleva la marca de Provis: en la otra faltó ponerla.
+      const conMarca = (t) => t.filter((x) => x.l.marcaPR).length;
+      const vale = tramos.reduce((m, t) => (t.length > m.length || (t.length === m.length && conMarca(t) > conMarca(m)) ? t : m));
       seguidas += vale.length - 1;
       quedan.push({ filas: vale.map((x) => x.l), lugar: `${vale[0].tramo}|${ocultas.has(vale[0].l)}`, enTodas: porTramo.size === apariciones });
       for (const t of tramos) if (t !== vale) repetidas.push(...t.map((x) => x.l));
@@ -134,11 +137,15 @@ function leerTabla({ data, filasOcultas, oculta }, encabezado) {
     return { motivo: `${faltan.length === 1 ? 'Falta la columna' : 'Faltan las columnas'} ${lista(faltan.map((c) => `"${c}" (${DATO_DE_COLUMNA[c]})`))}. `
       + `Si le cambiaste el nombre en Excel, vuelve a poner el de SIEERP. Si no, descarga el archivo otra vez.${sobran.length ? ` Columnas que no se reconocen: ${lista(sobran.slice(0, 12))}.` : ''}` };
   }
+  const observaciones = (fila) => columnaDeObservaciones(fila.map((c) => simple(texto(c))), columnas.indexOf('Est'));
+  let obs = observaciones(data[encabezado]);
+  const conPR = new Set();
   const deFila = []; // columnas que rigen en cada fila, para señalar la celda de un error
   const filas = data.slice(encabezado + 1).map((f, i) => {
     // Al unir dos descargas, la segunda trae sus encabezados y puede tener otro orden.
-    if (esEncabezado(f)) { columnas = reconocer(f).campos; return {}; }
+    if (esEncabezado(f)) { columnas = reconocer(f).campos; obs = observaciones(f); return {}; }
     deFila[i] = columnas;
+    if (obs >= 0 && esMarcaPR(f?.[obs])) conPR.add(encabezado + 2 + i);
     const o = {};
     // Si un encabezado se repite, vale la primera columna.
     columnas.forEach((c, i) => { if (c && !(c in o)) o[c] = f?.[i] ?? null; });
@@ -146,6 +153,7 @@ function leerTabla({ data, filasOcultas, oculta }, encabezado) {
   });
   const leido = filas.length ? leerCargaSieerp(filas, { primeraFila: encabezado + 2 }) : { lineas: [], errores: [] };
   if (!leido.lineas.length && !leido.errores.length) return { vacia: true, motivo: 'El archivo tiene los encabezados, pero ninguna venta.' };
+  for (const l of leido.lineas) if (conPR.has(l.filaOrigen)) l.marcaPR = true;
   const errores = leido.errores.map((e) => {
     const lugar = deFila[e.fila - encabezado - 2]?.indexOf(e.columna) ?? -1;
     return lugar < 0 ? e : { ...e, celda: `${letraDe(lugar)}${e.fila}` };
@@ -383,6 +391,9 @@ const DIAS_SIN_VENTAS = 2;
  * - reaparecen: estaban señaladas como ausentes y el archivo las trae sin cambios en el pago.
  * - versiones: Map(id → { grupo, n, lugar }) de las ventas que el archivo trae con datos distintos y sobre las que no se
  *   ha decidido. Pasan a Por revisar. soloVersion son las que ya estaban y no cambian en nada más.
+ * - conMarca: ventas del periodo con la marca "PR" en el Excel que se pueden marcar como Provis. soloMarca son las que
+ *   ya estaban y no cambian en nada más.
+ * - marcaDecidida: ventas ya cargadas con esa marca que no son Provis en la app porque se decidió otra cosa.
  * - rango: { desde, hasta } de las ventas del archivo que son de este periodo, o null.
  * - recuperadas: Map(venta nueva → la que se retiró al deshacer su carga, con lo que se había decidido).
  * - vendedores: códigos de los vendedores que trae el archivo.
@@ -395,7 +406,7 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
   const recargos = periodo.config?.recargos;
   const cargadas = ventasCargadas(datos.periodos);
   const existentes = agrupar(periodo.lineas);
-  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map(), reaparecen: [], versiones: new Map(), soloVersion: [] };
+  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map(), reaparecen: [], versiones: new Map(), soloVersion: [], conMarca: [], soloMarca: [], marcaDecidida: [] };
   const retiradas = agrupar(periodo.retiradas ?? []);
   const encontradas = new Set();
   const cambiadasEnOtro = new Map();
@@ -424,7 +435,10 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
         const venta = previas.length ? { ...llega, id: `${recibida.id.slice(0, recibida.id.lastIndexOf('|'))}|${ultimo += 1}` } : llega;
         if (decidida) r.recuperadas.set(venta, decidida);
         (fechaEnPeriodo(venta.fecha, periodo) ? r.nuevas : r.otrasFechas).push(venta);
-        if (fechaEnPeriodo(venta.fecha, periodo)) deAqui.push(venta.fecha);
+        if (fechaEnPeriodo(venta.fecha, periodo)) {
+          deAqui.push(venta.fecha);
+          if (seMarca(venta, decidida)) r.conMarca.push(venta);
+        }
         if (recibida.version) { enDuda.push([venta.id, recibida.version]); porDecidir ||= fechaEnPeriodo(venta.fecha, periodo); }
         continue;
       }
@@ -435,6 +449,8 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
       // Se excluyó por ausente, en la carga o al decidir sobre la señal: si vuelve a figurar, se incluye otra vez.
       // También si se descartó como versión y ahora es la única que trae SIEERP.
       const regresa = Boolean(antes.ausente || (antes.excluida && (antes.falta || (antes.version?.descartada && !variasVersiones))));
+      if (seMarca(recibida, antes)) r.conMarca.push(despues);
+      else if (recibida.marcaPR && !antes.provis && !antes.excluida) r.marcaDecidida.push(despues);
       if (recibida.version) {
         enDuda.push([antes.id, recibida.version, despues]);
         porDecidir ||= !antes.version || campos.length > 0 || regresa;
@@ -453,6 +469,8 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
       }
     }
   }
+  const yaCambian = new Set([...r.nuevas, ...r.cambiadas.map((c) => c.despues), ...r.reaparecen, ...r.soloVersion]);
+  r.soloMarca = r.conMarca.filter((l) => !yaCambian.has(l));
   r.cambiadasEnOtro = [...cambiadasEnOtro].map(([id, ventas]) => ({ id, ventas })).sort((a, b) => a.id.localeCompare(b.id));
 
   r.desde = lineas.reduce((m, l) => (m === null || l.fecha < m ? l.fecha : m), null);
@@ -492,6 +510,13 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
   r.productosNuevos = productosSinRegistrar(r.nuevas, productosDelPeriodo(datos, periodo));
   return r;
 }
+
+/** La fila tiene la marca "PR" y nadie decidió otra cosa sobre la venta. */
+const seMarca = (recibida, antes) => Boolean(recibida.marcaPR && !antes?.provis && !decididaAntes(antes));
+
+/** Las ventas que una carga marca como Provis con las opciones elegidas. */
+export const provisDeCarga = (c, { marcarProvis = false, incluirOtrasFechas = false } = {}) => (!marcarProvis ? []
+  : [...c.conMarca, ...(incluirOtrasFechas ? c.otrasFechas.filter((l) => seMarca(l, c.recuperadas.get(l))) : [])]);
 
 /** Ventas y monto por vendedor, para contrastar con el total que muestra SIEERP. */
 export function totalesPorVendedor(lineas) {
@@ -533,7 +558,7 @@ const ausentesQueCambian = (c, { ausentes = AUSENTES.CONSERVAR, todosLosVendedor
 
 /** Cantidad de ventas que cambian el cálculo o su estado con las opciones elegidas. No cuenta las informativas. */
 export function ventasQueCambian(c, opciones = {}) {
-  return c.nuevas.length + c.cambiadas.length + c.reaparecen.length + c.soloVersion.length + (opciones.incluirOtrasFechas ? c.otrasFechas.length : 0) + ausentesQueCambian(c, opciones).length;
+  return c.nuevas.length + c.cambiadas.length + c.reaparecen.length + c.soloVersion.length + (opciones.marcarProvis ? c.soloMarca.length : 0) + (opciones.incluirOtrasFechas ? c.otrasFechas.length : 0) + ausentesQueCambian(c, opciones).length;
 }
 
 /** Lo que cambió desde la última vez que se decidió sobre la venta, aunque hayan llegado varias cargas. */
@@ -595,7 +620,7 @@ export function ultimaDescarga(periodo, vendedores) {
 export const cargasDelFiltro = (periodo, filtro) => (filtro ? (periodo.cargas ?? []).filter((c) => c.id === filtro || diaDeCarga(c.fecha) === filtro).map((c) => c.id) : []);
 
 /** Una venta llegó, cambió o dejó de figurar con esa carga. */
-export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga || linea.falta?.carga === idCarga || linea.version?.carga === idCarga;
+export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga || linea.falta?.carga === idCarga || linea.version?.carga === idCarga || linea.marcaExcel === idCarga;
 
 /** La venta con sus datos nuevos y lo que la persona había decidido. Si cambió el pago, vuelve a revisión. */
 function conservarDecision(antes, { previa, despues, campos, regresa = false }, ahora) {
@@ -646,6 +671,7 @@ function comoEstaba(antes, despues, detalle) {
  * Aplica la comparación al periodo. Las correcciones y exclusiones hechas a mano se conservan;
  * una venta que cambió en SIEERP deja de figurar como revisada, y si ya se había revisado o corregido
  * vuelve a «Por revisar» con lo que cambió.
+ * @param opciones.marcarProvis marcar como Provis las ventas que en el Excel tienen la marca "PR"
  * @param opciones.recordarAusentes la persona eligió dejar como están las ausentes: no se le preguntan otra vez
  */
 export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new Date().toISOString()) => (datos) => {
@@ -667,6 +693,13 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     if (!reemplazos.has(l.id)) reemplazos.set(l.id, (antes) => antes);
     detalle.set(l.id, { senal: 'version' });
   }
+  const marcadas = new Set(provisDeCarga(comparacion, opciones).map((l) => l.id));
+  if (opciones.marcarProvis) {
+    for (const l of comparacion.soloMarca) {
+      if (!reemplazos.has(l.id)) reemplazos.set(l.id, (antes) => antes);
+      detalle.set(l.id, { senal: 'marca' });
+    }
+  }
   const ausentes = ausentesQueCambian(comparacion, opciones);
   const excluidas = opciones.ausentes === AUSENTES.EXCLUIR ? ausentes : [];
   const senaladas = opciones.ausentes === AUSENTES.REVISAR ? ausentes : [];
@@ -675,8 +708,9 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     detalle.set(l.id, { senal: 'puesta' });
     reemplazos.set(l.id, (antes) => senalar(antes, ahora));
   }
-  const agregadas = [...comparacion.nuevas, ...(incluirOtrasFechas ? comparacion.otrasFechas : [])].map((l) => {
-    const decidida = comparacion.recuperadas.get(l);
+  const agregadas = [...comparacion.nuevas, ...(incluirOtrasFechas ? comparacion.otrasFechas : [])].map((recibida) => {
+    const l = sinMarcaPR(recibida);
+    const decidida = comparacion.recuperadas.get(recibida);
     const version = comparacion.versiones.get(l.id) ?? l.version;
     if (!decidida) return conVersion({ ...l, carga: ahora }, version, ahora);
     const campos = cambiosDeCalculo(decidida, l, actual.config?.recargos);
@@ -692,7 +726,7 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
   const lineas = actual.lineas.map((l) => {
     const cambiada = reemplazos.get(l.id)?.(l);
     if (!cambiada) return l;
-    const nueva = conVersion(cambiada, comparacion.versiones.get(l.id), ahora);
+    const nueva = conVersion(sinMarcaPR(cambiada), comparacion.versiones.get(l.id), ahora);
     if (!nueva.ausente) previas[l.id] = comoEstaba(l, nueva, detalle.get(l.id));
     return nueva;
   });
@@ -703,10 +737,10 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     vendedores: comparacion.vendedores,
     ...(incluirOtrasFechas || !comparacion.rango ? { desde: comparacion.desde, hasta: comparacion.hasta } : comparacion.rango),
     nuevas: agregadas.length, cambiadas: comparacion.cambiadas.length, iguales: comparacion.iguales,
-    excluidas: excluidas.length, senaladas: senaladas.length,
+    excluidas: excluidas.length, senaladas: senaladas.length, ...(marcadas.size ? { provis: marcadas.size } : {}),
     deshacer: { previas, ausentes: excluidas.map((l) => l.id), vendedores: vendedoresNuevos },
   };
-  return {
+  return marcarDesdeExcel(idPeriodo, marcadas, ahora)({
     ...datos,
     vendedores: vendedoresNuevos.length ? [...datos.vendedores, ...vendedoresNuevos] : datos.vendedores,
     periodos: conCargasRecientes(datos.periodos.map((p) => (p.id !== idPeriodo ? p : conAusentesDecididas({
@@ -719,6 +753,6 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
       conservadas: opciones.recordarAusentes && opciones.ausentes === AUSENTES.CONSERVAR ? ausentesDe(comparacion, opciones) : [],
       figuran: [...comparacion.figuranOtraVez, ...ausentes.map((l) => l.id)],
     }, ahora)))),
-    historial: [...(datos.historial ?? []), { fecha: ahora, accion: 'cargar-ventas', periodo: idPeriodo, archivo, persona, nuevas: carga.nuevas, cambiadas: carga.cambiadas, excluidas: carga.excluidas, senaladas: carga.senaladas }],
-  };
+    historial: [...(datos.historial ?? []), { fecha: ahora, accion: 'cargar-ventas', periodo: idPeriodo, archivo, persona, nuevas: carga.nuevas, cambiadas: carga.cambiadas, excluidas: carga.excluidas, senaladas: carga.senaladas, ...(carga.provis ? { provis: carga.provis } : {}) }],
+  });
 };

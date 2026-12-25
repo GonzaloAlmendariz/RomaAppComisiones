@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AUSENTES, ausentesDe, buscarRepetidas, cargasPorDia, cargasRecientes, conVersiones, diaDeCarga, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_DIAS_DE_CARGA, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
+import { AUSENTES, ausentesDe, buscarRepetidas, cargasPorDia, cargasRecientes, conVersiones, diaDeCarga, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, provisDeCarga, reconocerCodigos, totalesPorVendedor, TOPE_DIAS_DE_CARGA, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
 import { avancePorVendedor } from '../domain/avanceVentas.js';
 import { ARCHIVOS_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
@@ -32,10 +32,11 @@ const TOPE_COLUMNAS = 20;
 
 const enFrase = (p) => nombrePeriodo(p).replace(/^Del/, 'del');
 
-function resumenCarga({ nuevas, cambiadas, excluidas, senaladas }) {
+function resumenCarga({ nuevas, cambiadas, provis, excluidas, senaladas }) {
   return [
     nuevas && plural(nuevas, 'venta nueva', 'ventas nuevas'),
     cambiadas && plural(cambiadas, 'venta con cambios', 'ventas con cambios'),
+    provis && plural(provis, 'marcada como Provis', 'marcadas como Provis'),
     excluidas && plural(excluidas, 'venta excluida', 'ventas excluidas'),
     senaladas && plural(senaladas, 'venta ausente por revisar', 'ventas ausentes por revisar'),
   ].filter(Boolean).join(', ');
@@ -182,6 +183,26 @@ function Ausentes({ comparacion, ventas, opciones, onCambio }) {
   );
 }
 
+/** Las ventas con la marca "PR" en el Excel: se marcan como Provis si no se decidió antes sobre ellas. */
+function MarcaPR({ comparacion, ventas, varios, activo, onCambio }) {
+  const { marcaDecidida } = comparacion;
+  return (
+    <>
+      {ventas.length > 0 && (
+        <div className="formulario-panel" data-recorrido="carga-provis">
+          <ListaVentas titulo={`${plural(ventas.length, 'venta tiene', 'ventas tienen')} la marca "PR" en el Excel`} ventas={ventas} />
+          <Interruptor etiqueta="Marcar como Provis" activo={activo} onCambio={onCambio}
+            detalle={`Su comisión va aparte de la cuota y sin retención. Si lo desactivas, se cargan como las demás ventas.${varios ? ' Vale para todos los periodos elegidos.' : ''}`} />
+        </div>
+      )}
+      {marcaDecidida.length > 0 && (
+        <ListaVentas titulo={`${plural(marcaDecidida.length, 'venta con la marca "PR" queda como está', 'ventas con la marca "PR" quedan como están')}`} ventas={marcaDecidida}
+          detalle="Ya decidiste sobre ellas en la app sin marcarlas como Provis. Si alguna lo es, márcala en su detalle." />
+      )}
+    </>
+  );
+}
+
 /** Los tres datos que necesita el cálculo, hasta dónde llegan y el formato del archivo de cada uno. */
 function Informacion({ periodo, productos, vendedores, ultima, onRevisar, onLista, onCuotas, onFormato }) {
   const hasta = periodo.lineas.reduce((m, l) => (l.fecha > m ? l.fecha : m), '');
@@ -253,6 +274,7 @@ export default function Carga() {
   const [unaVez, setUnaVez] = useState(true);
   const [conOcultas, setConOcultas] = useState(true);
   const [ocultasOtraVez, setOcultasOtraVez] = useState(false); // decidir de nuevo sobre las que se dejaron fuera antes
+  const [marcarProvis, setMarcarProvis] = useState(true); // las ventas con la marca "PR" en el Excel
   const [omitir, setOmitir] = useState(false); // cargar sin las filas que no se entienden
   const lector = useRef(null); // si se elige otro archivo mientras se lee uno, la lectura anterior se detiene
   useEffect(() => () => lector.current?.terminate(), []);
@@ -262,7 +284,7 @@ export default function Carga() {
   const ejemplo = datos.practica && !cerrado ? params.get('ejemplo') : null;
   const verEjemplo = (tipo) => setParams((p) => { const n = new URLSearchParams(p); if (tipo) n.set('ejemplo', tipo); else n.delete('ejemplo'); return n; });
 
-  const vaciar = () => { lector.current?.terminate(); lector.current = null; setLeyendo(false); setUnaVez(true); setConOcultas(true); setOcultasOtraVez(false); setOmitir(false); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
+  const vaciar = () => { lector.current?.terminate(); lector.current = null; setLeyendo(false); setUnaVez(true); setConOcultas(true); setOcultasOtraVez(false); setMarcarProvis(true); setOmitir(false); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
   const limpiar = () => { vaciar(); if (ejemplo) verEjemplo(null); };
 
   // Los archivos de ejemplo solo existen en la práctica.
@@ -331,6 +353,7 @@ export default function Carga() {
     const conNuevos = todos(...nuevos.map((id) => abrirPeriodo(id)))(datos);
     return { abiertos: conNuevos, reparto: repartirCarga(conNuevos, lineas, { nuevos: new Set(nuevos), hoy: hoyIso(), sinCargar: [...leido.errores.map((e) => e.venta), ...sinContar] }) };
   }, [datos, lineas, leido, sinContar]);
+  const sobran = leido?.sobran?.filter((c) => c.toUpperCase() !== 'OBS' || !esExcelDeComisiones(leido)) ?? [];
   const archivosLeidos = new Set(leido?.tablas?.map((t) => t.archivo)).size;
   const varios = reparto.length > 1;
   const incluido = (x) => x.estado !== 'cerrado' && (elegido[x.id]?.cargar ?? (x.propuesto || !varios));
@@ -353,7 +376,7 @@ export default function Carga() {
   const idsIncluidos = new Set(incluidos.map((x) => x.id));
   const deParte = (x) => {
     const comparacion = { ...x.comparacion, otrasFechas: [...porPeriodo.get(x.id)].flatMap(([id, ventas]) => (id !== x.id && idsIncluidos.has(id) ? [] : ventas)) };
-    const opciones = { ausentes: tratoSugerido(comparacion), recordarAusentes: Boolean(elegido[x.id]?.ausentes), ...elegido[x.id] };
+    const opciones = { ausentes: tratoSugerido(comparacion), recordarAusentes: Boolean(elegido[x.id]?.ausentes), marcarProvis, ...elegido[x.id] };
     return { ...x, comparacion, opciones, cambian: x.estado === 'cerrado' ? 0 : ventasQueCambian(comparacion, opciones) };
   };
   const partes = incluidos.map(deParte);
@@ -366,6 +389,8 @@ export default function Carga() {
   const cambio = parte && incluido(parte) ? todos(...porAbrir([parte]).map((id) => abrirPeriodo(id)), aplicarReparto([parte], comunes)) : null;
   const efecto = useEfecto(suCalculo, parte?.id, cambio, JSON.stringify([archivo, unaVez, sinContar.length, omitir, leido?.lineas.length, parte?.id, parte && incluido(parte), parte?.opciones, comparacion?.otrasFechas.length, registrarVendedores]));
   const cambian = partes.reduce((n, p) => n + p.cambian, 0);
+  // Con un archivo ya cargado, puede que lo único por aplicar sea la marca de Provis.
+  const soloProvis = marcarProvis && cambian > 0 && cambian === partes.reduce((n, p) => n + p.comparacion.soloMarca.length, 0);
   const informativas = partes.reduce((n, p) => n + p.comparacion.informativas.length, 0);
   const ausentes = parte ? ausentesDe(comparacion, parte.opciones) : [];
   const futuras = lineas?.filter((l) => l.fecha > hoyIso()) ?? [];
@@ -403,6 +428,7 @@ export default function Carga() {
     const texto = resumenCarga({
       nuevas: suma((p) => p.comparacion.nuevas.length + (p.opciones.incluirOtrasFechas ? p.comparacion.otrasFechas.length : 0)),
       cambiadas: suma((p) => p.comparacion.cambiadas.length),
+      provis: suma((p) => provisDeCarga(p.comparacion, p.opciones).length),
       excluidas: suma((p) => (p.opciones.ausentes === AUSENTES.EXCLUIR ? ausentesDe(p.comparacion, p.opciones).length : 0)),
       senaladas: suma((p) => (p.opciones.ausentes === AUSENTES.REVISAR ? ausentesDe(p.comparacion, p.opciones).filter((l) => !l.falta).length : 0)),
     });
@@ -501,6 +527,7 @@ export default function Carga() {
             {datos.practica && !lineas && <div className="formulario__acciones">
               <Boton onClick={() => verEjemplo('1')}>Usar un archivo de ejemplo</Boton>
               <Boton onClick={() => verEjemplo('2')}>Usar un ejemplo con dos periodos</Boton>
+              <Boton onClick={() => verEjemplo('3')}>Usar un Excel de comisiones de ejemplo</Boton>
             </div>}
             {leido?.errores.length > 0 && <Errores errores={leido.errores} leidas={leido.lineas.length} omitir={omitir} onOmitir={setOmitir} />}
             {!lineas && <p className="nota">Columnas obligatorias: {columnasVisibles('ventas').filter((c) => c.obligatoria).map((c) => c.columna).join(', ')}.</p>}
@@ -565,7 +592,7 @@ export default function Carga() {
               <Banner><strong>No hay ventas {comparacion.salto.desde === comparacion.salto.hasta ? `del ${fecha(comparacion.salto.desde)}` : `del ${fecha(comparacion.salto.desde)} al ${fecha(comparacion.salto.hasta)}`}.</strong> Ni en la app ni en este archivo. Si las hubo, descarga también esos días.</Banner>
             )}
             {esExcelDeComisiones(leido) && (
-              <Banner tono="info" icono={IconInfo}><strong>Parece el Excel de comisiones, y no la descarga de SIEERP.</strong> Se leen sus ventas. Los cálculos y descuentos que tiene escritos no se usan, porque la app los calcula. Una venta corregida a mano en ese Excel se carga con la corrección.</Banner>
+              <Banner tono="info" icono={IconInfo}><strong>Parece el Excel de comisiones, y no la descarga de SIEERP.</strong> Se leen sus ventas y la marca "PR" de sus observaciones. Los cálculos y descuentos que tiene escritos no se usan, porque la app los calcula. Una venta corregida a mano en ese Excel se carga con la corrección.</Banner>
             )}
             {leido.sinLeer.length > 0 && (
               <Banner><strong>{leido.sinLeer.length === 1 ? 'No se leyó una hoja' : `No se leyeron ${leido.sinLeer.length} hojas`}.</strong> {leido.sinLeer.map((h) => `${h.hoja}: ${h.motivo}`).join(' ')}</Banner>
@@ -596,8 +623,8 @@ export default function Carga() {
             {leido.tablas.length > 1 && (
               <p className="nota">Ventas leídas: {leido.tablas.map((t) => `${archivosLeidos > 1 ? t.archivo : ''}${archivosLeidos > 1 && leido.tablas.some((x) => x !== t && x.archivo === t.archivo) ? ', ' : ''}${archivosLeidos === 1 || leido.tablas.some((x) => x !== t && x.archivo === t.archivo) ? `hoja ${t.hoja}` : ''} (${numero(t.ventas, 0)})`).join(', ')}.</p>
             )}
-            {leido.sobran.length > 0 && (
-              <p className="nota">Columnas del archivo que no se usan: {leido.sobran.slice(0, TOPE_COLUMNAS).join(', ')}{leido.sobran.length > TOPE_COLUMNAS ? ` y ${leido.sobran.length - TOPE_COLUMNAS} más` : ''}.</p>
+            {sobran.length > 0 && (
+              <p className="nota">Columnas del archivo que no se usan: {sobran.slice(0, TOPE_COLUMNAS).join(', ')}{sobran.length > TOPE_COLUMNAS ? ` y ${sobran.length - TOPE_COLUMNAS} más` : ''}.</p>
             )}
             {leido.equivalentes?.length > 0 && (
               <p className="nota">Columnas reconocidas con otro nombre: {leido.equivalentes.map((c) => `"${c.nombre}" es ${c.campo}`).join(', ')}.</p>
@@ -611,6 +638,7 @@ export default function Carga() {
               <p className="nota">{comparacion.corregidas === 1 ? '1 venta con cambios tiene una corrección manual, que se conserva.' : `${numero(comparacion.corregidas, 0)} ventas con cambios tienen correcciones manuales, que se conservan.`}</p>
             )}
 
+            {parte.estado !== 'cerrado' && <MarcaPR comparacion={comparacion} ventas={provisDeCarga(comparacion, { ...parte.opciones, marcarProvis: true })} varios={varios} activo={marcarProvis} onCambio={setMarcarProvis} />}
             {parte.estado !== 'cerrado' && <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />}
             {comparacion.reaparecen.length > 0 && (
               <p className="nota">{plural(comparacion.reaparecen.length, 'venta señalada como ausente vuelve', 'ventas señaladas como ausentes vuelven')} a figurar en el archivo. Se quita la señal.</p>
@@ -648,7 +676,7 @@ export default function Carga() {
             <div className="formulario__acciones carga__acciones" data-recorrido="carga-guardar">
               <Boton onClick={limpiar}>Cancelar</Boton>
               <Boton variante="primario" onClick={aplicar} disabled={!cambian && !informativas} motivo={!partes.length ? (varios ? 'No hay ningún periodo elegido' : 'El periodo está cerrado') : varios ? 'Los periodos elegidos ya tienen sus ventas del archivo' : 'El periodo ya tiene todas las ventas del archivo'}>
-                {cambian ? `Cargar ${plural(cambian, 'venta', 'ventas')}${partes.filter((p) => p.cambian).length > 1 ? ` en ${partes.filter((p) => p.cambian).length} periodos` : ''}` : informativas ? `Actualizar ${plural(informativas, 'venta', 'ventas')}` : 'Cargar ventas'}
+                {soloProvis ? `Marcar ${plural(cambian, 'venta', 'ventas')} como Provis` : cambian ? `Cargar ${plural(cambian, 'venta', 'ventas')}${partes.filter((p) => p.cambian).length > 1 ? ` en ${partes.filter((p) => p.cambian).length} periodos` : ''}` : informativas ? `Actualizar ${plural(informativas, 'venta', 'ventas')}` : 'Cargar ventas'}
               </Boton>
             </div>
           </div>

@@ -73,6 +73,13 @@ export const semanaConOculta = (n) => libro(`semana-${n}.xlsx`, [
 ]);
 export const porArchivo = () => [archivo('ana.xlsx', ANA), archivo('elena.xlsx', ELENA)];
 
+/** Un Excel de comisiones con ventas de Elena: la primera lleva la marca "PR". sinMarca: antes de anotarla. */
+export const conMarcaPR = (sinMarca = false) => {
+  const ventas = [venta({ NroDoc: '0000401', cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS', Precio: 0 }), venta({ NroDoc: '0000402', cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' })];
+  const filas = ventas.map((v, i) => [...COLUMNAS.map((c) => v[c]), null, null, null, null, null, !sinMarca && i === 0 ? 'PR' : null]);
+  return libro('comisiones-de-elena.xlsx', [{ nombre: 'Elena', filas: [[...COLUMNAS, 'PV', 'C1', 'C2', 'COM', 'SP', 'OBS'], ...filas] }]);
+};
+
 /** Una hoja oculta con la versión antigua de una venta, y la hoja vigente. */
 export const conDosVersiones = () => libro('con-versiones.xlsx', [
   { nombre: 'Anterior', oculta: true, filas: filasDeVentas([venta({ NroDoc: '0000301', Precio: 24 })]) }, { nombre: 'Ventas', filas: filasDeVentas([venta({ NroDoc: '0000301', Precio: 21 }), venta({ NroDoc: '0000302' })]) },
