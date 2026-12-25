@@ -92,6 +92,39 @@ export default function Inicio() {
     ['reportes', 'Exportar reportes', IconExportar, 'En Excel o PDF'],
   ].filter(Boolean);
 
+  const accesos = (
+    <Region titulo="Accesos directos" data-recorrido="acciones">
+      <div className="accesos">
+        {acciones.map(([id, texto, Icono, detalle]) => (
+          <button key={id} type="button" className="acceso" onClick={() => ir(id)}>
+            <Insignia icono={Icono} />
+            <span className="acceso__texto"><strong>{texto}</strong><span className="nota">{detalle}</span></span>
+          </button>
+        ))}
+      </div>
+    </Region>
+  );
+  const cifras = (
+    <section className="tarjeta" aria-label="Cifras del periodo" data-recorrido="cifras">
+      {varios && <p className="nota">{nombrePeriodo(periodo)}</p>}
+      <div className="cifras">
+        <div>
+          <p className="heroe__etiqueta"><Insignia icono={IconPago} />{nombreTotal(periodo)}</p>
+          <p className="cifras__valor"><CifraAnimada valor={total} formato={soles} /></p>
+        </div>
+        <div>
+          <p className="heroe__etiqueta"><Insignia icono={IconVentas} />Ventas del periodo</p>
+          <p className="cifras__valor cifras__valor--secundario"><CifraAnimada valor={ventas} formato={soles} /></p>
+        </div>
+      </div>
+      {progreso.total > 0 && <Pano etiqueta="Avance de la revisión" centro={porcentajeTexto(progreso.fraccion)} pie="revisado"
+        segmentos={[
+          { id: 'resueltas', nombre: 'Resueltas', valor: progreso.resueltas, tono: 'listo' },
+          { id: 'pendientes', nombre: 'Por revisar', valor: progreso.pendientes, tono: 'pendiente' },
+        ]} />}
+    </section>
+  );
+
   return (
     <div className="pagina pagina--tablero pagina--inicio" key={periodo.id}>
       <header className="bienvenida" data-recorrido="saludo">
@@ -111,47 +144,23 @@ export default function Inicio() {
       </section>
       <AvisoCopia onDatos={(extra) => ir('datos', extra)} />
 
-      <div className="tablero tablero--siete-cinco">
-        {vacia ? <PrimerosPasos conLista={productosDelPeriodo(datos, periodo).length > 0} onIr={ir} /> : (
-          <div className="columna">
-            {varios
-              ? <TareasDeVariosPeriodos bloques={bloques} />
-              : <TareasDelPeriodo tareas={tareas} periodo={periodo} ventas={calculo.lineas.length} />}
-            <TrabajoSinTerminar />
-          </div>
-        )}
-
-        <div className="columna">
-          <Region titulo="Accesos directos" data-recorrido="acciones">
-            <div className="accesos">
-              {acciones.map(([id, texto, Icono, detalle]) => (
-                <button key={id} type="button" className="acceso" onClick={() => ir(id)}>
-                  <Insignia icono={Icono} />
-                  <span className="acceso__texto"><strong>{texto}</strong><span className="nota">{detalle}</span></span>
-                </button>
-              ))}
+      {varios ? (
+        <>
+          <div className="tablero tablero--periodos"><TareasDeVariosPeriodos bloques={bloques} /></div>
+          <TrabajoSinTerminar />
+          <div className="tablero tablero--siete-cinco">{accesos}{cifras}</div>
+        </>
+      ) : (
+        <div className="tablero tablero--siete-cinco">
+          {vacia ? <PrimerosPasos conLista={productosDelPeriodo(datos, periodo).length > 0} onIr={ir} /> : (
+            <div className="columna">
+              <TareasDelPeriodo tareas={tareas} periodo={periodo} ventas={calculo.lineas.length} />
+              <TrabajoSinTerminar />
             </div>
-          </Region>
-
-          <section className="tarjeta" aria-label="Cifras del periodo" data-recorrido="cifras">
-            <div className="cifras">
-              <div>
-                <p className="heroe__etiqueta"><Insignia icono={IconPago} />{nombreTotal(periodo)}</p>
-                <p className="cifras__valor"><CifraAnimada valor={total} formato={soles} /></p>
-              </div>
-              <div>
-                <p className="heroe__etiqueta"><Insignia icono={IconVentas} />Ventas del periodo</p>
-                <p className="cifras__valor cifras__valor--secundario"><CifraAnimada valor={ventas} formato={soles} /></p>
-              </div>
-            </div>
-            {progreso.total > 0 && <Pano etiqueta="Avance de la revisión" centro={porcentajeTexto(progreso.fraccion)} pie="revisado"
-              segmentos={[
-                { id: 'resueltas', nombre: 'Resueltas', valor: progreso.resueltas, tono: 'listo' },
-                { id: 'pendientes', nombre: 'Por revisar', valor: progreso.pendientes, tono: 'pendiente' },
-              ]} />}
-          </section>
+          )}
+          <div className="columna">{accesos}{cifras}</div>
         </div>
-      </div>
+      )}
 
       <section className="tarjeta tarjeta--periodo" aria-label="Periodo en curso" data-recorrido="etapas">
         <div className="tarjeta--periodo__cabecera">

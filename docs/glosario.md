@@ -53,6 +53,10 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Cualquier cambio manual a un monto | Ajuste | override, corrección forzada | |
 | Cálculo final de un vendedor en un periodo | Liquidación | settlement, cierre de vendedor | |
 | Monto final | Total a pagar | neto, payout | Palabra del Excel |
+| Preguntas sobre las cuotas de un periodo que todavía no se responden | Cuotas por confirmar | alertas de cuota | La pregunta va en la misma pantalla que las cuotas |
+| Pagos que se alejan de los periodos anteriores del mismo vendedor | Pagos por confirmar | anomalías, pagos atípicos, valores fuera de rango | Pueden estar bien: se pregunta, no se señala un error |
+| Total en contra del periodo anterior que falta decidir | Saldo por descontar | deuda, arrastre | Se descuenta solo si la persona lo elige |
+| Explicación escrita junto a un monto | Nota | comentario, glosa | Sale también en el PDF y en el Excel |
 | Aprobación del vendedor | Visto bueno | aprobación, validación, firma, OK | Palabra del requerimiento |
 
 ## Estados
@@ -66,6 +70,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Venta ya cargada que un archivo posterior no trae | Ausente | perdida, faltante, anulada (no se sabe si lo está) |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
 | Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
+| Lo escrito que quedó sin guardar, reunido en el Inicio | Trabajo sin terminar | borradores pendientes | Cada uno se continúa o se descarta |
+| Tareas que esperan a que estén todas las ventas | Más adelante | bloqueadas, futuras | No se cuentan entre las pendientes |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |
 | Venta que no cuenta para la comisión | Excluida | ignorada, descartada, eliminada |
 | Periodo recién abierto | En carga | draft, borrador |
@@ -106,6 +112,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Aprobar (vendedor) | Dar visto bueno | Aprobar, Aceptar, OK |
 | Anotar que un vendedor dio su visto bueno | Registrar visto bueno | Aprobar, Validar |
 | Quitar lo que trajo una carga del historial | Deshacer carga | Eliminar carga, Revertir, Rollback |
+| Confirmar que el periodo no tuvo más ventas | No hubo más ventas | Completar carga, Finalizar carga |
+| Aceptar un pago distinto de lo habitual | Está bien | Ignorar, Omitir alerta |
 | Terminar el periodo | Cerrar periodo | Finalizar, Bloquear |
 | Devolver un periodo cerrado a revisión | Reabrir periodo | Desbloquear, Restaurar |
 | Guardar todos los datos en un archivo | Descargar copia | Exportar, Backup, Respaldar |

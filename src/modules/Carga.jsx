@@ -497,7 +497,7 @@ export default function Carga() {
               <div><strong>{numero(comparacion.nuevas.length, 0)}</strong><span>Nuevas</span></div>
               <div><strong>{numero(comparacion.cambiadas.length, 0)}</strong><span>Con cambios</span></div>
               <div><strong>{numero(comparacion.iguales, 0)}</strong><span>Ya cargadas</span></div>
-              <div className={ausentes.length ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
+              <div className={ausentes.length && parte.estado !== 'cerrado' ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
             </div>
 
             {parte.estado === 'cerrado' && comparacion.nuevas.length > 0 && <DiferenciasDelCierre cerrado={suPeriodo} ventas={comparacion.nuevas} />}
@@ -565,7 +565,7 @@ export default function Carga() {
               <p className="nota">{comparacion.corregidas === 1 ? '1 venta con cambios tiene una corrección manual, que se conserva.' : `${numero(comparacion.corregidas, 0)} ventas con cambios tienen correcciones manuales, que se conservan.`}</p>
             )}
 
-            <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />
+            {parte.estado !== 'cerrado' && <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />}
             {comparacion.reaparecen.length > 0 && (
               <p className="nota">{plural(comparacion.reaparecen.length, 'venta señalada como ausente vuelve', 'ventas señaladas como ausentes vuelven')} a figurar en el archivo. Se quita la señal.</p>
             )}

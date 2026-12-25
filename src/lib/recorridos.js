@@ -7,6 +7,7 @@ export const RECORRIDOS = {
   inicio: [
     { en: 'saludo', titulo: 'Empieza por aquí', texto: 'Aquí ves cuántas tareas quedan en el periodo.' },
     { en: 'tareas', titulo: 'Abre una tarea', texto: 'Haz clic en una tarea para ir a la pantalla donde se resuelve. La primera es la que conviene resolver antes.' },
+    { en: 'sin-terminar', titulo: 'Termina lo que dejaste a medias', texto: 'Haz clic en "Continuar" para volver a lo que escribiste y no guardaste. Con "Descartar" se borra.' },
     { en: 'pregunta', titulo: 'Pregunta cómo se hace algo', texto: 'Escribe con tus palabras qué quieres hacer. La guía de uso te muestra los pasos.' },
     { en: 'acciones', titulo: 'Ve directo a lo que necesitas', texto: 'Usa estos botones para revisar, cargar ventas, consultar precios o exportar sin pasar por las tareas.' },
     { en: 'cifras', titulo: 'Mira cómo va el periodo', texto: 'El total a pagar, las ventas y el avance se actualizan con cada cambio que guardas.' },
@@ -47,6 +48,8 @@ export const RECORRIDOS = {
   vendedores: [
     { en: 'lista-vendedores', titulo: 'Abre una liquidación', texto: 'Haz clic en "Ver detalle" para ver de dónde sale el total de ese vendedor.' },
     { en: 'pestanas-lista', titulo: 'Llena cuotas y descuentos', texto: 'Haz clic en esta pestaña para llenar los montos de todos los vendedores en una sola tabla.' },
+    { en: 'cuotas-por-confirmar', titulo: 'Confirma las cuotas', texto: 'Cada caso hace una pregunta. Haz clic en la respuesta que corresponda. Ninguna cuota cambia hasta que respondas.' },
+    { en: 'saldos-por-descontar', titulo: 'Decide los saldos en contra', texto: 'Haz clic en "Descontar" para restar el saldo en este periodo o en "No descontar" para dejarlo sin efecto.' },
     { en: 'montos', titulo: 'Escribe o pega desde Excel', texto: 'Escribe en la celda y pasa a la siguiente con Enter o con las flechas. También puedes pegar un bloque copiado. El total a pagar se actualiza al salir de la celda.' },
     { en: 'pestanas-vendedor', titulo: 'Cambia de vista', texto: 'Usa "Liquidación" para el total, "Ventas" para ver cada venta y "Cálculo paso a paso" para todas las operaciones.' },
     { en: 'paso-vendedor', titulo: 'Pasa al vendedor siguiente', texto: 'Con las flechas abres el anterior o el siguiente en la misma vista, como al cambiar de hoja en Excel.' },
@@ -60,6 +63,7 @@ export const RECORRIDOS = {
     { en: 'uno-por-uno', titulo: 'Muéstralo al vendedor', texto: 'Activa esta vista para avanzar paso por paso y revisar el cálculo juntos.' },
   ],
   reportes: [
+    { en: 'pagos-por-confirmar', titulo: 'Comprueba los pagos distintos de lo habitual', texto: 'Lee qué cambió en el pago de cada vendedor. Si es correcto, haz clic en "Está bien". Si no, corrígelo desde ahí.' },
     { en: 'vistos-buenos', titulo: 'Registra la respuesta de cada vendedor', texto: 'Haz clic en "Registrar visto bueno" o anota su consulta. Si después cambia su total, vuelve a quedar pendiente.' },
     { en: 'cerrar-periodo', titulo: 'Cierra el periodo', texto: 'Haz clic aquí cuando todos hayan respondido. Los montos quedan fijos. Se puede reabrir si hace falta corregir algo.' },
     { en: 'reporte-opciones', titulo: 'Elige de quién y con qué detalle', texto: 'Deja todos los vendedores o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },

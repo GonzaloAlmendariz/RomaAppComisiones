@@ -241,7 +241,7 @@
 /* Una lista vacía mide lo que su mensaje, igual en todas las pantallas. */
 .area > .region:has(.vacio) { align-self: start; }
 /* Las dos columnas terminan a la misma altura: los accesos se reparten el alto que sobra. */
-.pagina--inicio .columna > .region { flex: 1; display: flex; flex-direction: column; }
+.pagina--inicio .columna > .region { flex: 1 0 auto; display: flex; flex-direction: column; }
 .pagina--inicio .columna > .region > .region__cuerpo { flex: 1; display: grid; }
 .region__cabecera { gap: var(--espacio-4); }
 .region__cabecera > .boton { flex: none; }
@@ -450,3 +450,10 @@
 .pagina--workbench:has(> .region--avisos) > * { flex: none; }
 /* La pregunta no se parte junto a la frase: si no cabe en la línea, baja entera. */
 .avisos__texto p > strong:last-child:not(:first-child) { display: inline-block; }
+/* Inicio con varios periodos sin cerrar: uno junto al otro, con el mismo alto. */
+.tablero--periodos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bloque-periodo__listo { display: flex; align-items: center; gap: var(--espacio-2); }
+.bloque-periodo__listo .icono { color: var(--color-exito); }
+.mas-adelante { display: grid; gap: var(--espacio-1); margin-block-start: var(--espacio-5); padding-block-start: var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
+.mas-adelante .tareas { margin-block-start: var(--espacio-2); }
+@container (max-width: 60rem) { .tablero--periodos { grid-template-columns: minmax(0, 1fr); } }

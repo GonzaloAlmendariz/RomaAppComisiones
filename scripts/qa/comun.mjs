@@ -173,6 +173,23 @@ export function rutas() {
     },
     { id: 'inicio-avisos', url: '/inicio', preparar: (p) => conAvisos(p) },
     { id: 'inicio-dos-periodos', url: '/inicio', periodo: '2026-10', preparar: (p) => conAvisos(p, { listos: true, siguiente: true }) },
+    {
+      id: 'inicio-sin-terminar', url: '/vendedores/05?editar=descuentos',
+      preparar: async (p) => {
+        await p.getByLabel('Descuento por celular', { exact: true }).fill('77');
+        await p.keyboard.press('Escape');
+        await p.locator('.panel').waitFor({ state: 'detached' });
+        await p.locator('.riel').getByRole('link', { name: 'Inicio' }).click();
+        await p.getByRole('region', { name: 'Trabajo sin terminar' }).waitFor();
+      },
+    },
+    {
+      id: 'carga-periodo-cerrado', url: '/carga',
+      preparar: async (p) => {
+        await p.setInputFiles('.zona-archivo input', archivo('agosto.xlsx', [{ ...SEMANA_1[0], NroDoc: '0009001', Fecha: '10/08/2026', cdVend: '21', NOMBRE_VENDEDOR: 'ROSA MEDINA PAZ' }]));
+        await p.locator('.diferencias').waitFor();
+      },
+    },
     { id: 'montos-avisos', url: '/vendedores?vista=montos', preparar: (p) => conAvisos(p) },
     {
       id: 'montos-fecha-ingreso', url: '/vendedores?vista=montos',

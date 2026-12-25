@@ -184,6 +184,37 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
 - Reemplaza la invitación que aparecía en el Inicio. La presentación breve de cada
   sesión se mantiene.
 
+### Avisos antes del cierre (2026-12-25)
+
+La app señala lo que conviene comprobar antes de pagar. Gonzalo pidió que se entienda sin esfuerzo, así que
+cada aviso dice primero qué pasa, hace una sola pregunta y se responde con un clic.
+
+- **Ningún aviso cambia un monto por su cuenta** ni impide cerrar. Lo confirmado no vuelve a aparecer, salvo que cambie
+  el dato que se confirmó (`src/domain/confirmados.js`).
+- **Cuotas por confirmar**, sobre la tabla de cuotas: cuotas copiadas del periodo anterior, un vendedor que vendía sin
+  cuota y otro que pudo ingresar a mitad del periodo. Antes de guardar la fecha se muestra la cuota que resulta.
+- **Saldos por descontar**, sobre la tabla de descuentos: un total en contra del periodo anterior se descuenta o no.
+- **Pagos por confirmar**, en Reportes: ventas, comisión o descuentos lejos de lo habitual, un total en contra o un
+  vendedor que solía tener ventas Provis y no tiene ninguna. Los límites están en `src/domain/avisosPago.js`. Son un criterio propio, sin medir
+  con datos de la empresa. La comisión no se compara con un periodo que quedó bajo la cuota.
+- Se ven tres casos y el resto se abre, para que la lista no tape la tabla.
+- **El visto bueno se registra por vendedor.** Cuando el periodo terminó, quien ya tiene todo revisado puede darlo
+  aunque a otro le falten ventas. El periodo se cierra cuando están todos.
+- **Ventas que llegan después del cierre**: Carga de ventas calcula cuánto le correspondía a cada vendedor con ellas y propone pagarlo en el
+  periodo abierto, con retención. El periodo cerrado no cambia. Si el resultado es menor, solo se informa.
+- **Nota junto a un monto**: se escribe en los descuentos y sale en la liquidación, el PDF y el Excel.
+- **Comisión con nivel 1 y con nivel 2**: las ventas de un vendedor muestran las dos, y cuál se paga según su cuota.
+
+### Tareas del Inicio (2026-12-25)
+
+- Con dos periodos sin cerrar, el Inicio muestra las tareas de ambos, uno junto al otro. Los periodos se cruzan porque
+  el anterior se cierra cuando el siguiente ya tiene ventas.
+- Cargar ventas sigue pendiente mientras falten vendedores o los últimos días. Se termina al cargar esos días
+  o con "No hubo más ventas".
+- "Más adelante" reúne lo que espera a que estén todas las ventas. No se cuenta entre las pendientes.
+- "Trabajo sin terminar" reúne lo escrito sin guardar en cualquier pantalla.
+- La guía responde "¿y ahora qué?" con la primera tarea pendiente.
+
 ### Historial de cambios (2026-12-24)
 
 - Muestra el periodo abierto, del cambio más reciente al más antiguo. Un registro sin periodo se
