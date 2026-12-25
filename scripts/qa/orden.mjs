@@ -86,9 +86,25 @@ async function medir(tol) {
     if (hijos.length > 1 && hueco > tol) fallas.push(`queda un hueco de ${Math.round(hueco)} px a la derecha de las tarjetas`);
   }
 
+  // Columnas de una misma fila: terminan a la misma altura, sin un hueco debajo de la más corta.
+  for (const fila of [...document.querySelectorAll('.tablero--siete-cinco')].filter(visible)) {
+    const columnas = [...fila.children].filter(visible);
+    if (new Set(columnas.map((c) => Math.round(caja(c).top))).size > 1) continue; // apiladas en una ventana angosta
+    for (const c of columnas) {
+      const ultima = c.matches('.columna') ? [...c.children].filter(visible).at(-1) : c;
+      const hueco = caja(fila).bottom - caja(ultima).bottom;
+      if (hueco > tol) fallas.push(`queda un hueco de ${Math.round(hueco)} px debajo de una columna`);
+    }
+  }
+
+  // Una tabla sin filas ni mensaje se ve como una pantalla a medias.
+  for (const tabla of [...document.querySelectorAll('.tabla')].filter(visible)) {
+    if (!tabla.querySelector('tbody tr')) fallas.push(`«${tabla.getAttribute('aria-label')}» está vacía y no lo dice`);
+  }
+
   const ayuda = document.querySelector('.encabezado .boton--ayuda');
   const arriba = caja(document.querySelector('.principal')).top; // en la práctica hay una franja encima
-  return { fallas: [...new Set(fallas)], ayuda: ayuda && [Math.round(caja(ayuda).right), Math.round(caja(ayuda).top - arriba)] };
+  return { fallas: [...new Set(fallas)], ayuda: ayuda && [Math.round(caja(ayuda).right), Math.round(caja(ayuda).top - arriba + (ayuda.closest('.pagina')?.scrollTop ?? 0))] };
 }
 
 const lista = rutas().filter((r) => !r.dialogo);

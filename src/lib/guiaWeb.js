@@ -34,6 +34,14 @@ const CAMBIOS = {
 
 const PROPIAS = [
   {
+    id: 'reportar-problema', grupo: 'app', sinPractica: true, dice: ['la app tiene un error', 'algo no funciona en la app', 'la app está fallando', 'la pantalla no carga', 'reportar un problema', 'avisar de una falla', 'se colgó la app', 'el botón no hace nada'],
+    titulo: 'Reportar un problema de la app', resumen: 'Escribes qué pasó y llega a quien administra la app.',
+    pasos: [
+      { modulo: 'inicio', en: 'reportar-problema', titulo: 'Abre el formulario', texto: 'Quédate en la pantalla donde ocurrió y haz clic en "Reportar un problema", abajo en la barra lateral. La app envía sola qué pantalla era.' },
+      { modulo: 'inicio', en: 'reportar-problema', titulo: 'Escribe qué pasó', texto: 'Cuenta qué hiciste y qué esperabas ver, y haz clic en "Enviar problema". En ese mismo formulario ves después si ya está resuelto.' },
+    ],
+  },
+  {
     id: 'otra-laptop', grupo: 'app', sinPractica: true, dice: ['trabajar desde mi casa', 'abrir la app en mi casa', 'entrar desde mi casa', 'usar dos computadoras', 'entrar desde otra laptop', 'seguir en la laptop de la casa'],
     titulo: 'Trabajar desde otra laptop', resumen: 'Con el mismo DNI y la misma clave.',
     pasos: [

@@ -68,7 +68,7 @@ export function Bienvenida({ onCerrar }) {
           ) : (
             <div key="recorrido" className="intro__paso" ref={principal}>
               <h2 id="bienvenida-titulo">{quien ? `Mucho gusto, ${quien}` : 'Guía de uso'}</h2>
-              <p>La guía de uso muestra cómo hacer aquí cada tarea. Está siempre en la barra lateral. Si quieres probar antes, puedes practicar con datos inventados.</p>
+              <p>La guía de uso muestra cómo hacer aquí cada tarea. Está siempre en la barra lateral. Si quieres probar antes, puedes practicar con datos de ejemplo.</p>
               <ul className="intro__pantallas">
                 {DESTACADAS.map((t, i) => <li key={t.id} style={{ '--i': i }}><IconAlDia className="icono" aria-hidden="true" />{t.titulo}</li>)}
               </ul>

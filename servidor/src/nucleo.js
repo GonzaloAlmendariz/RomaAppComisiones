@@ -27,6 +27,8 @@ export const LIMITES = {
   /** Excel originales: los más recientes, dentro de los 5 GB del plan gratuito. */
   archivos: 60, archivosEnTotal: 1024 * 1024 * 1024,
   errores: 300,
+  /** Problemas que reportó una persona. Al pasar del límite salen primero los resueltos. */
+  problemas: 500,
 };
 
 export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) => fn() } = {}) {
@@ -47,6 +49,7 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     'archivos (id TEXT PRIMARY KEY, fecha INTEGER NOT NULL, ficha TEXT NOT NULL, tamano INTEGER NOT NULL)',
     'archivos_trozos (id TEXT NOT NULL, n INTEGER NOT NULL, contenido BLOB NOT NULL, PRIMARY KEY (id, n))',
     'errores (n INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, contenido TEXT NOT NULL)',
+    'problemas (id TEXT PRIMARY KEY, fecha INTEGER NOT NULL, contenido TEXT NOT NULL, resuelto INTEGER)',
     'trozos (envio TEXT NOT NULL, nombre TEXT NOT NULL, n INTEGER NOT NULL, contenido BLOB NOT NULL, fecha INTEGER NOT NULL, PRIMARY KEY (envio, nombre, n))',
   ]) sql.exec(`CREATE TABLE IF NOT EXISTS ${tabla}`);
 
@@ -220,6 +223,21 @@ export function crearNucleo(sql, { ahora = () => Date.now(), transaccion = (fn) 
     anotarErrores: enTransaccion((lista) => {
       for (const contenido of lista) sql.exec('INSERT INTO errores (fecha, contenido) VALUES (?, ?)', ahora(), contenido);
       sql.exec('DELETE FROM errores WHERE n <= (SELECT MAX(n) FROM errores) - ?', LIMITES.errores);
+      return { ok: true };
+    }),
+
+    /** Problemas reportados, del más reciente al más antiguo. El texto viene cifrado. `resuelto` es la fecha, o null. */
+    problemas: () => filas('SELECT id, fecha, contenido, resuelto FROM problemas ORDER BY fecha DESC, rowid DESC'),
+    // Un envío repetido porque se perdió la respuesta no crea otro ni reabre uno resuelto.
+    guardarProblema: enTransaccion(({ id, contenido }) => {
+      sql.exec('INSERT OR IGNORE INTO problemas (id, fecha, contenido) VALUES (?, ?, ?)', id, ahora(), contenido);
+      sql.exec('DELETE FROM problemas WHERE id IN (SELECT id FROM problemas ORDER BY resuelto IS NOT NULL, fecha DESC, rowid DESC LIMIT -1 OFFSET ?)', LIMITES.problemas);
+      return { ok: true };
+    }),
+    resolverProblema: enTransaccion((sesion, { id, resuelto }) => {
+      if (!sesion.soporte) return { error: 'soporte' };
+      if (!una('SELECT 1 AS si FROM problemas WHERE id = ?', id)) return { error: 'problema' };
+      sql.exec('UPDATE problemas SET resuelto = ? WHERE id = ?', resuelto ? ahora() : null, id);
       return { ok: true };
     }),
 

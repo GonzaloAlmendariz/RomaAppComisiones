@@ -53,6 +53,10 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Cualquier cambio manual a un monto | Ajuste | override, corrección forzada | |
 | Cálculo final de un vendedor en un periodo | Liquidación | settlement, cierre de vendedor | |
 | Monto final | Total a pagar | neto, payout | Palabra del Excel |
+| Preguntas sobre las cuotas de un periodo que todavía no se responden | Cuotas por confirmar | alertas de cuota | La pregunta va en la misma pantalla que las cuotas |
+| Pagos que se alejan de los periodos anteriores del mismo vendedor | Pagos por confirmar | anomalías, pagos atípicos, valores fuera de rango | Pueden estar bien: se pregunta, no se señala un error |
+| Total en contra del periodo anterior que falta decidir | Saldo por descontar | deuda, arrastre | Se descuenta solo si la persona lo elige |
+| Explicación escrita junto a un monto | Nota | comentario, glosa | Sale también en el PDF y en el Excel |
 | Aprobación del vendedor | Visto bueno | aprobación, validación, firma, OK | Palabra del requerimiento |
 
 ## Estados
@@ -69,6 +73,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Precio de una lista nueva que se aleja de lo conocido | Precio por comprobar | error, anomalía, atípico |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
 | Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
+| Lo escrito que quedó sin guardar, reunido en el Inicio | Trabajo sin terminar | borradores pendientes | Cada uno se continúa o se descarta |
+| Tareas que esperan a que estén todas las ventas | Más adelante | bloqueadas, futuras | No se cuentan entre las pendientes |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |
 | Venta que no cuenta para la comisión | Excluida | ignorada, descartada, eliminada |
 | Periodo recién abierto | En carga | draft, borrador |
@@ -79,6 +85,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Vendedor con una pregunta sobre su liquidación | Con consulta | observado, rechazado |
 | Vendedor que no respondió, con su motivo | Sin respuesta | omitido |
 | Periodo terminado | Cerrado | finalizado, bloqueado, archivado |
+| Problema de la app que todavía no se corrige | Por resolver | abierto, pendiente |
+| Problema de la app ya corregido | Resuelto | cerrado, corregido |
 | Vendedor que ya no trabaja | Retirado | inactivo, eliminado, dado de baja |
 | Cambio que el servidor ya confirmó (versión web) | Guardado en línea | sincronizado, subido, en la nube |
 | Cambio guardado en la laptop que aún no se envió (versión web) | Pendiente de envío | offline, en cola |
@@ -102,18 +110,22 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Bajar un Excel con las columnas listas | Descargar plantilla | Template, Modelo |
 | Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona |
 | Pantalla que explica cómo se hace cada tarea en la app | Guía de uso | Tutorial, Tutoría, Capacitación, Onboarding, Curso, Manual |
-| Hacer una tarea de la guía con el mes inventado | Práctica, Practicar | Simulación, Modo demo |
+| Hacer una tarea de la guía con el mes de ejemplo | Práctica, Practicar | Simulación, Modo demo |
+| Mes, ventas y datos que trae la app para practicar | Mes de ejemplo, Datos de ejemplo | inventado, ficticio, falso |
 | Revertir una corrección | Quitar corrección | Resetear, Revertir |
 | Enviar a vendedores | Enviar a visto bueno | Publicar, Compartir, Submit |
 | Aprobar (vendedor) | Dar visto bueno | Aprobar, Aceptar, OK |
 | Anotar que un vendedor dio su visto bueno | Registrar visto bueno | Aprobar, Validar |
 | Quitar lo que trajo una carga del historial | Deshacer carga | Eliminar carga, Revertir, Rollback |
+| Confirmar que el periodo no tuvo más ventas | No hubo más ventas | Completar carga, Finalizar carga |
+| Aceptar un pago distinto de lo habitual | Está bien | Ignorar, Omitir alerta |
 | Terminar el periodo | Cerrar periodo | Finalizar, Bloquear |
 | Devolver un periodo cerrado a revisión | Reabrir periodo | Desbloquear, Restaurar |
 | Guardar todos los datos en un archivo | Descargar copia | Exportar, Backup, Respaldar |
 | Volver a una copia | Restaurar copia | Importar, Recuperar |
 | Elegir dónde quedan las copias, los Excel cargados y los reportes | Elegir carpeta | Vincular, Sincronizar |
 | Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
+| Avisar que la app no funciona como debería (versión web) | Reportar un problema, Enviar problema | Bug, Ticket, Incidencia, Feedback |
 | Entrar a la versión web | Ingresar | Login, Iniciar sesión, Acceder |
 | Salir de la versión web | Cerrar sesión | Logout, Desconectar |
 | Cerrar la sesión de otra laptop y sacarla de la lista | Retirar | Eliminar, Revocar |
@@ -143,6 +155,8 @@ Quien usa la app domina las ventas y Excel, no necesariamente una plataforma com
 - Si falta un dato, el texto dice qué pasa hasta completarlo: «Hasta completarla, la
   venta suma S/ 0».
 - Un subtítulo o una nota va solo si agrega un dato, una consecuencia o una decisión.
+- Lo que trae la app para practicar es "de ejemplo": "mes de ejemplo", "datos de ejemplo". No se escribe
+  "inventado" ni "ficticio" (pedido de Gonzalo, 2026-12-25). Lo comprueba `qa:jerga`.
 - El código va entre paréntesis después del nombre: «Precio público (P3)».
 
 ## Jerga técnica vetada en la interfaz

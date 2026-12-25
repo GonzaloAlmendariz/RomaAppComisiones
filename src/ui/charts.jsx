@@ -76,14 +76,14 @@ export function GraficoVentasDia({ dias }) {
   const c = useColores();
   const m = useMedidas();
   const marcas = marcasDeEje(Math.max(0, ...dias.map((d) => d.ventas)), { cubrir: true });
-  // Una fecha cada cinco días: la misma distancia entre todas.
+  // Una fecha cada cinco días: la misma distancia entre todas. Sin año, que está en el nombre del periodo y no cabe en el eje.
   const fechas = dias.filter((_, i) => i % 5 === 0).map((d) => d.fecha);
   return (
     <div className="grafico grafico--alto">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={dias} margin={{ top: m.espacio2, right: m.espacio2, bottom: 0, left: m.espacio2 }} barCategoryGap={m.espacio1}>
           <CartesianGrid vertical={false} stroke={c.borde} />
-          <XAxis dataKey="fecha" tickFormatter={(f) => fechaCorta(f)} tick={ejeTexto(c, m)} tickLine={false}
+          <XAxis dataKey="fecha" tickFormatter={(f) => fechaCorta(f, Number(f.slice(0, 4)))} tick={ejeTexto(c, m)} tickLine={false}
             axisLine={{ stroke: c['borde-fuerte'] }} ticks={fechas} interval={0} />
           <YAxis domain={[0, marcas.at(-1)]} ticks={marcas} tickFormatter={solesCompacto} tick={ejeTexto(c, m)} tickLine={false} axisLine={false} width={m.ejeValores} />
           <Tooltip cursor={{ fill: c['superficie-2'] }} content={({ active, payload }) => {
@@ -119,14 +119,14 @@ function FilaCuota({ y, height, background, payload, max, pieza, c, m }) {
       {/* Toda la fila responde, también el nombre y la situación escrita. */}
       <rect className="cuota-fila__zona" x={-m.espacio2} y={y - m.espacio1} width={textoX + m.textoCuota - m.espacio4} height={height + m.espacio2} rx={m.radioInterior} />
       <g style={{ clipPath: 'inset(0 round var(--radio-interior))' }}>
-        {tramos.map(([a, b, color]) => (
-          <rect key={a} x={x0 + a * k} y={yPista} width={Math.max(0, (Math.min(b, max) - a) * k)} height={pista} fill={color} />
+        {tramos.map(([a, b, color], i) => (
+          <rect key={i} x={x0 + a * k} y={yPista} width={Math.max(0, (Math.min(b, max) - a) * k)} height={pista} fill={color} />
         ))}
         <rect x={x0} y={yPista} width={Math.max(2, payload.ventas * k)} height={pista} fill={c['dato-total']} />
         {juntas.map((v) => <rect key={v} x={x0 + v * k - 1} y={yPista} width={2} height={pista} fill={c['superficie-1']} />)}
       </g>
-      {payload.cuotas.map((n) => (
-        <rect key={n} x={x0 + n * k - 1} y={yPista - m.espacio1} width={2} height={pista + m.espacio2} fill={c['tinta-1']} stroke={c['superficie-1']} strokeWidth={2} paintOrder="stroke" />
+      {payload.cuotas.map((n, i) => (
+        <rect key={i} x={x0 + n * k - 1} y={yPista - m.espacio1} width={2} height={pista + m.espacio2} fill={c['tinta-1']} stroke={c['superficie-1']} strokeWidth={2} paintOrder="stroke" />
       ))}
       <text x={textoX} y={medio} dominantBaseline="middle" fontSize={m.nota} fontWeight={m.pesoFuerte} fill={c['tinta-1']}>
         {payload.cuotas.length ? porcentajeTexto(payload.avance) : 'Sin cuota'}

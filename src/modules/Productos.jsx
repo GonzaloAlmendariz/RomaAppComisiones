@@ -111,11 +111,11 @@ export default function Productos() {
       celda: (p) => {
         const v = ver(p);
         if (v.precioBase === null || v.precioBase === undefined) return <SinDato texto="Sin precio" />;
-        const ultima = p.vigencias?.at(-1);
+        const ultima = p.vigencias?.at(-1); // siempre dentro del periodo, por eso va sin año
         return ultima ? (
           <span className="celda-doble celda-doble--fin">
             <Monto centimos={v.precioBase} />
-            <span className="nota">Desde el {fechaCorta(ultima.desde)}</span>
+            <span className="nota">Desde el {fechaCorta(ultima.desde, Number(ultima.desde.slice(0, 4)))}</span>
           </span>
         ) : <Monto centimos={v.precioBase} />;
       } },

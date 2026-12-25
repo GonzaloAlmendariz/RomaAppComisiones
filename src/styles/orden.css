@@ -52,7 +52,9 @@
 .selector-caja .selector { appearance: none; inline-size: 100%; padding-inline: var(--espacio-3) var(--espacio-8); }
 .selector-caja .icono { position: absolute; inset-inline-end: var(--espacio-3); inset-block-start: calc(50% - var(--icono-normal) / 2); color: var(--color-tinta-3); pointer-events: none; }
 .campo__control :is(input, textarea) { padding-inline: 0; }
-.selector-periodo__nombre { text-wrap: balance; }
+.periodo-lineas > span { display: block; white-space: nowrap; }
+/* El alto de las dos líneas se fija aquí: si un navegador lo calcula para una sola, el texto se sale del borde. */
+.selector-periodo__boton { flex: none; min-block-size: calc(2lh + 2 * var(--espacio-2) + 2px); }
 
 /* ───────── Barra de una lista ───────── */
 .barra-vista { display: flex; align-items: center; gap: var(--espacio-3); min-block-size: var(--alto-estandar); }
@@ -202,6 +204,7 @@
 /* ───────── Estado de la información ───────── */
 .informacion { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto auto; gap: 0 var(--junta-pared); }
 .informacion > .tarjeta { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: var(--espacio-2); align-content: start; }
+.informacion > .tarjeta > p { align-self: start; }
 .montos__cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-4); }
 .montos__cabecera .informacion__acciones { flex: none; margin: 0; }
 .informacion__titulo { margin-block-start: var(--espacio-2); font-size: var(--texto-seccion); margin-block-end: var(--espacio-3); }
@@ -235,6 +238,11 @@
 .acceso__texto { display: grid; min-inline-size: 0; text-align: start; }
 .acceso__texto strong { font-weight: var(--peso-medio); }
 .pagina--inicio .region__cabecera { align-items: start; }
+/* Una lista vacía mide lo que su mensaje, igual en todas las pantallas. */
+.area > .region:has(.vacio) { align-self: start; }
+/* Las dos columnas terminan a la misma altura: los accesos se reparten el alto que sobra. */
+.pagina--inicio .columna > .region { flex: 1 0 auto; display: flex; flex-direction: column; }
+.pagina--inicio .columna > .region > .region__cuerpo { flex: 1; display: grid; }
 .region__cabecera { gap: var(--espacio-4); }
 .region__cabecera > .boton { flex: none; }
 .celda-archivo { min-inline-size: calc(var(--espacio-9) * 3); white-space: normal; overflow-wrap: anywhere; }
@@ -288,7 +296,7 @@
 @keyframes intro-fondo { from { opacity: 0; } }
 @keyframes intro-sube { from { opacity: 0; transform: translateY(12%); } }
 @keyframes intro-texto { from { opacity: 0; transform: translateY(20%); } }
-/* Paso entre los datos propios y los inventados (CambioDeDatos.jsx). Entra por la derecha al practicar y por la
+/* Paso entre los datos propios y los de ejemplo (CambioDeDatos.jsx). Entra por la derecha al practicar y por la
    izquierda al volver. Las duraciones coinciden con CAMBIO_DE_DATOS, en src/lib/movimiento.js. */
 .telon {
   --desde: 100%; --hacia: -100%;
@@ -421,3 +429,41 @@
   .riel { gap: var(--espacio-3); padding-block: var(--espacio-3); }
   .riel__enlace { min-block-size: var(--alto-control); }
 }
+
+/* Avisos que se responden con un clic: el caso a la izquierda y sus respuestas a la derecha. */
+.avisos { list-style: none; margin: 0; padding: 0; }
+.avisos__caso { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-2) var(--espacio-4); padding-block: var(--espacio-3); }
+.avisos__caso + .avisos__caso { border-block-start: 1px solid var(--color-borde); }
+.avisos__texto { display: grid; gap: 2px; }
+.avisos__texto p { max-inline-size: var(--ancho-contenido); text-wrap: pretty; }
+.avisos__acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--espacio-2); }
+.avisos__formulario { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: end; gap: var(--espacio-3) var(--espacio-4); }
+.avisos__efecto { padding-block-end: var(--espacio-3); font-weight: var(--peso-medio); }
+.avisos__titulo { font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
+.region--avisos { flex: none; }
+.region--avisos .region__cabecera { padding-block: var(--espacio-4) 0; border-block-end: 0; }
+.region--avisos .region__cuerpo { padding: var(--espacio-1) var(--espacio-5) var(--espacio-2); }
+.avisos__resto { margin: 0; padding-block: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
+.avisos__resto ul.avisos { display: block; margin: 0; }
+.avisos__resto .avisos__caso { font-size: var(--texto-cuerpo); color: var(--color-tinta-1); }
+/* En un panel lateral no caben una al lado de la otra. */
+.panel .avisos__caso { grid-template-columns: minmax(0, 1fr); }
+.panel .avisos__acciones { justify-content: flex-start; }
+.avisos__demas { max-inline-size: none; padding-block: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
+.diferencias { display: grid; gap: var(--espacio-1); }
+@container (max-width: 44rem) {
+  .avisos__caso, .avisos__formulario { grid-template-columns: minmax(0, 1fr); }
+  .avisos__acciones { justify-content: flex-start; }
+}
+/* Con avisos sobre la tabla de montos se desplaza la pantalla entera: así la tabla conserva su alto. */
+.pagina--workbench:has(> .region--avisos) { overflow-y: auto; }
+.pagina--workbench:has(> .region--avisos) > * { flex: none; }
+/* La pregunta no se parte junto a la frase: si no cabe en la línea, baja entera. */
+.avisos__texto p > strong:last-child:not(:first-child) { display: inline-block; }
+/* Inicio con varios periodos sin cerrar: uno junto al otro, con el mismo alto. */
+.tablero--periodos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bloque-periodo__listo { display: flex; align-items: center; gap: var(--espacio-2); }
+.bloque-periodo__listo .icono { color: var(--color-exito); }
+.mas-adelante { display: grid; gap: var(--espacio-1); margin-block-start: var(--espacio-5); padding-block-start: var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
+.mas-adelante .tareas { margin-block-start: var(--espacio-2); }
+@container (max-width: 60rem) { .tablero--periodos { grid-template-columns: minmax(0, 1fr); } }

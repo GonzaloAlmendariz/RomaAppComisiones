@@ -51,6 +51,9 @@ const claveDe = (l) => {
 /** Una venta no cambia después de leída: su clave se calcula una vez aunque se compare con muchos periodos. */
 const CLAVES = new WeakMap();
 
+/** Día de una carga en la hora de esta computadora: la carga guarda su instante. */
+export const diaDeCarga = (cuando) => hoyIso(new Date(cuando));
+
 /**
  * Ventas que figuran dos veces porque el archivo une descargas con fechas en común. El mismo producto anotado
  * dos veces en un documento viene en filas seguidas; una copia vuelve a aparecer después de otros documentos.
@@ -524,9 +527,6 @@ export const propios = (l) => Object.fromEntries([...CAMPOS_PROPIOS, ...CAMPOS_D
 
 /** Días de carga que se conservan en el historial, sumando todos los periodos. */
 export const TOPE_DIAS_DE_CARGA = 5;
-
-/** El día en que se hizo una carga, según el reloj de esta computadora. */
-export const diaDeCarga = (cuando) => hoyIso(new Date(cuando));
 
 /**
  * Las cargas más recientes de todos los periodos, de la última a la más antigua, con el periodo al que se

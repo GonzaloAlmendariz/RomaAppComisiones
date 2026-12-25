@@ -53,6 +53,11 @@ export function crearBorradores(memoria, ahora = () => new Date()) {
       }
       return r;
     },
+    /** Todos los de los datos propios o los de la demostración: [{ tipo, periodo, id, fecha }]. */
+    lista: ({ demo }) => Object.entries(todos).map(([clave, { fecha }]) => {
+      const [origen, tipo, periodo, id] = JSON.parse(clave);
+      return { origen, tipo, periodo, id: String(id), fecha };
+    }).filter((x) => x.origen === (demo ? 'demo' : 'propio')).map(({ origen: _, ...x }) => x),
     /** Los de los datos propios, para la copia. */
     propios: () => Object.fromEntries(Object.entries(todos).filter(([clave]) => JSON.parse(clave)[0] === 'propio')),
     /** Agrega los de una copia. Si hay dos del mismo lugar queda el más reciente, para no perder lo último que se escribió. */

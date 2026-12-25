@@ -44,7 +44,7 @@ export async function abrirDatos({ almacen: deLaCuenta = null, enLinea = null } 
       return { falla, restaurar: almacen.restaurar };
     }
   }
-  // En la web no hay datos de demostración: se empieza vacío y lo inventado queda en la práctica de la guía.
+  // En la web no hay datos de demostración: se empieza vacío y los datos de ejemplo quedan en la práctica de la guía.
   const deMuestra = Boolean(enLinea && datos?.demo);
   if (enLinea && volumen === 'normal' && (!datos || deMuestra)) datos = empezarConDatosPropios(periodoDeFecha(hoyIso()).id)();
   const oyentes = new Set();

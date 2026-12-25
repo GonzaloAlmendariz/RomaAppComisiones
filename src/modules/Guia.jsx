@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { entender, segunLoQueHace } from '../lib/buscarGuia.js';
+import { entender, preguntaQueSigue, segunLoQueHace } from '../lib/buscarGuia.js';
 import { contextoTarea, GRUPOS_GUIA, TAREAS_GUIA } from '../lib/guia.js';
 import { useConsulta } from '../lib/consulta.js';
 import { plural } from '../lib/formato.js';
@@ -31,7 +31,7 @@ function Pasos({ tarea, id, falta, desde }) {
         {!enPractica && (falta
           ? <Boton onClick={() => navegar(rutaDe(pantalla.id, { periodo: idPeriodo }))}>Ir a {pantalla.nombre}</Boton>
           : <Boton variante="primario" onClick={() => mostrar(tarea.id, desde)}>Mostrar en la app</Boton>)}
-        {!tarea.sinPractica && <Boton variante={enPractica ? 'primario' : 'fantasma'} onClick={() => practicar(tarea.id)}>Practicar con datos inventados</Boton>}
+        {!tarea.sinPractica && <Boton variante={enPractica ? 'primario' : 'fantasma'} onClick={() => practicar(tarea.id)}>Practicar con datos de ejemplo</Boton>}
       </div>
     </div>
   );
@@ -112,7 +112,9 @@ export default function Guia() {
   const abierta = params.get('tarea');
   const desde = params.get('desde') ?? '';
   const sugeridas = segunLoQueHace(desde, { datos, periodo, calculo });
-  const respuesta = entender(q, sugeridas.map((s) => s.id));
+  // «¿Y ahora qué?» se responde con lo pendiente del periodo, sin buscar una tarea por sus palabras.
+  const loQueSigue = preguntaQueSigue(q) ? segunLoQueHace('', { datos, periodo, calculo }) : null;
+  const respuesta = loQueSigue ? { tipo: 'sigue', tareas: [] } : entender(q, sugeridas.map((s) => s.id));
   const c = contextoTarea(datos, periodo);
   const origen = desde ? moduloDeRuta(desde.split('?')[0]) : null;
 
@@ -133,7 +135,12 @@ export default function Guia() {
         <PreguntaGuia titulo="¿Qué quieres hacer?" valor={q} onPregunta={(texto) => cambiar({ q: texto.trim(), tarea: '' })} />
       </section>
       <div className="guia-resultado" aria-live="polite">
-        {respuesta.tipo !== 'todo' && <Respuesta q={q} respuesta={respuesta} fila={fila} />}
+        {loQueSigue && (
+          <Region titulo="Lo que sigue en este periodo" subtitulo={loQueSigue.length ? undefined : 'No hay tareas pendientes.'}>
+            {loQueSigue.length > 0 && <ul className="guia">{loQueSigue.map((s) => fila.tarea(tareaDe(s.id), { motivo: s.motivo ?? undefined }))}</ul>}
+          </Region>
+        )}
+        {respuesta.tipo !== 'todo' && !loQueSigue && <Respuesta q={q} respuesta={respuesta} fila={fila} />}
       </div>
       {respuesta.tipo === 'todo' && sugeridas.length > 0 && (
         <Region titulo={origen ? `Para lo que haces en ${origen.nombre}` : 'Lo que sigue en este periodo'}>

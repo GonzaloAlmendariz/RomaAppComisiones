@@ -235,7 +235,7 @@ export default function VendedoresConfig() {
         <DataTable etiqueta="Vendedores registrados" columnas={columnas} filas={filas} idFila={(v) => v.codigo}
           seleccion={editar} onSeleccionar={(codigo) => cambiar({ editar: codigo, nuevo: '' })} accion="Editar"
           vacio={(
-            <EmptyState icono={IconBuscar} titulo={q ? `Ningún vendedor coincide con "${q}"` : `Ningún vendedor con el filtro "${FILTROS.find(([id]) => id === filtro)?.[1] ?? 'Todos'}"`}
+            <EmptyState icono={datos.vendedores.length ? IconBuscar : IconVendedor} titulo={!datos.vendedores.length ? 'Sin vendedores registrados' : q ? `Ningún vendedor coincide con "${q}"` : `Ningún vendedor con el filtro "${FILTROS.find(([id]) => id === filtro)?.[1] ?? 'Todos'}"`}
               accion={(q || filtro) && <Boton onClick={() => cambiar({ q: '', filtro: '' })}>Ver todos los vendedores</Boton>} />
           )} />
       </Region>

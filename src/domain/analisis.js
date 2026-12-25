@@ -1,10 +1,14 @@
 // Agregados para las visualizaciones. Funciones puras sobre líneas ya calculadas.
 
+import { situacionDeLaCarga } from './avanceCarga.js';
+import { pagosPorConfirmar, saldosPorDescontar } from './avisosPago.js';
 import { situacionDelCierre } from './cierre.js';
 import { ESTADO_LINEA, nivelDeCuota } from './calculo.js';
 import { LISTA_OBS } from './observaciones.js';
 import { productosDelPeriodo } from './listasPrecios.js';
 import { UMBRAL_CERCA } from './cuotas.js';
+import { cuotasPendientes, cuotasPorConfirmar } from './cuotasPorConfirmar.js';
+import { hoyIso } from './periodo.js';
 import { CONCEPTO_PROVIS } from './reglas.js';
 import { esProducto } from './sieerp.js';
 
@@ -133,8 +137,10 @@ export function ventasPorDia(lineas, periodo) {
  * ellos el que afecta a más ventas. Después, las ventas que hay que mirar una por una.
  * Cada tarea dice qué falta, cuántos casos, cuántas ventas por revisar dependen de ella y a qué módulo ir.
  * Las que están al día vienen con cantidad 0. Un periodo cerrado no tiene pendientes: ya no se modifica.
+ * Si falta el precio de la mayoría de los productos vendidos, una sola tarea pide la lista de precios.
+ * luego: true marca lo que todavía no conviene hacer, porque faltan ventas por cargar. Se puede hacer igual.
  */
-export function tareasPendientes({ datos, periodo, calculo }) {
+export function tareasPendientes({ datos, periodo, calculo, hoy = hoyIso() }) {
   const cerrado = periodo.estado === 'cerrado';
   const porRevisar = cerrado ? [] : calculo.lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR);
   const con = (obs) => porRevisar.filter((l) => l.observaciones.includes(obs));
@@ -143,32 +149,59 @@ export function tareasPendientes({ datos, periodo, calculo }) {
   const vendidos = cerrado ? [] : productosDelPeriodo(datos, periodo).filter((p) => productosVendidos.has(p.codigo));
   const sinPrecio = vendidos.filter((p) => p.precioBase === null || p.precioBase === undefined).length;
   const sinComision = vendidos.filter((p) => !p.sinComision && p.comision1 === null && p.comision2 === null).length;
-  const conVentas = cerrado ? [] : calculo.liquidaciones.filter((l) => !l.vendedor.desconocido).map((l) => l.codigoVendedor);
   const [vendedorDesconocido, productoDesconocido] = [con('VENDEDOR_DESCONOCIDO'), con('PRODUCTO_DESCONOCIDO')];
 
-  const datosQueFaltan = [
-    { id: 'vendedores-desconocidos', modulo: 'equipo', cantidad: distintos(vendedorDesconocido, 'codigoVendedor'), ventas: vendedorDesconocido.length },
-    { id: 'productos-desconocidos', modulo: 'productos', cantidad: distintos(productoDesconocido, 'codigoProducto'), ventas: productoDesconocido.length },
+  const sinCuota = cuotasPendientes(periodo, calculo).length;
+  const cuotas = cuotasPorConfirmar(datos, periodo);
+  const carga = cerrado || !calculo.lineas.length ? null : situacionDeLaCarga(datos, periodo, hoy);
+  const faltaLista = distintos(productoDesconocido, 'codigoProducto') + sinPrecio;
+  const pedirLista = faltaLista >= MINIMO_PARA_LISTA && faltaLista > productosVendidos.size / 2;
+
+  const deProductos = pedirLista ? [
+    { id: 'lista-precios', modulo: 'productos', cantidad: faltaLista, ventas: porRevisar.filter((l) => l.observaciones.some((o) => SIN_LISTA.includes(o))).length },
+  ] : [    { id: 'productos-desconocidos', modulo: 'productos', cantidad: distintos(productoDesconocido, 'codigoProducto'), ventas: productoDesconocido.length },
     { id: 'productos-sin-precio', modulo: 'productos', cantidad: sinPrecio, ventas: con('SIN_PRECIO_REAL').length },
     { id: 'productos-sin-comision', modulo: 'productos', cantidad: sinComision, ventas: con('SIN_COMISION_CONFIGURADA').length },
-    { id: 'cuotas', modulo: 'vendedores', filtro: { vista: 'montos' }, cantidad: conVentas.filter((c) => !periodo.config.cuotas[c]?.length && !periodo.ajustesCuota?.[c]?.sinCuota).length, ventas: 0 },
+  ];
+  const datosQueFaltan = [
+    { id: 'vendedores-desconocidos', modulo: 'equipo', cantidad: distintos(vendedorDesconocido, 'codigoVendedor'), ventas: vendedorDesconocido.length },
+    ...deProductos,
+    // Quien vendió sin cuota el periodo anterior tampoco la tiene en este: se cuenta una sola vez.
+    { id: 'cuotas', modulo: 'vendedores', filtro: { vista: 'montos' }, cantidad: sinCuota + cuotas.filter((c) => c.tipo !== 'sin-cuota').length, sinCuota, ventas: 0 },
   ].sort((a, b) => b.ventas - a.ventas);
   return [
-    { id: 'carga', modulo: 'carga', cantidad: cerrado || calculo.lineas.length ? 0 : 1, ventas: 0 },
+    { id: 'carga', modulo: 'carga', cantidad: cerrado || carga?.alDia ? 0 : 1, ventas: 0, ...(carga ? { avance: carga } : {}) },
     ...datosQueFaltan,
-    { id: 'revisar', modulo: 'revisar', cantidad: porRevisar.length, ventas: 0 },
-    ...tareasDelCierre(periodo, calculo),
+    { id: 'revisar', modulo: 'revisar', cantidad: porRevisar.length, ventas: 0, ...(pedirLista ? { trasLaLista: true } : {}) },
+    ...tareasDelCierre(datos, periodo, calculo, carga),
   ].sort((a, b) => (b.cantidad > 0) - (a.cantidad > 0));
 }
 
-/** Lo que falta para cerrar. Aparece cuando ya no quedan ventas por revisar. */
-function tareasDelCierre(periodo, calculo) {
+/** Con menos productos sin precio que estos, se completan de uno en uno. */
+const MINIMO_PARA_LISTA = 5;
+const SIN_LISTA = ['PRODUCTO_DESCONOCIDO', 'SIN_PRECIO_REAL', 'SIN_COMISION_CONFIGURADA'];
+
+/**
+ * Lo que falta para cerrar. Las respuestas de los vendedores se pueden registrar apenas termina el periodo, a
+ * medida que cada liquidación queda lista. Lo demás aparece cuando ya no quedan ventas por revisar.
+ */
+function tareasDelCierre(datos, periodo, calculo, carga) {
   const s = situacionDelCierre(periodo, calculo);
-  if (periodo.estado === 'cerrado' || !s.revisado) return [];
+  if (periodo.estado === 'cerrado' || !carga) return [];
+  const enviado = periodo.estado === 'en-visto-bueno';
+  const luego = !enviado && !carga.completa ? { luego: true } : {};
+  const saldos = saldosPorDescontar(datos, periodo).length;
+  const deSaldos = { id: 'saldos', modulo: 'vendedores', filtro: { vista: 'montos' }, cantidad: saldos, ventas: 0 };
+  if (!s.revisado) {
+    const porResponder = s.respuestas.filter((r) => r.estado === 'pendiente' || r.estado === 'consulta').length;
+    return [deSaldos, ...(carga.completa && porResponder ? [{ id: 'visto-bueno', modulo: 'reportes', cantidad: porResponder, ventas: 0, enviado, parcial: true }] : [])];
+  }
   return [
+    deSaldos,
+    { id: 'pagos', modulo: 'reportes', cantidad: pagosPorConfirmar(datos, periodo, calculo).filter((a) => a.tipo !== 'saldo').length, ventas: 0, ...luego },
     { id: 'reglas', modulo: 'reglas', cantidad: s.reglasPorConfirmar ? 1 : 0, ventas: 0 },
-    { id: 'visto-bueno', modulo: 'reportes', cantidad: s.faltan, ventas: 0, enviado: periodo.estado === 'en-visto-bueno' },
-    ...(s.listo ? [{ id: 'cierre', modulo: 'reportes', cantidad: 1, ventas: 0 }] : []),
+    { id: 'visto-bueno', modulo: 'reportes', cantidad: s.faltan, ventas: 0, enviado, ...luego },
+    ...(s.listo ? [{ id: 'cierre', modulo: 'reportes', cantidad: 1, ventas: 0, ...luego }] : []),
   ];
 }
 

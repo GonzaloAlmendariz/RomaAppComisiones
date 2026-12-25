@@ -304,12 +304,12 @@ const montos = () => flujo('montos', '/vendedores?vista=montos', async (p) => {
 });
 
 const descuentos = () => flujo('descuentos', '/vendedores/02?editar=descuentos', async (p) => {
-  await p.getByLabel('Descuento por celular').fill('77');
+  await p.getByLabel('Descuento por celular', { exact: true }).fill('77');
   await p.getByRole('button', { name: 'Guardar cambios' }).click();
   await p.locator('.panel').waitFor({ state: 'detached' });
   await deshacer(p);
   await p.locator('.panel').waitFor();
-  comprobar('deshacer devuelve los descuentos escritos', (await p.getByLabel('Descuento por celular').inputValue()).startsWith('77'));
+  comprobar('deshacer devuelve los descuentos escritos', (await p.getByLabel('Descuento por celular', { exact: true }).inputValue()).startsWith('77'));
 });
 
 const continuidad = () => flujo('continuidad', '/vendedores/02?vista=lineas&estado=por-revisar', async (p) => {
@@ -366,8 +366,8 @@ const teclado = () => flujo('gráficos con teclado', '/resumen', async (p) => {
 const inicio = () => flujo('inicio', '/inicio', async (p) => {
   await p.locator('.tarea__boton').first().waitFor();
   const tareas = await p.locator('.tarea__texto strong').allInnerTexts();
-  comprobar('primero el dato que afecta a más ventas', /comisión/.test(tareas[0]) && /^Revisar/.test(tareas.at(-1)), tareas.join(' | '));
-  await p.locator('.tarea__boton').first().click();
+  comprobar('primero las ventas que faltan y el dato que afecta a más ventas', /^Cargar las ventas que faltan/.test(tareas[0]) && /comisión/.test(tareas[1]) && /^Revisar/.test(tareas.at(-2)), tareas.join(' | '));
+  await p.locator('.tarea__boton').nth(1).click();
   await p.locator('tbody tr').first().click();
   await p.getByRole('button', { name: 'Completar producto' }).click();
   await p.locator('.panel').waitFor();
