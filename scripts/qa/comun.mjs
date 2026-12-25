@@ -8,7 +8,7 @@ import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
 import { separar } from '../../src/store/almacen.js';
 import * as m from '../../src/store/mutators.js';
-import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones, DIFICIL, porHoja, SEMANA_1, SEMANA_2 } from './excel.mjs';
+import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones, conMarcaPR, DIFICIL, porHoja, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
 const PERIODO = '2026-09';
@@ -461,6 +461,10 @@ export function rutas() {
     {
       id: 'carga-por-vendedor', url: '/carga',
       preparar: async (p) => { await p.setInputFiles('.zona-archivo input', await porHoja()); await p.locator('.resumen-cambios').waitFor(); },
+    },
+    {
+      id: 'carga-marca-pr', url: '/carga',
+      preparar: async (p) => { await p.setInputFiles('.zona-archivo input', await conMarcaPR()); await p.locator('[data-recorrido="carga-provis"] summary').click(); },
     },
     {
       id: 'panel-lista-promociones', url: '/productos?actualizar=1',

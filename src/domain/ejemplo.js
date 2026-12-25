@@ -1,6 +1,7 @@
 // Archivos de ejemplo para el mes de práctica.
 // Los de ventas tienen la forma del Excel de SIEERP: los últimos días del periodo, con ventas nuevas y una que cambió.
 // El segundo trae además ventas del periodo siguiente y le falta una que ya estaba cargada.
+// El tercero es un Excel de comisiones hecho a mano, con la marca "PR" en dos de sus ventas nuevas.
 // El de comisiones sirve para practicar la comparación con un Excel ya hecho.
 
 import { ESTADO_LINEA } from './calculo.js';
@@ -10,9 +11,11 @@ import { COLUMNAS_SIEERP } from './sieerp.js';
 
 /** Las ventas nuevas del archivo llevan esta serie, que no existe en el mes de práctica. */
 export const SERIE_EJEMPLO = 'B009';
-export const ARCHIVOS_EJEMPLO = Object.freeze({ 1: 'Ventas de ejemplo.xlsx', 2: 'Ventas de dos periodos.xlsx' });
+export const ARCHIVOS_EJEMPLO = Object.freeze({ 1: 'Ventas de ejemplo.xlsx', 2: 'Ventas de dos periodos.xlsx', 3: 'Excel de comisiones de ejemplo.xlsx' });
 const DIAS = 3;
 const NUEVAS = 4;
+const CON_PR = 2;
+const COLUMNAS_DE_TRABAJO = ['PV', 'C1', 'C2', 'COM', 'SP', 'OBS'];
 
 const fila = (l) => Object.values(COLUMNAS_SIEERP).map((campo) => (campo === 'precioVenta' || campo === 'total' ? l[campo] / 100 : l[campo] ?? null));
 const conPrecio = (l, precioVenta) => ({ ...l, precioVenta, total: Math.round(precioVenta * l.cantidad) });
@@ -28,6 +31,10 @@ export function hojasDeEjemplo(periodo, tipo = '1') {
   const falta = variado ? modelos.at(-1) : null;
   const recibidas = ultimas.filter((l) => l !== falta).map((l) => (l === modelos[0] ? conPrecio(l, l.precioVenta + 100) : l));
   const nuevas = Array.from({ length: NUEVAS }, (_, i) => ({ ...modelos[(i + 1) % modelos.length], tipoDoc: 'BV', serie: SERIE_EJEMPLO, numero: `000900${i + 1}`, fecha: variado && i >= NUEVAS / 2 ? sumarDias(periodo.hasta, i) : fechas.at(-1) }));
+  if (tipo === '3') {
+    const deTrabajo = (l) => COLUMNAS_DE_TRABAJO.map((c) => (c === 'OBS' && nuevas.indexOf(l) >= 0 && nuevas.indexOf(l) < CON_PR ? 'PR' : null));
+    return [{ sheet: 'Ventas', data: [[...Object.keys(COLUMNAS_SIEERP), ...COLUMNAS_DE_TRABAJO], ...[...recibidas, ...nuevas].map((l) => [...fila(l), ...deTrabajo(l)])] }];
+  }
   return [{ sheet: 'Ventas', data: [Object.keys(COLUMNAS_SIEERP), ...[...recibidas, ...nuevas].map(fila)] }];
 }
 

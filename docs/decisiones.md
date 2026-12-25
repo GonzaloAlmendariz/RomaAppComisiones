@@ -261,6 +261,20 @@ cada aviso dice primero qué pasa, hace una sola pregunta y se responde con un c
 - Una fila oculta que ya está cargada con los mismos datos no se pregunta.
 - Se guardan en `periodo.decidido` y salen al deshacer su carga.
 
+### Marca "PR" del Excel de comisiones (2026-12-25)
+
+- La encargada anota "PR" en las observaciones de sus ventas Provis. Al cargar ese Excel, la app lista esas ventas y
+  las marca como Provis, salvo que se desactive "Marcar como Provis" (`src/domain/marcaProvis.js`).
+- Viene activado porque es una marca puesta por ella. Las posibles Provis, que la app deduce, siguen sin marcarse solas.
+- Se busca en la columna "OBS". Si la hoja no tiene título en sus columnas de trabajo, se toma la sexta después de
+  "Est". Otras anotaciones no se leen.
+- **Lo decidido en la app vale más:** una venta revisada, corregida, excluida, en consulta o a la que se le quitó la
+  marca queda como está, y se muestra aparte.
+- La venta marcada queda revisada solo si no tiene otro motivo pendiente. Si le falta la comisión, es una nota de
+  crédito o tiene otra versión, sigue en Por revisar.
+- Si las ventas ya estaban cargadas, el botón dice "Marcar ventas como Provis" y no se repite ninguna.
+- Al deshacer la carga se quita la marca, salvo en las ventas sobre las que se decidió después (`linea.marcaExcel`).
+
 ### Deshacer una carga (2026-12-24)
 
 "Deshacer", en el historial de cargas, abre una vista previa. Nada cambia hasta "Deshacer carga", y el

@@ -5,7 +5,7 @@ import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
 import { abrir, conAvisos, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, conMarcaPR, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -235,6 +235,31 @@ const repartoYAusentes = () => flujo('reparto', '/carga', async (p) => {
   comprobar('la ausente espera una decisión', /Ausente en el archivo/.test(detalle) && /0000102/.test(detalle), detalle);
   await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
   await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
+});
+
+// La marca "PR" del Excel llega después que las ventas: se agrega sin repetirlas y se puede deshacer.
+const marcaPR = () => flujo('marca PR', '/carga', async (p) => {
+  const historial = p.locator('[data-recorrido="carga-anteriores"] tbody tr');
+  const boton = p.locator('.carga__acciones .boton--primario');
+  const elegir = async (sinMarca) => { await p.setInputFiles('.zona-archivo input', await conMarcaPR(sinMarca)); await p.locator('.carga__acciones').waitFor(); };
+  await elegir(true);
+  comprobar('sin la marca no se propone nada', (await p.locator('[data-recorrido="carga-provis"]').count()) === 0);
+  await boton.click();
+  await historial.first().waitFor();
+  await elegir(false);
+  const opcion = p.getByRole('switch', { name: /Marcar como Provis/ });
+  comprobar('propone marcar las que tienen PR', (await opcion.getAttribute('aria-checked')) === 'true' && (await boton.innerText()) === 'Marcar 1 venta como Provis', await boton.innerText());
+  await opcion.click();
+  comprobar('sin la opción no queda nada por cargar', await boton.isDisabled());
+  await opcion.click();
+  await boton.click();
+  await p.locator('.aviso').getByText(/1 marcada como Provis/).waitFor();
+  await elegir(false);
+  comprobar('al volver a cargar no se marca otra vez', (await p.locator('[data-recorrido="carga-provis"]').count()) === 0 && await boton.isDisabled());
+  await p.getByRole('button', { name: 'Cancelar' }).click();
+  await p.getByRole('button', { name: /^Deshacer la carga de comisiones-de-elena/ }).first().click();
+  const panel = p.getByRole('dialog', { name: 'Deshacer carga' });
+  comprobar('al deshacer se quita la marca', /1 venta deja de estar marcada como Provis/.test(await panel.innerText()), await panel.innerText());
 });
 
 const nombre = () => flujo('nombre', '/inicio', async (p) => {
@@ -977,7 +1002,7 @@ await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), histor
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
-await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
+await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

@@ -242,7 +242,7 @@ function cambiosAnteriores(e) {
 function notasDe(e) {
   const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   if (e.accion === 'cargar-ventas') {
-    return [e.archivo && `Archivo ${e.archivo}.`, `${[plural(e.nuevas ?? 0, 'venta nueva', 'ventas nuevas'), e.cambiadas && plural(e.cambiadas, 'cambiada', 'cambiadas'), e.excluidas && plural(e.excluidas, 'excluida', 'excluidas'), e.senaladas && plural(e.senaladas, 'ausente por revisar', 'ausentes por revisar')].filter(Boolean).join(', ')}.`];
+    return [e.archivo && `Archivo ${e.archivo}.`, `${[plural(e.nuevas ?? 0, 'venta nueva', 'ventas nuevas'), e.cambiadas && plural(e.cambiadas, 'cambiada', 'cambiadas'), e.provis && plural(e.provis, 'marcada como Provis', 'marcadas como Provis'), e.excluidas && plural(e.excluidas, 'excluida', 'excluidas'), e.senaladas && plural(e.senaladas, 'ausente por revisar', 'ausentes por revisar')].filter(Boolean).join(', ')}.`];
   }
   if (e.accion === 'deshacer-carga') {
     return [e.archivo && `Archivo ${e.archivo}.`, [

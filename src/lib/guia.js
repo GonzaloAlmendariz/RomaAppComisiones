@@ -292,6 +292,15 @@ const TAREAS = [
     ],
   },
   {
+    id: 'cargar-marca-pr', grupo: 'llegada', dice: ['cargar mi excel de comisiones con las PR', 'ya marqué las PR en mi excel', 'que la app lea las PR de mi excel', 'mi excel ya tiene la marca PR', 'pasar las PR del excel a la app', 'no quiero marcar otra vez las provis que ya puse en el excel', 'la columna OBS de mi excel'],
+    titulo: 'Usar la marca PR de tu Excel', resumen: 'Las ventas que anotaste como PR se marcan como Provis al cargar.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige tu Excel de comisiones', texto: 'En Carga de ventas, elige el Excel donde anotaste "PR" en las observaciones. Si sus ventas ya están cargadas, no se repiten y solo se agrega la marca.', practica: 'Para practicar, haz clic en "Usar un Excel de comisiones de ejemplo".' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '3' }), en: 'carga-provis', titulo: 'Revisa las ventas con PR', texto: 'La app lista las ventas con esa marca. Con "Marcar como Provis" activado, su comisión va aparte de la cuota. Si ya decidiste sobre una en la app, queda como la dejaste.' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '3' }), en: 'carga-guardar', titulo: 'Guarda la carga', texto: 'Haz clic en el botón azul para aplicarlo. Hasta entonces no cambia nada.' },
+    ],
+  },
+  {
     id: 'elegir-version', grupo: 'llegada', sinPractica: true, dice: ['dos versiones de una misma venta', 'la misma boleta sale con dos precios', 'una venta figura con datos distintos', 'cuál de las dos versiones vale', 'el excel tiene la venta vieja y la nueva', 'una hoja oculta tenía ventas antiguas', 'dice versiones de una misma venta', 'la misma factura con otro total', 'elegir la versión correcta de una venta'],
     titulo: 'Elegir entre dos versiones de una venta', resumen: 'Las comparas lado a lado y eliges cuál vale, o cuentas las dos.', falta: abierto,
     pasos: [

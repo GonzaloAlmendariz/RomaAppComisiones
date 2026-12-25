@@ -34,8 +34,8 @@ const sinRevision = ({ revision: _, ...l }) => l;
 const conLinea = (datos, idPeriodo, idLinea, cambio) =>
   conPeriodo(datos, idPeriodo, (p) => ({ ...p, lineas: p.lineas.map((l) => (l.id === idLinea ? cambio(l) : l)) }));
 
-/** Decidir sobre una venta cierra su consulta y confirma lo que señaló una carga. Queda como registro. */
-const decidida = (l) => ({
+/** Decidir sobre una venta cierra su consulta y confirma lo que señaló o marcó una carga. Queda como registro. */
+const decidida = ({ marcaExcel: _, ...l }) => ({
   ...l,
   ...(l.consulta ? { consulta: { ...l.consulta, cerrada: true } } : {}),
   ...(l.cambio ? { cambio: { ...l.cambio, porConfirmar: false } } : {}),
@@ -44,6 +44,7 @@ const decidida = (l) => ({
 
 /** El motivo es de la decisión: si se quita, se va con ella. */
 const sinMotivo = ({ motivoDecision: _, ...l }) => l;
+const sinMarcaExcel = ({ marcaExcel: _, ...l }) => l;
 const sinRespuestaDeCliente = ({ clienteCuenta: _, ...l }) => l;
 
 /** lineas: identificador de una venta, o de varias que se marcan juntas. */
@@ -65,10 +66,13 @@ export const anotarMotivo = (idPeriodo, idLinea, detalle) => (datos) =>
 export const descartarProvis = (idPeriodo, ids) => (datos) =>
   conLineas(datos, idPeriodo, new Set(ids), (l) => ({ ...l, noProvis: true }));
 
-/** Una venta Provis lleva su comisión aparte de la cuota. Marcarla la da por revisada. */
+/**
+ * Una venta Provis lleva su comisión aparte de la cuota. Marcarla la da por revisada. Al quitarle la marca no se
+ * vuelve a proponer, y tampoco la marca una carga posterior del mismo Excel.
+ */
 export const marcarProvis = (idPeriodo, lineas, provis = true) => (datos) => {
   const ids = new Set([lineas].flat());
-  const marcadas = conLineas(datos, idPeriodo, ids, ({ provis: _, revision: __, noProvis: ___, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...sinMotivo(l), revisada: false }));
+  const marcadas = conLineas(datos, idPeriodo, ids, ({ provis: _, revision: __, noProvis: ___, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...sinMotivo(sinMarcaExcel(l)), noProvis: true, revisada: false }));
   return provis ? conLoRevisado(marcadas, idPeriodo, ids) : marcadas;
 };
 
