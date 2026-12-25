@@ -6,12 +6,12 @@ import { cuotaDelVendedor, diasLaborables, laborablesSegunFechas } from './cuota
 import { evaluar, explicarCalculo, explicarVenta } from './explicacion.js';
 import { leerListaInicial } from './listaInicial.js';
 import { migrarDatos, nuevoPeriodoDesde } from './listasPrecios.js';
-import { OBS } from './observaciones.js';
+import { accionRecomendada, OBS } from './observaciones.js';
 import { periodoPorId } from './periodo.js';
 import { conArrastre, configPredeterminada } from './reglas.js';
 import { propios } from './carga.js';
 import { seguimientoDelSobreprecio } from './sobreprecio.js';
-import { marcarProvis } from '../store/mutators.js';
+import { corregirLinea, marcarProvis, marcarRevisada } from '../store/mutators.js';
 
 const producto = (extra = {}) => ({ codigo: '9000100', precioBase: 5000, precioTienda: 4900, precioMinimo: null, comision1: 400, comision2: 600, ...extra });
 const venta = (extra = {}) => ({
@@ -229,4 +229,79 @@ test('si las cantidades no coinciden se pagan los paquetes completos y quedan po
 test('la devolución de un paquete resta su comisión una sola vez', () => {
   const nc = (id, codigoProducto, precioVenta) => devolucion({ id, codigoProducto, precioVenta, cantidad: -1, total: -precioVenta });
   assert.deepEqual(comisiones(enPaquete([piso(), pega(), nc('n1', '9000100', 4500), nc('n2', '9000200', 1000)])), [900, 0, -900, 0]);
+});
+
+/* ───────── Fallas encontradas al revisar ───────── */
+
+test('una venta revisada o corregida vuelve a Por revisar si después cambia su precio, su comisión o su motivo', () => {
+  const sinPrecio = producto({ precioBase: null, precioTienda: null });
+  const conProducto = (d, p) => ({ ...d, periodos: d.periodos.map((x) => ({ ...x, productos: [p] })) });
+  const revisada = marcarRevisada('2026-01', 'v1')(datos(mes('2026-01', [venta()], { productos: [sinPrecio] })));
+  assert.equal(lineasDe(revisada).get('v1').estado, 'calculada');
+  const l = lineasDe(conProducto(revisada, producto({ precioBase: 9000, precioTienda: 8000, precioMinimo: 7000 }))).get('v1');
+  assert.deepEqual([l.estado, l.observaciones], ['por-revisar', [OBS.CAMBIO_TRAS_REVISION, OBS.BAJO_PRECIO_MINIMO]]);
+  assert.equal(accionRecomendada(l.observaciones), 'revisada');
+
+  // Una lista que cambia la comisión también. Al marcarla otra vez queda resuelta con los datos nuevos.
+  const conMotivo = marcarRevisada('2026-01', 'v1')(datos(mes('2026-01', [venta({ precioVenta: 4000 })])));
+  const otraLista = conProducto(conMotivo, producto({ comision1: 500 }));
+  assert.equal(lineasDe(conMotivo).get('v1').estado, 'calculada');
+  assert.equal(lineasDe(otraLista).get('v1').estado, 'por-revisar');
+  assert.equal(lineasDe(marcarRevisada('2026-01', 'v1')(otraLista)).get('v1').estado, 'calculada');
+  const corregida = corregirLinea('2026-01', 'v1', { precioReal: 4500 })(datos(mes('2026-01', [venta()])));
+  assert.equal(lineasDe(corregida).get('v1').estado, 'corregida');
+  assert.equal(lineasDe(conProducto(corregida, producto({ comision1: 500 }))).get('v1').estado, 'por-revisar');
+  // Subir de nivel de cuota no obliga a revisar otra vez.
+  const conCuota = { ...conMotivo, periodos: conMotivo.periodos.map((p) => ({ ...p, config: { ...p.config, cuotas: { '01': [1, 2] } } })) };
+  assert.equal(lineasDe(conCuota).get('v1').estado, 'calculada');
+});
+
+test('la tarjeta Provis escrita a mano se deposita bajo la cuota y no se suma dos veces', () => {
+  const total = (cuotas, montos, lineas) => {
+    const d = datos(mes('2026-01', lineas, { montos: { '01': montos }, config: { ...configPredeterminada(), cuotas: { '01': cuotas } } }));
+    const [liq] = calcularPeriodo(d, d.periodos[0]).liquidaciones;
+    return [liq.comisiones, liq.provis.deposito, liq.filas.find((f) => f.tipo === 'subtotal').monto, liq.totalAPagar];
+  };
+  const marcada = venta({ id: 'p', provis: true, precioVenta: 0, total: 0, cantidad: 1 });
+  assert.deepEqual(total([900000], { PROVISION_DEPOSITO: 20000 }, [venta()]), [20000, 20000, 0, 0]);
+  assert.deepEqual(total([900000], { PROVISION_DEPOSITO: 20000 }, [venta(), marcada]), [20000, 20000, 0, 0]);
+  assert.deepEqual(total([900000], { PROVISION_DEPOSITO: 400 }, [venta(), marcada]), [400, 400, 0, 0]);
+  // Con la cuota alcanzada, el depósito sale de las comisiones que ya sumaron sus ventas.
+  assert.deepEqual(total([1000], { PROVISION_DEPOSITO: 400 }, [venta()]), [800, 400, 400, 200]);
+});
+
+test('un vendedor sin ventas se liquida si tiene un monto escrito o un saldo en contra anterior', () => {
+  const dos = (...periodos) => ({ ...datos(...periodos), vendedores: [{ codigo: '01', nombre: 'Uno' }, { codigo: '02', nombre: 'Dos' }, { codigo: '03', nombre: 'Tres' }] });
+  const d = dos(mes('2026-01', [venta()], { montos: { '02': { PRESTAMO: 5000 }, '03': { CELULAR: 0 } } }));
+  const { liquidaciones } = calcularPeriodo(d, d.periodos[0]);
+  assert.deepEqual(liquidaciones.map((l) => [l.codigoVendedor, l.totalAPagar]).slice(1), [['02', -5000]]);
+  const cerrado = { ...d.periodos[0], estado: 'cerrado' };
+  const siguiente = mes('2026-02', []);
+  const e = { ...d, periodos: [cerrado, siguiente] };
+  assert.equal(saldoAnterior(e, siguiente, '02'), -5000);
+  assert.deepEqual(calcularPeriodo(e, siguiente).liquidaciones.map((l) => l.codigoVendedor), ['02']);
+});
+
+test('si se devuelve más de lo vendido, la nota que sobra queda por revisar', () => {
+  const d = datos(mes('2026-01', [venta(), devolucion(), devolucion({ id: 'n2', numero: '10', fecha: '2026-01-11' })]));
+  const l = lineasDe(d);
+  assert.deepEqual([l.get('nc').devolucion, l.get('n2').devolucion], [undefined, { vendida: 2, devuelta: 4 }]);
+  assert.ok(l.get('n2').observaciones.includes(OBS.DEVOLUCION_EXCEDIDA) && l.get('n2').comision === -800);
+  // Aunque ya se hubiera revisado, y también si la otra nota es de un periodo anterior.
+  const una = marcarRevisada('2026-01', 'n2')(datos(mes('2026-01', [venta(), devolucion({ id: 'n2', numero: '10', fecha: '2026-01-11' })])));
+  const despues = { ...una, periodos: una.periodos.map((p) => ({ ...p, lineas: [...p.lineas, devolucion()] })) };
+  assert.equal(lineasDe(despues).get('n2').estado, 'por-revisar');
+  const otro = datos(mes('2026-01', [venta(), devolucion()]), mes('2026-02', [devolucion({ id: 'n3', numero: '12', fecha: '2026-01-25' })]));
+  assert.ok(lineasDe(otro).get('n3').observaciones.includes(OBS.DEVOLUCION_EXCEDIDA));
+  // Dos parciales que suman lo vendido están bien, y una excluida no cuenta.
+  const parciales = datos(mes('2026-01', [venta(), devolucion({ cantidad: -1 }), devolucion({ id: 'n2', numero: '10', cantidad: -1 }), devolucion({ id: 'n4', numero: '11', excluida: true })]));
+  assert.ok([...lineasDe(parciales).values()].every((x) => !x.devolucion));
+});
+
+test('a precio cero se propone marcar Provis, salvo en una devolución', () => {
+  assert.equal(accionRecomendada([OBS.PRECIO_CERO]), 'provis');
+  assert.equal(accionRecomendada([OBS.PRECIO_CERO, OBS.SIN_COMISION_CONFIGURADA]), 'corregir');
+  assert.equal(accionRecomendada([OBS.NOTA_DE_CREDITO, OBS.PRECIO_CERO]), 'revisada');
+  const d = marcarProvis('2026-01', ['v1', 'v2'])(datos(mes('2026-01', [venta({ precioVenta: 0, total: 0 }), venta({ id: 'v2', numero: '2', precioVenta: 0, total: 0 })])));
+  assert.deepEqual([...lineasDe(d).values()].map((l) => [l.estado, l.comision]), [['calculada', 800], ['calculada', 800]]);
 });

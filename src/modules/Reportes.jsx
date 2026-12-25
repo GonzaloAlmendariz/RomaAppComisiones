@@ -24,7 +24,7 @@ import { ReglasPorConfirmar } from './comun.jsx';
 const FUENTES = { sans: { 400: roboto400, 500: roboto500, 700: roboto700 }, serif: { 400: serif400, '400i': serif400i, 600: serif600 } };
 
 export default function Reportes() {
-  const { datos } = useDatos();
+  const { datos, enLinea } = useDatos();
   const { periodo, calculo } = usePeriodo();
   const { perfil } = usePerfil();
   const { copias, carpeta } = useCopias();
@@ -63,7 +63,7 @@ export default function Reportes() {
     // Deja que el botón muestre «Preparando» antes del trabajo pesado.
     await new Promise((r) => { setTimeout(r, 50); });
     try {
-      const reporte = armarReporte({ datos, periodo, calculo, codigos: elegido ? [elegido.codigoVendedor] : null, elaboradoPor: perfil.nombre });
+      const reporte = armarReporte({ datos, periodo, calculo, codigos: elegido ? [elegido.codigoVendedor] : null, elaboradoPor: enLinea?.soporte ? '' : perfil.nombre });
       const nombre = nombreArchivo('Liquidación', periodo.id, elegido?.vendedor.nombre, reporte.borrador && 'borrador', reporte.provisional && 'provisional');
       const colores = leerColores();
       if (tipo === 'excel') {

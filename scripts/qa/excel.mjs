@@ -126,3 +126,9 @@ export function archivoDeComisiones(name) {
     ...veces(3, '9200001', 'FRAGUA DEMO BLANCA 1KG', 10, 0.8), { Codigo: 'TOTAL', Unidad: 'CUOTA 2' },
   ], COLUMNAS_COMISION);
 }
+
+/** Un Excel de comisiones ya hecho: una hoja por vendedor con sus ventas y el pie. dias: cuánto se corren sus fechas. */
+export const excelAnterior = (name, hojas, dias = 0) => libro(name, hojas.map(({ sheet, data }) => ({
+  nombre: sheet,
+  filas: data.map((f) => f.map((v) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? new Date(Date.parse(`${v}T00:00:00Z`) + dias * 86400000) : v))),
+})));

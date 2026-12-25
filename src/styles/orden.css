@@ -421,5 +421,6 @@
 .comparar-excel__distinto td { background: var(--color-advertencia-fondo); }
 .tabla-cambios.comparar-excel__tabla :is(th, td):first-child { padding-inline-start: var(--espacio-2); }
 .tabla-cambios.comparar-excel__tabla :is(th, td):last-child { padding-inline-end: var(--espacio-2); }
-.comparar-excel__precios { display: block; }
+.comparar-excel__precios, .comparar-excel__codigo { display: block; }
+.comparar-excel__motivo { display: block; min-inline-size: 19ch; white-space: normal; color: var(--color-advertencia-texto); font-weight: var(--peso-medio); }
 .tabla-cambios__producto a { color: var(--color-primario); }

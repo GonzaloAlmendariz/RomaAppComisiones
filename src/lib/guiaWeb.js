@@ -4,6 +4,8 @@
 const DESCARGA = 'Se descarga en la computadora, en la carpeta de descargas del navegador.';
 
 const CAMBIOS = {
+  // La web empieza vacía: no hay demostración que quitar.
+  'datos-propios': (t) => ({ dice: ['empezar de verdad', 'usar mis propios datos', 'qué cargo primero', 'por dónde empiezo'], resumen: 'Primero la lista de precios y después las ventas.', falta: undefined, pasos: t.pasos.slice(1) }),
   'exportar-reportes': (t) => ({
     pasos: t.pasos.map((p) => (p.en === 'reporte-formatos' ? { ...p, texto: `Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador. ${DESCARGA}` } : p)),
   }),
@@ -18,7 +20,7 @@ const CAMBIOS = {
     titulo: 'Encontrar los reportes de cada periodo', resumen: 'Se vuelven a exportar en cualquier momento.',
     pasos: [
       { modulo: 'inicio', en: 'periodo', titulo: 'Elige el periodo', texto: 'Haz clic en el periodo, arriba en la barra lateral, y elige el que buscas.' },
-      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Expórtalo otra vez', texto: `En Reportes, elige PDF o Excel. ${DESCARGA} El Excel original de SIEERP no se guarda en la app.` },
+      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Expórtalo otra vez', texto: `En Reportes, elige PDF o Excel. ${DESCARGA} El Excel de SIEERP que cargaste está en Configuración, Datos.` },
     ],
   }),
   'restaurar-copia': () => ({

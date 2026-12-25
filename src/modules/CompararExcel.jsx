@@ -31,14 +31,14 @@ const celdaMonto = (c, texto) => (c === null ? <SinDato texto={texto} /> : <Mont
 
 const COLUMNAS = [
   { id: 'vendedor', titulo: 'Vendedor', valor: (f) => nombrePropio(f.nombre),
-    celda: (f) => <><strong>{nombrePropio(f.nombre)}</strong> <span className="nota">Código {f.codigo}</span></> },
+    celda: (f) => <><strong>{nombrePropio(f.nombre)}</strong><span className="nota comparar-excel__codigo">Código {f.codigo}</span></> },
   { id: 'app', titulo: 'Total en la app', alinear: 'fin', valor: (f) => f.app, celda: (f) => celdaMonto(f.app, 'No está en la app') },
   { id: 'excel', titulo: 'Total en el Excel', alinear: 'fin', valor: (f) => f.excel, celda: (f) => celdaMonto(f.excel, 'No está en el Excel') },
   { id: 'diferencia', titulo: 'Diferencia', alinear: 'fin', valor: (f) => (f.diferencia === null ? null : Math.abs(f.diferencia)),
     celda: (f) => (f.diferencia === null ? <SinDato texto="No se puede comparar" /> : <Monto centimos={f.diferencia} fuerte={!f.igual} />) },
   { id: 'motivo', titulo: 'Motivo', valor: (f) => (f.igual ? '' : f.causas[0].texto),
     celda: (f) => (f.igual ? <Chip tono="exito">{f.diferencia ? 'Iguales, salvo céntimos' : 'Iguales'}</Chip>
-      : <><Chip tono="advertencia">{f.causas[0].texto}</Chip>{f.causas.length > 1 && <> <span className="nota">y {plural(f.causas.length - 1, 'motivo más', 'motivos más')}</span></>}</>) },
+      : <span className="comparar-excel__motivo">{f.causas[0].texto}{f.causas.length > 1 && ` y ${plural(f.causas.length - 1, 'motivo más', 'motivos más')}`}</span>) },
 ];
 
 /** Compara el total de cada vendedor con el de un Excel de comisiones ya hecho. No guarda ni cambia nada. */

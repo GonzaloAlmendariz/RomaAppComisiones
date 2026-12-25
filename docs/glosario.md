@@ -39,7 +39,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Nivel que se reconoce sin haberlo alcanzado | Nivel concedido (por consideración) | excepción, override, nivel forzado | Pide motivo y quién lo confirmó |
 | Fecha desde la que rige una lista de precios | Rige desde | vigencia, fecha efectiva | «Vigencia» solo en el código |
 | Monto extra por volumen | (no existe) | bono, incentivo, premio | La empresa no paga bonos |
-| Venta con comisión propia, que no depende de la cuota | Venta Provis | PR, producto Provis | Se marca en cada venta |
+| Venta con comisión propia, que no depende de la cuota | Venta Provis | PR, producto Provis | Se marca en cada venta. En las observaciones del Excel de entrega se escribe "PR", como en el Excel de la encargada |
 | Lo que paga una venta Provis, hasta el máximo de la tarjeta | Comisión Provis | bono Provis | No lleva retención |
 | Productos que se venden juntos con una sola comisión | Paquete | combo, promoción | La lista los trae con una celda de comisión compartida |
 | Pago de la comisión Provis | Depósito en tarjeta Provis | PROVIS-DPST | Va aparte del total a pagar |
@@ -52,6 +52,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Regla o dato deducido que nadie validó | Por confirmar (dato), provisional (total) | estimado, tentativo, borrador | Se quita con «Confirmar reglas» o «Confirmar producto» |
 | Cualquier cambio manual a un monto | Ajuste | override, corrección forzada | |
 | Cálculo final de un vendedor en un periodo | Liquidación | settlement, cierre de vendedor | |
+| Archivo ya hecho, con una hoja por vendedor y su pago al pie | Excel de comisiones | planilla, histórico | |
 | Monto final | Total a pagar | neto, payout | Palabra del Excel |
 | Aprobación del vendedor | Visto bueno | aprobación, validación, firma, OK | Palabra del requerimiento |
 
@@ -112,12 +113,14 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Salir de la versión web | Cerrar sesión | Logout, Desconectar |
 | Cerrar la sesión de otra laptop y sacarla de la lista | Retirar | Eliminar, Revocar |
 | Ver lo que cambió en cada laptop y elegir | Comparar versiones | Resolver conflicto |
+| Poner los pagos de la app junto a los de un Excel ya hecho | Comparar con un Excel | Conciliar, Cotejar, Auditar |
 | Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
 
 «Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
 columna `Linea` de SIEERP y así la conoce el equipo.
 
-En la versión web se dice **clave**, no contraseña. Los **DNI permitidos** y sus claves los define
+En la versión web se dice **clave**, no contraseña. **Soporte** es el acceso que ve todo
+y no modifica. Los **DNI permitidos** y sus claves los define
 quien administra la app.
 
 ## Redacción de los textos visibles

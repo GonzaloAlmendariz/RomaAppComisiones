@@ -12,7 +12,7 @@
 
 import { BAJO_LA_CUOTA, notasDelReporte } from '../domain/reporte.js';
 import { OBS, TEXTO_OBS } from '../domain/observaciones.js';
-import { fecha, nombreUnidad } from '../lib/formato.js';
+import { fecha, nombreUnidad, soles } from '../lib/formato.js';
 
 // En las tablas van solo las cifras, con los negativos en rojo y el cero como un guion: el símbolo repetido
 // en cada celda ensancha las columnas y achica la letra al imprimir. El membrete dice que son soles.
@@ -254,6 +254,10 @@ function barraDeAvance(hoja, p, letra, primera, ultima) {
   });
 }
 
+/** Por qué las comisiones no son la suma de la columna: parte de la comisión Provis no se paga o se escribió a mano. */
+const notaDeProvis = (f) => (f.exceso ? `Bajo la cuota, no se pagan ${soles(f.exceso)} de comisión Provis`
+  : f.agregado ? `Incluye ${soles(f.agregado)} de comisión Provis escritos a mano` : null);
+
 /** Estado de la liquidación: raya en el subtotal y doble raya en el total. */
 function estadoLiquidacion(hoja, p, filas, fila0, [colEtq, colFinEtq, colMonto]) {
   const { c } = p;
@@ -278,7 +282,8 @@ function estadoLiquidacion(hoja, p, filas, fila0, [colEtq, colFinEtq, colMonto])
       : f.tipo === 'subtotal' ? { top: p.linea(c['tinta-2']) } : { bottom: p.linea(c.borde, 'hair') };
     for (let col = colEtq; col <= colMonto; col += 1) hoja.getCell(n, col).border = borde;
     // El motivo de un descuento o pago, si se anotó, va al lado de su monto.
-    if (f.nota) bloque(hoja, n, colMonto + 1, colMonto + 2, f.nota, { font: p.letra(c['tinta-3'], { size: 9, italic: true }), alignment: { vertical: 'middle', horizontal: 'left', indent: 1, shrinkToFit: true } });
+    const nota = f.nota || notaDeProvis(f);
+    if (nota) bloque(hoja, n, colMonto + 1, colMonto + 2, nota, { font: p.letra(c['tinta-3'], { size: 9, italic: true }), alignment: { vertical: 'middle', horizontal: 'left', indent: 1, shrinkToFit: true } });
     if (f.tipo === 'total') { etq.fill = p.azulSuave; monto.fill = p.azulSuave; for (let col = colEtq; col <= colMonto; col += 1) hoja.getCell(n, col).fill = p.azulSuave; }
   });
   return fila0 + filas.length;
@@ -294,7 +299,7 @@ function formulasDeConceptos(filas, celdas, rango) {
   let inicio = 0; // desde dónde se suma: la primera fila o el último subtotal
   let base = null; // las comisiones o el último subtotal
   return filas.map((f, i) => {
-    if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')})${f.exceso ? `-${f.exceso / 100}` : ''},2)`; }
+    if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')})${f.exceso ? `-${f.exceso / 100}` : ''}${f.agregado ? `+${f.agregado / 100}` : ''},2)`; }
     if (f.tipo === 'sobreprecio') return `MIN(0,ROUND(SUM(${rango('sp')}),2))`;
     if (f.tipo === 'monto') return f.maximo && f.ingresado > f.maximo ? `${f.monto < 0 ? '-' : ''}MIN(${f.ingresado / 100},${f.maximo / 100})` : null;
     if (f.tipo === 'porcentaje') {

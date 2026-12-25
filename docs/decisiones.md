@@ -311,6 +311,33 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   así un borrador o una cifra animada nunca pasa de uno a otro.
 - En el primero y en el último, el botón sin destino se deshabilita con su motivo.
 
+### Excel de entrega (2026-12-25)
+
+Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea una versión más pulcra del suyo.
+
+- **La hoja de cada vendedor sigue el orden de su Excel:** las ventas como vienen de SIEERP, luego el precio real,
+  las dos comisiones, la que se paga, el sobreprecio y las observaciones, y al pie la cuota y la liquidación.
+- **Fórmulas:** la liquidación se calcula sobre la columna Comisión. Si se corrige una venta, el total cambia.
+- **Observaciones:** "PR" en las ventas Provis, como ella las marca. Lo que falta revisar empieza con "Por revisar".
+  Que un vendedor no alcanzó la cuota se dice una vez, al pie, y no en cada venta.
+- **Salieron de esa hoja** las tarjetas de cifras, el cálculo contado en frases, la lista de precios, la unidad y el
+  estado. Están en "Todas las ventas", en el PDF o en la app.
+- Las ventas excluidas van en una tabla aparte, fuera de la suma.
+
+### Comparación con un Excel anterior (2026-12-25)
+
+- En Vendedores, "Comparar con un Excel" lee un Excel de comisiones ya hecho y pone el total de cada vendedor junto
+  al de la app. Es un respaldo: no carga ventas, no cambia montos y no se guarda. El archivo leído queda en la
+  memoria hasta cerrar la app.
+- **Primero el resultado:** cuántos pagos coinciden y cuántos hay que comprobar. Los distintos van arriba, cada uno
+  con el motivo que más mueve su total. El detalle por concepto y por venta se abre aparte.
+- **Una diferencia de hasta S/ 1** sin otra causa se toma como redondeo y se dice "Iguales, salvo céntimos".
+- **Un solo motivo por nivel:** si la app y el Excel pagan niveles distintos, se dice eso y no se cuentan las ventas.
+- **Lo que no se entiende se nombra:** la hoja sin "TOTAL A PAGAR", el periodo que el archivo no trae y el vendedor
+  que está en un solo lado.
+- El Excel se reconoce por sus encabezados y rótulos del pie (`src/domain/excelAnterior.js`), no por el nombre de las
+  hojas.
+
 ### Borradores (2026-12-24)
 
 Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
@@ -382,11 +409,23 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   seguir trabajando. "Guardado en línea" aparece solo cuando el servidor lo confirmó.
 - **Copias:** quedan en línea, cifradas, una por cada día con cambios. Se conservan las 30 más recientes y la última
   de cada mes. Una copia señala las mismas piezas que los datos, así que solo ocupa lo que cambió. Antes de
-  restaurar se guarda lo actual. Los reportes se descargan y el Excel original de SIEERP no se conserva.
+  restaurar se guarda lo actual. Los reportes se descargan.
 - **Dos versiones:** si las dos laptops cambiaron los datos sin recibirse, no se mezclan ni gana la última. La
   persona compara y elige, y la otra versión se descarga como copia. Los borradores y el perfil van aparte: se
   suman y, en un mismo lugar, queda el más reciente.
 - **Sesión:** se cierra a los 30 minutos sin uso. Los accesos quedan registrados más de 2 años.
+- **Soporte:** Gonzalo necesita ver lo que la encargada carga para corregir fallas mientras ella usa la app. Su DNI
+  se marca como soporte: ve todo y puede probar en su ventana, pero nada se guarda. Lo impide el servidor, no solo la
+  pantalla. Para modificar hay que permitirlo en esa sesión, y queda en el registro de accesos y en el historial a
+  nombre de "Soporte". La encargada ve en Configuración, Acceso, que ese acceso existe y qué permite.
+- **Perfil:** nombre, cargo y bienvenida son de cada DNI. Soporte no tiene perfil: no aparece como responsable ni en
+  "Elaborado por" de los reportes. El tipo de acceso se elige en `npm run web:accesos`.
+- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. Lo inventado queda solo en la
+  práctica de la guía. Los datos de demostración que hubiera en la cuenta se retiran al abrir.
+- **Excel elegidos:** se conservan como vinieron, cifrados, también los que no se pudieron leer. Quedan los 60 más
+  recientes, hasta 1 GB. Se descargan en Configuración, Datos.
+- **Registro de errores:** fecha, pantalla, versión, laptop, mensaje y lugar del código, cifrado. Del mensaje se
+  quitan los textos entre comillas, los correos y los números largos. Solo lo ve soporte. Quedan los 300 más recientes.
 - **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
   vuelve la anterior.
 - **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.

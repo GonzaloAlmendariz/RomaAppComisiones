@@ -26,7 +26,7 @@ export function unirExtras(a, b) {
   return r;
 }
 
-export async function crearMemoriaNube({ llave, deposito, canal, espera = 1500, automatico = true, ahora = () => new Date().toISOString(), idNuevo = () => crypto.randomUUID() }) {
+export async function crearMemoriaNube({ llave, deposito, canal, soloLectura = false, espera = 1500, automatico = true, ahora = () => new Date().toISOString(), idNuevo = () => crypto.randomUUID() }) {
   const oyentes = new Set();
   let { base = 0, sincronizado = '', sucia = false, valores = {} } = await deposito.leer(LOCAL)
     .then((b) => b && descifrar(llave, LOCAL, b)).catch(() => null) ?? {};
@@ -48,7 +48,7 @@ export async function crearMemoriaNube({ llave, deposito, canal, espera = 1500, 
         await escribir();
         for (const k of new Set([...Object.keys(antes), ...Object.keys(valores)])) if (antes[k]?.valor !== valores[k]?.valor) oyentes.forEach((f) => f(k));
       }
-      if (!sucia) return;
+      if (!sucia || soloLectura) return;
       const envio = idNuevo();
       const enviados = valores;
       await canal.subir(envio, PIEZA, await cifrar(llave, PIEZA, enviados));
@@ -66,6 +66,7 @@ export async function crearMemoriaNube({ llave, deposito, canal, espera = 1500, 
 
   const cambiar = (clave, entrada) => {
     valores = { ...valores, [clave]: entrada };
+    if (soloLectura) return;
     sucia = true;
     turno = turno.then(escribir).catch((e) => console.error(e));
     programar();
@@ -74,7 +75,7 @@ export async function crearMemoriaNube({ llave, deposito, canal, espera = 1500, 
     getItem: (clave) => valores[clave]?.valor ?? null,
     setItem: (clave, valor) => cambiar(clave, { valor: String(valor), fecha: ahora(), base: sincronizado }),
     alCambiar: (f) => { oyentes.add(f); },
-    hayPendientes: () => sucia,
+    hayPendientes: () => sucia && !soloLectura,
     sincronizar,
   };
 }

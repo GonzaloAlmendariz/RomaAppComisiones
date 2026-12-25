@@ -12,7 +12,7 @@ import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } fro
 import { IconCargar, IconCuota, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
 import { useConsulta } from '../lib/consulta.js';
 import { rutaDe } from '../navigation.js';
-import { useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
+import { useAnotarFalla, useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
@@ -33,6 +33,13 @@ function resumenCarga({ nuevas, cambiadas, excluidas, senaladas }) {
     excluidas && plural(excluidas, 'venta excluida', 'ventas excluidas'),
     senaladas && plural(senaladas, 'venta ausente por revisar', 'ventas ausentes por revisar'),
   ].filter(Boolean).join(', ');
+}
+
+/** La falla para el registro de errores, sin datos de las ventas. */
+function fallaDeLectura(leido) {
+  if (!leido?.errores.length) return null;
+  const filas = leido.errores.filter((e) => e.fila > 0);
+  return filas.length ? `Excel de ventas: ${plural(filas.length, 'fila', 'filas')} sin leer, desde la fila ${filas[0].fila}` : 'Excel de ventas: no se pudo leer';
 }
 
 /** Lo que no se pudo leer. Si son datos de algunas filas, las demás ventas se pueden cargar. */
@@ -228,6 +235,7 @@ export default function Carga() {
   const [modificado, setModificado] = useState(null);
   const [leido, setLeido] = useState(null);
   const [leyendo, setLeyendo] = useState(false);
+  useAnotarFalla(fallaDeLectura(leido));
   // Lo elegido en cada periodo del archivo: { [id]: { cargar, ausentes, todosLosVendedores, incluirOtrasFechas } }.
   const [elegido, setElegido] = useState({});
   const [idVista, setIdVista] = useState(null);

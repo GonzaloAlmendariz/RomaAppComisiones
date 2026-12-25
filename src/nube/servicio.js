@@ -30,6 +30,12 @@ export function crearServicio({ buscar = (...a) => fetch(...a), tope = 30000 } =
     estado: () => leerJson(pedir('GET', '/estado', { limite: 8000 })),
     enviar: (ruta, cuerpo = {}) => leerJson(pedir('POST', ruta, { cuerpo })),
     accesos: () => leerJson(pedir('GET', '/accesos')),
+    errores: () => leerJson(pedir('GET', '/errores')),
+    archivos: {
+      listar: () => leerJson(pedir('GET', '/archivos')),
+      bajar: async (id) => new Uint8Array(await (await pedir('GET', `/archivos/${id}`)).arrayBuffer()),
+      subir: (id, ficha, bytes) => pedir('PUT', `/archivos/${id}?ficha=${ficha}`, { bytes, limite: 90000 }),
+    },
     copias: {
       listar: () => leerJson(pedir('GET', '/copias')),
       piezas: (id) => leerJson(pedir('GET', `/copias/${id}`)),
