@@ -1,6 +1,7 @@
 // Mes de práctica de la guía de uso: inventado, completo y más corto que uno real. Quedan por revisar pocas ventas,
 // una de cada motivo, para que se pueda terminar. Vive solo en la memoria: nunca se guarda ni va en las copias.
 
+import { AVANCE, avancePorVendedor } from './avanceVentas.js';
 import { calcularPeriodo, ESTADO_LINEA } from './calculo.js';
 import { situacionDelCierre, RESPUESTA } from './cierre.js';
 import { datosDemo } from './demo.js';
@@ -75,11 +76,14 @@ export function datosPractica(momento = MOMENTO.REVISION) {
     if (!porRevisar(lineas[i])) return [l];
     return tiene(lineas[i], SIN_MONTO) ? [] : [{ ...l, revisada: true }];
   });
-  const revisado = conPeriodo({ lineas: revisadas });
+  // Al terminar el mes ya se comprobó que quienes dejaron de vender antes no tienen ventas por cargar.
+  const { hasta, vendedores } = avancePorVendedor(datos, { ...actual, lineas: revisadas });
+  const sinVentas = Object.fromEntries(vendedores.filter((v) => v.situacion === AVANCE.POR_CONFIRMAR).map((v) => [v.codigo, { ultima: v.ultima, hasta }]));
+  const revisado = conPeriodo({ lineas: revisadas, sinVentas });
   if (momento === MOMENTO.REVISADO) return revisado;
 
   const periodo = revisado.periodos.at(-1);
   const { respuestas } = situacionDelCierre(periodo, calcularPeriodo(revisado, periodo));
   const vistosBuenos = Object.fromEntries(respuestas.map((r) => [r.codigo, { estado: RESPUESTA.RECIBIDO, fecha: periodo.hasta, persona, total: r.total }]));
-  return conPeriodo({ lineas: revisadas, estado: 'en-visto-bueno', vistosBuenos });
+  return conPeriodo({ lineas: revisadas, sinVentas, estado: 'en-visto-bueno', vistosBuenos });
 }

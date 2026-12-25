@@ -6,6 +6,7 @@ export const DESTINATARIOS = ['Vendedor', 'Gerencia', 'Logística', 'Otra person
 /** A quién conviene preguntar según el motivo, y con qué pregunta empezar. Se puede cambiar todo. */
 const SUGERIDAS = {
   VENDEDOR_DESCONOCIDO: ['Gerencia', '¿A qué vendedor corresponde este código?'],
+  ANTERIOR_A_INGRESO: ['Gerencia', '¿Le corresponde comisión por una venta anterior a su ingreso?'],
   POSTERIOR_A_SALIDA: ['Gerencia', '¿Le corresponde comisión por una venta posterior a su salida?'],
   PRODUCTO_DESCONOCIDO: ['Logística', '¿Qué precios y comisión tiene este producto?'],
   SIN_PRECIO_REAL: ['Logística', '¿Cuál es el precio de este producto en la fecha de la venta?'],

@@ -411,3 +411,20 @@
   .riel { gap: var(--espacio-3); padding-block: var(--espacio-3); }
   .riel__enlace { min-block-size: var(--alto-control); }
 }
+
+/* Avisos que se responden con un clic: el caso a la izquierda y sus respuestas a la derecha. */
+.avisos { list-style: none; margin: 0; padding: 0; }
+.avisos__caso { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-2) var(--espacio-4); padding-block: var(--espacio-3); }
+.avisos__caso + .avisos__caso { border-block-start: 1px solid var(--color-borde); }
+.avisos__texto { display: grid; gap: 2px; }
+.avisos__texto p { max-inline-size: var(--ancho-contenido); text-wrap: pretty; }
+.avisos__acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--espacio-2); }
+.avisos__formulario { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: end; gap: var(--espacio-3) var(--espacio-4); }
+.avisos__efecto { align-self: center; font-weight: var(--peso-medio); }
+.avisos__titulo { font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
+.region--avisos { flex: none; }
+.region--avisos .region__cabecera { padding-block: var(--espacio-4) 0; border-block-end: 0; }
+.region--avisos .region__cuerpo { padding: var(--espacio-1) var(--espacio-5) var(--espacio-2); }
+/* En un panel lateral no caben una al lado de la otra. */
+.panel .avisos__caso { grid-template-columns: minmax(0, 1fr); }
+.panel .avisos__acciones { justify-content: flex-start; }

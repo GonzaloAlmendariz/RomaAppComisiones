@@ -108,6 +108,7 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   const vendedor = vendedores.get(linea.codigoVendedor);
   if (!vendedor) obs.push(OBS.VENDEDOR_DESCONOCIDO);
   else if (vendedor.fechaSalida && linea.fecha > vendedor.fechaSalida) obs.push(OBS.POSTERIOR_A_SALIDA);
+  else if (vendedor.fechaIngreso && linea.fecha < vendedor.fechaIngreso) obs.push(OBS.ANTERIOR_A_INGRESO);
   if (!producto && !sinLista && !original) obs.push(OBS.PRODUCTO_DESCONOCIDO);
   if (linea.tipoDoc === 'NC') obs.push(OBS.NOTA_DE_CREDITO);
   if (estaAnulada(linea)) obs.push(OBS.ANULADA);
