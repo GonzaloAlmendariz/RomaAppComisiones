@@ -12,6 +12,7 @@ import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones,
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
 const PERIODO = '2026-09';
+const ENTRE_ANIOS = '2027-01';
 
 /** Opciones de línea de comandos comunes. */
 export function opciones(argv = process.argv.slice(2)) {
@@ -25,22 +26,8 @@ export function opciones(argv = process.argv.slice(2)) {
   return o;
 }
 
-/**
- * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Los datos se preparan aquí y se
- * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
- * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
- */
-export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
-  const inicial = datosDemo(PERIODO);
-  const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
-  let datos = m.todos(
-    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
-    ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
-  )(inicial);
-  for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
-    const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
-    if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
-  }
+/** Reemplaza los datos guardados en el navegador y vuelve a abrir la pantalla. */
+export async function escribirDatos(p, datos) {
   const { general, periodos } = separar(datos);
   await p.evaluate(([generales, lista]) => new Promise((ok, no) => {
     const r = indexedDB.open('romaapp', 1);
@@ -61,6 +48,25 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
     };
   }), [general, [...periodos.values()]]);
   await p.reload({ waitUntil: 'networkidle' });
+}
+
+/**
+ * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Los datos se preparan aquí y se
+ * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
+ * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
+ */
+export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
+  const inicial = datosDemo(PERIODO);
+  const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
+  let datos = m.todos(
+    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
+    ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
+  )(inicial);
+  for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
+    const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
+    if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
+  }
+  await escribirDatos(p, datos);
 }
 
 /** Abre la app en la práctica. */
@@ -232,6 +238,11 @@ export function rutas() {
       id: 'bienvenida-guia', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
       preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Ver la guía de uso' }).waitFor(); },
     },
+    // Un periodo entre dos años tiene el nombre más largo. Sin ventas y con ellas.
+    ...[...base, { id: 'montos', url: '/vendedores?vista=montos' }].flatMap(({ id, url }) => [
+      { id: `sin-ventas-${id}`, url, periodo: ENTRE_ANIOS, preparar: (p) => escribirDatos(p, m.empezarConDatosPropios(ENTRE_ANIOS)()) },
+      { id: `entre-anios-${id}`, url, periodo: ENTRE_ANIOS, preparar: (p) => escribirDatos(p, datosDemo(ENTRE_ANIOS)) },
+    ]),
     { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
     {
       id: 'panel-borrador', url: '/vendedores/02?editar=descuentos', dialogo: true,
@@ -399,6 +410,14 @@ export function rutas() {
     },
   ];
   return [...base, ...escenarios];
+}
+
+/** Mide varias vistas a la vez: casi todo el tiempo de un gate es esperar a que la página quede quieta. */
+export async function enParalelo(lista, medir, aLaVez = 4) {
+  const pendientes = [...lista];
+  await Promise.all(Array.from({ length: aLaVez }, async () => {
+    while (pendientes.length) await medir(pendientes.shift());
+  }));
 }
 
 export async function hayServidor() {

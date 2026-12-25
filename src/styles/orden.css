@@ -52,7 +52,9 @@
 .selector-caja .selector { appearance: none; inline-size: 100%; padding-inline: var(--espacio-3) var(--espacio-8); }
 .selector-caja .icono { position: absolute; inset-inline-end: var(--espacio-3); inset-block-start: calc(50% - var(--icono-normal) / 2); color: var(--color-tinta-3); pointer-events: none; }
 .campo__control :is(input, textarea) { padding-inline: 0; }
-.selector-periodo__nombre { text-wrap: balance; }
+.periodo-lineas > span { display: block; white-space: nowrap; }
+/* El alto de las dos líneas se fija aquí: si un navegador lo calcula para una sola, el texto se sale del borde. */
+.selector-periodo__boton { flex: none; min-block-size: calc(2lh + 2 * var(--espacio-2) + 2px); }
 
 /* ───────── Barra de una lista ───────── */
 .barra-vista { display: flex; align-items: center; gap: var(--espacio-3); min-block-size: var(--alto-estandar); }
@@ -202,6 +204,7 @@
 /* ───────── Estado de la información ───────── */
 .informacion { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto auto; gap: 0 var(--junta-pared); }
 .informacion > .tarjeta { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: var(--espacio-2); align-content: start; }
+.informacion > .tarjeta > p { align-self: start; }
 .montos__cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-4); }
 .montos__cabecera .informacion__acciones { flex: none; margin: 0; }
 .informacion__titulo { margin-block-start: var(--espacio-2); font-size: var(--texto-seccion); margin-block-end: var(--espacio-3); }
@@ -235,6 +238,11 @@
 .acceso__texto { display: grid; min-inline-size: 0; text-align: start; }
 .acceso__texto strong { font-weight: var(--peso-medio); }
 .pagina--inicio .region__cabecera { align-items: start; }
+/* Una lista vacía mide lo que su mensaje, igual en todas las pantallas. */
+.area > .region:has(.vacio) { align-self: start; }
+/* Las dos columnas terminan a la misma altura: los accesos se reparten el alto que sobra. */
+.pagina--inicio .columna > .region { flex: 1; display: flex; flex-direction: column; }
+.pagina--inicio .columna > .region > .region__cuerpo { flex: 1; display: grid; }
 .region__cabecera { gap: var(--espacio-4); }
 .region__cabecera > .boton { flex: none; }
 .celda-archivo { min-inline-size: calc(var(--espacio-9) * 3); white-space: normal; overflow-wrap: anywhere; }
@@ -288,7 +296,7 @@
 @keyframes intro-fondo { from { opacity: 0; } }
 @keyframes intro-sube { from { opacity: 0; transform: translateY(12%); } }
 @keyframes intro-texto { from { opacity: 0; transform: translateY(20%); } }
-/* Paso entre los datos propios y los inventados (CambioDeDatos.jsx). Entra por la derecha al practicar y por la
+/* Paso entre los datos propios y los de ejemplo (CambioDeDatos.jsx). Entra por la derecha al practicar y por la
    izquierda al volver. Las duraciones coinciden con CAMBIO_DE_DATOS, en src/lib/movimiento.js. */
 .telon {
   --desde: 100%; --hacia: -100%;
