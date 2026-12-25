@@ -287,7 +287,9 @@ function resumenDeBloque({ col, filas, promocion }) {
 }
 
 /** Los productos de un bloque, y las filas que no se pueden aplicar. */
-function productosDeBloque({ col, filas }) {
+function productosDeBloque({ col, filas }, combinadas) {
+  // Un código SAP es de un solo producto: el que abarca varias filas no identifica a ninguno.
+  const sapCompartido = combinadas.map((r) => r.split(':').map(posicionDe)).filter(([a, b]) => a && b && a[1] < b[1] && a[0] <= col.sap && col.sap <= b[0]);
   const items = [];
   const errores = [];
   for (const { i, f } of filas) {
@@ -309,7 +311,7 @@ function productosDeBloque({ col, filas }) {
     items.push({
       fila: i + 1,
       codigo: col.codigo === undefined ? null : codigoDe(f[col.codigo]),
-      sap: col.sap === undefined ? null : sapDe(f[col.sap]),
+      sap: col.sap === undefined || sapCompartido.some(([a, b]) => i >= a[1] && i <= b[1]) ? null : sapDe(f[col.sap]),
       descripcion,
       formato: col.formato === undefined ? null : String(f[col.formato] ?? '').trim() || null,
       p1: monto('p1'), p2: monto('p2'), p3: monto('p3'),
@@ -351,7 +353,7 @@ export function leerListaPrecios(filas, combinadas = []) {
 
   const textos = filas.slice(0, bloques[0].inicio).map((f) => (f ?? []).find((c) => c !== null && String(c).trim() !== '')).filter(Boolean)
     .map((t) => String(t).replace(/\s+/g, ' ').trim()).filter((t) => !esTituloDePromocion(t));
-  const items = legibles.map(productosDeBloque);
+  const items = legibles.map((b) => productosDeBloque(b, combinadas));
   const errores = items.flatMap((x) => x.errores);
   const { paquetes, sueltos: leidos } = separarPaquetes(items.map((x, i) => ({ col: legibles[i].col, items: x.items })), combinadas, errores);
   // Un producto repetido con precios distintos no se aplica hasta que se elija la fila que rige.

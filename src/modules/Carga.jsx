@@ -12,7 +12,7 @@ import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } fro
 import { IconCargar, IconCuota, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
 import { useConsulta } from '../lib/consulta.js';
 import { rutaDe } from '../navigation.js';
-import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
+import { useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
@@ -222,6 +222,8 @@ export default function Carga() {
   const [, setParams] = useSearchParams();
   const [params, cambiar] = useConsulta(['deshacer', 'formato']);
   const pagina = useRef(null);
+  const original = useRef(null); // los Excel elegidos, para conservarlos al cargarlos
+  const conservarExcel = useConservarExcel();
   const [archivo, setArchivo] = useState('');
   const [modificado, setModificado] = useState(null);
   const [leido, setLeido] = useState(null);
@@ -255,6 +257,7 @@ export default function Carga() {
   const leer = (files) => {
     limpiar();
     const orden = [...files].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+    original.current = orden;
     setArchivo(orden.length > 1 ? `${orden[0].name} y ${plural(orden.length - 1, 'archivo más', 'archivos más')}` : orden[0].name);
     const otros = orden.filter((f) => !/\.xlsx$/i.test(f.name));
     if (otros.length) {
@@ -379,6 +382,7 @@ export default function Carga() {
       // El efecto en el pago se registra cuando hay un solo periodo: con varios, no sería el de ninguno.
       ...(conCambios.length === 1 && !nuevos.length ? { pagos: pagosDe(conCambios[0].id) } : {}),
     });
+    conservarExcel(conCambios.map((p) => periodoPorId(p.id)), original.current);
     if (!conCambios.some((p) => p.id === periodo.id)) irAPeriodo(conCambios.at(-1).id);
     limpiar();
     // El botón está al final de la comparación y lo que llegó se resume al inicio.

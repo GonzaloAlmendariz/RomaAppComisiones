@@ -3,7 +3,7 @@ import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigenci
 import { FORMATOS } from '../../domain/formatos.js';
 import { fechaEnPeriodo, nombrePeriodo } from '../../domain/periodo.js';
 import { fecha, plural, soles } from '../../lib/formato.js';
-import { useDatos, usePeriodo } from '../../store/DatosContext.jsx';
+import { useConservarExcel, useDatos, usePeriodo } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
 import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, Interruptor, PanelLateral, Segmentado, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
@@ -41,6 +41,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const [error, setError] = useState('');
   const [vaciaNoPaga, setVaciaNoPaga] = useState(true);
   const [filaElegida, setFilaElegida] = useState({}); // de un producto repetido: { [primera fila]: fila que rige }
+  const original = useRef(null);
+  const conservarExcel = useConservarExcel();
   const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
   const [leyendo, setLeyendo] = useState(false);
   const [nombre, setNombre] = useState('');
@@ -57,6 +59,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
     setLista(null);
     setVaciaNoPaga(true);
     setFilaElegida({});
+    original.current = file;
     setArchivo(file.name);
     if (!/\.xlsx$/i.test(file.name)) { setError('El archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.'); return; }
     const turno = lectura.current += 1;
@@ -107,6 +110,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
       mensaje: `Aplicaste ${origen}${conFecha ? ` desde el ${fecha(vigente)}` : ''}: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.`,
       pagos: { periodo, calculo },
     });
+    conservarExcel([periodo], original.current);
     onCerrar();
   };
 

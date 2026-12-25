@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { columnasVisibles, FORMATOS, letraDe } from '../domain/formatos.js';
-import { descargar } from '../lib/descargar.js';
+import { descargar } from '../lib/descarga.js';
 import { IconExportar, IconInfo } from '../lib/icons.js';
 import { leerColores } from '../lib/tokens.js';
 import { useDatos, usePeriodo } from '../store/DatosContext.jsx';

@@ -326,6 +326,12 @@ test('las filas que comparten una celda de comisión son un paquete, y las ocult
   assert.equal('paquetes' in nuevoPeriodoDesde({ config: {}, productos: [], paquetes: dos }, '2026-10'), false);
 });
 
+test('un código SAP que abarca varias filas no se asigna a sus productos', () => {
+  const data = [['Código', 'SAP', 'Producto', 'P1', 'P2', 'P3'], ['1', 110000001, 'UNO', 10, 11, 12], ['2', 110000002, 'DOS', 10, 11, 12], ['3', null, 'TRES', 10, 11, 12]];
+  const l = leerHojasDePrecios([{ data, combinadas: ['B3:B4'] }]);
+  assert.deepEqual(l.items.map((i) => i.sap), ['110000001', null, null]);
+});
+
 test('un paquete con una fila ilegible no se aplica', () => {
   const data = DE_PAQUETE.map((f, i) => (i === 5 ? ['1', 'UNO', 'consultar', 5, 5, null] : f));
   const l = leerHojasDePrecios([{ data: [...data, ['7', 'SIETE', 1, 1, 1, null]], combinadas: ['F5:F7'] }]);

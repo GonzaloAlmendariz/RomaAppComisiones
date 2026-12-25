@@ -5,6 +5,7 @@ import { ESPERA_CAUSA } from '../lib/movimiento.js';
 import { montoSinSimbolo, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { fijarCuotas, fijarMonto, registrar, todos } from '../store/mutators.js';
+import { useTextosSinGuardar } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CifraAnimada, Region } from '../ui/ui.jsx';
 import { BotonFormato, BotonPlantilla, PanelFormato } from './FormatoArchivo.jsx';
@@ -22,7 +23,7 @@ const enColumna = (nombre) => { const t = nombre.replace(/^Descuento por /, '');
 export function MontosVendedores({ periodo, calculo }) {
   const { datos, mutate } = useDatos();
   const { perfil } = usePerfil();
-  const [borrador, setBorrador] = useState({}); // { «código|columna»: texto } sin guardar
+  const [borrador, setBorrador] = useTextosSinGuardar({ tipo: 'montos', periodo: periodo.id, id: 'tabla' }); // { «código|columna»: texto }
   const [activa, setActiva] = useState(null);
   const [aviso, setAviso] = useState('');
   const [formato, setFormato] = useState(null);
@@ -116,7 +117,12 @@ export function MontosVendedores({ periodo, calculo }) {
     }
   };
 
-  const pendientes = filas.flatMap((f) => Object.entries(revisarFila(textosDe(f.codigo, borrador), f.valores, maximos).errores).map(([c, mensaje]) => ({ id: clave(f.codigo, c), mensaje, nombre: f.nombre, columna: columnas.find((x) => x.id === c)?.nombre })))
+  // Un monto que se entiende solo queda pendiente si la app se cerró mientras se escribía.
+  const porGuardar = (f) => {
+    const { valores, errores } = revisarFila(textosDe(f.codigo, borrador), f.valores, maximos);
+    return Object.entries({ ...Object.fromEntries(Object.keys(valores).map((c) => [c, 'Entra a la celda y presiona Enter para guardarlo.'])), ...errores });
+  };
+  const pendientes = (cerrado ? [] : filas).flatMap((f) => porGuardar(f).map(([c, mensaje]) => ({ id: clave(f.codigo, c), mensaje, nombre: f.nombre, columna: columnas.find((x) => x.id === c)?.nombre })))
     .filter((p) => p.id !== activa);
   const error = (id) => pendientes.find((p) => p.id === id);
 
@@ -153,7 +159,7 @@ export function MontosVendedores({ periodo, calculo }) {
                     return (
                       <td key={c.id}>
                         <input className="celda-monto" inputMode="decimal" autoComplete="off" data-celda={`${i}-${j}`} aria-label={`${c.nombre} de ${f.nombre}`}
-                          disabled={cerrado} value={borrador[id] ?? aTexto(f.valores[c.id])} aria-invalid={error(id) ? true : undefined} aria-describedby={error(id) ? 'montos-errores' : undefined}
+                          disabled={cerrado} value={(cerrado ? null : borrador[id]) ?? aTexto(f.valores[c.id])} aria-invalid={error(id) ? true : undefined} aria-describedby={error(id) ? 'montos-errores' : undefined}
                           onFocus={(e) => { setActiva(id); e.target.select(); }} onBlur={() => alSalir(f, c)}
                           onChange={(e) => setBorrador((x) => ({ ...x, [id]: e.target.value }))}
                           onPaste={(e) => alPegar(e, i, j)} onKeyDown={(e) => alPresionar(e, i, j, f, c)} />

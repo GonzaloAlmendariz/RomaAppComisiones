@@ -15,7 +15,7 @@ const SENTIDOS = [
   'cargar subir importar meter ingresar jalar traer',
   'quitar borrar eliminar sacar retirar',
   'corregir arreglar cambiar modificar editar actualizar ajustar',
-  'mal equivocar error incorrecto erroneo falla',
+  'mal equivocar confundir errar error incorrecto erroneo falla',
   'exportar descargar bajar imprimir pdf',
   'enviar mandar pasar entregar',
   'vendedor trabajador empleado asesor persona personal gente',
@@ -52,7 +52,8 @@ const VACIAS = new Set(`a al algo alguien ahi aqui asi como con cual cuando cuan
 
 export const sinTildes = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const FINALES = /(aciones|acion|iciones|icion|iendo|ieron|ando|aron|aste|iste|amos|emos|imos|arla|arlo|arle|erla|erlo|irla|irlo|adas|ados|idas|idos|aba|ada|ado|ida|ido|ara|era|ira|ar|er|ir|an|en|as|os|es|io|a|e|o|s|i)$/;
-const raiz = (p) => { const r = p.replace(FINALES, ''); return r.length >= 3 ? r : p; };
+/** Iguala las raíces que cambian de letra al conjugar: equivoqué y equivocar, cargué y cargar, empecé y empezar. */
+const raiz = (p) => { const r = p.replace(FINALES, '').replace(/qu$/, 'c').replace(/gu$/, 'g').replace(/z$/, 'c'); return r.length >= 3 ? r : p; };
 
 const GRUPO_PALABRAS = SENTIDOS.flatMap((linea) => linea.split(' '));
 const GRUPO = new Map(SENTIDOS.flatMap((linea) => { const [primera, ...resto] = linea.split(' '); return [primera, ...resto].map((p) => [raiz(p), `=${primera}`]); }));
@@ -73,7 +74,8 @@ function indexar(tareas) {
     (tarea.dice ?? []).forEach((d) => poner(d, PESO.dice));
     poner(tarea.resumen, PESO.resumen);
     tarea.pasos.forEach((p) => poner(`${p.titulo} ${p.texto}`, PESO.pasos));
-    return { tarea, pesos, frases };
+    const corrige = new Set((tarea.corrige ?? []).flatMap((x) => palabrasDe(x).flatMap(senas)));
+    return { tarea, pesos, frases, corrige };
   });
   // Una palabra que está en pocas tareas dice más que una que está en casi todas.
   const enCuantas = new Map();
@@ -105,6 +107,32 @@ const MINIMO = 0.36; // para proponerla
 const CLARO = 0.68; // y para darla por entendida
 const VENTAJA = 1.25; // sobre la segunda
 
+/** Decir "me equivoqué", "por error" o "sin querer" no dice qué tarea es: lo dice aquello en lo que se equivocó. */
+const ERROR = new Set(['=mal', '=deshacer', raiz('querer')]);
+const CAMBIO = new Set([...ERROR, '=corregir']);
+const DESHACER = TAREAS_GUIA.find((t) => t.id === 'deshacer');
+
+/**
+ * Tareas para arreglar o cambiar algo: las que corrigen lo que nombró y, si fue un error, también deshacer lo
+ * último. Es null si no quiere corregir nada o si no se sabe qué.
+ * @param primera la tarea con más puntos: va delante si una de sus frases es lo que escribió
+ * @param cerca las demás parecidas, que completan la lista cuando no fue un error
+ */
+function paraCorregir(escritas, puntos, primera, cerca) {
+  const es = (grupo) => (s) => s.some((x) => grupo.has(x));
+  if (!escritas.some(es(CAMBIO))) return null;
+  const objetos = escritas.filter((s) => s.length && !es(CAMBIO)(s));
+  const lugar = new Map(puntos.map((x, i) => [x.tarea, i]));
+  // La misma palabra pesa más que una parecida: "ingreso" es de un vendedor antes que de una carga.
+  const corrigen = INDICE.fichas.map((f) => ({ tarea: f.tarea, n: objetos.reduce((n, s) => n + (f.corrige.has(s[0]) ? 2 : es(f.corrige)(s) ? 1 : 0), 0) }))
+    .filter((x) => x.n).sort((a, b) => b.n - a.n || lugar.get(a.tarea) - lugar.get(b.tarea))
+    .filter((x, _, [mejor]) => x.n * 2 >= mejor.n).map((x) => x.tarea);
+  if (!corrigen.length) return null;
+  const error = escritas.some(es(ERROR));
+  const tareas = [...new Set([...(primera.entera ? [primera.tarea] : []), ...corrigen])].filter((t) => t !== DESHACER || !error);
+  return error ? [...tareas.slice(0, 2), DESHACER] : [...new Set([...tareas, ...(tareas.length < 2 ? cerca : [])])].slice(0, 3);
+}
+
 /**
  * Qué tareas corresponden a lo escrito.
  * @param favorecidas ids de las tareas que van con lo que se está haciendo: solo desempatan
@@ -125,17 +153,23 @@ export function entender(texto, favorecidas = []) {
     const explica = escritas.reduce((n, s, i) => n + valor[i] * Math.max(0, ...s.map((x) => (pesos.get(x) ?? 0) * (x.startsWith('=') ? SENTIDO : 1))), 0) / total;
     // Que varias palabras estén juntas en una misma frase vale más que encontrarlas sueltas.
     // Y más todavía si a la frase no le sobra nada.
+    let entera = false; // una de sus frases es lo escrito, con las mismas palabras
     const juntas = Math.max(...frases.map((f) => {
       const comunes = escritas.reduce((n, s, i) => n + (s.some((x) => f.senas.has(x)) ? valor[i] : 0), 0) / total;
       const usadas = f.palabras.filter((p) => p.some((x) => todas.has(x))).length / f.palabras.length;
+      entera ||= usadas === 1 && escritas.every((s) => s.some((x, i) => f.senas.has(x) && (i === 0 || CAMBIO.has(x))));
       return comunes * (0.6 + 0.4 * usadas);
     }));
-    return { tarea, puntos: (explica * 0.3 + juntas * 0.7) * (favorecidas.includes(tarea.id) ? 1.12 : 1) };
+    return { tarea, entera, puntos: (explica * 0.3 + juntas * 0.7) * (favorecidas.includes(tarea.id) ? 1.12 : 1) };
   }).sort((a, b) => b.puntos - a.puntos);
   const [primera, segunda] = puntos;
   const cerca = puntos.filter((x) => x.puntos >= Math.max(CERCANO, primera.puntos * 0.6)).slice(0, 3).map((x) => x.tarea);
-  if (primera.puntos < MINIMO) return { tipo: 'nada', tareas: cerca };
-  return { tipo: conocidas * 4 >= palabras.length * 3 && primera.puntos >= CLARO && primera.puntos >= segunda.puntos * VENTAJA ? 'clara' : 'duda', tareas: cerca };
+  const correccion = paraCorregir(escritas, puntos, primera, cerca);
+  if (primera.puntos < MINIMO && !correccion) return { tipo: 'nada', tareas: cerca };
+  const clara = conocidas * 4 >= palabras.length * 3 && primera.puntos >= CLARO && primera.puntos >= segunda.puntos * VENTAJA;
+  // Se da por entendida una corrección solo si una frase la nombra entera y ninguna otra tarea arregla lo mismo.
+  if (correccion && !(clara && primera.entera && correccion.every((t) => t === primera.tarea || t === DESHACER))) return { tipo: 'duda', tareas: correccion };
+  return { tipo: clara ? 'clara' : 'duda', tareas: cerca };
 }
 
 const POR_ACCION = {

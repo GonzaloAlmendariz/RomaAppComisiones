@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { carpetaDePeriodo, CARPETA_CARGADOS, limpiarNombre } from '../domain/archivos.js';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
 import { datosDemoPorPartes } from '../domain/demo.js';
 import { avisoDeCopia } from '../domain/copia.js';
 import { migrarDatos } from '../domain/listasPrecios.js';
+import { hoyIso } from '../domain/periodo.js';
 import { completarRegistros } from '../domain/historial.js';
 import { compararEfecto, efectoEnPagos } from '../domain/registro.js';
 import { crearAlmacenNavegador, DatosIlegibles } from './almacen.js';
+import { borradores } from './borradoresEquipo.js';
 import { crearCopias, crearMemoriaCopias } from './copias.js';
 import { crearGuardado } from './guardado.js';
 import { usePerfil } from './PerfilContext.jsx';
@@ -95,17 +98,26 @@ export function useCambios(inicial, alCambiar) {
   /** Pone otros datos en pantalla sin tratarlos como un cambio de la persona. */
   const reemplazar = useCallback((nuevos) => { actual.current = nuevos; setDatos(nuevos); setAviso(null); }, []);
 
-  return { datos, actual, mutate, aviso, deshacer, cerrarAviso, reemplazar };
+  /** Agrega una frase al aviso que está a la vista, sin quitarle «Deshacer». */
+  const ampliarAviso = useCallback((texto) => setAviso((a) => a && { ...a, mensaje: `${a.mensaje} ${texto}` }), []);
+
+  return { datos, actual, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, reemplazar };
 }
 
 export function DatosProvider({ inicial, children }) {
   const { guardado } = inicial;
-  const { datos, actual, mutate, aviso, deshacer, cerrarAviso, reemplazar } = useCambios(inicial.datos, guardado.guardar);
+  const { datos, actual, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, reemplazar } = useCambios(inicial.datos, guardado.guardar);
+  const { perfil } = usePerfil();
+  const quien = useRef(perfil);
+  quien.current = perfil;
   const [copias] = useState(() => crearCopias({
     memoria: inicial.memoria ?? { leer: async () => null, guardar: async () => {} },
     elegirCarpeta: inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
     // Solo lo que ya está guardado: con una escritura pendiente se copia después.
-    leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : { datos: actual.current, revision: guardado.revision() }),
+    leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : {
+      datos: actual.current, revision: guardado.revision(),
+      extras: { borradores: borradores.propios(), perfil: { nombre: quien.current.nombre, cargo: quien.current.cargo } },
+    }),
   }));
 
   /** Trae lo último que se guardó, por ejemplo desde otra ventana. */
@@ -123,12 +135,15 @@ export function DatosProvider({ inicial, children }) {
   useEffect(() => {
     copias.iniciar().catch((e) => console.error(e));
     const cancelar = guardado.suscribir(() => { if (guardado.estado().estado === 'guardado') copias.avisarCambio(); });
+    const sinBorradores = borradores.suscribir(() => copias.avisarCambio());
     const alOcultar = () => { if (document.visibilityState === 'hidden') copias.apurar(); };
     document.addEventListener('visibilitychange', alOcultar);
     // La app de escritorio espera esta copia antes de cerrar la ventana (escritorio/principal.cjs).
     window.alCerrarVentana = () => copias.apurar();
-    return () => { cancelar(); delete window.alCerrarVentana; document.removeEventListener('visibilitychange', alOcultar); };
+    return () => { cancelar(); sinBorradores(); delete window.alCerrarVentana; document.removeEventListener('visibilitychange', alOcultar); };
   }, [copias, guardado]);
+
+  useEffect(() => { copias.avisarCambio(); }, [copias, perfil.nombre, perfil.cargo]);
 
   // Pide al navegador que no borre los datos propios si le falta espacio.
   const propios = !datos.demo;
@@ -141,8 +156,8 @@ export function DatosProvider({ inicial, children }) {
     return () => window.removeEventListener('beforeunload', alSalir);
   }, [guardado]);
 
-  const valor = useMemo(() => ({ datos, mutate, aviso, deshacer, cerrarAviso, recargar, guardado, copias }),
-    [datos, mutate, aviso, deshacer, cerrarAviso, recargar, guardado, copias]);
+  const valor = useMemo(() => ({ datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias }),
+    [datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias]);
   return <DatosCtx.Provider value={valor}>{children}</DatosCtx.Provider>;
 }
 
@@ -159,6 +174,29 @@ export function useCopias() {
   const e = useSyncExternalStore(copias.suscribir, copias.estado);
   useSyncExternalStore(guardado.suscribir, guardado.estado);
   return { ...e, copias, aviso: avisoDeCopia({ datos, copia: e, revision: guardado.revision() }) };
+}
+
+/**
+ * Conserva el Excel que se acaba de cargar, o varios, en la carpeta de cada periodo que cambió. Va en la misma pulsación que lo carga.
+ * La carga no depende de esto: si falla, solo se dice.
+ */
+export function useConservarExcel() {
+  const { datos, copias, ampliarAviso } = useDatos();
+  return async (periodos, elegidos) => {
+    const archivos = [elegidos].flat().filter(Boolean);
+    if (datos.demo || !archivos.length || !copias.estado().carpeta) return;
+    try {
+      if (!await copias.pedirPermiso()) throw new Error('Sin permiso para la carpeta');
+      // Todas se piden a la vez para que el cierre de la app las espere.
+      await Promise.all(archivos.flatMap((archivo) => {
+        const nombre = limpiarNombre(archivo.name);
+        return periodos.map((p) => copias.guardarArchivo([carpetaDePeriodo(p), CARPETA_CARGADOS], `${hoyIso()} ${nombre}`, archivo, { unico: nombre }));
+      }));
+    } catch (e) {
+      console.error(e);
+      ampliarAviso(`No se ${archivos.length > 1 ? 'pudieron guardar los Excel' : 'pudo guardar el Excel'} en la carpeta ${copias.estado().carpeta}. Conserva ${archivos.length > 1 ? 'los originales' : 'el original'}.`);
+    }
+  };
 }
 
 export function useDatos() {

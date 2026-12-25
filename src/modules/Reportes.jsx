@@ -6,14 +6,15 @@ import roboto700 from '@fontsource/roboto/files/roboto-latin-700-normal.woff?url
 import serif400 from '@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff?url';
 import serif400i from '@fontsource/source-serif-4/files/source-serif-4-latin-400-italic.woff?url';
 import serif600 from '@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff?url';
+import { carpetaDePeriodo, CARPETA_REPORTES } from '../domain/archivos.js';
 import { armarReporte, nombreArchivo, VENTAS_POR_PAGINA } from '../domain/reporte.js';
 import { nombrePeriodo } from '../domain/periodo.js';
+import { descargar } from '../lib/descarga.js';
 import { plural } from '../lib/formato.js';
 import { IconExcel, IconExportar, IconPdf, IconRevisar } from '../lib/icons.js';
 import { leerColores } from '../lib/tokens.js';
 import { rutaDe } from '../navigation.js';
-import { descargar } from '../lib/descargar.js';
-import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
+import { useCopias, useDatos, usePeriodo } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { Banner, CampoSelect, Interruptor } from '../ui/formulario.jsx';
 import { Boton, EmptyState, PageHeader } from '../ui/ui.jsx';
@@ -26,6 +27,7 @@ export default function Reportes() {
   const { datos } = useDatos();
   const { periodo, calculo } = usePeriodo();
   const { perfil } = usePerfil();
+  const { copias, carpeta } = useCopias();
   const navegar = useNavigate();
   const [params, setParams] = useSearchParams();
   const codigo = params.get('vendedor') ?? '';
@@ -49,6 +51,15 @@ export default function Reportes() {
   const exportar = async (tipo) => {
     setPreparando(tipo);
     setResultado(null);
+    // El permiso se pide al inicio: después de preparar el documento el navegador ya no pregunta.
+    const enCarpeta = !datos.demo && Boolean(carpeta) && await copias.pedirPermiso().catch(() => false);
+    const entregar = async (blob, nombre) => {
+      const ruta = [carpetaDePeriodo(periodo), CARPETA_REPORTES];
+      const guardado = enCarpeta && await copias.guardarArchivo(ruta, nombre, blob).catch((e) => { console.error(e); return null; });
+      if (guardado) { setResultado({ tono: 'exito', texto: `Se guardó "${guardado.nombre}" en ${[carpeta, ...ruta].join(' / ')}.` }); return; }
+      descargar(blob, nombre);
+      setResultado({ tono: 'exito', texto: `Se descargó el archivo "${nombre}".${carpeta && !datos.demo ? ` No se pudo guardar en la carpeta ${carpeta}.` : ''}` });
+    };
     // Deja que el botón muestre «Preparando» antes del trabajo pesado.
     await new Promise((r) => { setTimeout(r, 50); });
     try {
@@ -57,12 +68,10 @@ export default function Reportes() {
       const colores = leerColores();
       if (tipo === 'excel') {
         const { libroExcel } = await import('../reportes/excel.js');
-        descargar(await libroExcel(reporte, colores), `${nombre}.xlsx`);
-        setResultado({ tono: 'exito', texto: `Se descargó el archivo "${nombre}.xlsx".` });
+        await entregar(await libroExcel(reporte, colores), `${nombre}.xlsx`);
       } else {
         const { documentoPdf } = await import('../reportes/pdf.jsx');
-        descargar(await documentoPdf({ reporte, colores, fuentes: FUENTES, conDetalle }), `${nombre}.pdf`);
-        setResultado({ tono: 'exito', texto: `Se descargó el archivo "${nombre}.pdf".` });
+        await entregar(await documentoPdf({ reporte, colores, fuentes: FUENTES, conDetalle }), `${nombre}.pdf`);
       }
     } catch (error) {
       console.error(error);

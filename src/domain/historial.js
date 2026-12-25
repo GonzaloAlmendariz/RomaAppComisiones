@@ -3,6 +3,7 @@
 // datos (sin persona, periodo ni montos anteriores): se muestran con lo que tienen. Funciones puras.
 
 import { buscar } from './catalogo.js';
+import { fechaHora } from '../lib/formato.js';
 import { CAMPOS_VIGENCIA, preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 
 export const GRUPOS = Object.freeze([
@@ -46,6 +47,7 @@ const ACCIONES = {
   'registrar-visto-bueno': ['carga', 'Respuesta del vendedor registrada'],
   'cerrar-periodo': ['carga', 'Periodo cerrado'],
   'reabrir-periodo': ['carga', 'Periodo reabierto'],
+  'restaurar-copia': ['carga', 'Copia restaurada'],
   'editar-reglas': ['reglas', 'Reglas cambiadas'],
   'confirmar-reglas': ['reglas', 'Reglas confirmadas'],
   'actualizar-reglas': ['reglas', 'Reglas actualizadas con el cuestionario'],
@@ -214,6 +216,7 @@ function notasDe(e) {
   if (e.accion === 'cambiar-precio') return [e.lista && `Comunicado o lista: ${e.lista}`];
   if (e.accion === 'registrar-visto-bueno') return [{ recibido: 'Dio su visto bueno.', consulta: 'Tiene una consulta.', 'sin-respuesta': 'No respondió.' }[e.respuesta], e.nota];
   if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos.'];
+  if (e.accion === 'restaurar-copia') return [e.copia && `Copia del ${fechaHora(e.copia)}. Lo registrado después de esa fecha está en la copia que se guardó antes de restaurar.`];
   if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
   if (e.accion === 'responder-consulta') return [e.nota && `Respuesta: ${e.nota}`];
   return [
