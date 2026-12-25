@@ -8,7 +8,7 @@ import { tareasPendientes } from '../domain/analisis.js';
 import { accionRecomendada, OBS } from '../domain/observaciones.js';
 import { moduloDeRuta } from '../navigation.js';
 import { TAREAS_GUIA } from './guia.js';
-import { plural } from './formato.js';
+import { fecha, plural } from './formato.js';
 
 /** Palabras que para esta app quieren decir lo mismo. La primera nombra el grupo. */
 const SENTIDOS = [
@@ -172,6 +172,13 @@ export function entender(texto, favorecidas = []) {
   return { tipo: clara ? 'clara' : 'duda', tareas: cerca };
 }
 
+/** «¿Y ahora qué?», «qué me falta», «por dónde empiezo»: no pide una tarea, sino lo que sigue en el periodo. */
+const QUE_SIGUE = [
+  /\b(y )?ahora (que|que hago|que sigue|que toca|como sigo)$/, /\bque (hago|sigue|toca|viene|falta|mas falta|me falta|me queda|queda)( ahora| despues| hoy| por hacer| pendiente| para cerrar| para terminar)*$/,
+  /\bpor donde (empiezo|sigo|comienzo)\b/, /\bcomo (sigo|continuo)$/, /\bque tengo (pendiente|que hacer)( hoy| ahora)*$/, /\bcual es el siguiente paso$/,
+];
+export const preguntaQueSigue = (texto) => { const t = sinTildes(texto).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return QUE_SIGUE.some((r) => r.test(t)); };
+
 const POR_ACCION = {
   version: ['elegir-version', 'dejar-consulta', 'revisar-venta'],
   vendedor: ['registrar-vendedor', 'revisar-venta'],
@@ -182,15 +189,18 @@ const POR_ACCION = {
   revisada: ['revisar-venta', 'dejar-consulta', 'corregir-montos'],
 };
 const POR_PENDIENTE = {
-  carga: ['cargar-ventas', () => 'Todavía no hay ventas en este periodo'],
+  carga: ['cargar-ventas', (t) => (!t.avance?.hasta ? 'Todavía no hay ventas en este periodo' : t.avance.faltan.length ? `${t.avance.faltan.length === 1 ? 'Puede faltar' : 'Pueden faltar'} las ventas de ${plural(t.avance.faltan.length, 'vendedor', 'vendedores')}` : `Hay ventas hasta el ${fecha(t.avance.hasta)}`)],
+  'lista-precios': ['actualizar-precios', (t) => `Faltan los datos de ${plural(t.cantidad, 'producto', 'productos')}`],
   revisar: ['revisar-venta', (t) => `${t.cantidad === 1 ? 'Queda' : 'Quedan'} ${plural(t.cantidad, 'venta', 'ventas')} por revisar`],
   'vendedores-desconocidos': ['registrar-vendedor', (t) => `${plural(t.cantidad, 'vendedor', 'vendedores')} sin registrar`],
   'productos-desconocidos': ['registrar-producto', (t) => `${plural(t.cantidad, 'producto', 'productos')} fuera de la lista de precios`],
   'productos-sin-precio': ['completar-producto', (t) => `${plural(t.cantidad, 'producto', 'productos')} sin precio real`],
   'productos-sin-comision': ['completar-producto', (t) => `${plural(t.cantidad, 'producto', 'productos')} sin comisión`],
-  cuotas: ['cuotas-descuentos', (t) => `${plural(t.cantidad, 'vendedor', 'vendedores')} sin cuota`],
+  cuotas: ['confirmar-cuotas', (t) => (t.sinCuota ? `${plural(t.sinCuota, 'vendedor', 'vendedores')} sin cuota` : 'Las cuotas están por confirmar')],
+  saldos: ['descontar-saldo', (t) => `${plural(t.cantidad, 'saldo', 'saldos')} en contra del periodo anterior`],
+  pagos: ['pagos-por-confirmar', (t) => `${plural(t.cantidad, 'pago distinto', 'pagos distintos')} de lo habitual`],
   reglas: ['reglas', () => 'Las reglas de cálculo están por confirmar'],
-  'visto-bueno': ['visto-bueno', (t) => (t.enviado ? `${t.cantidad === 1 ? 'Falta' : 'Faltan'} ${plural(t.cantidad, 'respuesta', 'respuestas')}` : 'Las liquidaciones están por enviar')],
+  'visto-bueno': ['visto-bueno', (t) => (t.parcial ? `${plural(t.cantidad, 'liquidación lista', 'liquidaciones listas')} para entregar` : t.enviado ? `${t.cantidad === 1 ? 'Falta' : 'Faltan'} ${plural(t.cantidad, 'respuesta', 'respuestas')}` : 'Las liquidaciones están por enviar')],
   cierre: ['cerrar-periodo', () => 'Todos los vendedores respondieron'],
 };
 
@@ -211,7 +221,7 @@ export function segunLoQueHace(desde, { datos, periodo, calculo }) {
   if (linea?.estado === ESTADO_LINEA.POR_REVISAR) POR_ACCION[accionRecomendada(linea.observaciones)].forEach((id) => poner(id, 'Para la venta que tenías abierta'));
   else if (linea) poner('quitar-revision', 'Para la venta que tenías abierta');
   const general = !modulo || modulo === 'inicio' || modulo === 'resumen';
-  const pendientes = periodo.estado === 'cerrado' ? [] : tareasPendientes({ datos, periodo, calculo }).filter((t) => t.cantidad > 0 && POR_PENDIENTE[t.id]);
+  const pendientes = periodo.estado === 'cerrado' ? [] : tareasPendientes({ datos, periodo, calculo }).filter((t) => t.cantidad > 0 && !t.luego && POR_PENDIENTE[t.id]);
   pendientes.filter((t) => general || t.modulo === modulo).forEach((t) => { const [id, motivo] = POR_PENDIENTE[t.id]; poner(id, motivo(t)); });
   if (periodo.estado === 'cerrado' && (general || modulo === 'reportes')) poner('reabrir-periodo', 'El periodo está cerrado');
   if (modulo) TAREAS_GUIA.filter((t) => t.pasos[0].modulo === modulo).forEach((t) => poner(t.id));

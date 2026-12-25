@@ -17,6 +17,8 @@ import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, 
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
 import { Boton, DataTable, Monto, PageHeader, Region, SinDato } from '../ui/ui.jsx';
+import { CargaCompleta } from './CargaCompleta.jsx';
+import { DiferenciasDelCierre } from './DiferenciasDelCierre.jsx';
 import { Cambios, ListaVentas } from './apoyoCarga.jsx';
 import { camposDistintos } from './apoyoRevision.jsx';
 import { BotonFormato, PanelFormato } from './FormatoArchivo.jsx';
@@ -211,7 +213,7 @@ function Informacion({ periodo, productos, vendedores, cargas, onRevisar, onList
           <p className="informacion__dato">{!delPeriodo.length ? 'Sin vendedores' : conCuota === delPeriodo.length ? 'Cuotas completas' : conCuota ? `${delPeriodo.length - conCuota === 1 ? 'Falta' : 'Faltan'} ${numero(delPeriodo.length - conCuota, 0)} de ${numero(delPeriodo.length, 0)}` : 'Sin cuotas'}</p>
           <p className="nota">{!delPeriodo.length ? 'Los vendedores se agregan al cargar las ventas.' : conCuota === delPeriodo.length
             ? `${plural(conCuota, 'vendedor tiene', 'vendedores tienen')} su cuota registrada.`
-            : 'Sin cuota no se sabe qué comisión corresponde a sus ventas.'}</p>
+            : 'Sin cuota registrada, sus ventas se pagan con la Comisión 1.'}</p>
           <div className="informacion__acciones">
             {!cerrado && delPeriodo.length > 0 && <Boton icono={IconCuota} onClick={onCuotas}>{conCuota === delPeriodo.length ? 'Ver cuotas' : 'Registrar cuotas'}</Boton>}
             <BotonFormato de="cuotas por vendedor" onClick={() => onFormato('cuotas')} />
@@ -438,6 +440,7 @@ export default function Carga() {
         </Banner>
       )}
 
+      {!comparacion && <CargaCompleta periodo={periodo} />}
       {!comparacion && (
         <Informacion periodo={periodo} productos={productosDelPeriodo(datos, periodo)} vendedores={datos.vendedores} cargas={cargas}
           onRevisar={(carga) => navegar(rutaDe('revisar', { periodo: periodo.id, carga }))}
@@ -494,9 +497,10 @@ export default function Carga() {
               <div><strong>{numero(comparacion.nuevas.length, 0)}</strong><span>Nuevas</span></div>
               <div><strong>{numero(comparacion.cambiadas.length, 0)}</strong><span>Con cambios</span></div>
               <div><strong>{numero(comparacion.iguales, 0)}</strong><span>Ya cargadas</span></div>
-              <div className={ausentes.length ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
+              <div className={ausentes.length && parte.estado !== 'cerrado' ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
             </div>
 
+            {parte.estado === 'cerrado' && comparacion.nuevas.length > 0 && <DiferenciasDelCierre cerrado={suPeriodo} ventas={comparacion.nuevas} />}
             {anterior && (
               <Banner><strong>Este archivo es anterior al último que cargaste ({masReciente.archivo}).</strong> Si lo cargas, {comparacion.cambiadas.length === 1 ? '1 venta vuelve a sus datos anteriores' : `${numero(comparacion.cambiadas.length, 0)} ventas vuelven a sus datos anteriores`}. Revisa los cambios o elige la descarga más reciente.</Banner>
             )}
@@ -561,7 +565,7 @@ export default function Carga() {
               <p className="nota">{comparacion.corregidas === 1 ? '1 venta con cambios tiene una corrección manual, que se conserva.' : `${numero(comparacion.corregidas, 0)} ventas con cambios tienen correcciones manuales, que se conservan.`}</p>
             )}
 
-            <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />
+            {parte.estado !== 'cerrado' && <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />}
             {comparacion.reaparecen.length > 0 && (
               <p className="nota">{plural(comparacion.reaparecen.length, 'venta señalada como ausente vuelve', 'ventas señaladas como ausentes vuelven')} a figurar en el archivo. Se quita la señal.</p>
             )}

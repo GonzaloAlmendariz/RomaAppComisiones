@@ -80,11 +80,11 @@ movimiento se limitaba a diálogos, avisos y lo que cambia al guardar.
 | Filtrar, ordenar o resolver | Cada fila se desliza desde su lugar anterior |
 | Pasar a otra venta o a otro paso del cálculo | El contenido entra desde el lado hacia el que se avanza |
 | Guardar | Se ilumina la fila que cambió, después el subtotal y el total. El aviso traza su marca |
-| Pasar de los datos propios a los inventados, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos inventados" y al retirarse ya están los otros datos |
+| Pasar de los datos propios a los de ejemplo, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos de ejemplo" y al retirarse ya están los otros datos |
 | Señalar un gráfico o su leyenda | Lo señalado queda en color y lo demás se atenúa |
 
 - Las respuestas duran entre 120 y 520 ms y ninguna impide seguir. La luz de una fila
-  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los inventados,
+  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los de ejemplo,
   de unos 2 segundos: Gonzalo pidió que sea una transición elegante, y hay que alcanzar a leer cuáles se ven.
 - Las cifras no cuentan desde cero: al abrir una pantalla ya están completas.
 - Al guardar, primero se mueve la causa y después su consecuencia, en menos de 1 segundo
@@ -119,6 +119,9 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Celda sin dato | Una raya con su texto para lectores de pantalla | `SinDato` |
 | Bordes | Título de la página, pestañas, tarjetas y tablas empiezan en la misma vertical. El contenido de una tarjeta empieza donde su título | `src/styles/orden.css` |
 | Tarjetas en fila | Cifra, gráfico y botón a la misma altura | `Heroe` y `subgrid` |
+| Periodo en el menú | Siempre dos líneas. Si lleva el año, el mes va abreviado: "Del 22 dic 2026" y "al 21 ene 2027" | `NombrePeriodo` |
+| Columnas del Inicio | Terminan a la misma altura: los accesos directos se reparten el alto que sobra | `src/styles/orden.css` |
+| Pantalla sin ventas | Un mensaje y la acción que la llena, en lugar de gráficos en cero o una tabla sin filas | `EmptyState` |
 | Monitor grande | Las tarjetas llegan al mismo borde derecho que el encabezado, a cualquier ancho. Desde unos 1 750 px de ventana, Configuración pasa a dos columnas. Los formularios, los resultados y los párrafos no se estiran | `src/styles/ancho.css` |
 | Tarjetas de una página | La misma junta de 8 px entre ellas y el título sin raya debajo | `src/styles/orden.css` |
 | Cifra protagonista | Una por pantalla, en azul: el total a pagar. Las demás van en tinta | `src/styles/orden.css` |
@@ -152,8 +155,8 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
 - **Pasos que se entienden al leerlos.** Cada uno nombra el botón y la pantalla, sin "aquí" ni "este botón".
 - **Dos formas de verlos en la app.** "Mostrar en la app" los señala sobre los datos propios y nunca pulsa nada
   que los cambie (`cambia`). Sigue con la venta, el vendedor o el producto que la persona abra. Si no abrió
-  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos inventados" los hace sobre el mes de práctica.
-- **Sobre un mes inventado.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
+  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos de ejemplo" los hace sobre el mes de práctica.
+- **Sobre un mes de ejemplo.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
   pantallas reales con un mes de práctica completo (`src/domain/practica.js`): unas 250 ventas, 9 por
   revisar, cada una con su motivo, y cuotas con niveles alcanzados y uno por poco.
 - **Separado de los datos propios.** `PracticaProvider` pone esos datos en lugar de los de la persona,
@@ -180,6 +183,37 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
 - Los recorridos de cada pantalla siguen el mismo criterio: cada paso empieza por la acción.
 - Reemplaza la invitación que aparecía en el Inicio. La presentación breve de cada
   sesión se mantiene.
+
+### Avisos antes del cierre (2026-12-25)
+
+La app señala lo que conviene comprobar antes de pagar. Gonzalo pidió que se entienda sin esfuerzo, así que
+cada aviso dice primero qué pasa, hace una sola pregunta y se responde con un clic.
+
+- **Ningún aviso cambia un monto por su cuenta** ni impide cerrar. Lo confirmado no vuelve a aparecer, salvo que cambie
+  el dato que se confirmó (`src/domain/confirmados.js`).
+- **Cuotas por confirmar**, sobre la tabla de cuotas: cuotas copiadas del periodo anterior, un vendedor que vendía sin
+  cuota y otro que pudo ingresar a mitad del periodo. Antes de guardar la fecha se muestra la cuota que resulta.
+- **Saldos por descontar**, sobre la tabla de descuentos: un total en contra del periodo anterior se descuenta o no.
+- **Pagos por confirmar**, en Reportes: ventas, comisión o descuentos lejos de lo habitual, un total en contra o un
+  vendedor que solía tener ventas Provis y no tiene ninguna. Los límites están en `src/domain/avisosPago.js`. Son un criterio propio, sin medir
+  con datos de la empresa. La comisión no se compara con un periodo que quedó bajo la cuota.
+- Se ven tres casos y el resto se abre, para que la lista no tape la tabla.
+- **El visto bueno se registra por vendedor.** Cuando el periodo terminó, quien ya tiene todo revisado puede darlo
+  aunque a otro le falten ventas. El periodo se cierra cuando están todos.
+- **Ventas que llegan después del cierre**: Carga de ventas calcula cuánto le correspondía a cada vendedor con ellas y propone pagarlo en el
+  periodo abierto, con retención. El periodo cerrado no cambia. Si el resultado es menor, solo se informa.
+- **Nota junto a un monto**: se escribe en los descuentos y sale en la liquidación, el PDF y el Excel.
+- **Comisión con nivel 1 y con nivel 2**: las ventas de un vendedor muestran las dos, y cuál se paga según su cuota.
+
+### Tareas del Inicio (2026-12-25)
+
+- Con dos periodos sin cerrar, el Inicio muestra las tareas de ambos, uno junto al otro. Los periodos se cruzan porque
+  el anterior se cierra cuando el siguiente ya tiene ventas.
+- Cargar ventas sigue pendiente mientras falten vendedores o los últimos días. Se termina al cargar esos días
+  o con "No hubo más ventas".
+- "Más adelante" reúne lo que espera a que estén todas las ventas. No se cuenta entre las pendientes.
+- "Trabajo sin terminar" reúne lo escrito sin guardar en cualquier pantalla.
+- La guía responde "¿y ahora qué?" con la primera tarea pendiente.
 
 ### Historial de cambios (2026-12-24)
 
@@ -442,12 +476,18 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   nombre de "Soporte". La encargada ve en Configuración, Acceso, que ese acceso existe y qué permite.
 - **Perfil:** nombre, cargo y bienvenida son de cada DNI. Soporte no tiene perfil: no aparece como responsable ni en
   "Elaborado por" de los reportes. El tipo de acceso se elige en `npm run web:accesos`.
-- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. Lo inventado queda solo en la
+- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. El mes de ejemplo queda solo en la
   práctica de la guía. Los datos de demostración que hubiera en la cuenta se retiran al abrir.
 - **Excel elegidos:** se conservan como vinieron, cifrados, también los que no se pudieron leer. Quedan los 60 más
   recientes, hasta 1 GB. Se descargan en Configuración, Datos.
 - **Registro de errores:** fecha, pantalla, versión, laptop, mensaje y lugar del código, cifrado. Del mensaje se
   quitan los textos entre comillas, los correos y los números largos. Solo lo ve soporte. Quedan los 300 más recientes.
+- **Problemas reportados:** Gonzalo pidió un formulario sencillo para avisar de un error. "Reportar un problema" está al pie de
+  la barra lateral y en la pantalla que no se pudo mostrar. Pide solo qué pasó y si impide trabajar. La app agrega la
+  pantalla, la fecha, la laptop, la versión y las fallas de los últimos 30 minutos. Sin internet queda pendiente y se envía
+  después. Va cifrado y con el texto completo. En la app instalada y en la práctica no aparece, porque no hay a quién enviarlo.
+  Soporte ve cuántos hay por resolver en su franja y la lista en Configuración, Acceso. Puede marcarlos como resueltos sin
+  permitir cambios, porque no toca los datos, y quien reportó lo ve en el mismo formulario. Quedan los 500 más recientes.
 - **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
   vuelve la anterior.
 - **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.

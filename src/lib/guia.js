@@ -1,12 +1,12 @@
 // Guía de uso: cómo se hace en la app cada tarea que la encargada ya conoce. Se consulta en su pantalla y,
-// si hace falta, se practica sobre el mes inventado (src/domain/practica.js), donde se puede cambiar todo.
+// si hace falta, se practica sobre el mes de ejemplo (src/domain/practica.js), donde se puede cambiar todo.
 // Para sumar una tarea, basta con agregarla aquí:
 //   dice       cómo la pediría ella, con sus palabras. Con esto y el título se la encuentra (buscarGuia.js)
 //   corrige    qué se arregla con esta tarea, para cuando escribe que se equivocó en algo
 //   falta(c)   por qué no se puede hacer ahora en el periodo, o null
 //   sirve(c)   condición que solo importa al practicar
 //   momento    si el mes de práctica no la permite, en qué momento empieza el que se prepara (MOMENTO)
-//   sinPractica  solo se lee y se muestra en la app: en el mes inventado no se puede hacer
+//   sinPractica  solo se lee y se muestra en la app: en el mes de ejemplo no se puede hacer
 // Un paso tiene:
 //   titulo y texto        se leen en la guía sin ver la pantalla: el texto nombra el botón
 //   practica              lo que solo hace falta decir al practicar
@@ -17,8 +17,11 @@
 // Si la persona hace lo que dice el paso y aparece el elemento siguiente, la práctica avanza sola.
 
 import { casosParecidos } from '../domain/antecedentes.js';
+import { saldosPorDescontar } from '../domain/avisosPago.js';
 import { calcularPeriodo, ESTADO_LINEA } from '../domain/calculo.js';
 import { situacionDelCierre } from '../domain/cierre.js';
+import { cuotasPorConfirmar } from '../domain/cuotasPorConfirmar.js';
+import { hoyIso } from '../domain/periodo.js';
 import { SERIE_EJEMPLO } from '../domain/ejemplo.js';
 import { vendedoresBajoPrecio } from '../domain/gruposRevision.js';
 import { productosDelPeriodo } from '../domain/listasPrecios.js';
@@ -43,10 +46,15 @@ export function contextoTarea(datos, periodo) {
     ejemploCargado: periodo.lineas.some((l) => l.serie === SERIE_EJEMPLO),
     revisado: s.revisado,
     listo: s.listo,
+    listos: s.listos,
+    terminado: hoyIso() > periodo.hasta,
     faltanRespuestas: s.faltan,
     porRevisar: s.porRevisar,
     producto: calculo.lineas.find((l) => productos.has(l.codigoProducto))?.codigoProducto ?? null,
     carga: periodo.cargas?.at(-1)?.id ?? null,
+    saldos: saldosPorDescontar(datos, periodo).length,
+    cuotasPorConfirmar: cuotasPorConfirmar(datos, periodo).length,
+    bajoLaCuota: calculo.liquidaciones.find((l) => l.cuotas?.length && !l.nivelCuota)?.codigoVendedor ?? null,
     hayAnterior: datos.periodos.length > 1,
     demo: Boolean(datos.demo) && !datos.practica,
     vendedorBajoPrecio: [...vendedoresBajoPrecio(pendientes).keys()].sort()[0] ?? null,
@@ -166,7 +174,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'comprobar-liquidacion', grupo: 'liquidacion', corrige: ['total', 'pago', 'cálculo', 'liquidación'], dice: ['de dónde sale este monto', 'cómo se calculó la comisión', 'no me cuadra el total', 'revisar el pago de un vendedor', 'ver cuánto le toca a un vendedor', 'la fórmula del cálculo', 'cuánto ganó un vendedor', 'explicarle a un vendedor su pago', 'ver las fórmulas', 'por qué le sale ese monto', 'cuánto comisionó', 'el excel me da otro resultado', 'por qué le sale tan poco', 'cómo saco la comisión de un vendedor', 'no entiendo cómo salió ese pago'],
+    id: 'comprobar-liquidacion', grupo: 'liquidacion', corrige: ['total', 'pago', 'cálculo', 'liquidación'], dice: ['de dónde sale este monto', 'cómo se calculó la comisión', 'no me cuadra el total', 'revisar el pago de un vendedor', 'ver cuánto le toca a un vendedor', 'la fórmula del cálculo', 'cuánto ganó un vendedor', 'explicarle a un vendedor su pago', 'ver las fórmulas', 'por qué le sale ese monto', 'cuánto comisionó', 'el excel me da otro resultado', 'por qué le sale tan poco', 'cómo saco la comisión de un vendedor', 'no entiendo cómo salió ese pago', 'cuánto le retuvieron'],
     titulo: 'Comprobar la liquidación de un vendedor', resumen: 'Sigues el total a pagar hasta la venta de la que sale cada monto.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en "Ver detalle" en su fila.' },
@@ -183,7 +191,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'exportar-reportes', grupo: 'liquidacion', dice: ['imprimir las liquidaciones', 'sacar el pdf', 'bajar el excel', 'descargar el reporte', 'mandar a planilla', 'excel para contabilidad', 'bajar a excel', 'reporte para gerencia', 'generar los reportes', 'hoja para firmar', 'archivo para recursos humanos', 'necesito un excel para mi jefe', 'el pdf de un solo vendedor'],
+    id: 'exportar-reportes', grupo: 'liquidacion', dice: ['imprimir las liquidaciones', 'sacar el pdf', 'bajar el excel', 'descargar el reporte', 'mandar a planilla', 'excel para contabilidad', 'bajar a excel', 'reporte para gerencia', 'generar los reportes', 'hoja para firmar', 'archivo para recursos humanos', 'necesito un excel para mi jefe', 'el pdf de un solo vendedor', 'hacer una tabla dinámica', 'mandar la liquidación por whatsapp'],
     titulo: 'Exportar las liquidaciones', resumen: 'PDF para firmar el visto bueno o Excel con fórmulas.', falta: conVentas,
     pasos: [
       { modulo: 'reportes', en: 'reporte-opciones', titulo: 'Elige de quién', texto: 'En Reportes, deja "Todos los vendedores" o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
@@ -193,19 +201,20 @@ const TAREAS = [
   {
     id: 'visto-bueno', grupo: 'cierre', corrige: ['firmar', 'visto', 'respuesta'], dice: ['mandar a los vendedores para que aprueben', 'el vendedor ya firmó', 'registrar la conformidad', 'un vendedor reclamó', 'no está de acuerdo con su pago', 'ya terminé de revisar', 'qué sigue después de revisar', 'no me contestó el vendedor', 'enviar las liquidaciones', 'que firmen los vendedores', 'entregar las hojas para que firmen', 'falta que me contesten los vendedores', 'aprobaron su liquidación', 'ya me firmaron todos'],
     titulo: 'Registrar el visto bueno', resumen: 'Envías las liquidaciones y anotas la respuesta de cada vendedor.',
-    falta: (c) => conVentas(c) ?? (c.revisado ? null : 'Todavía quedan ventas por revisar.'), sirve: (c) => !c.enviado, momento: MOMENTO.REVISADO,
+    falta: (c) => conVentas(c) ?? (!c.listos ? 'Todas las liquidaciones tienen ventas por revisar.' : c.terminado || c.revisado ? null : 'El periodo todavía no termina y quedan ventas por revisar.'),
+    sirve: (c) => c.revisado && c.faltanRespuestas > 0, momento: MOMENTO.REVISADO,
     pasos: [
-      { modulo: 'reportes', en: 'enviar-visto-bueno', titulo: 'Envía las liquidaciones', texto: 'Cuando ya no quedan ventas por revisar, en Reportes aparece "Enviar a visto bueno". Haz clic y entrega a cada vendedor su liquidación en PDF. La app no la envía.' },
-      { modulo: 'reportes', pulsar: '[data-recorrido="enviar-visto-bueno"]', cambia: true, en: 'vistos-buenos', titulo: 'Anota cada respuesta', texto: 'Si el vendedor está de acuerdo, haz clic en "Registrar visto bueno". Si tiene una duda o no contesta, usa "Otra respuesta" y escribe la nota. Si después cambia su total, vuelve a quedar pendiente.' },
+      { modulo: 'reportes', en: 'vistos-buenos', titulo: 'Entrega las que están listas', texto: 'Al terminar el periodo, en Reportes aparece cada vendedor con su total. Entrega su liquidación en PDF a quien no tenga ventas por revisar, sin esperar a los demás. La app no la envía.' },
+      { modulo: 'reportes', en: 'vistos-buenos', titulo: 'Anota cada respuesta', texto: 'Si el vendedor está de acuerdo, haz clic en "Registrar visto bueno". Si tiene una duda o no contesta, usa "Otra respuesta" y escribe la nota. Si después cambia su total, vuelve a quedar pendiente.' },
     ],
   },
   {
     id: 'cerrar-periodo', grupo: 'cierre', dice: ['terminar el mes', 'cerrar el mes', 'ya acabé con todo', 'dejar fijos los montos', 'dar por terminado el periodo', 'ya se pagó', 'bloquear el mes para que no cambie', 'ya está todo pagado'],
     titulo: 'Cerrar el periodo', resumen: 'Los montos quedan fijos para el pago.',
-    falta: (c) => conVentas(c) ?? (c.porRevisar ? 'Todavía quedan ventas por revisar.' : !c.enviado ? 'Antes hay que enviar las liquidaciones a visto bueno.' : c.faltanRespuestas ? 'Todavía faltan respuestas de vendedores.' : c.listo ? null : 'Antes hay que confirmar las reglas de cálculo.'), momento: MOMENTO.RESPONDIDO,
+    falta: (c) => conVentas(c) ?? (c.porRevisar ? 'Todavía quedan ventas por revisar.' : c.faltanRespuestas ? 'Todavía faltan respuestas de vendedores.' : c.listo ? null : 'Antes hay que confirmar las reglas de cálculo.'), momento: MOMENTO.RESPONDIDO,
     pasos: [
       { modulo: 'reportes', en: 'cerrar-periodo', titulo: 'Abre el cierre', texto: 'Cuando todos los vendedores respondieron, haz clic en "Cerrar periodo", en Reportes.' },
-      { modulo: 'reportes', pulsar: '[data-recorrido="cerrar-periodo"] button', en: 'confirmar-cierre', titulo: 'Comprueba el total y confirma', texto: 'Mira el total a pagar y haz clic en "Cerrar periodo". Los montos ya no cambian. Si después hay que corregir algo, usa "Reabrir periodo" en esta misma pantalla.' },
+      { modulo: 'reportes', pulsar: '[data-recorrido="cerrar-periodo"] button', en: 'confirmar-cierre', titulo: 'Comprueba el total y confirma', texto: 'Mira el total a pagar y haz clic en "Cerrar periodo". Si hay cuotas pendientes o pagos por confirmar, aparecen aquí. Los montos ya no cambian. Si después hay que corregir algo, usa "Reabrir periodo" en esta misma pantalla.' },
     ],
   },
   {
@@ -230,6 +239,38 @@ const TAREAS = [
     pasos: [
       { modulo: 'datos', en: 'copia-automatica', titulo: 'Mira qué carpeta elegiste', texto: 'En Configuración, Datos, aparece su nombre. Si todavía no hay una, haz clic en "Elegir carpeta" antes de cargar ventas: los Excel que cargaste antes no se guardan ahí.', practica: 'En la práctica el botón está apagado.' },
       { modulo: 'datos', en: 'copia-automatica', titulo: 'Ábrela en tu computadora', texto: 'Cada periodo tiene su carpeta, que empieza con el año y el mes. Dentro, "Archivos cargados" tiene los Excel originales y "Reportes", los PDF y Excel que exportaste.' },
+    ],
+  },
+  {
+    id: 'confirmar-cuotas', grupo: 'liquidacion', dice: ['las cuotas siguen iguales', 'confirmar las cuotas', 'son las mismas cuotas del mes pasado', 'las cuotas se copiaron del periodo anterior', 'el vendedor sigue sin cuota', 'desde cuándo trabaja un vendedor'],
+    titulo: 'Confirmar las cuotas del periodo', resumen: 'La app pregunta solo por las que conviene comprobar.', falta: (c) => conVentas(c) ?? (c.cuotasPorConfirmar ? null : 'No hay cuotas por confirmar en este periodo.'),
+    pasos: [
+      { modulo: 'vendedores', consulta: () => ({ vista: 'montos' }), en: 'cuotas-por-confirmar', titulo: 'Responde cada pregunta', texto: 'En Vendedores, "Cuotas y descuentos", arriba de la tabla está "Cuotas por confirmar". Pregunta si las cuotas del periodo anterior valen para este, si alguien sigue sin cuota y si alguien ingresó a mitad del periodo.' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'montos' }), en: 'montos', titulo: 'Corrige la que cambió', texto: 'Escribe la cuota nueva en la tabla y después confirma las demás. Ninguna cuota cambia hasta que respondas.' },
+    ],
+  },
+  {
+    id: 'pagos-por-confirmar', grupo: 'cierre', sinPractica: true, dice: ['un pago me parece raro', 'un vendedor gana mucho más que antes', 'revisar los pagos antes de cerrar', 'el pago cambió mucho', 'comprobar que no haya un monto exagerado', 'puse un cero de más'],
+    titulo: 'Confirmar los pagos distintos de lo habitual', resumen: 'La app compara a cada vendedor con sus periodos anteriores.', falta: conVentas,
+    pasos: [
+      { modulo: 'reportes', en: 'pagos-por-confirmar', titulo: 'Mira qué cambió', texto: 'En Reportes, "Pagos por confirmar" muestra solo los que cambiaron mucho, con el dato de ahora y el de antes. Si no aparece, ningún pago llama la atención o todavía no hay periodos cerrados para comparar.' },
+      { modulo: 'reportes', en: 'pagos-por-confirmar', titulo: 'Corrige o confirma', texto: 'Con "Corregir" o "Ver ventas" vas al dato. Si el pago es correcto, haz clic en "Está bien". Se puede cerrar el periodo aunque quede alguno sin responder.' },
+    ],
+  },
+  {
+    id: 'nota-monto', grupo: 'liquidacion', dice: ['poner un comentario en una celda', 'anotar por qué se descuenta', 'escribir una nota en un descuento', 'explicar un descuento en el pdf', 'comentario en un monto', 'dejar escrito el motivo del préstamo'],
+    titulo: 'Anotar el motivo de un descuento', resumen: 'Como un comentario en una celda. También lo ve el vendedor.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos".' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe la nota', texto: 'Al escribir un monto aparece su nota. Es opcional. Sale en la liquidación del vendedor, también en el PDF.' },
+    ],
+  },
+  {
+    id: 'comision-por-nivel', grupo: 'liquidacion', dice: ['ver la c1 y la c2', 'cuánto ganaría si llega al nivel 1', 'comisión 1 y comisión 2 de cada venta', 'cuánto sale con el nivel 2', 'todavía no llega a la cuota y quiero ver su comisión', 'la columna c2'],
+    titulo: 'Ver cuánto ganaría con cada nivel', resumen: 'La Comisión 1 y la Comisión 2 de cada venta, antes de llegar a la cuota.', falta: (c) => conVentas(c) ?? (c.bajoLaCuota ? null : 'Todos los vendedores con cuota ya alcanzaron un nivel.'),
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.bajoLaCuota, vista: 'lineas' }), en: 'comision-por-nivel', titulo: 'Mira la suma de cada nivel', texto: 'En Vendedores, abre a quien todavía no llega al nivel 1 y elige "Ventas". Arriba dice cuánto sumarían sus ventas con el nivel 1 y con el nivel 2.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.bajoLaCuota, vista: 'lineas' }), en: 'ventas-vendedor', titulo: 'Compara venta por venta', texto: 'Las columnas "Con nivel 1" y "Con nivel 2" muestran cada venta. Son una referencia: no cambian el total ni salen en el PDF.' },
     ],
   },
   // Cuando llega información
@@ -367,7 +408,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'excluir-venta', grupo: 'revision', corrige: ['excluir'], dice: ['quitar una venta', 'borrar una venta', 'eliminar una boleta', 'esta venta no comisiona', 'factura anulada', 'volver a incluir una venta', 'no debería estar esta boleta', 'no contar una venta', 'anular una venta', 'la venta no es de este vendedor', 'esta venta no tiene que pagar comisión', 'la venta es de otro vendedor', 'pasar una venta a otro vendedor', 'borré una venta por error', 'borré una venta sin querer'],
+    id: 'excluir-venta', grupo: 'revision', corrige: ['excluir'], dice: ['quitar una venta', 'borrar una venta', 'eliminar una boleta', 'esta venta no comisiona', 'factura anulada', 'volver a incluir una venta', 'no debería estar esta boleta', 'no contar una venta', 'anular una venta', 'la venta no es de este vendedor', 'esta venta no tiene que pagar comisión', 'la venta es de otro vendedor', 'pasar una venta a otro vendedor', 'borré una venta por error', 'borré una venta sin querer', 'es una transferencia entre locales'],
     titulo: 'Excluir una venta', resumen: 'Deja de sumar comisión, pero no se borra.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Excluye la venta', texto: 'Con la venta abierta, haz clic en "Excluir venta". Sirve para una venta anulada o que no corresponde.' },
@@ -419,6 +460,7 @@ const TAREAS = [
     id: 'retomar-borrador', grupo: 'revision', sinPractica: true, dice: ['se me cerró sin guardar', 'perdí lo que estaba escribiendo', 'seguir lo que dejé a medias', 'borrador', 'dónde quedó lo que escribí', 'no guardé los cambios', 'se cerró antes de guardar'],
     titulo: 'Retomar lo que dejaste escrito', resumen: 'Si cierras sin guardar, lo escrito queda como borrador.', falta: conVenta,
     pasos: [
+      { modulo: 'inicio', en: 'sin-terminar', titulo: 'Mira el trabajo sin terminar', texto: 'El Inicio muestra lo que dejaste escrito sin guardar y las consultas sin respuesta. Haz clic en "Continuar". Si no aparece esa sección, no quedó nada pendiente.' },
       { modulo: 'revisar', en: 'motivos', titulo: 'Busca el borrador', texto: 'En "Por revisar", la venta dice "Con borrador". También puedes elegir ese motivo en el filtro.' },
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Continúa', texto: 'Abre la venta y haz clic en "Continuar". Si ya no lo necesitas, usa "Descartar borrador".' },
     ],
@@ -499,7 +541,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'venta-provis', grupo: 'revision', corrige: ['provis'], dice: ['venta provis', 'marcar como provis', 'producto con comisión provis', 'poner PR en una venta', 'la comisión provis', 'es de provis y salió a cero', 'pagar el provis', 'depósito en la tarjeta provis', 'provis aunque no llegue a la cuota'],
+    id: 'venta-provis', grupo: 'revision', corrige: ['provis'], dice: ['venta provis', 'marcar como provis', 'producto con comisión provis', 'poner PR en una venta', 'la comisión provis', 'es de provis y salió a cero', 'pagar el provis', 'depósito en la tarjeta provis', 'provis aunque no llegue a la cuota', 'fue un regalo para el cliente', 'se entregó de regalo y salió a cero'],
     titulo: 'Marcar una venta Provis', resumen: 'Lleva su comisión completa, sin depender de la cuota y sin retención.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Marca la venta', texto: 'Abre la venta y haz clic en "Marcar Provis". Es lo que en el Excel anotabas como PR.' },
@@ -531,19 +573,20 @@ const TAREAS = [
     ],
   },
   {
-    id: 'pagar-lo-pendiente', grupo: 'liquidacion', dice: ['se le pagó de menos el mes pasado', 'faltó pagarle una comisión', 'pagar una diferencia de un mes cerrado', 'me equivoqué en un mes que ya cerré', 'reintegro de comisión', 'regularizar un pago anterior'],
+    id: 'pagar-lo-pendiente', grupo: 'liquidacion', dice: ['se le pagó de menos el mes pasado', 'faltó pagarle una comisión', 'pagar una diferencia de un mes cerrado', 'me equivoqué en un mes que ya cerré', 'reintegro de comisión', 'regularizar un pago anterior', 'llegaron ventas de un mes cerrado', 'una boleta que entró después del cierre'],
     titulo: 'Pagar una comisión pendiente de otro periodo', resumen: 'Se suma antes de la retención del 50 %.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos".' },
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe la comisión que faltó', texto: 'En "Comisión pendiente de otro periodo" escribe el monto completo. La app le aplica la retención y abajo ves el total a pagar.' },
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Si llegaron ventas después del cierre', texto: 'Carga el archivo en Carga de ventas. La app calcula cuánto le correspondía a cada vendedor con esas ventas y propone pagarlo en el periodo abierto. Puedes cambiar el monto o elegir "No pagar".' },
     ],
   },
   {
     id: 'descontar-saldo', grupo: 'liquidacion', dice: ['quedó en negativo', 'quedó debiendo el mes pasado', 'cobrarle lo que quedó debiendo', 'saldo negativo del periodo anterior', 'terminó en contra', 'arrastrar la deuda al mes siguiente'],
-    titulo: 'Descontar el saldo en contra del periodo anterior', resumen: 'Cuando su total del periodo anterior quedó negativo.', falta: conVentas,
+    titulo: 'Descontar el saldo en contra del periodo anterior', resumen: 'Cuando su total del periodo anterior quedó negativo.', falta: (c) => conVentas(c) ?? (c.saldos ? null : 'Nadie tiene un saldo en contra por descontar.'),
     pasos: [
-      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos". Si quedó con saldo en contra, ahí figura cuánto debe.' },
-      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe el saldo', texto: 'En "Saldo en contra del periodo anterior" escribe el monto sin signo. Se resta después de la retención.' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'montos' }), en: 'saldos-por-descontar', titulo: 'Mira quién quedó en contra', texto: 'En Vendedores, "Cuotas y descuentos", la lista "Saldos por descontar" dice cuánto quedó debiendo cada uno. Haz clic en "Descontar" o en "No descontar".' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'montos' }), en: 'montos', titulo: 'Descuenta solo una parte', texto: 'Si acordaron otro monto, escríbelo sin signo en la columna "Saldo anterior". Se resta después de la retención.' },
     ],
   },
   {
@@ -569,7 +612,7 @@ const TAREAS = [
     titulo: 'Reabrir un periodo cerrado', resumen: 'Para corregir algo después del cierre.', falta: (c) => (c.abierto ? 'El periodo a la vista ya está abierto. Elige el periodo cerrado en la barra lateral.' : null),
     pasos: [
       { modulo: 'reportes', en: 'cerrar-periodo', titulo: 'Abre la reapertura', texto: 'Elige el periodo en la barra lateral y, en Reportes, haz clic en "Reabrir periodo".' },
-      { modulo: 'reportes', pulsar: '[data-recorrido="cerrar-periodo"] button', en: 'confirmar-cierre', titulo: 'Confirma', texto: 'Los montos se calculan otra vez con los datos actuales y se borran los vistos buenos. Al terminar, hay que pedirlos y cerrar de nuevo.' },
+      { modulo: 'reportes', pulsar: '[data-recorrido="cerrar-periodo"] button', en: 'confirmar-cierre', titulo: 'Confirma', texto: 'Los montos se calculan otra vez con los datos actuales y se borran los vistos buenos. Junto a cada total nuevo verás lo que se pagó en el cierre anterior. Al terminar, hay que pedirlos y cerrar de nuevo.' },
     ],
   },
   {
@@ -597,7 +640,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'datos-propios', grupo: 'app', sinPractica: true, dice: ['quitar los datos de ejemplo', 'empezar de verdad', 'usar mis propios datos', 'borrar la demostración', 'estos no son mis vendedores', 'quitar los datos falsos', 'borrar los datos inventados'],
+    id: 'datos-propios', grupo: 'app', sinPractica: true, dice: ['quitar los datos de ejemplo', 'empezar de verdad', 'usar mis propios datos', 'borrar la demostración', 'estos no son mis vendedores', 'quitar los datos falsos', 'borrar los datos de ejemplo'],
     titulo: 'Empezar con tus datos', resumen: 'Quitas la demostración y queda abierto el periodo actual.', falta: (c) => (c.demo ? null : 'La app ya trabaja con tus datos.'),
     pasos: [
       { modulo: 'carga', titulo: 'Quita la demostración', texto: 'En Carga de ventas, haz clic en "Empezar con datos propios". Se van los vendedores, precios y ventas de ejemplo.' },

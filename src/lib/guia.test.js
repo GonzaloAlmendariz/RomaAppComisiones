@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { datosPractica } from '../domain/practica.js';
 import { MODULOS } from '../navigation.js';
 import { cerrarPeriodo } from '../store/mutators.js';
-import { entender, segunLoQueHace } from './buscarGuia.js';
+import { entender, preguntaQueSigue, segunLoQueHace } from './buscarGuia.js';
 import { calcularPeriodo, ESTADO_LINEA } from '../domain/calculo.js';
 import { datosDemo } from '../domain/demo.js';
 import { tareasWeb } from './guiaWeb.js';
@@ -249,7 +249,18 @@ quiero marcar varias provis de una vez|posibles-provis
 esta venta es de un trabajador|cliente-excluido,excluir-venta
 qué hice antes con un caso parecido|decisiones-anteriores
 quiero anotar por qué excluí una venta|anotar-motivo
-aceptar todas las ventas bajo el precio real de Rosa|bajo-precio-vendedor`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
+aceptar todas las ventas bajo el precio real de Rosa|bajo-precio-vendedor
+cómo hago una tabla dinámica|exportar-reportes
+pongo un comentario en la celda del préstamo|nota-monto
+quiero ver la C2|comision-por-nivel
+le dieron un regalo al cliente|venta-provis
+vendió un combo|comision-paquete
+mandar por whatsapp la liquidación|exportar-reportes,visto-bueno
+esa boleta es una transferencia|excluir-venta,cliente-excluido
+cuánto le retuvieron a Luis|comprobar-liquidacion
+las cuotas son las mismas del mes pasado|confirmar-cuotas
+hay un pago que me parece raro|pagos-por-confirmar
+llegaron ventas de un mes que ya está cerrado|pagar-lo-pendiente`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
 
 test('una pregunta escrita con palabras propias lleva a su tarea', () => {
   let primeras = 0;
@@ -319,6 +330,11 @@ test('primero van las tareas de la venta abierta, después lo pendiente y la pan
   assert.equal(ids('/productos')[0], 'completar-producto');
   assert.equal(ids('/configuracion/perfil')[0], 'perfil');
   assert.ok(ids('').length <= 4 && ids('').includes('revisar-venta'));
+});
+
+test('preguntar qué sigue muestra lo pendiente, y no una tarea con palabras parecidas', () => {
+  for (const q of ['ya cargué las ventas y ahora qué', '¿y ahora qué hago?', 'qué me falta', 'qué falta para cerrar', 'por dónde empiezo', 'qué sigue', 'cómo sigo', 'qué tengo que hacer hoy']) assert.ok(preguntaQueSigue(q), q);
+  for (const q of ['qué falta revisar', 'falta un producto', 'qué hago con las ventas en amarillo', 'ahora está en otra tienda', 'qué sigue después de revisar', '']) assert.ok(!preguntaQueSigue(q), q);
 });
 
 test('la guía de la versión web no manda a instalar ni a elegir una carpeta', () => {

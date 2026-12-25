@@ -112,6 +112,8 @@ export function nuevoPeriodoDesde(anterior, idNuevo) {
     estado: 'en-carga',
     config: { ...JSON.parse(JSON.stringify(anterior.config)), conceptos: conArrastre(anterior.config.conceptos).map((c) => ({ ...c })) },
     montos: {},
+    // De qué periodo vienen las cuotas, para pedir que se confirmen (cuotasPorConfirmar.js).
+    ...(Object.keys(anterior.config.cuotas ?? {}).length && anterior.id ? { cuotasDe: anterior.id } : {}),
     lineas: [],
     // El periodo nuevo empieza con los precios con que terminó el anterior.
     productos: (anterior.productos ?? []).map((p) => ({ ...alCierre(p) })),

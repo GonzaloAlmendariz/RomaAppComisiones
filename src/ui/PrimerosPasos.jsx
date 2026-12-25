@@ -32,9 +32,9 @@ export function PrimerosPasos({ conLista, onIr }) {
         })}
       </ol>
       <div className="primeros-pasos__practica">
-        <p>Para conocer la app antes de cargar datos, hay un mes inventado. Lo que hagas ahí no se guarda.</p>
+        <p>Para conocer la app antes de cargar datos, puedes practicar con un mes de ejemplo. Los cambios de la práctica no se guardan.</p>
         <div className="formulario__acciones">
-          <Boton icono={IconGuia} onClick={() => entrar()}>Practicar con el mes inventado</Boton>
+          <Boton icono={IconGuia} onClick={() => entrar()}>Practicar con el mes de ejemplo</Boton>
           <Boton variante="fantasma" onClick={() => onIr('datos', { restaurar: 1 })}>Restaurar una copia</Boton>
         </div>
       </div>

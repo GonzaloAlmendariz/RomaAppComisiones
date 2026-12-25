@@ -4,7 +4,7 @@
 import { sumar } from './dinero.js';
 import { letraDe, reconocerColumnas, simple } from './formatos.js';
 import { esListaDePrecios, productosDelPeriodo } from './listasPrecios.js';
-import { diasEntre, fechaEnPeriodo, periodoDeFecha, sumarDias } from './periodo.js';
+import { diasEntre, fechaEnPeriodo, hoyIso, periodoDeFecha, sumarDias } from './periodo.js';
 import { recargoDe } from './reglas.js';
 import { COLUMNAS_SIEERP, DATO_DE_COLUMNA, leerCargaSieerp, NECESARIAS_PARA_EL_PAGO, OBLIGATORIAS, sinCeros } from './sieerp.js';
 import { productosSinRegistrar, vendedoresSinRegistrar } from './analisis.js';
@@ -50,6 +50,9 @@ const claveDe = (l) => {
 };
 /** Una venta no cambia después de leída: su clave se calcula una vez aunque se compare con muchos periodos. */
 const CLAVES = new WeakMap();
+
+/** Día de una carga en la hora de esta computadora: la carga guarda su instante. */
+export const diaDeCarga = (cuando) => hoyIso(new Date(cuando));
 
 /**
  * Ventas que figuran dos veces porque el archivo une descargas con fechas en común. El mismo producto anotado

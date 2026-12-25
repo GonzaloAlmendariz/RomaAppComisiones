@@ -3,6 +3,7 @@
 
 import { calcularPeriodo, loRevisado } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
+import { CONCEPTO_DIFERENCIA } from '../domain/diferenciaCerrado.js';
 import { clavePunto, idsValidos, localesDe } from '../domain/locales.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
 import { conArrastre, configPredeterminada } from '../domain/reglas.js';
@@ -149,6 +150,33 @@ export const fijarMonto = (idPeriodo, codigoVendedor, codigoConcepto, centimos) 
     montos: { ...p.montos, [codigoVendedor]: { ...(p.montos?.[codigoVendedor] ?? {}), [codigoConcepto]: centimos } },
   }));
 
+/** Nota de un descuento o de un monto a favor. Vacía la quita. */
+export const fijarNota = (idPeriodo, codigoVendedor, codigoConcepto, texto) => (datos) =>
+  conPeriodo(datos, idPeriodo, (p) => {
+    const { [codigoConcepto]: _, ...suyas } = p.notas?.[codigoVendedor] ?? {};
+    const limpia = String(texto ?? '').trim();
+    return { ...p, notas: { ...p.notas, [codigoVendedor]: limpia ? { ...suyas, [codigoConcepto]: limpia } : suyas } };
+  });
+
+/**
+ * Decide sobre las ventas que llegaron con su periodo ya cerrado: suma el monto al pago pendiente del periodo en
+ * curso, con una nota que dice de dónde sale, y las recuerda para no volver a proponerlas. Con monto 0 no se paga.
+ */
+export const decidirDiferencia = (idPeriodo, { de, vendedor, ventas, monto, nota }) => (datos) => {
+  const p = datos.periodos.find((x) => x.id === idPeriodo);
+  if (!p || p.estado === 'cerrado') return datos;
+  const previo = p.montos?.[vendedor]?.[CONCEPTO_DIFERENCIA] ?? 0;
+  const notas = [p.notas?.[vendedor]?.[CONCEPTO_DIFERENCIA], nota].filter(Boolean).join(' ');
+  return todos(
+    ...(monto ? [fijarMonto(idPeriodo, vendedor, CONCEPTO_DIFERENCIA, previo + monto), fijarNota(idPeriodo, vendedor, CONCEPTO_DIFERENCIA, notas)] : []),
+    (d) => conPeriodo(d, idPeriodo, (x) => ({ ...x, diferencias: [...(x.diferencias ?? []), { de, vendedor, ventas, monto }] })),
+  )(datos);
+};
+
+/** Da por bueno un aviso del periodo con el valor que se vio (confirmados.js). */
+export const confirmarAviso = (idPeriodo, clave, valor) => (datos) =>
+  conPeriodo(datos, idPeriodo, (p) => ({ ...p, confirmados: { ...p.confirmados, [clave]: valor } }));
+
 /** Agrega una entrada al historial de cambios. */
 export const registrar = (entrada, ahora = new Date().toISOString()) => (datos) => ({
   ...datos,
@@ -271,13 +299,17 @@ export const cerrarPeriodo = (idPeriodo, { fecha, persona = '' }) => (datos) =>
     return situacionDelCierre(p, calculo).listo ? { ...p, estado: 'cerrado', cierre: { fecha, persona, resultado: congelar(calculo) } } : p;
   });
 
-/** Devuelve un periodo cerrado a revisión. Los montos pueden cambiar, así que los vistos buenos se borran. */
+/**
+ * Devuelve un periodo cerrado a revisión. Los montos pueden cambiar, así que los vistos buenos se borran. Lo que se
+ * pagó queda en cierresAnteriores: la fecha, quién cerró y cada liquidación con su respuesta.
+ */
 export const reabrirPeriodo = (idPeriodo) => (datos) => ({
   ...datos,
   periodos: datos.periodos.map((p) => {
     if (p.id !== idPeriodo || p.estado !== 'cerrado') return p;
-    const { cierre: _, vistosBuenos: __, ...resto } = p;
-    return { ...resto, estado: 'en-revision', config: { ...resto.config, conceptos: conArrastre(resto.config.conceptos) } };
+    const { cierre, vistosBuenos = {}, ...resto } = p;
+    const pagado = cierre?.resultado && { fecha: cierre.fecha, persona: cierre.persona, liquidaciones: cierre.resultado.liquidaciones, vistosBuenos };
+    return { ...resto, ...(pagado ? { cierresAnteriores: [...(p.cierresAnteriores ?? []), pagado] } : {}), estado: 'en-revision', config: { ...resto.config, conceptos: conArrastre(resto.config.conceptos) } };
   }),
 });
 

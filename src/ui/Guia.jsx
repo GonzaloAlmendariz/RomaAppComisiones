@@ -8,7 +8,7 @@ import { vaciarBorradoresDePractica } from '../store/useBorrador.js';
 import { aLaVista, crearGuia } from './Recorrido.jsx';
 
 /**
- * Guía una tarea sobre la app: practicar(id), con el mes inventado, o mostrar(id, desde), con los datos propios.
+ * Guía una tarea sobre la app: practicar(id), con el mes de ejemplo, o mostrar(id, desde), con los datos propios.
  * Lo entrega la estructura de la app, que siempre está montada.
  */
 export const GuiarCtx = createContext({ practicar: () => {}, mostrar: () => {} });
@@ -178,7 +178,7 @@ async function guiarTarea({ tarea, c, navegar, onSalir, propios = false, desde }
 
 /**
  * Inicia tareas sobre la app. Practicar fuera de la práctica primero entra: la app se monta con el mes
- * inventado y la tarea empieza ahí. Se usa una sola vez, en la estructura de la app.
+ * de ejemplo y la tarea empieza ahí. Se usa una sola vez, en la estructura de la app.
  */
 export function useGuiaDeTareas() {
   const navegar = useNavigate();

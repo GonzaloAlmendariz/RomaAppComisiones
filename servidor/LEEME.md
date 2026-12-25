@@ -35,7 +35,7 @@ No se usa la conexión con GitHub que ofrece Cloudflare porque pide que una cuen
 npm run web:accesos
 ```
 
-Muestra los DNI permitidos y permite agregar uno, cambiar su clave o quitarlo. Los cambios valen al momento, sin publicar otra vez. Todos los DNI ven los mismos datos. Uno puede ser de soporte: ve todo, descarga los Excel y el registro de errores, y no modifica hasta permitirlo. La app no permite registrarse ni cambiar la clave.
+Muestra los DNI permitidos y permite agregar uno, cambiar su clave o quitarlo. Los cambios valen al momento, sin publicar otra vez. Todos los DNI ven los mismos datos. Uno puede ser de soporte: ve todo, descarga los Excel, lee los problemas reportados y el registro de errores, y no modifica hasta permitirlo. La app no permite registrarse ni cambiar la clave.
 
 El código de administrador queda en `~/.comisiones-roma-cloudflare/administrador.json`, fuera del repositorio. La terminal no lo muestra. Conviene guardar una copia de ese archivo en otro lugar: permite abrir los datos y administrar desde otra computadora. Si alguien más lo vio, `npm run web:accesos -- --codigo-nuevo` crea otro y el anterior deja de servir.
 

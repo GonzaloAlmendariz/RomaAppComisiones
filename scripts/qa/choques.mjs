@@ -2,7 +2,7 @@
 // controles fuera de la ventana, tablas más anchas que su región y scroll horizontal.
 // Viewports 1440×900 y 1180×720.
 
-import { abrir, iniciar, opciones, rutas, terminar } from './comun.mjs';
+import { abrir, enParalelo, iniciar, opciones, rutas, terminar } from './comun.mjs';
 
 const VIEWPORTS = [[1440, 900], [1180, 720]];
 
@@ -106,6 +106,14 @@ function medir() {
     }
   }
 
+  // Texto de un gráfico que se sale de su dibujo: el SVG lo corta (p. ej. «21 ene 20»).
+  for (const t of visibles.filter((e) => e.tagName === 'text')) {
+    const r = t.getBoundingClientRect();
+    const s = t.ownerSVGElement.getBoundingClientRect();
+    const sale = Math.max(r.right - s.right, s.left - r.left);
+    if (sale > 2) hallazgos.push({ tipo: 'recortado', detalle: `${describir(t)} sale ${Math.round(sale)} px de su gráfico` });
+  }
+
   // Texto recortado por un ancestro con overflow hidden/clip antes de cualquier contenedor con scroll:
   // queda dentro de su padre, pero parte de la cifra no se ve (p. ej. «59» leído como «5»).
   const recortePorOcultar = (el) => {
@@ -127,13 +135,17 @@ function medir() {
     if (!textoPropio || getComputedStyle(el).textOverflow === 'ellipsis') continue;
     // Se sale de la caja que lo contiene a la vista (el ancestro más cercano con borde o fondo), aunque quepa en su padre.
     let caja = el.parentElement;
+    let desplaza = false; // en una lista que se desplaza, lo que sigue hacia abajo no se sale: se llega a ello
     for (; caja && caja !== document.body; caja = caja.parentElement) {
       const cc = getComputedStyle(caja);
+      desplaza ||= /(auto|scroll)/.test(cc.overflowY);
       if (parseFloat(cc.borderLeftWidth) > 0 || parseFloat(cc.borderRightWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(cc.backgroundColor)) break;
     }
     if (caja && caja !== document.body) {
       const r0 = el.getBoundingClientRect(); const c0 = caja.getBoundingClientRect();
       const sale = Math.max(r0.right - c0.right, c0.left - r0.left);
+      const saleAlto = Math.max(r0.bottom - c0.bottom, c0.top - r0.top);
+      if (saleAlto > 2 && !desplaza) hallazgos.push({ tipo: 'fuera de su caja', detalle: `${describir(el)} sale ${Math.round(saleAlto)} px por arriba o por abajo de ${describir(caja)}` });
       if (sale > 2) hallazgos.push({ tipo: 'fuera de su caja', detalle: `${describir(el)} sale ${Math.round(sale)} px de ${describir(caja)}` });
     }
     const { cortaAncho, cortaAlto } = recortePorOcultar(el);
@@ -190,18 +202,17 @@ const navegador = await iniciar();
 const hallazgos = [];
 let piezas = 0;
 const viewports = o.ancho ? [[o.ancho, o.alto ?? 900]] : VIEWPORTS;
-for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
-  for (const [ancho, alto] of viewports) {
-    const { pagina, contexto, errores } = await abrir(navegador, ruta, { ancho, alto });
-    const r = await pagina.evaluate(medir);
-    piezas += r.medidas;
-    const vista = `${ancho}×${alto}`;
-    // Los paneles miden solo su contenido; su mínimo es menor que el de una pantalla completa.
-    if (r.medidas < (ruta.dialogo ? 6 : 10)) hallazgos.push({ tipo: 'sin medición', ruta: ruta.id, viewport: vista, detalle: `solo ${r.medidas} piezas` });
-    for (const h of r.hallazgos) hallazgos.push({ ...h, ruta: ruta.id, viewport: vista });
-    for (const e of errores) hallazgos.push({ tipo: 'error de página', ruta: ruta.id, viewport: vista, detalle: e.slice(0, 160) });
-    await contexto.close();
-  }
-}
+const vistas = rutas().filter((r) => !o.ruta || r.id === o.ruta).flatMap((ruta) => viewports.map(([ancho, alto]) => ({ ruta, ancho, alto })));
+await enParalelo(vistas, async ({ ruta, ancho, alto }) => {
+  const { pagina, contexto, errores } = await abrir(navegador, ruta, { ancho, alto });
+  const r = await pagina.evaluate(medir);
+  piezas += r.medidas;
+  const vista = `${ancho}×${alto}`;
+  // Los paneles miden solo su contenido; su mínimo es menor que el de una pantalla completa.
+  if (r.medidas < (ruta.dialogo ? 6 : 10)) hallazgos.push({ tipo: 'sin medición', ruta: ruta.id, viewport: vista, detalle: `solo ${r.medidas} piezas` });
+  for (const h of r.hallazgos) hallazgos.push({ ...h, ruta: ruta.id, viewport: vista });
+  for (const e of errores) hallazgos.push({ tipo: 'error de página', ruta: ruta.id, viewport: vista, detalle: e.slice(0, 160) });
+  await contexto.close();
+});
 await navegador.close();
 terminar('qa:choques', hallazgos, { json: o.json, medidas: { piezas } });

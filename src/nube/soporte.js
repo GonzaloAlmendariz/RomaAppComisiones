@@ -5,8 +5,11 @@ import { SinConexion } from './servicio.js';
 
 const POR_ENVIAR = 'archivo:';
 const ERRORES = 'errores';
+const PROBLEMAS = 'problema:';
 const TOPE_ARCHIVO = 23 * 1024 * 1024;
 const TOPE_ERRORES = 50;
+const RECIENTE = 30 * 60000;
+export const TOPE_PROBLEMA = 2000;
 
 /** Mensaje de un error sin datos de clientes: fuera los textos con espacios entre comillas, los correos y los números largos. */
 export const sinDatos = (texto) => String(texto).slice(0, 600)
@@ -21,11 +24,22 @@ const idDe = async (bytes) => {
   return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20, 32)].join('-');
 };
 
-export function crearSoporte({ llave, deposito, servicio, soloLectura = false, version = '', laptop = '', pantalla = () => '', ahora = () => new Date().toISOString() }) {
+export function crearSoporte({ llave, deposito, servicio, soloLectura = false, version = '', laptop = '', pantalla = () => '', idNuevo = () => crypto.randomUUID(), ahora = () => new Date().toISOString() }) {
   let turno = Promise.resolve();
   const enFila = (fn) => { turno = turno.then(fn).catch(() => {}); return turno; };
 
+  /** Va primero y aparte de lo demás: un archivo pesado no debe retrasar lo que la persona escribió. */
+  async function enviarProblemas() {
+    for (const k of await deposito.enUna((t) => t.claves(PROBLEMAS))) {
+      const contenido = await deposito.leer(k);
+      // Uno rechazado sigue en la laptop, a la vista como pendiente, y no detiene a los demás.
+      try { await servicio.enviar('/problemas', { id: k.slice(PROBLEMAS.length), contenido }); } catch (e) { if (e instanceof SinConexion || e.estado === 401) throw e; continue; }
+      await deposito.quitar(k);
+    }
+  }
+
   async function enviar() {
+    await enviarProblemas();
     const claves = await deposito.enUna((t) => t.claves(POR_ENVIAR));
     for (const k of claves) {
       const { ficha, bytes } = await deposito.leer(k);
@@ -40,6 +54,7 @@ export function crearSoporte({ llave, deposito, servicio, soloLectura = false, v
   }
 
   const anteriores = new Map();
+  let recientes = []; // Últimas fallas de esta ventana: acompañan al problema que se reporte.
   return {
     /** Guarda un Excel recién elegido, también si después no se puede leer. El mismo archivo no se repite. */
     conservar: (archivo) => (soloLectura || !archivo?.size || archivo.size > TOPE_ARCHIVO ? Promise.resolve() : enFila(async () => {
@@ -59,6 +74,7 @@ export function crearSoporte({ llave, deposito, servicio, soloLectura = false, v
       const donde = pantallaDe(pantalla());
       const clave = `${donde} ${mensaje}`;
       const cuando = ahora();
+      recientes = [...recientes, { cuando, mensaje, lugares: lugaresDe(error?.stack) }].slice(-3);
       if (Date.parse(cuando) - Date.parse(anteriores.get(clave) ?? 0) < 3600000) return Promise.resolve();
       anteriores.set(clave, cuando);
       return enFila(async () => {
@@ -68,6 +84,36 @@ export function crearSoporte({ llave, deposito, servicio, soloLectura = false, v
       });
     },
     errores: async () => Promise.all((await servicio.errores()).map(async (e) => JSON.parse(await abrirTexto(llave, e.contenido, 'error')))),
+    /**
+     * Guarda en la laptop lo que la persona escribió y lo envía. Falla solo si no se pudo guardar.
+     * ruta: la dirección completa, para abrir lo mismo que ella veía. @returns true si llegó al servidor.
+     */
+    async reportar({ texto, impide = false, ruta }) {
+      const id = idNuevo();
+      const cuando = ahora();
+      const fallas = recientes.filter((f) => Date.parse(cuando) - Date.parse(f.cuando) < RECIENTE);
+      const contenido = await cerrarTexto(llave, JSON.stringify({ cuando, texto: texto.trim().slice(0, TOPE_PROBLEMA), impide, ruta: ruta.slice(0, 300), version, laptop, fallas }), 'problema');
+      await deposito.poner(PROBLEMAS + id, contenido);
+      // Sin esperar el turno de un Excel que se esté enviando. Si llega dos veces, el servidor guarda uno.
+      await enviarProblemas().catch(() => {});
+      return await deposito.leer(PROBLEMAS + id) === undefined;
+    },
+    /** [{ id, cuando, texto, impide, ruta, version, laptop, fallas, estado }], del más reciente al más antiguo. Sin conexión, solo los que faltan enviar. */
+    async problemas() {
+      const abrir = async (id, contenido, estado) => ({ id, ...JSON.parse(await abrirTexto(llave, contenido, 'problema')), estado });
+      const claves = await deposito.enUna((t) => t.claves(PROBLEMAS));
+      const locales = (await Promise.all(claves.map(async (k) => [k.slice(PROBLEMAS.length), await deposito.leer(k)]))).filter(([, c]) => c);
+      let enviados = [];
+      let sinConexion = false;
+      try { enviados = await servicio.problemas(); } catch (e) { if (!(e instanceof SinConexion) && e.estado !== 401) throw e; sinConexion = true; }
+      const ids = new Set(enviados.map((p) => p.id));
+      const lista = await Promise.all([
+        ...locales.filter(([id]) => !ids.has(id)).map(([id, c]) => abrir(id, c, 'pendiente')),
+        ...enviados.map((p) => abrir(p.id, p.contenido, p.resuelto ? 'resuelto' : 'por-resolver')),
+      ]);
+      return { lista: lista.sort((a, b) => b.cuando.localeCompare(a.cuando)), sinConexion };
+    },
+    resolver: (id, resuelto) => servicio.enviar('/problemas/estado', { id, resuelto }),
     enviar: () => enFila(enviar),
   };
 }

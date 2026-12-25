@@ -18,3 +18,23 @@
 .conflicto__cambios { display: grid; gap: var(--espacio-2); margin-block-start: var(--espacio-2); padding: 0; list-style: none; }
 .conflicto__cambios li { display: grid; }
 .conflicto__cambios span { color: var(--color-tinta-2); font-size: var(--texto-nota); }
+
+/* Problemas de la app: botón de la barra lateral, formulario y lista de soporte. */
+.riel__problema { display: flex; align-items: center; gap: var(--espacio-2); min-block-size: var(--alto-control); padding-inline: var(--espacio-2); border: 0; border-radius: var(--radio-control); background: transparent; color: var(--color-riel-tinta); font: inherit; font-size: var(--texto-nota); text-align: start; cursor: pointer; }
+.riel__problema:hover { background: var(--color-riel-encima); color: var(--color-sobre-primario); }
+.riel__problema .icono { flex: none; }
+.error-pantalla__acciones, .problema__acciones, .problema__datos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); }
+.error-pantalla__acciones { justify-content: center; }
+.problemas-previos { display: grid; gap: var(--espacio-3); margin-block-start: var(--espacio-6); }
+.problemas-previos li { display: grid; gap: var(--espacio-1); padding-block-end: var(--espacio-2); border-block-end: 1px solid var(--color-borde); }
+.problema__texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.problemas-previos .problema__texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.problemas { display: grid; gap: var(--espacio-4); margin: 0; padding: 0; list-style: none; }
+.problema { display: grid; gap: var(--espacio-2); padding-block-end: var(--espacio-4); border-block-end: 1px solid var(--color-borde); }
+.problema:last-child { padding-block-end: 0; border-block-end: 0; }
+.problema__acciones { gap: var(--espacio-3); }
+.problemas-resueltos { margin-block-start: var(--espacio-4); }
+.problemas-resueltos summary { cursor: pointer; margin-block-end: var(--espacio-3); color: var(--color-tinta-2); }
+.franja-soporte__problemas { color: inherit; font-weight: var(--peso-fuerte); }
+.panel .banner--exito { background: var(--color-exito-fondo); color: var(--color-exito-texto); }
+.panel .banner--peligro { background: var(--color-peligro-fondo); color: var(--color-peligro-texto); }
