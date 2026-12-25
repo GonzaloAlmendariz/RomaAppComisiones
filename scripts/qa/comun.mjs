@@ -8,7 +8,7 @@ import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
 import { separar } from '../../src/store/almacen.js';
 import * as m from '../../src/store/mutators.js';
-import { archivo, archivoDeComisiones, archivoDeLista, DIFICIL, SEMANA_1, SEMANA_2 } from './excel.mjs';
+import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones, DIFICIL, porHoja, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
 const PERIODO = '2026-09';
@@ -71,7 +71,7 @@ const practicando = () => sessionStorage.setItem('romaapp:practica', '{}');
  * «preparar» se ejecuta en la página después de cargar; «antes», al empezar a cargarla.
  */
 export function rutas() {
-  const base = MODULOS.filter((m) => m.id !== 'configuracion').map((m) => ({ id: m.id, url: m.ruta }));
+  const base = MODULOS.filter((m) => m.id !== 'configuracion' && !m.soloWeb).map((m) => ({ id: m.id, url: m.ruta }));
   const escenarios = [
     { id: 'vendedor-liquidacion', url: '/vendedores/02' },
     { id: 'vendedor-ventas', url: '/vendedores/02?vista=lineas' },
@@ -378,6 +378,25 @@ export function rutas() {
       },
     },
     { id: 'panel-lista', url: '/productos?actualizar=1', dialogo: true },
+    {
+      id: 'carga-por-vendedor', url: '/carga',
+      preparar: async (p) => { await p.setInputFiles('.zona-archivo input', await porHoja()); await p.locator('.resumen-cambios').waitFor(); },
+    },
+    {
+      id: 'panel-lista-promociones', url: '/productos?actualizar=1',
+      preparar: async (p) => { await p.setInputFiles('.panel .zona-archivo input', await comunicadoConPromociones()); await p.locator('.resumen-cambios').waitFor(); await p.locator('.panel summary', { hasText: 'promociones no se aplican' }).click(); },
+    },
+    {
+      id: 'panel-producto-cambio', url: '/productos?editar=9100001', dialogo: true,
+      preparar: async (p) => { await p.locator('.panel').getByText('El precio cambió desde una fecha').click(); await p.locator('.panel').getByLabel('Precio público (P3)').fill('99,90'); },
+    },
+    { id: 'panel-formato-ventas', url: '/carga?formato=ventas', dialogo: true },
+    { id: 'panel-formato-precios', url: '/carga?formato=precios', dialogo: true },
+    { id: 'panel-formato-cuotas', url: '/carga?formato=cuotas', dialogo: true },
+    {
+      id: 'panel-lista-formato', url: '/productos?actualizar=1',
+      preparar: async (p) => { await p.locator('.detalle-plegable--formato summary').click(); },
+    },
   ];
   return [...base, ...escenarios];
 }

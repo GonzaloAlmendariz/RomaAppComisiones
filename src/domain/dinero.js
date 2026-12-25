@@ -41,7 +41,9 @@ const MILES_CON_COMA = /^-?[1-9]\d{0,2}(,\d{3})+$/;
  */
 export function lecturasDeNumero(v) {
   if (typeof v === 'number') return [Number.isFinite(v) ? v : NaN];
-  let t = String(v ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(/^S\/\.?/i, '').replace('−', '-');
+  let t = String(v ?? '').replace(/[\s\u00a0\u202f]/g, '').replace('−', '-').replace(/^(-?)S\/\.?/i, '$1');
+  // Miles con apóstrofo, como se escribe a mano en el Perú: «1'250.50».
+  if (/^-?\d{1,3}(['’´]\d{3})+([.,]\d{1,2})?$/.test(t)) t = t.replace(/['’´]/g, '').replace(',', '.');
   if (t === '') return [];
   t = t.replace(/^\((.+)\)$/, '-$1').replace(/^([^-].*)-$/, '-$1');
   if (/^-?\d+$/.test(t)) return [Number(t)];

@@ -21,6 +21,7 @@ import { situacionDelCierre } from '../domain/cierre.js';
 import { SERIE_EJEMPLO } from '../domain/ejemplo.js';
 import { productosDelPeriodo } from '../domain/listasPrecios.js';
 import { datosPractica, MOMENTO } from '../domain/practica.js';
+import { tareasWeb } from './guiaWeb.js';
 
 /** Lo que los pasos necesitan saber de un periodo. */
 export function contextoTarea(datos, periodo) {
@@ -74,12 +75,12 @@ export const GRUPOS_GUIA = [
   { id: 'app', nombre: 'Tus datos y la app' },
 ];
 
-export const TAREAS_GUIA = [
+const TAREAS = [
   {
     id: 'cargar-ventas', grupo: 'llegada', dice: ['subir el excel de ventas', 'importar las ventas de sieerp', 'meter el archivo nuevo', 'actualizar las ventas de la semana', 'cargar otra vez el archivo', 'tengo el reporte de ventas del sistema', 'jalar las ventas', 'pegar las ventas del excel', 'traer las boletas y facturas', 'agregar las ventas nuevas', 'cargar la data', 'dónde pongo el archivo', 'me pasaron las ventas', 'poner lo que bajé de sieerp', 'descargué el reporte de sieerp', 'falta una venta'],
     titulo: 'Cargar las ventas de SIEERP', resumen: 'Eliges el Excel descargado y la app separa lo nuevo de lo que ya estaba.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
     pasos: [
-      { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'Descarga las ventas en SIEERP desde el inicio del periodo y elige el archivo en Carga de ventas, tal como sale. No hace falta quitar las que ya cargaste.', practica: 'Para practicar, haz clic en "Usar un archivo de ejemplo".' },
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'Descarga las ventas en SIEERP desde el inicio del periodo y elige el archivo en Carga de ventas, tal como sale. Puede tener columnas ocultas o agregadas por ti. No hace falta quitar las ventas que ya cargaste.', practica: 'Para practicar, haz clic en "Usar un archivo de ejemplo".' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-resumen', titulo: 'Comprueba qué entra', texto: 'La app compara el archivo con lo que ya tenías. Mira cuántas ventas son nuevas y cuáles cambiaron. Las ya cargadas no se repiten.' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-guardar', titulo: 'Guarda la carga', texto: 'Haz clic en el botón azul para guardar. Hasta entonces no cambia nada. Si te equivocas, usa "Deshacer" en el aviso que aparece abajo.' },
       { en: 'menu-revisar', modulo: 'carga', titulo: 'Sigue con las ventas por revisar', texto: 'El número junto a "Por revisar" indica cuántas ventas necesitan tu decisión. Las demás ya tienen su comisión calculada.' },
@@ -90,7 +91,7 @@ export const TAREAS_GUIA = [
     titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
-      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
       { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba un precio', texto: 'Busca el producto y haz clic en él. Su ficha muestra el precio actual y las fechas en que cambió.' },
     ],
   },
@@ -223,11 +224,34 @@ export const TAREAS_GUIA = [
   },
   // Cuando llega información
   {
-    id: 'avisos-carga', grupo: 'llegada', dice: ['el archivo tiene filas repetidas', 'salieron ventas duplicadas', 'cambió una venta en sieerp', 'el excel no carga', 'error en el archivo', 'me sale un aviso al cargar', 'el archivo no es el correcto', 'columnas distintas', 'contar dos veces la misma venta', 'dice que hay ventas repetidas'],
-    titulo: 'Resolver los avisos de una carga', resumen: 'Filas repetidas, ventas que cambiaron y archivos con errores.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
+    id: 'avisos-carga', grupo: 'llegada', dice: ['el archivo tiene filas repetidas', 'salieron ventas duplicadas', 'cambió una venta en sieerp', 'me sale un aviso al cargar', 'el archivo no es el correcto', 'contar dos veces la misma venta', 'dice que hay ventas repetidas'],
+    titulo: 'Resolver los avisos de una carga', resumen: 'Filas repetidas y ventas que cambiaron en SIEERP.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
     pasos: [
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-comparacion', titulo: 'Lee cada aviso antes de guardar', texto: 'Después de elegir el archivo, la app separa lo que necesita tu atención. Las filas repetidas se cuentan una sola vez, salvo que lo desactives. Cada venta va al periodo de su fecha.' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-guardar', titulo: 'Guarda solo si estás de acuerdo', texto: 'Las ventas que cambiaron en SIEERP conservan tu corrección y quedan por revisar. Si algo no te convence, haz clic en "Cancelar" y no se guarda nada.' },
+    ],
+  },
+  {
+    id: 'cargar-por-vendedor', grupo: 'llegada', dice: ['descargo las ventas vendedor por vendedor', 'tengo un excel por vendedor', 'subir varios archivos a la vez', 'un archivo para cada vendedor', 'mi excel tiene una hoja por vendedor', 'cargar las ventas de un solo vendedor', 'bajé las ventas por separado', 'juntar los archivos de los vendedores', 'elegir varios excel juntos', 'el excel tiene varias hojas'],
+    titulo: 'Cargar las ventas vendedor por vendedor', resumen: 'Eliges varios archivos juntos o uno por uno. Los demás vendedores no cambian.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige los archivos', texto: 'En Carga de ventas, elige varios Excel a la vez o arrástralos juntos. También sirve un libro con una hoja por vendedor. Si los cargas uno por uno, cada archivo se compara solo con las ventas de sus vendedores.', practica: 'Para practicar, haz clic en "Usar un archivo de ejemplo".' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-resumen', titulo: 'Comprueba el total antes de guardar', texto: 'Las ventas de todos los archivos se suman en una sola comparación. Una venta que está en dos archivos se cuenta una vez.' },
+    ],
+  },
+  {
+    id: 'ver-formato', grupo: 'llegada', dice: ['qué columnas debe tener el excel', 'formato del archivo', 'cómo debe ser el excel', 'descargar una plantilla', 'qué datos necesita el archivo', 'plantilla de ventas', 'plantilla de precios', 'plantilla de cuotas', 'columnas distintas', 'qué columnas son obligatorias', 'ejemplo del archivo', 'no sé qué formato usar'],
+    titulo: 'Ver el formato de cada archivo', resumen: 'Las columnas de ventas, precios y cuotas, con un ejemplo y su plantilla.',
+    pasos: [
+      { modulo: 'carga', en: 'carga-informacion', titulo: 'Elige el archivo', texto: 'En Carga de ventas, arriba, están los archivos que usa la app. Haz clic en "Ver formato" en el que necesites.' },
+      { modulo: 'carga', consulta: () => ({ formato: 'ventas' }), en: 'formato-archivo', titulo: 'Compara las columnas', texto: 'Primero están las obligatorias y después las opcionales. El orden no importa y puedes tener otras columnas. "Descargar plantilla" te da un Excel con los títulos listos para llenar.' },
+    ],
+  },
+  {
+    id: 'filas-con-error', grupo: 'llegada', sinPractica: true, dice: ['el excel no carga', 'error en el archivo', 'hay una fila mala en el excel', 'una celda tiene un dato que no se entiende', 'el archivo tiene errores', 'falta un dato en una fila del excel', 'cargar sin las filas malas', 'no me deja cargar el archivo', 'saltar una fila con error'],
+    titulo: 'Resolver los errores de un archivo', resumen: 'La app dice qué celda corregir y permite cargar las demás ventas.', falta: abierto,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Corrige la celda o carga las demás', texto: 'Si una fila tiene un dato que no se entiende, debajo del archivo ves su celda y el motivo. Corrígela en el Excel y vuelve a elegirlo. Si prefieres seguir, activa el interruptor para cargar las otras ventas. Esa fila queda pendiente hasta que la corrijas.' },
     ],
   },
   {
@@ -235,7 +259,7 @@ export const TAREAS_GUIA = [
     titulo: 'Cargar un Excel con varios periodos', resumen: 'Eliges el archivo una vez y cada venta va al periodo de su fecha.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
     pasos: [
       { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'En Carga de ventas, elige el archivo tal como sale. No hace falta separarlo por meses ni cambiar de periodo.', practica: 'Para practicar, haz clic en "Usar un ejemplo con dos periodos".' },
-      { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-periodos', titulo: 'Mira qué recibe cada periodo', texto: 'En "Periodos del archivo" hay una fila por periodo. Haz clic en una para ver su comparación. Si no quieres cargar un periodo, apaga su interruptor en la columna "Cargar". Uno cerrado no cambia.' },
+      { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-periodos', titulo: 'Mira qué recibe cada periodo', texto: 'En "Periodos del archivo" hay una fila por periodo. Haz clic en una para ver su comparación. Si no quieres cargar un periodo, apaga su interruptor en la columna "Cargar". "Elegir todos" los enciende juntos. Uno cerrado no cambia.' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-guardar', titulo: 'Carga todos a la vez', texto: 'El botón azul dice cuántas ventas entran y en cuántos periodos. En el historial, cada periodo se puede deshacer por separado.' },
     ],
   },
@@ -253,7 +277,7 @@ export const TAREAS_GUIA = [
     titulo: 'Deshacer una carga', resumen: 'Salen las ventas que trajo ese archivo y las demás recuperan sus datos.', falta: (c) => abierto(c) ?? (c.carga ? null : 'Este periodo no tiene cargas de archivos para deshacer.'),
     pasos: [
       { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'En Carga de ventas, el historial está al final. En la fila del archivo, haz clic en "Deshacer".' },
-      { modulo: 'carga', consulta: (c) => ({ deshacer: c.carga }), en: 'deshacer-carga', titulo: 'Mira qué cambia y confirma', texto: 'Antes de aplicarlo ves qué ventas salen y cuáles vuelven a sus datos anteriores. Lo que ya decidiste se recupera si la venta llega en otra carga. Si después cargaste otro archivo, primero se deshace ese.' },
+      { modulo: 'carga', consulta: (c) => ({ deshacer: c.carga }), en: 'deshacer-carga', titulo: 'Mira qué cambia y confirma', texto: 'Antes de aplicarlo ves qué ventas salen y cuáles vuelven a sus datos anteriores. Lo que ya decidiste se recupera si la venta llega en otra carga. Si después cargaste otro archivo con ventas de los mismos vendedores, primero se deshace ese.' },
     ],
   },
   {
@@ -388,11 +412,12 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'cambiar-producto', grupo: 'catalogo', corrige: ['precio', 'comisión', 'producto', 'lista'], dice: ['cambiar el precio de un solo producto', 'cambiar la comisión de un producto', 'este producto no paga comisión', 'no comisiona', 'editar un producto', 'subió el precio de un producto', 'la comisión de un producto está mal', 'corregir el precio en la lista', 'poner otra comisión a un producto', 'un producto que ya no comisiona', 'puse un precio que no era'],
-    titulo: 'Cambiar el precio o la comisión de un producto', resumen: 'Todas sus ventas del periodo usan el dato nuevo.', falta: (c) => abierto(c) ?? conProducto(c),
+    id: 'cambiar-producto', grupo: 'catalogo', corrige: ['precio', 'comisión', 'producto', 'lista'], dice: ['cambiar el precio de un solo producto', 'cambiar la comisión de un producto', 'este producto no paga comisión', 'no comisiona', 'editar un producto', 'subió el precio de un producto', 'la comisión de un producto está mal', 'corregir el precio en la lista', 'poner otra comisión a un producto', 'un producto que ya no comisiona', 'un producto cambió de precio desde una fecha', 'comunicado de un solo producto', 'cambiar un precio a partir de un día', 'el precio nuevo rige desde el lunes', 'un comunicado cambió el precio de un producto', 'este producto cuesta más desde el 15', 'el precio de un producto vino mal en la lista', 'la lista trajo un precio equivocado', 'corregir un precio de la lista de logística', 'puse un precio que no era'],
+    titulo: 'Cambiar el precio o la comisión de un producto', resumen: 'Corriges un precio equivocado o registras uno nuevo desde una fecha.', falta: (c) => abierto(c) ?? conProducto(c),
     pasos: [
       { modulo: 'productos', consulta: (c) => ({ producto: c.producto }), en: 'ficha-producto', titulo: 'Abre el producto', texto: 'En Catálogo de productos, haz clic en el producto y después en "Editar producto".' },
-      { modulo: 'productos', consulta: (c) => ({ producto: c.producto, editar: c.producto }), en: 'form-producto', titulo: 'Escribe el dato nuevo', texto: 'Antes de guardar ves cuánto cambia el pago. Si no lleva comisión, activa "No paga comisión". Para un precio que rige desde una fecha, usa mejor la lista de logística.' },
+      { modulo: 'productos', consulta: (c) => ({ producto: c.producto, editar: c.producto }), en: 'motivo-precio', titulo: 'Elige el motivo del cambio', texto: 'Si la lista lo trajo mal, elige "El precio registrado está mal" y escribe el correcto. Si subió o bajó, elige "El precio cambió desde una fecha" e indica el día. Las ventas anteriores conservan su precio. Si no lleva comisión, activa "No paga comisión".' },
+      { modulo: 'productos', consulta: (c) => ({ producto: c.producto, editar: c.producto }), en: 'form-producto', titulo: 'Guarda el dato nuevo', texto: 'Antes de guardar ves cuánto cambia el pago. El valor anterior queda en Historial de cambios.' },
     ],
   },
   // Para armar las liquidaciones
@@ -413,7 +438,15 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'vendedor-sin-cuota', grupo: 'liquidacion', dice: ['vendedor sin cuota', 'no tiene cuota', 'cuota x', 'gana según lo que vende', 'no tiene meta', 'no le ponemos cuota', 'vende lo que quiera'],
+    id: 'comision-paquete', grupo: 'liquidacion', dice: ['comisión de un paquete', 'cómo se paga un combo', 'vendió la promoción completa', 'paquete incompleto', 'una sola comisión por varios productos', 'productos que se venden juntos'],
+    titulo: 'Comprobar la comisión de un paquete', resumen: 'Un paquete completo lleva una sola comisión.', falta: conVenta,
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Abre una venta del paquete', texto: 'Si sus productos están en el mismo documento, la app suma la comisión del paquete en una sola de esas ventas. Al abrir cualquiera se ve en cuál.' },
+      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Revisa los incompletos', texto: 'Si falta un producto o las cantidades no coinciden, la venta queda en "Por revisar" con el motivo "Paquete incompleto".' },
+    ],
+  },
+  {
+    id: 'vendedor-sin-cuota', grupo: 'liquidacion', dice: ['vendedor sin cuota', 'no tiene cuota', 'cuota x', 'no tiene meta', 'no le ponemos cuota', 'vende lo que quiera'],
     titulo: 'Liquidar a un vendedor sin cuota', resumen: 'Gana la Comisión 1 por cada venta.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en el que vende sin cuota.' },
@@ -437,7 +470,7 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'descontar-saldo', grupo: 'liquidacion', dice: ['su total salió negativo', 'quedó debiendo el mes pasado', 'cobrarle lo que quedó debiendo', 'saldo negativo del periodo anterior', 'terminó en contra', 'arrastrar la deuda al mes siguiente'],
+    id: 'descontar-saldo', grupo: 'liquidacion', dice: ['quedó en negativo', 'quedó debiendo el mes pasado', 'cobrarle lo que quedó debiendo', 'saldo negativo del periodo anterior', 'terminó en contra', 'arrastrar la deuda al mes siguiente'],
     titulo: 'Descontar el saldo en contra del periodo anterior', resumen: 'Cuando su total del periodo anterior quedó negativo.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos". Si quedó con saldo en contra, ahí figura cuánto debe.' },
@@ -511,3 +544,5 @@ export const TAREAS_GUIA = [
     ],
   },
 ];
+
+export const TAREAS_GUIA = import.meta.env?.MODE === 'web' ? tareasWeb(TAREAS) : TAREAS;

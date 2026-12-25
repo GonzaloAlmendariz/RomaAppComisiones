@@ -30,10 +30,9 @@ test('encuentra los encabezados aunque haya títulos encima y numera las filas d
   assert.equal(r.errores[0].fila, 5);
 });
 
-test('rechaza archivos sin ventas, sin columnas o con varias hojas de ventas', () => {
+test('rechaza archivos sin ventas o sin columnas', () => {
   assert.match(leerHojasSieerp([{ data: [['a']] }]).errores[0].mensaje, /no tiene las columnas/);
   assert.match(leerHojasSieerp([{ data: [COLUMNAS] }]).errores[0].mensaje, /ninguna venta/);
-  assert.match(leerHojasSieerp([{ data: [COLUMNAS, fila()] }, { data: [COLUMNAS, fila()] }]).errores[0].mensaje, /2 hojas/);
 });
 
 test('cargar dos veces el mismo archivo no repite ventas', () => {

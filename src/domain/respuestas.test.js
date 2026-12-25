@@ -182,3 +182,51 @@ test('el seguimiento del sobreprecio cubre primero con el mismo documento y suma
   assert.deepEqual(s.ventas.map((v) => [v.linea.id, v.fuentes.map((f) => [f.linea.id, f.monto]), v.porDescontar]), [['b', [['c', 200], ['a', 300]], 0], ['d', [], 100]]);
   assert.deepEqual([s.aFavor, s.enContra, s.compensado, s.porDescontar], [500, 600, 500, 100]);
 });
+
+/* ───────── Paquetes ───────── */
+
+const enPaquete = (lineas, extra = {}) => datos(mes('2026-01', lineas, {
+  productos: [producto(), producto({ codigo: '9000200', precioBase: 1000, precioTienda: null, comision1: null, comision2: null })],
+  paquetes: [{ id: 'p', lista: 'Lista', desde: '2025-12-22', comision1: 900, comision2: null, productos: [
+    { codigo: '9000100', precioBase: 4500, precioTienda: null, precioMinimo: null }, { codigo: '9000200', precioBase: 1000, precioTienda: null, precioMinimo: null }] }],
+  ...extra,
+}));
+const piso = (extra = {}) => venta({ id: 'a', cantidad: 1, precioVenta: 4500, total: 4500, descripcion: 'Piso', ...extra });
+const pega = (extra = {}) => venta({ id: 'b', cantidad: 1, codigoProducto: '9000200', precioVenta: 1000, total: 1000, descripcion: 'Pegamento', ...extra });
+const comisiones = (d) => calcularPeriodo(d, d.periodos.at(-1)).lineas.map((l) => l.comision);
+
+test('un paquete completo lleva una sola comisión y usa sus precios', () => {
+  const d = enPaquete([piso(), pega()]);
+  const { lineas, liquidaciones: [liq] } = calcularPeriodo(d, d.periodos[0]);
+  assert.deepEqual(lineas.map((l) => [l.comision, l.sobreprecio, l.estado]), [[900, 0, 'calculada'], [0, 0, 'calculada']]);
+  assert.equal(liq.comisiones, 900);
+  assert.match(explicarVenta(lineas[0])[1].texto, /paquete con Pegamento.*en esta venta/);
+  assert.match(explicarVenta(lineas[1])[1].texto, /paquete con Piso.*en otra de sus ventas/);
+  for (const o of lineas.flatMap((l) => explicarVenta(l)).flatMap((p) => p.operaciones)) assert.ok(Math.abs(evaluar(o) - o.resultado.valor) <= 0.5);
+  assert.deepEqual(comisiones(enPaquete([piso({ cantidad: 3 }), pega({ cantidad: 3 })])), [2700, 0]);
+  // Bajo la cuota no hay comisión, y en el nivel 2 vale la única que trae el paquete.
+  const conCuota = (cuotas) => enPaquete([piso(), pega()], { config: { ...configPredeterminada(), cuotas: { '01': cuotas } } });
+  assert.deepEqual(comisiones(conCuota([900000])), [0, 0]);
+  assert.deepEqual(comisiones(conCuota([1000, 2000])), [900, 0]);
+});
+
+test('sin el documento completo, o a su propio precio, no es un paquete', () => {
+  const otro = lineasDe(enPaquete([piso(), pega({ numero: '2' })]));
+  assert.ok(['a', 'b'].every((id) => otro.get(id).observaciones.includes(OBS.PAQUETE_INCOMPLETO) && otro.get(id).estado === 'por-revisar'));
+  const suelto = lineasDe(enPaquete([piso({ precioVenta: 5000 }), pega({ numero: '2' })]));
+  assert.deepEqual([suelto.get('a').comision, suelto.get('a').paquete], [400, undefined]);
+  assert.equal(lineasDe(enPaquete([piso({ precioVenta: 5000 }), pega()])).get('a').comision, 400);
+  // Antes de la fecha de la lista tampoco.
+  assert.equal(lineasDe(enPaquete([piso({ fecha: '2025-12-21' }), pega({ fecha: '2025-12-21' })])).get('a').paquete, undefined);
+});
+
+test('si las cantidades no coinciden se pagan los paquetes completos y quedan por revisar', () => {
+  const l = lineasDe(enPaquete([piso({ cantidad: 3 }), pega({ cantidad: 2 })]));
+  assert.deepEqual([l.get('a').comision, l.get('b').comision], [0, 1800]);
+  assert.ok(['a', 'b'].every((id) => l.get(id).estado === 'por-revisar' && l.get(id).observaciones.includes(OBS.PAQUETE_INCOMPLETO)));
+});
+
+test('la devolución de un paquete resta su comisión una sola vez', () => {
+  const nc = (id, codigoProducto, precioVenta) => devolucion({ id, codigoProducto, precioVenta, cantidad: -1, total: -precioVenta });
+  assert.deepEqual(comisiones(enPaquete([piso(), pega(), nc('n1', '9000100', 4500), nc('n2', '9000200', 1000)])), [900, 0, -900, 0]);
+});

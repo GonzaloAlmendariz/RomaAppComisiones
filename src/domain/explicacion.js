@@ -48,6 +48,10 @@ function comisionQueCorresponde(l) {
   if (l.sinLista && l.sinComision) return { nombre: 'Comisión', texto: 'No es un producto, así que no lleva comisión.' };
   if (l.sinComision) return { nombre: 'Comisión del producto', texto: 'Este producto no paga comisión.' };
   if (nivel === 0) return { nombre: 'Comisión del producto', texto: `${deOrigen}El vendedor no alcanzó el nivel 1 de la cuota, así que la venta no lleva comisión.` };
+  if (l.paquete?.lleva === false) return { nombre: 'Comisión del paquete', texto: `Se vendió en un paquete con ${l.paquete.otras.join(' y ')}. El paquete lleva una sola comisión y se suma en otra de sus ventas.` };
+  if (l.paquete?.lleva && (tiene(l.comision1) || tiene(l.comision2))) {
+    return { nombre: 'Comisión del paquete', texto: `Se vendió en un paquete con ${l.paquete.otras.join(' y ')}. El paquete lleva una sola comisión y se suma en esta venta.` };
+  }
   if (nivel === 1 && tiene(l.comision1)) return { nombre: 'Comisión 1', texto: `${deOrigen}Al vendedor le corresponde la Comisión 1 por su cuota.` };
   if (nivel === 1 && tiene(l.comision2)) return { nombre: 'Comisión 1', texto: `${deOrigen}Al vendedor le corresponde la Comisión 1 y este producto solo tiene Comisión 2.` };
   if (nivel === 2 && tiene(l.comision2)) return { nombre: 'Comisión 2', texto: `${deOrigen}Al vendedor le corresponde la Comisión 2 por su cuota.` };
@@ -88,6 +92,7 @@ export function explicarVenta(l) {
     // Sin precio de tienda en la lista, quien baja del público cae directo en el mínimo.
     if (l.escalon === 'P1' && !tiene(l.precioTienda)) real.texto = 'Se vendió por debajo del precio público, así que se compara con el precio mínimo.';
     if (l.cambioDePrecio) real.texto += ' El precio cambió ese día y se usa el más bajo de los dos.';
+    if (l.paquete && !l.paquete.faltan) real.texto = debajo ? 'Se vendió por debajo del precio que tiene dentro del paquete, así que se compara con ese.' : 'Es el precio que el producto tiene dentro del paquete.';
     if (l.recargo) {
       real.texto += ` Por la forma de pago, el precio de la lista sube ${String(l.recargo).replace('.', ',')} %.`;
       real.operaciones.push(operacion([t(nombre, l.precioLista), por(`Recargo de ${String(l.recargo).replace('.', ',')} %`, 1 + l.recargo / 100, 'factor')], 'Precio real', l.precioReal));

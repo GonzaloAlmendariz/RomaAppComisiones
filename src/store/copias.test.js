@@ -35,7 +35,8 @@ function montar(carpeta, { memoriaInicial, dia = '2026-10-05T10:00:00' } = {}) {
   });
   return m;
 }
-const pausa = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+/** Espera a que se cumpla, hasta 2 s: en un equipo lento la copia tarda más. */
+const hasta = async (cumple) => { for (let i = 0; i < 400 && !cumple(); i += 1) await new Promise((ok) => { setTimeout(ok, 5); }); };
 
 test('al elegir la carpeta se escribe una copia que se puede restaurar', async () => {
   const c = carpetaFalsa();
@@ -55,7 +56,7 @@ test('cada cambio se copia solo, un archivo por día', async () => {
   m.actuales = { datos, revision: 2 };
   m.copias.avisarCambio();
   assert.equal(m.copias.estado().estado, 'pendiente');
-  await pausa(30);
+  await hasta(() => m.copias.estado().estado === 'al-dia');
   assert.equal(m.copias.estado().estado, 'al-dia');
   assert.equal(Object.keys(c.copias).length, 1);
   m.reloj = new Date('2026-10-06T10:00:00');

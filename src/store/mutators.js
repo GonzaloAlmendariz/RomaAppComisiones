@@ -159,7 +159,7 @@ export const guardarProducto = (idPeriodo, producto, codigoOriginal = null) => (
   });
 
 /** Reemplaza la lista de precios de un periodo (por ejemplo, al aplicar el archivo de logística). */
-export const reemplazarProductos = (idPeriodo, productos) => (datos) => conPeriodo(datos, idPeriodo, (p) => ({ ...p, productos }));
+export const reemplazarProductos = (idPeriodo, productos, paquetes) => (datos) => conPeriodo(datos, idPeriodo, (p) => ({ ...p, productos, ...(paquetes ? { paquetes } : {}) }));
 
 /** Reglas del periodo: recargo por forma de pago y porcentaje de retención. */
 export const guardarReglas = (idPeriodo, { recargos, retencion }) => (datos) =>

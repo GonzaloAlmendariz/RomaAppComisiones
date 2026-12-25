@@ -228,10 +228,63 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   puesta después se pierde, porque se puso viendo otros datos.
 - **Ventas que excluyó por ausentes:** se incluyen otra vez, salvo que se haya decidido sobre ellas.
 - **Vendedores que agregó:** se quitan si nadie completó su ficha y no tienen ventas, cuota ni descuentos.
-- **Límites:** el periodo no puede estar cerrado y se deshace primero la carga más reciente del periodo,
-  porque cada una se compara con la anterior. Los precios completados después se conservan.
+- **Límites:** el periodo no puede estar cerrado. Si dos cargas traen ventas de un mismo vendedor, se
+  deshace primero la más reciente, porque se comparó con la anterior. Las de vendedores distintos se
+  deshacen en cualquier orden. Los precios completados después se conservan.
 - Cada carga guarda solo las diferencias (`carga.deshacer`). Las cargas hechas antes de esta función no
   las tienen y no se pueden deshacer.
+
+### Formato de los archivos (2026-12-24)
+
+- `src/domain/formatos.js` es la única definición de las columnas de cada archivo: qué dato es, para qué
+  sirve, cómo se escribe, un ejemplo inventado y los nombres equivalentes. De ahí salen "Ver formato", la
+  plantilla y la lectura, y una prueba comprueba que el ejemplo y la plantilla se leen.
+- El nombre propio de una columna vale sobre un equivalente. Con dos equivalentes para un dato no se
+  elige: se pide dejar uno.
+- Lo que no se entiende se señala con su celda, el motivo y la corrección. Las demás ventas se cargan solo
+  si la persona lo confirma, y la fila señalada no se cuenta como venta ausente. A un documento sin tipo se
+  le propone uno por su serie, y no se completa solo.
+
+### Ventas descargadas vendedor por vendedor (2026-12-24)
+
+- Sirven un archivo con todos los vendedores, uno por vendedor, varios a la vez o un libro con una hoja por
+  vendedor. Varios archivos elegidos juntos son una sola carga.
+- Un archivo se compara solo con las ventas de sus vendedores y sus fechas. También el aviso de días sin
+  ventas y el de archivo anterior al último cargado.
+- Una venta que está en dos hojas o archivos se cuenta una vez, como las copias de una misma hoja.
+- Las columnas que no se usan se nombran. Las ventas de filas u hojas ocultas se cuentan, se avisa y se
+  pueden dejar fuera (`src/lib/libro.js`).
+- Un archivo con más de tres periodos es un histórico: no se propone abrir los anteriores al primero que
+  se usa en la app.
+
+### Listas de precios con promociones (2026-12-24)
+
+- Cada encabezado abre un bloque con sus propias columnas. Los bloques anunciados como promoción, combo o
+  paquete se muestran y no se aplican, porque sus precios valen dentro del paquete.
+- Si la lista tiene columna de comisión y la celda está vacía, el producto no paga comisión. Antes de aplicar
+  se ven los que dejan de pagarla y se puede conservar la registrada. Una lista sin esa columna no la cambia.
+- COMI es la Comisión 1. La Comisión 2 conserva su monto y se avisa cuál es.
+- Las filas que comparten una celda de comisión combinada son un paquete: se venden juntas y la comisión es una
+  sola. El paquete se guarda en el periodo con sus productos y precios, y rige hasta que otra lista trae uno de
+  esos productos. Si el producto figura también solo, su precio es el de esa fila.
+- Un paquete se vendió completo si todos sus productos están en el mismo documento. Su comisión se suma una vez
+  por paquete, en una de esas ventas, y cada producto se compara con el precio que tiene en el paquete. Si cada
+  uno se vendió a su propio precio, no hubo paquete y cada uno paga su comisión.
+- Si falta un producto o las cantidades no coinciden, sus ventas quedan por revisar. Se paga la comisión de los
+  paquetes que se completan.
+- En las demás columnas, una celda combinada hacia abajo vale para todas sus filas, salvo un código SAP, que
+  no se asigna a ninguna. En la columna SAP solo se aceptan valores con
+  cifras y sin espacios.
+- Un producto repetido con precios distintos no se aplica hasta que la encargada elija la fila. Lo habitual es
+  que la primera sea el precio del producto solo y las siguientes, el de un paquete.
+
+### Precio de un solo producto (2026-12-24)
+
+- Al editar un producto se elige el motivo. "El precio registrado está mal" corrige un precio desde que
+  empezó a regir. "El precio cambió desde una fecha" agrega otro y las ventas anteriores conservan el suyo.
+- Antes de guardar se ven las ventas afectadas y el cambio en las comisiones. En el historial quedan como
+  "Precio corregido" y "Precio nuevo desde una fecha", con el valor anterior y el nuevo.
+- Si el periodo siguiente ya está abierto, se avisa que tiene su propia lista.
 
 ### Locales de los vendedores (2026-12-24)
 
@@ -303,6 +356,40 @@ Copias de seguridad/
   suman a los actuales y, en un mismo lugar, queda el más reciente. El perfil solo se completa si no tiene
   nombre. La restauración queda en el historial.
 - Los datos de demostración y la práctica de la guía no dejan archivos en la carpeta.
+
+### Versión web (2026-12-24)
+
+Pedido de Gonzalo: que la encargada trabaje en la laptop del trabajo y en la de casa, con su DNI y una clave,
+sin costo y en una cuenta de Cloudflare separada de sus otras apps. Es la forma principal de usar la app y no
+requiere instalar nada ni elegir una carpeta. La app de escritorio sale del mismo código, sin ingreso ni internet.
+La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME.md`.
+
+- **Datos reales:** se cargan después de comprobar la app publicada. Gonzalo decidió que no hace falta una
+  aprobación escrita previa (2026-12-25).
+- **Ingreso:** solo DNI y clave, en cualquier laptop. La clave es la única barrera: por eso tiene un mínimo de
+  8 caracteres con letras, no admite las más comunes ni el DNI, y los intentos se limitan. Desde una laptop
+  desconocida, 8 cada 15 minutos por red y 60 entre todas. En una que ya ingresó, una espera que se duplica
+  desde el quinto fallo.
+- **DNI permitidos:** Gonzalo define la lista y las claves con `npm run web:accesos`, desde su computadora. La app
+  no permite registrarse, cambiar la clave ni reponerla. Todos los DNI ven los mismos datos, y el registro de
+  accesos muestra cuál ingresó. Cambiar una clave o quitar un DNI cierra sus sesiones.
+- **Código de administrador:** se crea al publicar y queda en la computadora de quien publica, fuera del
+  repositorio. Permite definir los accesos y abre los datos.
+- **Cifrado:** los datos se cifran en la laptop. El servidor no recibe el DNI, la clave ni el código en forma
+  legible, y guarda piezas ilegibles. Consecuencia: si se pierden todas las claves y el código de administrador,
+  solo queda restaurar una copia descargada.
+- **Guardado:** cada cambio se escribe primero en la laptop, cifrado, y después se envía. Sin internet se puede
+  seguir trabajando. "Guardado en línea" aparece solo cuando el servidor lo confirmó.
+- **Copias:** quedan en línea, cifradas, una por cada día con cambios. Se conservan las 30 más recientes y la última
+  de cada mes. Una copia señala las mismas piezas que los datos, así que solo ocupa lo que cambió. Antes de
+  restaurar se guarda lo actual. Los reportes se descargan y el Excel original de SIEERP no se conserva.
+- **Dos versiones:** si las dos laptops cambiaron los datos sin recibirse, no se mezclan ni gana la última. La
+  persona compara y elige, y la otra versión se descarga como copia. Los borradores y el perfil van aparte: se
+  suman y, en un mismo lugar, queda el más reciente.
+- **Sesión:** se cierra a los 30 minutos sin uso. Los accesos quedan registrados más de 2 años.
+- **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
+  vuelve la anterior.
+- **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.
 
 ## 10. Temas
 

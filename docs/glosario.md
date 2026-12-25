@@ -41,6 +41,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Monto extra por volumen | (no existe) | bono, incentivo, premio | La empresa no paga bonos |
 | Venta con comisión propia, que no depende de la cuota | Venta Provis | PR, producto Provis | Se marca en cada venta |
 | Lo que paga una venta Provis, hasta el máximo de la tarjeta | Comisión Provis | bono Provis | No lleva retención |
+| Productos que se venden juntos con una sola comisión | Paquete | combo, promoción | La lista los trae con una celda de comisión compartida |
 | Pago de la comisión Provis | Depósito en tarjeta Provis | PROVIS-DPST | Va aparte del total a pagar |
 | Vendedor que no tiene una meta de ventas en el periodo | Sin cuota | CUOTA X | Gana la Comisión 1 por cada venta |
 | Vendedor al que falta registrarle la cuota | Cuota pendiente | sin cuota | No es lo mismo que vender sin cuota |
@@ -75,6 +76,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Vendedor que no respondió, con su motivo | Sin respuesta | omitido |
 | Periodo terminado | Cerrado | finalizado, bloqueado, archivado |
 | Vendedor que ya no trabaja | Retirado | inactivo, eliminado, dado de baja |
+| Cambio que el servidor ya confirmó (versión web) | Guardado en línea | sincronizado, subido, en la nube |
+| Cambio guardado en la laptop que aún no se envió (versión web) | Pendiente de envío | offline, en cola |
 
 ## Acciones (botones: verbo + objeto)
 
@@ -89,6 +92,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
 | Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
 | Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
+| Mostrar qué columnas lleva un archivo | Ver formato | Especificación, Estructura |
+| Bajar un Excel con las columnas listas | Descargar plantilla | Template, Modelo |
 | Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona |
 | Pantalla que explica cómo se hace cada tarea en la app | Guía de uso | Tutorial, Tutoría, Capacitación, Onboarding, Curso, Manual |
 | Hacer una tarea de la guía con el mes inventado | Práctica, Practicar | Simulación, Modo demo |
@@ -103,10 +108,17 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Volver a una copia | Restaurar copia | Importar, Recuperar |
 | Elegir dónde quedan las copias, los Excel cargados y los reportes | Elegir carpeta | Vincular, Sincronizar |
 | Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
+| Entrar a la versión web | Ingresar | Login, Iniciar sesión, Acceder |
+| Salir de la versión web | Cerrar sesión | Logout, Desconectar |
+| Cerrar la sesión de otra laptop y sacarla de la lista | Retirar | Eliminar, Revocar |
+| Ver lo que cambió en cada laptop y elegir | Comparar versiones | Resolver conflicto |
 | Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
 
 «Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
 columna `Linea` de SIEERP y así la conoce el equipo.
+
+En la versión web se dice **clave**, no contraseña. Los **DNI permitidos** y sus claves los define
+quien administra la app.
 
 ## Redacción de los textos visibles
 

@@ -87,7 +87,7 @@ export function Seccion({ titulo, children, columnas = 1, ...resto }) {
   );
 }
 
-function Envoltura({ id, etiqueta, error, aviso, children, ancho }) {
+export function Envoltura({ id, etiqueta, error, aviso, ayuda, children, ancho }) {
   return (
     <div className={cx('campo', ancho && 'campo--completo')}>
       <label className="campo__etiqueta" htmlFor={id}>{etiqueta}</label>
@@ -97,6 +97,7 @@ function Envoltura({ id, etiqueta, error, aviso, children, ancho }) {
           <IconObservacion className="icono" aria-hidden="true" />{error}
         </p>
       )}
+      {!error && ayuda && <p id={`${id}-ayuda`} className="nota">{ayuda}</p>}
       {!error && aviso && <p id={`${id}-aviso`} className="campo__aviso" role="status">{aviso}</p>}
     </div>
   );
@@ -203,13 +204,15 @@ export function CampoSelect({ etiqueta, valor, onCambio, opciones, error, ancho 
 }
 
 /** Zona para elegir un archivo o soltarlo encima. «lista» indica que ya se leyó bien. */
-export function ZonaArchivo({ accept, lista, titulo, detalle, onArchivo }) {
+/** Con «varios», onArchivo recibe la lista de archivos elegidos. */
+export function ZonaArchivo({ accept, lista, titulo, detalle, varios = false, onArchivo }) {
+  const recibir = (archivos) => { if (archivos?.length) onArchivo(varios ? [...archivos] : archivos[0]); };
   const [encima, setEncima] = useState(false);
   return (
     <label className={cx('zona-archivo', lista && 'zona-archivo--lista', encima && 'zona-archivo--encima')}
       onDragOver={(e) => { e.preventDefault(); setEncima(true); }} onDragLeave={() => setEncima(false)}
-      onDrop={(e) => { e.preventDefault(); setEncima(false); onArchivo(e.dataTransfer.files?.[0]); }}>
-      <input type="file" accept={accept} onChange={(e) => { onArchivo(e.target.files?.[0]); e.target.value = ''; }} />
+      onDrop={(e) => { e.preventDefault(); setEncima(false); recibir(e.dataTransfer.files); }}>
+      <input type="file" accept={accept} multiple={varios} onChange={(e) => { recibir(e.target.files); e.target.value = ''; }} />
       <IconCargar className="zona-archivo__icono" aria-hidden="true" />
       <span className="zona-archivo__texto">
         <strong>{encima ? 'Suelta el archivo aquí' : titulo}</strong>

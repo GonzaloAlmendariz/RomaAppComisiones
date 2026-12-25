@@ -8,6 +8,7 @@ import { preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 import { calculoCongelado } from './cierre.js';
 import { enConsulta } from './consultas.js';
 import { cuotaDelVendedor, NIVEL_SIN_CUOTA } from './cuotas.js';
+import { ventasEnPaquete } from './paquetes.js';
 import { comisionSegunNivel, CONCEPTO_PROVIS, recargoDe } from './reglas.js';
 import { esProducto } from './sieerp.js';
 
@@ -83,9 +84,10 @@ export function rebajaDeEscalon(comision, escalon, { p2, p3 }) {
  * @param linea    línea de venta leída de SIEERP, con correccion/excluida/revisada opcionales
  * @param contexto { periodo, config, productos: Map, vendedores: Map, nivel }
  *                 nivel: nivel de cuota con que se paga la comisión de esta venta (0, 1 o 2)
+ *                 paquetes: ventas que forman parte de un paquete (paquetes.js)
  *                 original: en una nota de crédito, la venta que se devuelve, ya calculada
  */
-export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2, original = null }) {
+export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2, original = null, paquetes = null }) {
   // Una pregunta abierta, un cambio posterior a la revisión o faltar en el último archivo piden mirar la venta otra vez, aunque ya estuviera resuelta.
   const reabierta = [enConsulta(linea) && OBS.EN_CONSULTA, linea.cambio?.porConfirmar && OBS.CAMBIO_EN_SIEERP, linea.falta?.porConfirmar && OBS.AUSENTE_EN_ARCHIVO].filter(Boolean);
   const obs = [...reabierta];
@@ -96,6 +98,9 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   const factor = 1 + recargo / 100;
   const { producto, cambioDePrecio } = sinLista ? {} : preciosDeLaVenta(productos.get(linea.codigoProducto), linea, factor);
   const corr = linea.correccion ?? {};
+  const enPaquete = original ? null : paquetes?.get(linea.id) ?? null;
+  // En un paquete completo valen su precio y su comisión, que va en una sola de sus ventas.
+  const paquete = enPaquete?.faltan ? null : enPaquete;
   // Una venta Provis lleva su comisión completa, sin depender de la cuota ni del precio.
   const provis = original ? Boolean(original.provis) : Boolean(linea.provis);
 
@@ -106,12 +111,13 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   if (!producto && !sinLista && !original) obs.push(OBS.PRODUCTO_DESCONOCIDO);
   if (linea.tipoDoc === 'NC') obs.push(OBS.NOTA_DE_CREDITO);
   if (estaAnulada(linea)) obs.push(OBS.ANULADA);
-  if (linea.precioVenta === 0 && !sinLista) obs.push(OBS.PRECIO_CERO);
+  if (linea.precioVenta === 0 && !sinLista && paquete?.precioBase !== 0) obs.push(OBS.PRECIO_CERO);
+  if (enPaquete?.faltan || paquete?.sobra) obs.push(OBS.PAQUETE_INCOMPLETO);
 
-  if (cambioDePrecio && linea.tipoDoc !== 'NC') obs.push(OBS.CAMBIO_DE_PRECIO);
+  if (cambioDePrecio && linea.tipoDoc !== 'NC' && !paquete) obs.push(OBS.CAMBIO_DE_PRECIO);
 
   // Una devolución usa los datos de la venta original: así resta lo mismo que se pagó.
-  const precios = original ? { p1: original.precioMinimo, p2: original.precioTienda, p3: original.precioPublico } : preciosDe(producto);
+  const precios = original ? { p1: original.precioMinimo, p2: original.precioTienda, p3: original.precioPublico } : preciosDe(paquete ?? producto);
   const escalon = original ? original.escalon : escalonDePrecio(linea.precioVenta, precios, factor);
   const precioLista = escalon === 'P2' ? precios.p2 : escalon === 'P1' || escalon === 'BAJO_P1' ? precios.p1 : precios.p3;
 
@@ -126,17 +132,18 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   if ((producto || original) && precioReal === null && !sinPrecioVenta) obs.push(OBS.SIN_PRECIO_REAL);
 
   const corregidaComision = tieneValor(corr.comision1) || tieneValor(corr.comision2);
-  const comision1 = tieneValor(corr.comision1) ? corr.comision1 : (original ?? producto)?.comision1 ?? null;
-  const comision2 = tieneValor(corr.comision2) ? corr.comision2 : (original ?? producto)?.comision2 ?? null;
+  const comisiones = original ?? (paquete && !paquete.lleva ? { comision1: 0, comision2: 0 } : paquete ?? producto);
+  const comision1 = tieneValor(corr.comision1) ? corr.comision1 : comisiones?.comision1 ?? null;
+  const comision2 = tieneValor(corr.comision2) ? corr.comision2 : comisiones?.comision2 ?? null;
   const comisionProvis = !provis ? null : [corr.comision1, corr.comision2, ...(original ? [original.comisionNivel] : [producto?.comisionProvis, comision1, comision2])].find(tieneValor) ?? null;
-  const sinComision = !provis && (original ? original.sinComision : Boolean(producto?.sinComision));
+  const sinComision = !provis && !paquete && (original ? original.sinComision : Boolean(producto?.sinComision));
   // Marcarla como Provis no la da por resuelta si todavía no se sabe cuánto paga.
   const faltaProvis = provis && comisionProvis === null;
   if (faltaProvis || (!provis && (producto || original) && !sinComision && comision1 === null && comision2 === null)) obs.push(OBS.SIN_COMISION_CONFIGURADA);
 
   // En la lista sacada del Excel, un producto por confirmar pudo venderse solo con el nivel 2: no se sabe si
   // tiene Comisión 1. En una lista de logística, un producto con solo Comisión 2 no paga nada en el nivel 1.
-  if (!original && !provis && producto?.porConfirmar && !producto.sinComision && nivel === 1 && comision1 === null && comision2 !== null) obs.push(OBS.SIN_COMISION_1);
+  if (!original && !provis && !paquete && producto?.porConfirmar && !producto.sinComision && nivel === 1 && comision1 === null && comision2 !== null) obs.push(OBS.SIN_COMISION_1);
 
   if (escalon === 'BAJO_P1') obs.push(OBS.BAJO_PRECIO_MINIMO);
 
@@ -192,7 +199,8 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
     comision,
     sobreprecio: excluida || (sinPago && !tieneValor(corr.precioReal)) ? 0 : sobreprecio,
     ...(original ? { copiaDe: { documento: `${original.serie}-${original.numero}`, fecha: original.fecha, excluida: sinPago } } : {}),
-    ...(cambioDePrecio ? { cambioDePrecio } : {}),
+    ...(cambioDePrecio && !paquete ? { cambioDePrecio } : {}),
+    ...(enPaquete ? { paquete: enPaquete } : {}),
     observaciones,
     estado,
   };
@@ -324,9 +332,10 @@ function pagadasDe(periodo) {
   return congelados.get(periodo);
 }
 
-const contextoDe = (datos, periodo, vendedores) => ({
-  periodo, config: periodo.config, vendedores, productos: new Map(productosDelPeriodo(datos, periodo).map((p) => [p.codigo, p])),
-});
+function contextoDe(datos, periodo, vendedores) {
+  const productos = new Map(productosDelPeriodo(datos, periodo).map((p) => [p.codigo, p]));
+  return { periodo, config: periodo.config, vendedores, productos, paquetes: ventasEnPaquete(periodo, productos) };
+}
 
 /**
  * Para las notas de crédito: la venta que se devuelve, ya calculada con su lista, su recargo y su nivel, del mismo

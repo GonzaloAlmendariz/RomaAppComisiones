@@ -437,6 +437,7 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
       <div className="inspector__cuerpo" ref={cuerpo}>
         <EstadoLinea estado={linea.estado} />
         {linea.provis && <p className="nota"><Chip tono="info">Venta Provis</Chip> Su comisión no depende de la cuota y se deposita en su tarjeta.</p>}
+        {linea.paquete && !linea.paquete.faltan && <p className="nota"><Chip tono="info">Paquete</Chip> Se vendió con {linea.paquete.otras.join(' y ')}. {linea.paquete.lleva ? 'La comisión del paquete va en esta venta.' : 'La comisión del paquete va en otra de sus ventas.'}</p>}
         {borradores}
         {formularioConsulta}
         {consulta}

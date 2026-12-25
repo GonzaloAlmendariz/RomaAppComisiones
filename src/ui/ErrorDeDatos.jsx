@@ -8,9 +8,10 @@ import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_COPIA, ZonaArchivo } from './formulario.jsx';
 import { Boton, EmptyState } from './ui.jsx';
 
+const WEB = import.meta.env.MODE === 'web';
 const TEXTO = {
   acceso: 'No se pudo leer lo guardado en este equipo. Los datos no se modificaron. Cierra las otras ventanas de la app y vuelve a intentarlo.',
-  version: 'Los datos se guardaron con una versión más reciente de la app. No se modificaron. Instala esa versión para abrirlos.',
+  version: `Los datos se guardaron con una versión más reciente de la app. No se modificaron. ${WEB ? 'Vuelve a cargar la página para abrirlos.' : 'Instala esa versión para abrirlos.'}`,
   danado: 'Lo guardado en este equipo está incompleto o dañado. Vuelve a intentarlo. Si ocurre otra vez, restaura la última copia.',
 };
 

@@ -142,3 +142,15 @@ test('el historial de cambios registra la carga deshecha', () => {
   assert.deepEqual(fila1.notas, ['Archivo v.xlsx.', '2 ventas retiradas.']);
   assert.equal(fila1.destino.modulo, 'carga');
 });
+
+test('con un archivo por vendedor, una carga se deshace aunque después se cargaran otros vendedores', () => {
+  const luz = { cdVend: '77', NOMBRE_VENDEDOR: 'LUZ DEMO', NroDoc: '7' };
+  let d = cargar(vacio(), [{}], A);
+  d = cargar(d, [luz], B);
+  assert.equal(compararDeshacer(d, ID, A).impedimento, null);
+  const sinAna = deshacerCarga(ID, A, C)(d);
+  assert.deepEqual(periodo(sinAna).lineas.map((l) => l.codigoVendedor), ['77']);
+  assert.deepEqual(periodo(sinAna).cargas.map((c) => c.id), [B]);
+  // Si la posterior trajo ventas del mismo vendedor, primero se deshace esa.
+  assert.equal(compararDeshacer(cargar(d, [{ NroDoc: '3' }], C), ID, A).impedimento, IMPEDIMENTO.POSTERIOR);
+});

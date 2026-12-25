@@ -52,6 +52,10 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
       return `El precio de la lista pasó de ${soles(l.cambioDePrecio.antes)} a ${soles(l.cambioDePrecio.despues)} el ${fecha(l.fecha)}, el mismo día de la venta. Se usa el más bajo.`;
     case 'PRECIO_CERO':
       return `Figura con ${cantidad(l.cantidad, l.unidad)} a S/ 0. Puede ser una venta Provis, un obsequio o un error de digitación.`;
+    case 'PAQUETE_INCOMPLETO':
+      if (l.paquete?.faltan) return `Este producto se vende en un paquete y en el documento no está ${l.paquete.faltan.join(' ni ')}. Mientras tanto, la venta se calcula como un producto suelto.`;
+      if (l.paquete) return `Se vendió en un paquete con ${l.paquete.otras.join(' y ')}, pero las cantidades no coinciden. Se paga la comisión de ${plural(l.paquete.cantidad, 'paquete completo', 'paquetes completos')}.`;
+      break;
     case 'NOTA_DE_CREDITO':
       return `Es una devolución de ${cantidad(Math.abs(l.cantidad), l.unidad)}. ${l.comision < 0 ? `Resta ${soles(Math.abs(l.comision))} de comisión.` : 'No resta comisión.'} ${devuelta?.venta
         ? `Corresponde a la venta ${devuelta.documento}, del ${fecha(devuelta.venta.fecha)}.` : 'La venta original no está entre los datos cargados.'}`;
@@ -76,7 +80,7 @@ export function datoDelCaso({ id, estado }, l, { vendedor }) {
     case 'producto': return ['Producto', estado === 'falta' ? `Código ${l.codigoProducto}, sin registrar` : `Código ${l.codigoProducto}`];
     case 'precioReal': return ['Precio real', estado === 'espera' ? PENDIENTE : l.precioReal !== null ? soles(l.precioReal) : l.precioVenta === 0 ? 'No se compara' : 'Sin dato'];
     case 'precioVenta': return ['Precio de venta', soles(l.precioVenta)];
-    default: return ['Comisión', estado === 'espera' ? PENDIENTE : l.provis && l.comisionNivel ? `Provis, ${soles(l.comisionNivel)}` : l.sinComision ? 'No paga comisión' : comisiones || 'Sin dato'];
+    default: return ['Comisión', estado === 'espera' ? PENDIENTE : l.provis && l.comisionNivel ? `Provis, ${soles(l.comisionNivel)}` : l.sinComision ? 'No paga comisión' : l.paquete?.lleva === false ? 'En otra venta del paquete' : comisiones || 'Sin dato'];
   }
 }
 

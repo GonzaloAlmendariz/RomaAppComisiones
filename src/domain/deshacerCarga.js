@@ -54,6 +54,19 @@ function vendedoresQueSalen(datos, agregados, periodos) {
   return datos.vendedores.filter((v) => iguales.has(JSON.stringify(v)) && !usados.has(v.codigo));
 }
 
+/** Ventas que una carga trajo, cambió, señaló o excluyó. */
+const tocadas = (periodo, { id, deshacer }) => new Set([
+  ...periodo.lineas.filter((l) => l.carga === id).map((l) => l.id), ...Object.keys(deshacer.previas), ...deshacer.ausentes,
+]);
+
+/** Las cargas de vendedores distintos, como un archivo por vendedor, se deshacen sin importar el orden. */
+function compartenVentas(periodo, carga, posterior) {
+  if (!carga.deshacer || !posterior.deshacer || !carga.vendedores || !posterior.vendedores) return true;
+  if (posterior.vendedores.some((v) => carga.vendedores.includes(v))) return true;
+  const propias = tocadas(periodo, carga);
+  return [...tocadas(periodo, posterior)].some((id) => propias.has(id));
+}
+
 /**
  * Qué pasa si se deshace una carga, sin cambiar nada todavía.
  * @returns {null | { carga, impedimento: string|null, posterior: object|null, salen: object[], decididas: object[],
@@ -75,7 +88,7 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   const periodo = datos.periodos.find((p) => p.id === idPeriodo);
   const carga = periodo?.cargas?.find((c) => c.id === idCarga);
   if (!carga) return null;
-  const posterior = periodo.cargas.reduce((m, c) => (c.fecha > (m ?? carga).fecha ? c : m), null);
+  const posterior = periodo.cargas.filter((c) => c.fecha > carga.fecha && compartenVentas(periodo, carga, c)).reduce((m, c) => (c.fecha > (m?.fecha ?? '') ? c : m), null);
   const impedimento = periodo.estado === 'cerrado' ? IMPEDIMENTO.CERRADO : !carga.deshacer ? IMPEDIMENTO.SIN_DATOS : posterior ? IMPEDIMENTO.POSTERIOR : null;
   const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], sinSenal: [], conSenal: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, periodo };
   if (impedimento) return r;
@@ -110,7 +123,7 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   return r;
 }
 
-/** Deshace una carga. No hace nada si el periodo está cerrado, si hay una carga posterior o si ya no está en el historial. */
+/** Deshace una carga. No hace nada si el periodo está cerrado, si hay una carga posterior de los mismos vendedores o si ya no está en el historial. */
 export const deshacerCarga = (idPeriodo, idCarga, ahora = new Date().toISOString()) => (datos) => {
   const r = compararDeshacer(datos, idPeriodo, idCarga);
   if (!r || r.impedimento) return datos;

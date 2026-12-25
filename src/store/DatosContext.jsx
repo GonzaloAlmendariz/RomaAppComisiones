@@ -26,14 +26,14 @@ export const DatosCtx = createContext(null);
  * pueden usar, devuelve { falla, restaurar }: mostrar los de demostración en su lugar podría terminar
  * reemplazándolos.
  */
-export async function abrirDatos() {
+export async function abrirDatos({ almacen: deLaCuenta = null, enLinea = null } = {}) {
   const volumen = new URLSearchParams(window.location.search).get('volumen') === 'real' ? 'real' : 'normal';
   let almacen = null;
   let leido = null;
   let datos = null;
   // El volumen de prueba no se guarda ni toca lo guardado.
   if (volumen === 'normal' && typeof indexedDB !== 'undefined') {
-    almacen = await crearAlmacenNavegador();
+    almacen = deLaCuenta ?? await crearAlmacenNavegador();
     try {
       leido = await almacen.leer();
       datos = leido && migrarDatos(leido.datos);
@@ -49,6 +49,7 @@ export async function abrirDatos() {
   const memoria = almacen ? await crearMemoriaCopias().catch(() => null) : null;
   return {
     memoria,
+    enLinea,
     restaurar: almacen?.restaurar,
     datos: datos ?? await datosDemoPorPartes(undefined, { volumen }),
     guardado: {
@@ -105,14 +106,15 @@ export function useCambios(inicial, alCambiar) {
 }
 
 export function DatosProvider({ inicial, children }) {
-  const { guardado } = inicial;
+  const { guardado, enLinea } = inicial;
   const { datos, actual, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, reemplazar } = useCambios(inicial.datos, guardado.guardar);
   const { perfil } = usePerfil();
   const quien = useRef(perfil);
   quien.current = perfil;
   const [copias] = useState(() => crearCopias({
     memoria: inicial.memoria ?? { leer: async () => null, guardar: async () => {} },
-    elegirCarpeta: inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
+    // En la versión web las copias quedan en línea y no se pide una carpeta.
+    elegirCarpeta: !enLinea && inicial.memoria && window.showDirectoryPicker ? () => window.showDirectoryPicker({ id: 'copias', mode: 'readwrite', startIn: 'documents' }) : null,
     // Solo lo que ya está guardado: con una escritura pendiente se copia después.
     leerDatos: () => (actual.current.demo || !guardado.estado().guardado ? null : {
       datos: actual.current, revision: guardado.revision(),
@@ -128,7 +130,8 @@ export function DatosProvider({ inicial, children }) {
   }, [guardado, reemplazar]);
 
   useEffect(() => guardado.alCambiarFuera((revision) => {
-    if (!guardado.hayPendientes() && revision > guardado.revision()) recargar();
+    // Si lo que llegó es de una versión más reciente de la app, al volver a cargar se abre esa versión.
+    if (!guardado.hayPendientes() && revision > guardado.revision()) recargar().catch(() => window.location.reload());
   }), [guardado, recargar]);
 
   // Copia automática: al abrir, después de cada guardado y al dejar la ventana.
@@ -151,13 +154,13 @@ export function DatosProvider({ inicial, children }) {
 
   // Cerrar la ventana con cambios sin escribir pide confirmación.
   useEffect(() => {
-    const alSalir = (e) => { if (guardado.hayPendientes()) e.preventDefault(); };
+    const alSalir = (e) => { if (guardado.hayPendientes() || enLinea?.hayPendientes()) e.preventDefault(); };
     window.addEventListener('beforeunload', alSalir);
     return () => window.removeEventListener('beforeunload', alSalir);
-  }, [guardado]);
+  }, [guardado, enLinea]);
 
-  const valor = useMemo(() => ({ datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias }),
-    [datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias]);
+  const valor = useMemo(() => ({ datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias, enLinea }),
+    [datos, mutate, aviso, deshacer, cerrarAviso, ampliarAviso, recargar, guardado, copias, enLinea]);
   return <DatosCtx.Provider value={valor}>{children}</DatosCtx.Provider>;
 }
 
@@ -168,30 +171,42 @@ export function useGuardado() {
   return { ...e, reintentar: guardado.reintentar, recargar };
 }
 
+const SIN_LINEA = Object.freeze({ estado: () => null, suscribir: () => () => {} });
+/** Versión web: { estado, enviado, sinConexion, ...acciones }. En la app instalada devuelve null. */
+export function useEnLinea() {
+  const { enLinea } = useDatos();
+  const { estado, suscribir } = enLinea ?? SIN_LINEA;
+  const e = useSyncExternalStore(suscribir, estado);
+  return enLinea && { ...enLinea, ...e };
+}
+
 /** Copia automática: { estado, carpeta, ultima, disponible, copias (acciones), aviso (avisoDeCopia) }. */
 export function useCopias() {
-  const { datos, copias, guardado } = useDatos();
+  const { datos, copias, guardado, enLinea } = useDatos();
   const e = useSyncExternalStore(copias.suscribir, copias.estado);
   useSyncExternalStore(guardado.suscribir, guardado.estado);
-  return { ...e, copias, aviso: avisoDeCopia({ datos, copia: e, revision: guardado.revision() }) };
+  return { ...e, copias, aviso: enLinea ? null : avisoDeCopia({ datos, copia: e, revision: guardado.revision() }) };
 }
 
 /**
- * Conserva el Excel que se acaba de cargar en la carpeta de cada periodo que cambió. Va en la misma pulsación que lo carga.
+ * Conserva el Excel que se acaba de cargar, o varios, en la carpeta de cada periodo que cambió. Va en la misma pulsación que lo carga.
  * La carga no depende de esto: si falla, solo se dice.
  */
 export function useConservarExcel() {
   const { datos, copias, ampliarAviso } = useDatos();
-  return async (periodos, archivo) => {
-    if (datos.demo || !archivo || !copias.estado().carpeta) return;
+  return async (periodos, elegidos) => {
+    const archivos = [elegidos].flat().filter(Boolean);
+    if (datos.demo || !archivos.length || !copias.estado().carpeta) return;
     try {
       if (!await copias.pedirPermiso()) throw new Error('Sin permiso para la carpeta');
-      const nombre = limpiarNombre(archivo.name);
       // Todas se piden a la vez para que el cierre de la app las espere.
-      await Promise.all(periodos.map((p) => copias.guardarArchivo([carpetaDePeriodo(p), CARPETA_CARGADOS], `${hoyIso()} ${nombre}`, archivo, { unico: nombre })));
+      await Promise.all(archivos.flatMap((archivo) => {
+        const nombre = limpiarNombre(archivo.name);
+        return periodos.map((p) => copias.guardarArchivo([carpetaDePeriodo(p), CARPETA_CARGADOS], `${hoyIso()} ${nombre}`, archivo, { unico: nombre }));
+      }));
     } catch (e) {
       console.error(e);
-      ampliarAviso(`No se pudo guardar el Excel en la carpeta ${copias.estado().carpeta}. Conserva el original.`);
+      ampliarAviso(`No se ${archivos.length > 1 ? 'pudieron guardar los Excel' : 'pudo guardar el Excel'} en la carpeta ${copias.estado().carpeta}. Conserva ${archivos.length > 1 ? 'los originales' : 'el original'}.`);
     }
   };
 }

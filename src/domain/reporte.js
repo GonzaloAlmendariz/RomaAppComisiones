@@ -60,6 +60,7 @@ export function motivoSinComision(l) {
   if (l.sinLista && l.sinComision) return 'No es un producto';
   if (l.sinComision) return 'Producto que no paga comisión';
   if (l.nivelComision === 0) return 'Bajo el nivel 1 de la cuota';
+  if (l.paquete?.lleva === false) return 'Comisión en otra venta del paquete';
   const sinDato = (c) => c === null || c === undefined;
   if (sinDato(l.comision1) && sinDato(l.comision2)) return TEXTO_OBS[OBS.SIN_COMISION_CONFIGURADA].nombre;
   if (l.nivelComision === 1 && sinDato(l.comision1)) {

@@ -6,6 +6,7 @@ import { cerrarPeriodo } from '../store/mutators.js';
 import { entender, segunLoQueHace } from './buscarGuia.js';
 import { calcularPeriodo, ESTADO_LINEA } from '../domain/calculo.js';
 import { datosDemo } from '../domain/demo.js';
+import { tareasWeb } from './guiaWeb.js';
 import { GRUPOS_GUIA, prepararTarea, TAREAS_GUIA } from './guia.js';
 
 const mes = datosPractica();
@@ -151,6 +152,14 @@ logística cambió precios desde el 10|actualizar-precios
 ya terminé de revisar, qué sigue|visto-bueno,cerrar-periodo
 cómo ordeno mis vacaciones en la playa|dias-trabajados,-
 hola|-
+bajo las ventas por vendedor, uno por uno|cargar-por-vendedor
+puedo subir varios excel a la vez|cargar-por-vendedor
+qué columnas necesita el excel de ventas|ver-formato
+dónde descargo la plantilla|ver-formato
+el archivo tiene un error en una fila|filas-con-error
+no carga el excel|filas-con-error
+el precio de un producto cambió desde el 10|cambiar-producto
+logística se equivocó en el precio de un producto|cambiar-producto
 cómo subo el excel de sieerp|cargar-ventas
 quiero meter las ventas de esta semana|cargar-ventas
 me mandaron una nueva lista de precios|actualizar-precios
@@ -268,7 +277,7 @@ const EQUIVOCACIONES = {
   'le puse mal la fecha de ingreso': ['editar-vendedor', 'actualizar-precios', 'deshacer'],
   'cerré el mes sin querer': ['reabrir-periodo', 'deshacer'],
   'borré una venta sin querer': ['excluir-venta', 'quitar-revision', 'deshacer'],
-  'me equivoqué de archivo': ['avisos-carga', 'deshacer-carga', 'deshacer'],
+  'me equivoqué de archivo': ['filas-con-error', 'deshacer-carga', 'deshacer'],
 };
 
 test('si escribe que se equivocó en algo, propone cómo corregirlo y no solo deshacer', () => {
@@ -302,4 +311,16 @@ test('primero van las tareas de la venta abierta, después lo pendiente y la pan
   assert.equal(ids('/productos')[0], 'completar-producto');
   assert.equal(ids('/configuracion/perfil')[0], 'perfil');
   assert.ok(ids('').length <= 4 && ids('').includes('revisar-venta'));
+});
+
+test('la guía de la versión web no manda a instalar ni a elegir una carpeta', () => {
+  const web = tareasWeb(TAREAS_GUIA);
+  const modulos = new Set(MODULOS.map((m) => m.id));
+  assert.equal(new Set(web.map((t) => t.id)).size, web.length);
+  for (const t of web) {
+    assert.ok(t.pasos.length && t.pasos.every((p) => modulos.has(p.modulo) && p.titulo && p.texto && (p.en || t.sinPractica)), t.id);
+    const visible = [t.titulo, t.resumen, ...t.pasos.flatMap((p) => [p.titulo, p.texto])].join(' ');
+    assert.doesNotMatch(visible, /elegir carpeta|carpeta que elegiste|elige una carpeta|instala|disco externo/i, t.id);
+    assert.ok(t.pasos.every((p) => p.en !== 'copia-automatica'), t.id);
+  }
 });
