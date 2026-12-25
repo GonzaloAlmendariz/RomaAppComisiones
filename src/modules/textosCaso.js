@@ -71,6 +71,9 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
         ? `Corresponde a la venta ${devuelta.documento}, del ${fecha(devuelta.venta.fecha)}.` : 'La venta original no está entre los datos cargados.'}`;
     case 'AUSENTE_EN_ARCHIVO':
       return `La carga del ${fechaHora(l.falta.carga)} trae ventas de esas fechas y no incluye este documento. ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
+    case 'CLIENTE_EXCLUIDO':
+      if (!l.clienteExcluido) break;
+      return `Excluiste ${plural(l.clienteExcluido.cantidad, 'venta', 'ventas')} de este cliente, ${l.clienteExcluido.cantidad === 1 ? 'del' : 'la última del'} ${fecha(l.clienteExcluido.ultima)}. ${l.comision ? `Esta suma ${soles(l.comision)} de comisión hasta que decidas.` : 'Esta sigue contando para la cuota hasta que decidas.'}`;
     case 'ANULADA':
       return `SIEERP marca el documento con el estado "${l.estadoSieerp}". ${l.estado === 'excluida' ? 'No cuenta para la cuota ni la comisión.' : `Se incluyó a mano y suma ${soles(l.comision)} de comisión.`}`;
     default:
@@ -85,6 +88,7 @@ export function datoDelCaso({ id, estado }, l, { vendedor }) {
   const comisiones = [l.comision1 !== null && `Comisión 1 de ${soles(l.comision1)}`, l.comision2 !== null && `Comisión 2 de ${soles(l.comision2)}`].filter(Boolean).join(' y ');
   switch (id) {
     case 'vendedor': return ['Vendedor', vendedor ? vendedor.nombre : `Código ${l.codigoVendedor}, sin registrar`];
+    case 'cliente': return ['Cliente', nombrePropio(l.cliente) || 'Sin dato'];
     case 'fecha': return ['Fecha', fecha(l.fecha)];
     case 'documento': return ['Documento', `${TIPOS_DOC[l.tipoDoc]} ${l.serie}-${l.numero}`];
     case 'producto': return ['Producto', estado === 'falta' ? `Código ${l.codigoProducto}, sin registrar` : `Código ${l.codigoProducto}`];

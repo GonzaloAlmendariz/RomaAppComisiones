@@ -17,7 +17,7 @@ import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import {
   IconAnterior, IconComision, IconConsulta, IconCorregir, IconDocumento, IconExcluir, IconFecha, IconMarcarRevisada, IconObservacion, IconPlazo,
-  IconPrecio, IconProducto, IconRegla, IconRevisar, IconSiguiente, IconVendedor, IconVolver,
+  IconPerfil, IconPrecio, IconProducto, IconRegla, IconRevisar, IconSiguiente, IconVendedor, IconVolver,
 } from '../lib/icons.js';
 import { PASO_CAMBIO } from '../lib/movimiento.js';
 import { rutaDe } from '../navigation.js';
@@ -29,6 +29,7 @@ import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, Chip, EmptyState, Ficha, IconButton, Monto, PageHeader } from '../ui/ui.jsx';
 import { Avatar, BarraSegmentada, EscalaPrecios, Medidor } from '../ui/viz.jsx';
 import { CambioVenta, CompararVenta } from './apoyoRevision.jsx';
+import { Antecedentes } from './antecedentes.jsx';
 import { DetalleCorreccion, NotaRevisada, documento, EstadoLinea, ESTADOS_LINEA, ReglasPorConfirmar, useRevision } from './comun.jsx';
 import { datoDelCaso, ESTADO_DATO, explicarMotivo, resumenDatos } from './textosCaso.js';
 
@@ -98,7 +99,7 @@ function FilaDeCasos({ casos, indice, borradores, onIr }) {
   );
 }
 
-const ICONO_DATO = { vendedor: IconVendedor, fecha: IconFecha, documento: IconDocumento, producto: IconProducto, precioReal: IconRegla, precioVenta: IconPrecio, comision: IconComision };
+const ICONO_DATO = { vendedor: IconVendedor, cliente: IconPerfil, fecha: IconFecha, documento: IconDocumento, producto: IconProducto, precioReal: IconRegla, precioVenta: IconPrecio, comision: IconComision };
 const TONO_DATO = { falta: 'peligro', confirmar: 'advertencia', resuelto: 'exito', espera: 'neutro' };
 
 function DatosDelCaso({ linea, vendedor }) {
@@ -182,7 +183,7 @@ function EfectoDelCaso({ linea, periodo, calculo, nombre }) {
 
 /** Decisión sobre el caso: recomendación, acciones y efecto, o el formulario que se está llenando. */
 function Decision({ linea, periodo, calculo, editable, nombre, revision }) {
-  const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion } = revision;
+  const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion, motivo } = revision;
   const escribiendo = Boolean(consultando || corrigiendo);
   return (
     <aside className="caso-decision" aria-label="Decisión" data-recorrido="caso-decision">
@@ -190,6 +191,7 @@ function Decision({ linea, periodo, calculo, editable, nombre, revision }) {
       {borradores}
       {formularioConsulta}
       {formularioCorreccion}
+      {!escribiendo && <Antecedentes linea={linea} periodo={periodo} />}
       {!escribiendo && linea.estado === ESTADO_LINEA.POR_REVISAR && motivos.length > 0 && (
         <div className="caso-recomendacion">
           <h3>Recomendación</h3>
@@ -201,6 +203,7 @@ function Decision({ linea, periodo, calculo, editable, nombre, revision }) {
           {accionesDisponibles().map(({ id, boton }) => <span key={id} data-accion={id} className={id === recomendada ? 'accion-recomendada' : undefined}>{boton}</span>)}
         </div>
       )}
+      {!escribiendo && motivo}
       {!editable && <p className="nota">El periodo está cerrado y sus ventas no se pueden corregir.</p>}
       {consulta}
       {!escribiendo && <NotaRevisada linea={linea} />}
@@ -255,7 +258,6 @@ function Caso({ linea, periodo, calculo, editable, nombre, onResuelta, arrastre 
             <section className="caso-bloque" aria-labelledby="caso-sieerp">
               <div className="caso-bloque__cabecera"><h3 id="caso-sieerp">Otros datos de SIEERP</h3></div>
               <Ficha filas={[
-                linea.cliente && ['Cliente', nombrePropio(linea.cliente)],
                 linea.puntoVenta && ['Punto de venta', nombrePropio(linea.puntoVenta)],
                 linea.formaPago && ['Forma de pago', linea.formaPago.trim()],
                 linea.marca && ['Marca', linea.marca],

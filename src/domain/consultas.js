@@ -21,6 +21,7 @@ const SUGERIDAS = {
   NOTA_DE_CREDITO: ['Vendedor', '¿A qué venta corresponde esta devolución?'],
   ANULADA: ['Vendedor', '¿Por qué se anuló el documento y cuál lo reemplaza?'],
   FUERA_DE_PERIODO: ['Vendedor', '¿Por qué la venta tiene una fecha de otro periodo?'],
+  CLIENTE_EXCLUIDO: ['Vendedor', '¿Este cliente es un trabajador o es una venta normal?'],
   AUSENTE_EN_ARCHIVO: ['Vendedor', '¿Se anuló este documento? Si se reemplazó, indícame cuál es el nuevo.'],
   CAMBIO_EN_SIEERP: ['Vendedor', '¿Por qué cambió esta venta en SIEERP?'],
 };

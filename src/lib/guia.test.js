@@ -241,7 +241,13 @@ reservar un hotel|-
 abrimos una tienda en otro distrito|registrar-local
 dónde pongo los locales|registrar-local
 Rosa ahora está en otra tienda|locales-vendedor
-en qué local está cada vendedor|locales-vendedor,registrar-local`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
+en qué local está cada vendedor|locales-vendedor,registrar-local
+creo que me faltan ventas provis|posibles-provis,venta-provis
+quiero marcar varias provis de una vez|posibles-provis
+esta venta es de un trabajador|cliente-excluido,excluir-venta
+qué hice antes con un caso parecido|decisiones-anteriores
+quiero anotar por qué excluí una venta|anotar-motivo
+aceptar todas las ventas bajo el precio real de Rosa|bajo-precio-vendedor`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
 
 test('una pregunta escrita con palabras propias lleva a su tarea', () => {
   let primeras = 0;

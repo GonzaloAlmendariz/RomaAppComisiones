@@ -8,7 +8,7 @@ import { CAMPOS_DE_CARGA, CAMPOS_PROPIOS } from './carga.js';
 export const IMPEDIMENTO = Object.freeze({ CERRADO: 'cerrado', POSTERIOR: 'posterior', SIN_DATOS: 'sin-datos' });
 
 /** Una venta en la que la persona decidió algo: marcarla, corregirla, excluirla o dejarla en consulta. */
-const decidida = (l) => Boolean(l.revisada || l.provis || l.correccion || l.consulta || (l.excluida && !l.ausente));
+const decidida = (l) => Boolean(l.revisada || l.provis || l.noProvis || l.correccion || l.consulta || (l.excluida && !l.ausente));
 
 const sinDecision = (l) => {
   const r = { ...l };
@@ -38,7 +38,7 @@ function devolver(l, { datos, campos, regresa, propios }, idCarga) {
     : propios.cambio;
   return {
     ...limpia,
-    ...Object.fromEntries(['correccion', 'detalleCorreccion', 'consulta', 'carga'].filter((c) => l[c] !== undefined).map((c) => [c, l[c]])),
+    ...Object.fromEntries(['correccion', 'detalleCorreccion', 'consulta', 'noProvis', 'motivoDecision', 'clienteCuenta', 'carga'].filter((c) => l[c] !== undefined).map((c) => [c, l[c]])),
     ...(excluida ? { excluida } : {}),
     ...(senalada ? { falta: senalada } : regresa ? { ausente: true } : {}),
     ...(cambio ? { cambio } : {}),

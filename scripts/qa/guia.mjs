@@ -278,7 +278,7 @@ const mesCompleto = () => flujo('un mes completo', '/revisar?obs=BAJO_PRECIO_MIN
   await p.getByLabel('Pregunta', { exact: true }).fill('Borrador de práctica');
   await p.reload();
   await franja(p).waitFor();
-  comprobar('al recargar sigue en la práctica', (await p.locator('.riel__contador').getAttribute('aria-label')) === '9 pendientes');
+  comprobar('al recargar sigue en la práctica', (await p.locator('.riel__contador').getAttribute('aria-label')) === '10 pendientes');
   comprobar('un borrador de la práctica no se escribe en el equipo', !(await guardadoEnElEquipo(p)).includes('Borrador de práctica'));
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();

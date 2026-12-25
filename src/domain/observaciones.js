@@ -21,6 +21,7 @@ export const OBS = Object.freeze({
   DEVOLUCION_EXCEDIDA: 'DEVOLUCION_EXCEDIDA',
   NOTA_DE_CREDITO: 'NOTA_DE_CREDITO',
   ANULADA: 'ANULADA',
+  CLIENTE_EXCLUIDO: 'CLIENTE_EXCLUIDO',
 });
 
 export const TEXTO_OBS = Object.freeze({
@@ -42,6 +43,7 @@ export const TEXTO_OBS = Object.freeze({
   PAQUETE_INCOMPLETO: { nombre: 'Paquete incompleto', ayuda: 'El producto es de un paquete y en el documento faltan los demás productos o las cantidades no coinciden. La comisión del paquete se paga solo por los que están completos.' },
   DEVOLUCION_EXCEDIDA: { nombre: 'Devolución mayor que la venta', ayuda: 'Entre todas las notas de crédito de esa venta se devolvió más cantidad de la que se vendió. La comisión se resta de más.' },
   NOTA_DE_CREDITO: { nombre: 'Nota de crédito', ayuda: 'Es una devolución y resta la misma comisión que llevó la venta original. Si esa venta no está cargada, se calcula con la lista de precios vigente.' },
+  CLIENTE_EXCLUIDO: { nombre: 'Cliente con ventas excluidas', ayuda: 'Excluiste antes ventas de este cliente. Esta sigue contando hasta que decidas.' },
   ANULADA: { nombre: 'Documento anulado', ayuda: 'SIEERP marca el documento como anulado. No cuenta para la cuota ni la comisión.' },
 });
 
@@ -75,6 +77,7 @@ export const SUGERENCIA_OBS = Object.freeze({
   PAQUETE_INCOMPLETO: { accion: 'revisada', texto: 'Comprueba en la boleta si el paquete se vendió completo. Si los montos están bien, márcala como revisada. Si no, corrígelos.' },
   DEVOLUCION_EXCEDIDA: { accion: 'revisada', texto: 'Compara las notas de crédito de la venta en SIEERP. Si una está repetida, excluye esa nota. Si todas valen, márcala como revisada.' },
   NOTA_DE_CREDITO: { accion: 'revisada', texto: 'Verifica que la devolución corresponde a una venta de este vendedor y márcala como revisada.' },
+  CLIENTE_EXCLUIDO: { accion: 'excluir', texto: 'Si es una compra de trabajador o una transferencia, excluye la venta. Si cuenta para la comisión, haz clic en "Sí cuenta" y la app deja de preguntar por este cliente.' },
   ANULADA: { accion: 'excluir', texto: 'La app la excluye. Si el documento sí vale, inclúyela.' },
 });
 
