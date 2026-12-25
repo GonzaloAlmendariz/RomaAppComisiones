@@ -6,6 +6,12 @@ import { libroExcel } from './excel.js';
 import { armarReporte } from '../domain/reporte.js';
 import { calcularPeriodo } from '../domain/calculo.js';
 import { datosDemo } from '../domain/demo.js';
+import { compararPagos } from '../domain/comparacionExcel.js';
+import { aplicarCambios, elegir } from '../domain/eleccionExcel.js';
+import { hojasDeExcelAnterior } from '../domain/ejemplo.js';
+import { leerPagosDeExcel } from '../domain/excelAnterior.js';
+import { datosPractica, MOMENTO } from '../domain/practica.js';
+import { cambiarEstadoPeriodo } from '../store/mutators.js';
 
 const colores = JSON.parse(readFileSync(new URL('../../design/identity.json', import.meta.url))).tokens.color;
 const datos = datosDemo('2026-09');
@@ -223,4 +229,23 @@ test('una venta Provis lleva PR y su comisión en la Comisión 1, y una rebajada
   const tienda = venta('Rebaja por precio de tienda');
   assert.match(tienda.getCell(11).formula, /^ROUND\(\(I\d+-0\.5\)\*E\d+,2\)$/);
   assert.equal(numeroDe(tienda.getCell(11)), 3);
+});
+
+test('con lo elegido del Excel de comisiones, las fórmulas y el cierre dan el mismo total', async () => {
+  const base = datosPractica(MOMENTO.REVISADO);
+  const p = base.periodos.at(-1);
+  const calculo = calcularPeriodo(base, p);
+  const casos = compararPagos(base, p, calculo, leerPagosDeExcel(hojasDeExcelAnterior(calculo)).pagos).flatMap((f) => f.grupos.flatMap((g) => g.casos));
+  const [uno, otro] = calculo.liquidaciones.filter((l) => l.nivelCuota).map((l) => l.codigoVendedor);
+  // Además, lo que el Excel de ejemplo no trae: otra retención, un total escrito a mano y el sobreprecio del pie.
+  const elegido = aplicarCambios(elegir(p, casos, 'excel'), [
+    { vendedor: uno, retencion: 30 }, { vendedor: uno, montos: { AJUSTE_COMISIONES: -2500, SOBREPRECIO: 1200 } }, { vendedor: otro, montos: { AJUSTE_TOTAL: 3300 } },
+  ]);
+  const datosElegidos = { ...base, periodos: base.periodos.map((x) => (x.id === p.id ? elegido : x)) };
+  const conElegido = calcularPeriodo(datosElegidos, elegido);
+  assert.notDeepEqual(conElegido.liquidaciones.map((l) => l.totalAPagar), calculo.liquidaciones.map((l) => l.totalAPagar));
+  assert.ok(comprobarFormulas(await leer(armarReporte({ periodo: elegido, calculo: conElegido, elaboradoPor: 'Prueba' }))) !== 0);
+  const cerrado = cambiarEstadoPeriodo(p.id, 'cerrado')(datosElegidos).periodos.find((x) => x.id === p.id);
+  assert.equal(cerrado.estado, 'cerrado');
+  assert.deepEqual(calcularPeriodo(datosElegidos, cerrado).liquidaciones.map((l) => l.totalAPagar), conElegido.liquidaciones.map((l) => l.totalAPagar));
 });
