@@ -28,7 +28,7 @@ Muestra los DNI permitidos y permite agregar uno, cambiar su clave o quitarlo. L
 
 El código de administrador queda en `~/.comisiones-roma-cloudflare/administrador.json`, fuera del repositorio. Conviene anotarlo en otro lugar: permite abrir los datos y administrar desde otra computadora.
 
-**Antes de subir datos reales hace falta la aprobación escrita de la empresa**, porque la app guarda documentos de clientes, ventas y pagos.
+La app guarda documentos de clientes, ventas y pagos. Antes de cargar datos reales, comprueba el ingreso en la app publicada.
 
 ## Primer uso
 

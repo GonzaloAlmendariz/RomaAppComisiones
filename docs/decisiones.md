@@ -296,7 +296,8 @@ sin costo y en una cuenta de Cloudflare separada de sus otras apps. Es la forma 
 requiere instalar nada ni elegir una carpeta. La app de escritorio sale del mismo código, sin ingreso ni internet.
 La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME.md`.
 
-- **Datos reales:** solo con la aprobación escrita de la empresa. Hasta entonces, datos ficticios.
+- **Datos reales:** se cargan después de comprobar la app publicada. Gonzalo decidió que no hace falta una
+  aprobación escrita previa (2026-12-25).
 - **Ingreso:** solo DNI y clave, en cualquier laptop. La clave es la única barrera: por eso tiene un mínimo de
   8 caracteres con letras, no admite las más comunes ni el DNI, y los intentos se limitan. Desde una laptop
   desconocida, 8 cada 15 minutos por red y 60 entre todas. En una que ya ingresó, una espera que se duplica
