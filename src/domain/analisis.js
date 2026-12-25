@@ -5,6 +5,7 @@ import { ESTADO_LINEA, nivelDeCuota } from './calculo.js';
 import { LISTA_OBS } from './observaciones.js';
 import { productosDelPeriodo } from './listasPrecios.js';
 import { UMBRAL_CERCA } from './cuotas.js';
+import { CONCEPTO_PROVIS } from './reglas.js';
 import { esProducto } from './sieerp.js';
 
 /** Cuántas líneas hay en cada estado. */
@@ -150,7 +151,7 @@ export function tareasPendientes({ datos, periodo, calculo }) {
     { id: 'productos-desconocidos', modulo: 'productos', cantidad: distintos(productoDesconocido, 'codigoProducto'), ventas: productoDesconocido.length },
     { id: 'productos-sin-precio', modulo: 'productos', cantidad: sinPrecio, ventas: con('SIN_PRECIO_REAL').length },
     { id: 'productos-sin-comision', modulo: 'productos', cantidad: sinComision, ventas: con('SIN_COMISION_CONFIGURADA').length },
-    { id: 'cuotas', modulo: 'vendedores', filtro: { vista: 'montos' }, cantidad: conVentas.filter((c) => !periodo.config.cuotas[c]?.length).length, ventas: 0 },
+    { id: 'cuotas', modulo: 'vendedores', filtro: { vista: 'montos' }, cantidad: conVentas.filter((c) => !periodo.config.cuotas[c]?.length && !periodo.ajustesCuota?.[c]?.sinCuota).length, ventas: 0 },
   ].sort((a, b) => b.ventas - a.ventas);
   return [
     { id: 'carga', modulo: 'carga', cantidad: cerrado || calculo.lineas.length ? 0 : 1, ventas: 0 },
@@ -226,7 +227,7 @@ export function explicarNivel(liq) {
   }
   if (liq.cuotas?.length) {
     pasos.push(liq.nivelCuota === 0
-      ? 'No alcanzó el nivel 1 de la cuota. Sus ventas no llevan comisión.'
+      ? `No alcanzó el nivel 1 de la cuota. ${liq.provis?.cantidad ? 'Solo sus ventas Provis llevan comisión.' : 'Sus ventas no llevan comisión.'}`
       : liq.nivelCuota === 1
         ? 'Le corresponde el nivel 1 de la cuota. Cada venta lleva la Comisión 1.'
         : 'Le corresponde el nivel 2 de la cuota. Cada venta lleva la Comisión 2, o la Comisión 1 si el producto no tiene Comisión 2.');
@@ -248,7 +249,10 @@ export function explicarLiquidacion(liq, formato) {
   }
   pasos.push(...explicarNivel(liq));
   for (const f of liq.filas) {
-    if (f.tipo === 'comisiones') pasos.push(`Se suma la comisión de ${ventas === 1 ? 'su venta' : `sus ${ventas} ventas`}: ${formato(f.monto)}.`);
+    if (f.tipo === 'comisiones') {
+      pasos.push(`Se suma la comisión de ${ventas === 1 ? 'su venta' : `sus ${ventas} ventas`}: ${formato(f.monto)}.`);
+      if (liq.provis?.exceso) pasos.push(`No alcanzó la cuota, así que de su comisión Provis de ${formato(liq.provis.ventas)} no se pagan ${formato(liq.provis.exceso)}.`);
+    } else if (f.codigo === CONCEPTO_PROVIS && f.monto !== 0) pasos.push(`Se resta ${formato(Math.abs(f.monto))} de comisión Provis, que se deposita en su tarjeta y no lleva retención.`);
     else if (f.tipo === 'monto' && f.monto !== 0) pasos.push(`${f.monto < 0 ? 'Se resta' : 'Se suma'} ${formato(Math.abs(f.monto))} por el concepto "${f.nombre}".`);
     else if (f.tipo === 'sobreprecio' && f.monto !== 0) pasos.push(`Se resta ${formato(Math.abs(f.monto))} por ventas bajo el precio real que su sobreprecio no compensó.`);
     else if (f.tipo === 'subtotal') pasos.push(`El subtotal es ${formato(f.monto)}.`);

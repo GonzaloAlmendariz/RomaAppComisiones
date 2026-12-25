@@ -6,8 +6,8 @@ import { productosDelPeriodo } from './listasPrecios.js';
 import { explicarLiquidacion, explicarNivel, liquidacionAgregada } from './analisis.js';
 import { explicarCalculo } from './explicacion.js';
 import { OBS, TEXTO_OBS } from './observaciones.js';
-import { diasSegunFechas } from './cuotas.js';
-import { fecha } from '../lib/formato.js';
+import { diasSegunFechas, textoSinCuota } from './cuotas.js';
+import { fecha, soles } from '../lib/formato.js';
 import { nombrePeriodo } from './periodo.js';
 import { codigoFormaPago } from './reglas.js';
 import { TIPOS_DOC } from './sieerp.js';
@@ -28,7 +28,7 @@ export const NOMBRE_ESTADO_VENTA = Object.freeze({
 
 /** «Nivel 2», «Nivel 2, concedido», «Bajo el nivel 1» o «Sin cuota». */
 export function textoNivel(liq) {
-  if (!liq.cuotas?.length) return 'Sin cuota';
+  if (!liq.cuotas?.length) return liq.cuota?.sinCuota ? 'Sin cuota' : 'Cuota pendiente';
   if (!liq.nivelCuota) return 'Bajo el nivel 1';
   return liq.nivelCuota > liq.nivelAlcanzado ? `Nivel ${liq.nivelCuota}, concedido` : `Nivel ${liq.nivelCuota}`;
 }
@@ -97,16 +97,19 @@ function venta(l, productoPorConfirmar, recargos) {
     precioReal: l.precioReal,
     lista: l.listaPrecio?.lista ?? null,
     comisionUnidad: l.comisionUnidad ?? 0,
+    provis: Boolean(l.provis),
     comision: l.comision,
     sobreprecio: l.sobreprecio,
     total: l.total,
     linea: l.linea ?? '',
     formaPago: l.formaPago ?? '',
+    provis: Boolean(l.provis),
     sinComision,
     estado: NOMBRE_ESTADO_VENTA[l.estado],
     excluida: l.estado === ESTADO_LINEA.EXCLUIDA,
     // Una misma causa puede venir como observación y como motivo de la comisión en cero.
     observaciones: [...new Set([
+      l.provis && 'Venta Provis',
       sinComision,
       ...l.observaciones.map((o) => TEXTO_OBS[o]?.nombre ?? o),
       productoPorConfirmar && 'Producto por confirmar',
@@ -179,6 +182,7 @@ export function armarReporte({ datos, periodo, calculo, codigos = null, elaborad
         cuotas: l.cuotas,
         cuota: l.cuota,
         filas: l.filas,
+        provis: l.provis ?? null,
         porRevisar: l.porRevisar,
         cantidadVentas: l.vigentes,
         avisos: avisosDelReporte({ demo, periodo, porRevisar: l.porRevisar, porConfirmar: sinConfirmar(lineasDe.get(l.codigoVendedor) ?? []) }),
@@ -199,7 +203,8 @@ function conteoSinComision(detalle) {
   return [...m].sort((a, b) => b[1] - a[1]);
 }
 
-const SIN_CUOTA = 'No tiene cuota registrada. Hasta que la tenga, sus ventas llevan la Comisión 1.';
+/** El depósito en la tarjeta Provis, que va aparte del total a pagar. */
+const fraseProvis = (v) => (v.liquidacion.provis?.deposito ? `Aparte del total, se depositan ${soles(v.liquidacion.provis.deposito)} en su tarjeta Provis, sin retención.` : null);
 
 /** Cuántas ventas no llevan comisión y por qué, o null. Bajo el nivel 1 no la lleva ninguna y eso ya lo dice el nivel. */
 function fraseSinComision(v) {
@@ -227,7 +232,7 @@ export function cuentasDelVendedor(v) {
   }
   const deVentas = (t) => (t.de === 'comisiones' ? { ...t, nombre: `${t.nombre} de ${ventas(v.cantidadVentas)}` } : t);
   return {
-    textos: [...(v.cuotas.length ? explicarNivel(v.liquidacion) : [SIN_CUOTA]), fraseSinComision(v)].filter(Boolean),
+    textos: [...(v.cuotas.length ? explicarNivel(v.liquidacion) : [textoSinCuota(v.cuota)]), fraseSinComision(v), fraseProvis(v)].filter(Boolean),
     cuentas: cuentas.map((c) => ({ ...c, terminos: c.terminos.map(deVentas) })),
     topes: v.pasos.flatMap((p) => p.avisos.filter((a) => typeof a === 'object')),
   };
@@ -236,7 +241,7 @@ export function cuentasDelVendedor(v) {
 /** El cálculo de un vendedor en frases, con lo que explica las ventas que no suman comisión. */
 export function pasosDelVendedor(v, formato) {
   const pasos = explicarLiquidacion(v.liquidacion, formato);
-  if (!v.cuotas.length) pasos.unshift(SIN_CUOTA);
+  if (!v.cuotas.length) pasos.unshift(textoSinCuota(v.cuota));
   const sinComision = fraseSinComision(v);
   if (sinComision) pasos[pasos.findIndex((p) => p.startsWith('Se suma la comisión'))] += ` ${sinComision}`;
   return pasos;

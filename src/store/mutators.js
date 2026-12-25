@@ -4,7 +4,7 @@
 import { calcularPeriodo } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
-import { configPredeterminada } from '../domain/reglas.js';
+import { conArrastre, configPredeterminada } from '../domain/reglas.js';
 
 /** Cambia un periodo. Un periodo cerrado no se modifica: primero hay que reabrirlo. */
 const conPeriodo = (datos, idPeriodo, cambio) => ({
@@ -25,6 +25,10 @@ const decidida = (l) => ({
 
 export const marcarRevisada = (idPeriodo, idLinea, revisada = true) => (datos) =>
   conLinea(datos, idPeriodo, idLinea, (l) => ({ ...decidida(l), revisada }));
+
+/** Una venta Provis lleva su comisión aparte de la cuota. Marcarla la da por revisada. */
+export const marcarProvis = (idPeriodo, idLinea, provis = true) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, ({ provis: _, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...l, revisada: false }));
 
 /** consulta: { a, pregunta, persona, fecha }. Reemplaza a la anterior, si la había. */
 export const consultarLinea = (idPeriodo, idLinea, consulta) => (datos) =>
@@ -170,7 +174,7 @@ export const reabrirPeriodo = (idPeriodo) => (datos) => ({
   periodos: datos.periodos.map((p) => {
     if (p.id !== idPeriodo || p.estado !== 'cerrado') return p;
     const { cierre: _, vistosBuenos: __, ...resto } = p;
-    return { ...resto, estado: 'en-revision' };
+    return { ...resto, estado: 'en-revision', config: { ...resto.config, conceptos: conArrastre(resto.config.conceptos) } };
   }),
 });
 
@@ -182,7 +186,7 @@ export const reemplazarDatos = (nuevos) => () => nuevos;
 
 /**
  * Ajustes de la cuota de un vendedor en un periodo: días trabajados y nivel concedido.
- * cambios: { dias?, motivoDias?, nivel?, motivoNivel? }; null quita ese dato.
+ * cambios: { dias?, diasBase?, motivoDias?, nivel?, motivoNivel? }; null quita ese dato.
  */
 export const fijarAjusteCuota = (idPeriodo, codigo, cambios) => (datos) =>
   conPeriodo(datos, idPeriodo, (p) => {

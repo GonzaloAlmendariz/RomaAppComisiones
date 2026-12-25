@@ -21,11 +21,15 @@ const ACCIONES = {
   'quitar-revision': ['ventas', 'Revisión quitada'],
   'excluir-linea': ['ventas', 'Venta excluida'],
   'incluir-linea': ['ventas', 'Venta incluida de nuevo'],
+  'marcar-provis': ['ventas', 'Venta marcada como Provis'],
+  'quitar-provis': ['ventas', 'Marca de venta Provis quitada'],
   'consultar-linea': ['ventas', 'Venta en consulta'],
   'responder-consulta': ['ventas', 'Respuesta registrada'],
   'quitar-consulta': ['ventas', 'Consulta quitada'],
   'editar-montos': ['vendedores', 'Cuotas y descuentos cambiados'],
   'editar-descuentos': ['vendedores', 'Descuentos cambiados'],
+  'sin-cuota': ['vendedores', 'Vendedor sin cuota'],
+  'cuota-pendiente': ['vendedores', 'Cuota por registrar'],
   'ajustar-cuota': ['vendedores', 'Cuota ajustada'],
   'registrar-vendedor': ['vendedores', 'Vendedor registrado'],
   'editar-vendedor': ['vendedores', 'Vendedor editado'],
@@ -54,6 +58,7 @@ const DATOS = {
   precioReal: ['Precio real', 'monto'],
   comision1: ['Comisión 1', 'monto'],
   comision2: ['Comisión 2', 'monto'],
+  comisionProvis: ['Comisión Provis', 'monto'],
   precioBase: ['Precio público', 'monto'],
   precioTienda: ['Precio de tienda', 'monto'],
   precioMinimo: ['Precio mínimo', 'monto'],
@@ -71,12 +76,13 @@ const DATOS = {
   cuota1: ['Cuota nivel 1', 'monto'],
   cuota2: ['Cuota nivel 2', 'monto'],
   dias: ['Días trabajados', 'numero'],
+  diasBase: ['Días laborables del periodo', 'numero'],
   nivel: ['Nivel concedido', 'numero'],
   retencion: ['Retención', 'porcentaje'],
   total: ['Total a pagar', 'monto'],
 };
 const CORRECCION = ['precioReal', 'comision1', 'comision2'];
-const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', ...CAMPOS_VIGENCIA];
+const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', 'comisionProvis', ...CAMPOS_VIGENCIA];
 const VENDEDOR = ['codigo', 'nombre', 'estado', 'fechaIngreso', 'fechaSalida', 'cuota1', 'cuota2'];
 
 const valor = (x) => (x === undefined || x === '' ? null : x);
@@ -151,7 +157,7 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
     else if (e.producto && pa && pn) cambios = cambiosDeProducto(anterior, nuevos, id, e.producto);
     else if (e.accion === 'editar-vendedor' || e.accion === 'registrar-vendedor') cambios = cambiosDeVendedor(anterior, nuevos, id, e.vendedor);
     else if (e.accion === 'editar-descuentos' && pn) cambios = diferencias(pa?.montos?.[e.vendedor], pn.montos?.[e.vendedor], Object.keys(e.montos)).filter((c) => (c.antes ?? 0) !== (c.ahora ?? 0));
-    else if (e.accion === 'ajustar-cuota' && pn) cambios = diferencias(pa?.ajustesCuota?.[e.vendedor], pn.ajustesCuota?.[e.vendedor], ['dias', 'nivel']);
+    else if (e.accion === 'ajustar-cuota' && pn) cambios = diferencias(pa?.ajustesCuota?.[e.vendedor], pn.ajustesCuota?.[e.vendedor], ['dias', 'diasBase', 'nivel']);
     else if (e.accion === 'editar-reglas' && pa && pn) cambios = cambiosDeReglas(pa, pn);
 
     const consulta = ['consultar-linea', 'responder-consulta'].includes(e.accion) && pn?.lineas.find((l) => l.id === venta)?.consulta;

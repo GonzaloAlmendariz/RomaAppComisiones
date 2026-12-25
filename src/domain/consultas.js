@@ -13,6 +13,7 @@ const SUGERIDAS = {
   SIN_COMISION_1: ['Logística', '¿Este producto tiene Comisión 1?'],
   BAJO_PRECIO_MINIMO: ['Gerencia', '¿Se aprobó vender por debajo del precio mínimo?'],
   SOBREPRECIO_NEGATIVO: ['Vendedor', '¿Con qué venta se compensa el precio? Envíame la boleta.'],
+  CAMBIO_DE_PRECIO: ['Logística', '¿Desde qué hora rige el precio nuevo?'],
   PRECIO_CERO: ['Vendedor', '¿Fue un producto Provis, un obsequio o un error?'],
   NOTA_DE_CREDITO: ['Vendedor', '¿A qué venta corresponde esta devolución?'],
   ANULADA: ['Vendedor', '¿Por qué se anuló el documento y cuál lo reemplaza?'],

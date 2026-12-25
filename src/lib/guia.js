@@ -145,12 +145,12 @@ export const TAREAS_GUIA = [
     ],
   },
   {
-    id: 'dias-trabajados', grupo: 'liquidacion', dice: ['salió de vacaciones', 'faltó varios días', 'tuvo permiso', 'descanso médico', 'entró a mitad de mes', 'trabajó menos días', 'cuota proporcional', 'estuvo enfermo', 'entró a medio mes', 'se le baja la cuota por los días', 'licencia', 'proporcional a los días', 'entró el día 10', 'solo trabajó dos semanas'],
+    id: 'dias-trabajados', grupo: 'liquidacion', dice: ['salió de vacaciones', 'faltó varios días', 'tuvo permiso', 'descanso médico', 'entró a mitad de mes', 'trabajó menos días', 'cuota proporcional', 'estuvo enfermo', 'entró a medio mes', 'se le baja la cuota por los días', 'licencia', 'proporcional a los días', 'entró el día 10', 'solo trabajó dos semanas', 'contar solo días laborables', 'sin contar los domingos'],
     titulo: 'Ajustar la cuota por días trabajados', resumen: 'Escribes los días y la app hace la regla de tres.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en el que tuvo vacaciones o permisos.' },
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'ajustar-cuota', titulo: 'Abre su cuota', texto: 'Haz clic en "Ajustar cuota".' },
-      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'cuota' }), en: 'form-cuota', titulo: 'Escribe los días', texto: 'Anota los días que trabajó y el motivo. La cuota baja en la misma proporción. También puedes concederle un nivel si quedó muy cerca.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'cuota' }), en: 'form-cuota', titulo: 'Escribe los días', texto: 'Elige si se cuentan los días de calendario o los laborables. Anota los días que trabajó y el motivo. La cuota baja en la misma proporción. También puedes concederle un nivel si quedó muy cerca.' },
     ],
   },
   {
@@ -377,6 +377,46 @@ export const TAREAS_GUIA = [
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos".' },
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe los montos', texto: 'Cada concepto tiene su casilla. Escribe los montos sin signo. Abajo ves cómo cambia el total a pagar.' },
+    ],
+  },
+  {
+    id: 'venta-provis', grupo: 'revision', dice: ['venta provis', 'marcar como provis', 'producto con comisión provis', 'poner PR en una venta', 'la comisión provis', 'es de provis y salió a cero', 'pagar el provis', 'depósito en la tarjeta provis', 'provis aunque no llegue a la cuota'],
+    titulo: 'Marcar una venta Provis', resumen: 'Lleva su comisión completa, sin depender de la cuota y sin retención.', falta: conVenta,
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Marca la venta', texto: 'Abre la venta y haz clic en "Marcar Provis". Es lo que en el Excel anotabas como PR.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'liquidacion', titulo: 'Comprueba el depósito', texto: 'La app suma las ventas Provis del vendedor, hasta S/ 500, y muestra cuánto va a su tarjeta. Ese monto sale del total antes de la retención.' },
+    ],
+  },
+  {
+    id: 'vendedor-sin-cuota', grupo: 'liquidacion', dice: ['vendedor sin cuota', 'no tiene cuota', 'cuota x', 'gana según lo que vende', 'no tiene meta', 'no le ponemos cuota', 'vende lo que quiera'],
+    titulo: 'Liquidar a un vendedor sin cuota', resumen: 'Gana la Comisión 1 por cada venta.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en el que vende sin cuota.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'franja-vendedor', titulo: 'Indica que no tiene cuota', texto: 'Si no tiene montos en su cuota, aquí aparece el botón "Vende sin cuota". Si los tiene, bórralos primero en "Cuotas y descuentos".' },
+    ],
+  },
+  {
+    id: 'compensar-sobreprecio', grupo: 'liquidacion', dice: ['vendió más barato', 'con qué se compensó', 'recuperar la diferencia con otros productos', 'vendió bajo el precio', 'por qué le descuentan', 'lo vendió más barato en un paquete', 'a quién se le descuenta el sobreprecio'],
+    titulo: 'Ver cómo se compensó un precio más bajo', resumen: 'Qué ventas recuperaron la diferencia y cuánto se descuenta.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'sobreprecio', titulo: 'Mira el sobreprecio', texto: 'En Vendedores, abre al vendedor. Aquí ves cuánto vendió por debajo del precio real, cuánto recuperó y cuánto se le descuenta.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'calculo' }), en: 'mapa-calculo', titulo: 'Abre el paso Sobreprecio', texto: 'En la tabla de ese paso, cada venta más barata figura junto a las ventas que cubrieron su diferencia.' },
+    ],
+  },
+  {
+    id: 'pagar-lo-pendiente', grupo: 'liquidacion', dice: ['se le pagó de menos el mes pasado', 'faltó pagarle una comisión', 'pagar una diferencia de un mes cerrado', 'me equivoqué en un mes que ya cerré', 'reintegro de comisión', 'regularizar un pago anterior'],
+    titulo: 'Pagar una comisión pendiente de otro periodo', resumen: 'Se suma antes de la retención del 50 %.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos".' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe la comisión que faltó', texto: 'En "Comisión pendiente de otro periodo" escribe el monto completo. La app le aplica la retención y abajo ves el total a pagar.' },
+    ],
+  },
+  {
+    id: 'descontar-saldo', grupo: 'liquidacion', dice: ['su total salió negativo', 'quedó debiendo el mes pasado', 'cobrarle lo que quedó debiendo', 'saldo negativo del periodo anterior', 'terminó en contra', 'arrastrar la deuda al mes siguiente'],
+    titulo: 'Descontar el saldo en contra del periodo anterior', resumen: 'Cuando su total del periodo anterior quedó negativo.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos". Si quedó con saldo en contra, ahí figura cuánto debe.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe el saldo', texto: 'En "Saldo en contra del periodo anterior" escribe el monto sin signo. Se resta después de la retención.' },
     ],
   },
   {

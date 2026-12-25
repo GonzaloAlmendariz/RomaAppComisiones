@@ -270,7 +270,7 @@ function formulasDeConceptos(filas, celdas, rango) {
   let inicio = 0; // desde dónde se suma: la primera fila o el último subtotal
   let base = null; // las comisiones o el último subtotal
   return filas.map((f, i) => {
-    if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')}),2)`; }
+    if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')})${f.exceso ? `-${f.exceso / 100}` : ''},2)`; }
     if (f.tipo === 'sobreprecio') return `MIN(0,ROUND(SUM(${rango('sp')}),2))`;
     if (f.tipo === 'monto') return f.maximo && f.ingresado > f.maximo ? `${f.monto < 0 ? '-' : ''}MIN(${f.ingresado / 100},${f.maximo / 100})` : null;
     if (f.tipo === 'porcentaje') {
@@ -424,9 +424,10 @@ function hojaVendedor(libro, p, reporte, v, usados) {
     ...v.cuotas.map((q, i) => [`c${i + 1}`, `Cuota nivel ${i + 1}${cuota?.proporcional ? ' (proporcional)' : ''}`, aSoles(q), FORMATO_SOLES,
       cuota?.proporcional && redondeoDeExcel((cuota.completas[i] / 100) * cuota.dias / cuota.diasPeriodo) === q
         ? (celda) => `ROUND(${celda[`completa${i + 1}`]}*${celda.dias}/${celda.diasPeriodo},2)` : null]),
-    ['avance', 'Avance de cuota', v.avance ?? 'Sin cuota', formatoAvance(v.avance), v.avance === null ? null : (celda) => `${celda.ventas}/${celda.c1}`],
+    ['avance', 'Avance de cuota', v.avance ?? v.nivel, formatoAvance(v.avance), v.avance === null ? null : (celda) => `${celda.ventas}/${celda.c1}`],
     ['nivel', 'Nivel', v.nivel],
     ...(concedido ? [['motivoNivel', 'Motivo del nivel', cuota.motivoNivel ?? ''], ['autorizadoPor', 'Confirmado por', cuota.autorizadoPor ?? '']] : []),
+    ...(v.provis?.deposito ? [['provis', 'Depósito en tarjeta Provis', aSoles(v.provis.deposito), FORMATO_SOLES]] : []),
     ['sobreprecio', 'Saldo de sobreprecio', aSoles(v.sobreprecio), FORMATO_SOLES, (_, rango) => `ROUND(SUM(${rango('sp')}),2)`],
   ];
   const finLiq = estadoLiquidacion(hoja, p, v.filas, fila0, [1, 2, 3]);

@@ -9,7 +9,8 @@ import { compararEfecto, efectoEnPagos } from './registro.js';
 const datos = datosDemo();
 const periodo = datos.periodos.at(-1);
 const calculo = calcularPeriodo(datos, periodo);
-const venta = calculo.lineas.find((l) => l.estado === 'calculada' && l.comision > 0);
+// Una venta Provis bajo la cuota mueve el depósito en la tarjeta, no el total: se elige una que no lo sea.
+const venta = calculo.lineas.find((l) => l.estado === 'calculada' && l.comision > 0 && !l.provis);
 
 /** Lo mismo que hace mutate al guardar. */
 function guardar(antes, fn, vendedor) {

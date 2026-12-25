@@ -125,12 +125,13 @@ const historialCargas = () => flujo('historial', '/carga', async (p) => {
     await p.locator('.carga__acciones .boton--primario').click();
     await filas.getByText(`ventas-${i}.xlsx`).waitFor();
   };
+  const antes = Number(await p.locator('.riel__contador').innerText());
   for (let i = 1; i <= 6; i += 1) await cargar(i);
   const textos = await filas.allInnerTexts();
   comprobar('quedan las cinco cargas más recientes, la última primero', textos.length === 5 && /ventas-6/.test(textos[0]) && /ventas-2/.test(textos[4]), textos.join(' | '));
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
   await p.locator('tbody tr[data-index="0"]').waitFor();
-  comprobar('la venta de la carga que salió sigue por revisar', (await p.evaluate(() => document.querySelector('.riel__contador').textContent)) === '151', await p.locator('.riel__contador').innerText());
+  comprobar('la venta de la carga que salió sigue por revisar', (await p.evaluate(() => document.querySelector('.riel__contador').textContent)) === String(antes + 6), await p.locator('.riel__contador').innerText());
   await p.goBack();
   await deshacer(p);
   await filas.getByText('ventas-1.xlsx').waitFor();
@@ -461,6 +462,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   await cambia(null);
   comprobar('la flecha del teclado pasa al siguiente', /^Caso 2 de/.test(await lugar()), await lugar());
   let antes = caso();
+  const resueltos = await p.locator('.caso-pieza--listo').count();
   const cabecera = await p.locator('.caso__cabecera').boundingBox();
   await p.mouse.move(cabecera.x + 400, cabecera.y + 20);
   await p.mouse.down();
@@ -476,7 +478,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   antes = caso();
   await p.getByRole('button', { name: /arcar como revisada/ }).first().click();
   await cambia(antes);
-  comprobar('resolver abre el siguiente y conserva el lugar', /^Caso 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === 1, await lugar());
+  comprobar('resolver abre el siguiente y conserva el lugar', /^Caso 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === resueltos + 1, await lugar());
   const siguiente = caso();
   await deshacer(p);
   await cambia(siguiente);

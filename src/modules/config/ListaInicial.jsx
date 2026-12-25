@@ -72,7 +72,7 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
               <div className={porConfirmar ? 'resumen-cambios--alerta' : ''}><strong>{numero(porConfirmar, 0)}</strong><span>Por confirmar</span></div>
             </div>
             {porConfirmar > 0 && (
-              <p>Un producto queda por confirmar si se vendió menos de 3 veces en su último periodo, si sus ventas tienen montos distintos o si no se sabe cuánto paga con el nivel 1. Se encuentran con el filtro &quot;Por confirmar&quot;.</p>
+              <p>Un producto queda por confirmar si se vendió menos de 3 veces en su último periodo, si sus ventas tienen montos distintos o si no se sabe cuánto paga con el nivel 1. La comisión de las ventas marcadas PR se guarda como comisión Provis. Se encuentran con el filtro &quot;Por confirmar&quot;.</p>
             )}
             {resultado.nuevos.length > 0 && (
               <section aria-label="Productos nuevos">

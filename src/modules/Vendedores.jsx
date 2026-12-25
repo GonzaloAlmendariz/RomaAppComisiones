@@ -13,8 +13,11 @@ import { Avatar, BalaCuota, BarraSegmentada, EstadoLiquidacion, Heroe, Pano } fr
 import { useBorrador } from '../store/useBorrador.js';
 import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { CampoMonto, CampoTexto, Efecto, PanelLateral, Seccion, Segmentado } from '../ui/formulario.jsx';
-import { calcularLiquidacion, nivelDeCuota, nombreTotal } from '../domain/calculo.js';
-import { cuotaProporcional, diasSegunFechas } from '../domain/cuotas.js';
+import { calcularLiquidacion, nivelDeCuota, nombreTotal, saldoAnterior } from '../domain/calculo.js';
+import { cuotaProporcional, diasDelPeriodo, diasLaborables, diasSegunFechas, laborablesSegunFechas, textoSinCuota } from '../domain/cuotas.js';
+import { CONCEPTO_PROVIS } from '../domain/reglas.js';
+import { explicarCalculo } from '../domain/explicacion.js';
+import { seguimientoDelSobreprecio } from '../domain/sobreprecio.js';
 import { buscarVentas } from '../domain/catalogo.js';
 import { leerMonto } from '../domain/dinero.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
@@ -107,9 +110,11 @@ export function ListaVendedores() {
 /** Reparte las comisiones de una liquidación en lo que se paga, lo retenido y los descuentos. */
 function reparto(liq) {
   const retenido = -liq.filas.filter((f) => f.tipo === 'porcentaje').reduce((x, f) => x + f.monto, 0);
-  const descuentos = -liq.filas.filter((f) => (f.tipo === 'monto' || f.tipo === 'sobreprecio') && f.monto < 0).reduce((x, f) => x + f.monto, 0);
+  const descuentos = -liq.filas.filter((f) => (f.tipo === 'monto' || f.tipo === 'sobreprecio') && f.codigo !== CONCEPTO_PROVIS && f.monto < 0).reduce((x, f) => x + f.monto, 0);
+  const provis = -(liq.filas.find((f) => f.codigo === CONCEPTO_PROVIS)?.monto ?? 0);
   return [
     { id: 'paga', nombre: 'Pago', valor: Math.max(0, liq.totalAPagar), tono: 'listo' },
+    ...(provis > 0 ? [{ id: 'provis', nombre: 'Tarjeta Provis', valor: provis, tono: 'corregido' }] : []),
     { id: 'ret', nombre: 'Retención', valor: Math.max(0, retenido), tono: 'excluido' },
     { id: 'desc', nombre: 'Descuentos', valor: Math.max(0, descuentos), tono: 'negativo' },
   ];
@@ -117,8 +122,11 @@ function reparto(liq) {
 
 /** De dónde sale cada monto de la liquidación, en una línea bajo su nombre. */
 function detallesLiquidacion(liq) {
+  const { provis } = liq;
+  const deProvis = provis?.manual ? 'Monto escrito a mano' : provis?.cantidad ? `Comisión de ${plural(provis.cantidad, 'venta Provis', 'ventas Provis')}` : null;
   return Object.fromEntries(liq.filas.map((f) => [f.codigo,
-    f.tipo === 'comisiones' ? `Suma de ${plural(liq.vigentes, 'venta', 'ventas')}`
+    f.codigo === CONCEPTO_PROVIS ? deProvis
+      : f.tipo === 'comisiones' ? `Suma de ${plural(liq.vigentes, 'venta', 'ventas')}`
       : f.tipo === 'porcentaje' ? `${soles(f.base)} × ${numero(f.porcentaje, Number.isInteger(f.porcentaje) ? 0 : 2)} %`
         : f.tipo === 'sobreprecio' ? `Saldo del periodo: ${soles(liq.sobreprecio)}` : null]));
 }
@@ -127,13 +135,15 @@ const aTexto = (c) => (c === null || c === undefined ? '' : numero(c / 100));
 
 /** Panel para indicar los descuentos y montos del vendedor en el periodo, con el total que resulta. */
 function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, recuperado, urlPanel }) {
-  const { mutate } = useDatos();
+  const { datos, mutate } = useDatos();
   const conceptos = periodo.config.conceptos.filter((c) => c.tipo === 'monto');
+  const enContra = saldoAnterior(datos, periodo, liq.codigoVendedor);
   const actuales = periodo.montos?.[liq.codigoVendedor] ?? {};
-  const inicial = Object.fromEntries(conceptos.map((c) => [c.codigo, aTexto(actuales[c.codigo] ?? 0)]));
+  const inicial = Object.fromEntries(conceptos.map((c) => [c.codigo, aTexto(actuales[c.codigo] ?? (c.codigo === CONCEPTO_PROVIS ? null : 0))]));
   const borrador = useBorrador({ tipo: 'descuentos', periodo: periodo.id, id: liq.codigoVendedor }, inicial, { recuperado, activo: abierto });
   const { b, setB } = borrador;
-  const valores = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, leerMonto(v) ?? 0]));
+  // Sin un monto escrito, la tarjeta Provis se llena con la comisión de sus ventas Provis.
+  const valores = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, leerMonto(v) ?? (k === CONCEPTO_PROVIS ? null : 0)]));
   const tope = Object.fromEntries(conceptos.filter((c) => c.maximo).map((c) => [c.codigo, c.maximo]));
   const errores = Object.fromEntries(Object.entries(valores)
     .filter(([k, v]) => Number.isNaN(v) || v < 0 || (tope[k] && v > tope[k]))
@@ -146,7 +156,7 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
   const guardar = (e) => {
     e.preventDefault();
     if (!valido) return;
-    const cambios = conceptos.filter((c) => valores[c.codigo] !== (actuales[c.codigo] ?? 0));
+    const cambios = conceptos.filter((c) => valores[c.codigo] !== (actuales[c.codigo] ?? (c.codigo === CONCEPTO_PROVIS ? null : 0)));
     borrador.terminar();
     mutate(todos(...cambios.map((c) => fijarMonto(periodo.id, liq.codigoVendedor, c.codigo, valores[c.codigo])),
       registrar({ accion: 'editar-descuentos', vendedor: liq.codigoVendedor, montos: valores })),
@@ -161,8 +171,12 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
       <Seccion titulo={titulo} columnas={2}>
         {lista.map((c) => (
           <CampoMonto key={c.codigo} etiqueta={c.maximo ? `${c.nombre}, hasta ${soles(c.maximo)}` : c.nombre} valor={b[c.codigo]} error={errores[c.codigo]} mostrar={false}
+            {...(c.codigo === CONCEPTO_PROVIS ? { placeholder: aTexto(Math.min(liq.provis?.ventas ?? 0, c.maximo ?? Infinity)) } : {})}
             onCambio={(v) => setB((x) => ({ ...x, [c.codigo]: v }))} />
         ))}
+        {signo === -1 && lista.some((c) => c.codigo === CONCEPTO_PROVIS) && (
+          <p className="nota campo--completo">La tarjeta Provis se llena con la comisión de sus ventas Provis. Escribe un monto solo si es otro.</p>
+        )}
       </Seccion>
     );
   };
@@ -179,6 +193,9 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
       )}>
       <form id="form-descuentos" data-recorrido="form-descuentos" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
+        {enContra < 0 && (
+          <p className="nota">En el periodo anterior su total quedó en {soles(enContra)}. Para descontarlo, escribe {soles(-enContra)} en &quot;Saldo en contra del periodo anterior&quot;.</p>
+        )}
         {grupo(-1, 'Descuentos')}
         {grupo(1, 'Montos a favor')}
         <div className="panel-resultado">
@@ -197,10 +214,16 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
  */
 function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlPanel }) {
   const { mutate } = useDatos();
-  const { completas, diasPeriodo, nivelConcedido } = liq.cuota;
+  const { completas, nivelConcedido } = liq.cuota;
   const ajustes = periodo.ajustesCuota?.[liq.codigoVendedor] ?? {};
-  const porFechas = liq.vendedor.desconocido ? diasPeriodo : diasSegunFechas(liq.vendedor, periodo);
+  const calendario = diasDelPeriodo(periodo);
+  const segunFechas = (conteo) => {
+    if (conteo === 'laborables') return liq.vendedor.desconocido ? diasLaborables(periodo) : laborablesSegunFechas(liq.vendedor, periodo);
+    return liq.vendedor.desconocido ? calendario : diasSegunFechas(liq.vendedor, periodo);
+  };
   const inicial = {
+    conteo: ajustes.diasBase ? 'laborables' : 'calendario',
+    base: String(ajustes.diasBase ?? diasLaborables(periodo)),
     dias: String(liq.cuota.dias),
     motivoDias: ajustes.motivoDias ?? '',
     nivel: String(nivelConcedido ?? 0),
@@ -212,12 +235,20 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
   const [intentado, setIntentado] = useState(false);
   const cambiar = (campo) => (valor) => setB((x) => ({ ...x, [campo]: valor }));
 
+  const laborables = b.conteo === 'laborables';
+  const base = /^\d+$/.test(b.base.trim()) ? Number(b.base) : NaN;
+  const baseValida = !laborables || (base > 0 && base <= calendario);
+  const diasPeriodo = laborables && baseValida ? base : calendario;
+  const porFechas = segunFechas(b.conteo);
+  // Al cambiar la forma de contar, los días empiezan en los que salen de sus fechas.
+  const cambiarConteo = (conteo) => setB((x) => ({ ...x, conteo, base: String(diasLaborables(periodo)), dias: String(segunFechas(conteo)) }));
   const dias = /^\d+$/.test(b.dias.trim()) ? Number(b.dias) : NaN;
   const diasValidos = Number.isInteger(dias) && dias >= 0 && dias <= diasPeriodo;
   const cuotas = completas.map((c) => cuotaProporcional(c, diasValidos ? dias : diasPeriodo, diasPeriodo));
   const alcanzado = nivelDeCuota(liq.ventas, cuotas);
   const nivel = Number(b.nivel) > alcanzado ? Number(b.nivel) : 0;
   const errores = {
+    ...(baseValida ? {} : { base: `Escribe un número de días entre 1 y ${calendario}.` }),
     ...(diasValidos ? {} : { dias: `Escribe un número de días entre 0 y ${diasPeriodo}.` }),
     ...(nivel && !b.motivoNivel.trim() ? { motivoNivel: 'Escribe el motivo del nivel concedido.' } : {}),
     ...(nivel && !b.autorizadoPor.trim() ? { autorizadoPor: 'Escribe quién confirmó el nivel.' } : {}),
@@ -231,13 +262,15 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
 
   const manual = diasValidos && dias !== porFechas;
   const cambios = {
-    dias: manual ? dias : null,
+    // Con días laborables se guardan siempre: el total del periodo ya no es el del calendario.
+    dias: manual || laborables ? dias : null,
+    diasBase: laborables ? base : null,
     motivoDias: manual ? b.motivoDias.trim() : null,
     nivel: nivel || null,
     motivoNivel: nivel ? b.motivoNivel.trim() : null,
     autorizadoPor: nivel ? b.autorizadoPor.trim() : null,
   };
-  const efecto = useEfecto(calculo, periodo.id, abierto && hayCambios && diasValidos ? fijarAjusteCuota(periodo.id, liq.codigoVendedor, cambios) : null, `${dias}|${nivel}`);
+  const efecto = useEfecto(calculo, periodo.id, abierto && hayCambios && diasValidos && baseValida ? fijarAjusteCuota(periodo.id, liq.codigoVendedor, cambios) : null, `${dias}|${b.conteo}|${b.base}|${nivel}`);
   const nombreNivel = (n) => (n ? `Nivel ${n}` : 'Bajo el nivel 1');
 
   const guardar = (e) => {
@@ -265,11 +298,16 @@ function PanelCuota({ abierto, onCerrar, liq, periodo, calculo, recuperado, urlP
       <form id="form-cuota" data-recorrido="form-cuota" className="formulario-panel" onSubmit={guardar} noValidate>
         <BorradorRecuperado borrador={borrador} />
         <Seccion titulo="Días trabajados" columnas={2}>
+          <div className="campo--completo">
+            <Segmentado etiqueta="Días que se cuentan" valor={b.conteo} onCambio={cambiarConteo} opciones={[['calendario', 'De calendario'], ['laborables', 'Laborables']]} />
+          </div>
+          {laborables && <CampoTexto etiqueta="Días laborables del periodo" valor={b.base} onCambio={cambiar('base')} error={err('base')} inputMode="numeric" maxLength={2} />}
           <CampoTexto etiqueta={`Días trabajados de ${diasPeriodo}`} valor={b.dias} onCambio={cambiar('dias')} error={err('dias')}
             inputMode="numeric" maxLength={2} />
           {/* El motivo solo hace falta si los días no son los de sus fechas. Su lugar queda reservado. */}
-          {manual ? <CampoTexto etiqueta="Motivo" valor={b.motivoDias} onCambio={cambiar('motivoDias')} placeholder="Vacaciones del 1 al 11" maxLength={80} /> : <span aria-hidden="true" />}
+          {manual ? <CampoTexto etiqueta="Motivo" valor={b.motivoDias} onCambio={cambiar('motivoDias')} placeholder="Vacaciones del 1 al 11" maxLength={80} /> : !laborables && <span aria-hidden="true" />}
           <p className="nota campo--completo">
+            {laborables && 'Se cuentan de lunes a sábado. Si hubo feriados, resta esos días del total. '}
             {porFechas < diasPeriodo
               ? `Según sus fechas de ingreso y salida trabajó ${plural(porFechas, 'día', 'días')}.`
               : 'Si tuvo vacaciones o permisos, escribe los días que trabajó. La cuota baja en la misma proporción.'}
@@ -369,6 +407,8 @@ export function DetalleVendedor() {
 
   const liq = calculo.liquidaciones.find((l) => l.codigoVendedor === codigo);
   const lineas = useMemo(() => calculo.lineas.filter((l) => l.codigoVendedor === codigo), [calculo, codigo]);
+  const seguimiento = useMemo(() => seguimientoDelSobreprecio(lineas), [lineas]);
+  const { mutate } = useDatos();
 
   const volver = (
     <Link className="enlace-volver" to={rutaDe('vendedores', { periodo: periodo.id })}>
@@ -387,6 +427,9 @@ export function DetalleVendedor() {
   }
 
   const cerrado = periodo.estado === 'cerrado';
+  const cambiarSinCuota = (sinCuota) => mutate(todos(fijarAjusteCuota(periodo.id, codigo, { sinCuota: sinCuota || null }),
+    registrar({ accion: sinCuota ? 'sin-cuota' : 'cuota-pendiente', periodo: periodo.id, vendedor: codigo })),
+  { mensaje: sinCuota ? `${nombrePropio(liq.vendedor.nombre)} queda sin cuota en este periodo.` : `${nombrePropio(liq.vendedor.nombre)} vuelve a tener la cuota por registrar.` });
   const elegida = lineas.find((l) => l.id === idLinea) ?? null;
   const conteo = Object.fromEntries(Object.keys(ESTADOS_LINEA).map((e) => [e, lineas.filter((l) => l.estado === e).length]));
 
@@ -456,11 +499,13 @@ export function DetalleVendedor() {
               <BarraSegmentada etiqueta="Reparto de las comisiones" segmentos={reparto(liq)} formato={soles} retraso={esperaDelTotal(liq.filas.length)} />
             </div>
             <div className="franja__bloque">
-              <Heroe etiqueta="Avance de cuota" icono={IconCuota} valor={liq.avanceCuota === null ? 'Sin cuota' : porcentajeTexto(liq.avanceCuota)}>
-                Ventas: {soles(liq.ventas)}{liq.cuota.proporcional && `. Cuota por ${liq.cuota.dias} de ${liq.cuota.diasPeriodo} días`}
+              <Heroe etiqueta="Avance de cuota" icono={IconCuota} valor={liq.avanceCuota === null ? (liq.cuota.sinCuota ? 'Sin cuota' : 'Cuota pendiente') : porcentajeTexto(liq.avanceCuota)}>
+                Ventas: {soles(liq.ventas)}{liq.cuota.proporcional && `. Cuota por ${liq.cuota.dias} de ${liq.cuota.diasPeriodo} días${liq.cuota.laborables ? ' laborables' : ''}`}
               </Heroe>
               <div>
-              <BalaCuota ventas={liq.ventas} cuotas={liq.cuotas} nivelConcedido={liq.cuota.nivelConcedido} />
+              {liq.cuotas.length > 0
+                ? <BalaCuota ventas={liq.ventas} cuotas={liq.cuotas} nivelConcedido={liq.cuota.nivelConcedido} />
+                : <p className="franja__detalle">{textoSinCuota(liq.cuota)}</p>}
               {liq.nivelCuota > liq.nivelAlcanzado && liq.cuota.motivoNivel && (
                 <p className="franja__detalle">
                   {liq.cuota.motivoNivel}{liq.cuota.autorizadoPor ? `. Confirmado por ${liq.cuota.autorizadoPor}` : ''}
@@ -468,10 +513,15 @@ export function DetalleVendedor() {
               )}
               </div>
               {!cerrado && !liq.vendedor.desconocido && (
-                <Boton variante="secundario" icono={IconCuota} data-recorrido="ajustar-cuota"
-                  onClick={() => (liq.cuotas.length ? cambiar({ editar: 'cuota' }) : navegar(rutaDe('vendedores', { periodo: periodo.id, vista: 'montos' })))}>
-                  {liq.cuotas.length ? 'Ajustar cuota' : 'Registrar cuota'}
-                </Boton>
+                <div className="franja__acciones">
+                  <Boton variante="secundario" icono={IconCuota} data-recorrido="ajustar-cuota"
+                    onClick={() => (liq.cuotas.length ? cambiar({ editar: 'cuota' }) : navegar(rutaDe('vendedores', { periodo: periodo.id, vista: 'montos' })))}>
+                    {liq.cuotas.length ? 'Ajustar cuota' : 'Registrar cuota'}
+                  </Boton>
+                  {!liq.cuotas.length && (
+                    <Boton onClick={() => cambiarSinCuota(!liq.cuota.sinCuota)}>{liq.cuota.sinCuota ? 'Cuota por registrar' : 'Vende sin cuota'}</Boton>
+                  )}
+                </div>
               )}
             </div>
             <div className="franja__bloque">
@@ -491,11 +541,18 @@ export function DetalleVendedor() {
             <Region data-recorrido="liquidacion" titulo="Liquidación del periodo"
               acciones={!cerrado && <Boton icono={IconCorregir} data-recorrido="descuentos" onClick={() => cambiar({ editar: 'descuentos' })}>Editar descuentos</Boton>}>
               <EstadoLiquidacion filas={liq.filas} detalles={detallesLiquidacion(liq)} />
+              {liq.provis?.deposito > 0 && (
+                <div className="dato-aparte" data-recorrido="deposito-provis">
+                  <span>Depósito en su tarjeta Provis</span>
+                  <strong><Monto centimos={liq.provis.deposito} simbolo /></strong>
+                  <Chip>Aparte del total, sin retención</Chip>
+                </div>
+              )}
               <Boton className="region__pie-accion" icono={IconIr} data-recorrido="explicacion" onClick={() => cambiar({ vista: 'calculo' })}>Ver el cálculo paso a paso</Boton>
             </Region>
             <Region titulo="Comisión por línea de producto">
               <GraficoBarras etiqueta="Comisión por línea de producto"
-                vacio={<p className="nota">{liq.cuotas.length && !liq.nivelCuota ? 'No alcanzó el nivel 1 de la cuota, así que sus ventas no llevan comisión.' : 'Sus ventas no suman comisión.'}</p>}
+                vacio={<p className="nota">{liq.cuotas.length && !liq.nivelCuota && !liq.provis?.cantidad ? 'No alcanzó el nivel 1 de la cuota, así que sus ventas no llevan comisión.' : 'Sus ventas no suman comisión.'}</p>}
                 items={principalesYResto(comisionPorLineaProducto(lineas), 8).map((g) => ({
                   id: g.nombre, nombre: g.nombre, valor: g.comision, texto: soles(g.comision), tono: g.comision < 0 ? 'negativo' : 'magnitud',
                   detalle: g.agrupa ? `Suma de ${g.agrupa} líneas de producto` : undefined,
@@ -505,6 +562,14 @@ export function DetalleVendedor() {
                 <strong><Monto centimos={liq.sobreprecio} simbolo /></strong>
                 <Chip tono={liq.sobreprecio < 0 ? 'peligro' : undefined}>{liq.sobreprecio < 0 ? 'Se descuenta del total' : 'Sin descuento'}</Chip>
               </div>
+              {seguimiento.ventas.length > 0 && (
+                <>
+                  <p className="nota">
+                    Vendió {soles(seguimiento.enContra)} por debajo del precio real en {plural(seguimiento.ventas.length, 'venta', 'ventas')}. Recuperó {soles(seguimiento.compensado)} con otras ventas y {seguimiento.porDescontar ? `se le descuentan ${soles(seguimiento.porDescontar)}` : 'no se le descuenta nada'}.
+                  </p>
+                  <Boton className="region__pie-accion" icono={IconIr} onClick={() => cambiar({ vista: 'calculo', paso: String(explicarCalculo(liq, lineas).find((p) => p.id === 'sobreprecio')?.numero ?? 1) })}>Ver con qué ventas se compensó</Boton>
+                </>
+              )}
             </Region>
           </div>
           <PanelDescuentos key={editando ? `abierto|${codigo}|${lugar.state?.id ?? ''}` : `cerrado|${codigo}`} abierto={editando} recuperado={editando ? lugar.state?.borrador : undefined} urlPanel={`${lugar.pathname}${lugar.search}`} liq={liq} lineas={lineas} periodo={periodo} calculo={calculo}

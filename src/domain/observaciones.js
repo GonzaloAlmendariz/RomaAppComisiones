@@ -14,6 +14,7 @@ export const OBS = Object.freeze({
   SIN_COMISION_1: 'SIN_COMISION_1',
   BAJO_PRECIO_MINIMO: 'BAJO_PRECIO_MINIMO',
   SOBREPRECIO_NEGATIVO: 'SOBREPRECIO_NEGATIVO',
+  CAMBIO_DE_PRECIO: 'CAMBIO_DE_PRECIO',
   PRECIO_CERO: 'PRECIO_CERO',
   NOTA_DE_CREDITO: 'NOTA_DE_CREDITO',
   ANULADA: 'ANULADA',
@@ -32,9 +33,10 @@ export const TEXTO_OBS = Object.freeze({
   SIN_COMISION_1: { nombre: 'Sin Comisión 1', ayuda: 'Al vendedor le corresponde la Comisión 1 por su cuota y el Excel de comisiones solo muestra la Comisión 2 de este producto. Hasta completarla, la venta suma S/ 0.' },
   BAJO_PRECIO_MINIMO: { nombre: 'Bajo el precio mínimo', ayuda: 'El precio de venta es menor que el precio mínimo (P1). Requiere aprobación de gerencia y no lleva comisión.' },
   SOBREPRECIO_NEGATIVO: { nombre: 'Bajo el precio real', ayuda: 'El precio de venta es menor que el precio real. Se compensa con el sobreprecio de otras ventas. Si el saldo del periodo es negativo, se descuenta al vendedor.' },
-  PRECIO_CERO: { nombre: 'Precio de venta cero', ayuda: 'Se vendió a S/ 0. Puede ser un producto Provis, un obsequio o un error de digitación.' },
-  NOTA_DE_CREDITO: { nombre: 'Nota de crédito', ayuda: 'Es una devolución y resta comisión. Si la venta es de un periodo anterior, se resta con la comisión del nivel que se pagó entonces.' },
-  ANULADA: { nombre: 'Documento anulado', ayuda: 'SIEERP marca el documento como anulado. No debería contar para la comisión.' },
+  CAMBIO_DE_PRECIO: { nombre: 'Venta del día en que cambió el precio', ayuda: 'La lista nueva rige desde el día de la venta. Se usa el precio más bajo de los dos hasta que se confirme.' },
+  PRECIO_CERO: { nombre: 'Precio de venta cero', ayuda: 'Se vendió a S/ 0. Puede ser una venta Provis, un obsequio o un error de digitación.' },
+  NOTA_DE_CREDITO: { nombre: 'Nota de crédito', ayuda: 'Es una devolución y resta la misma comisión que llevó la venta original. Si esa venta no está cargada, se calcula con la lista de precios vigente.' },
+  ANULADA: { nombre: 'Documento anulado', ayuda: 'SIEERP marca el documento como anulado. No cuenta para la cuota ni la comisión.' },
 });
 
 export const LISTA_OBS = Object.keys(OBS);
@@ -61,9 +63,10 @@ export const SUGERENCIA_OBS = Object.freeze({
   SIN_COMISION_1: { accion: 'corregir', texto: 'Escribe la Comisión 1. Se puede guardar en la lista de precios, para todas las ventas del producto, o solo en esta venta.' },
   BAJO_PRECIO_MINIMO: { accion: 'revisada', texto: 'Confirma que gerencia lo aprobó y márcala como revisada. Si el precio real está mal, corrígelo.' },
   SOBREPRECIO_NEGATIVO: { accion: 'revisada', texto: 'Pide al vendedor la boleta que lo justifica y márcala como revisada. Si el precio real está mal, corrígelo.' },
-  PRECIO_CERO: { accion: 'revisada', texto: 'Si es un producto Provis, márcala como revisada. Si fue un obsequio que el vendedor compensa con su sobreprecio, corrige el precio real.' },
+  CAMBIO_DE_PRECIO: { accion: 'revisada', texto: 'Si corresponde el precio más bajo, márcala como revisada. Si corresponde el otro, corrige el precio real.' },
+  PRECIO_CERO: { accion: 'revisada', texto: 'Si es una venta Provis, márcala como venta Provis. Si fue un obsequio que el vendedor compensa con su sobreprecio, corrige el precio real.' },
   NOTA_DE_CREDITO: { accion: 'revisada', texto: 'Verifica que la devolución corresponde a una venta de este vendedor y márcala como revisada.' },
-  ANULADA: { accion: 'excluir', texto: 'Exclúyela para que no sume comisión.' },
+  ANULADA: { accion: 'excluir', texto: 'La app la excluye. Si el documento sí vale, inclúyela.' },
 });
 
 /** Acción recomendada para un conjunto de observaciones (la más importante manda). */

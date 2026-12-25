@@ -28,6 +28,7 @@ export function borradorDe(p) {
     precioMinimo: aTexto(p?.precioMinimo),
     comision1: aTexto(p?.comision1),
     comision2: aTexto(p?.comision2),
+    comisionProvis: aTexto(p?.comisionProvis),
     sinComision: Boolean(p?.sinComision),
   };
 }
@@ -44,6 +45,7 @@ export function PanelProducto({ abierto, original, previo, porConfirmar, inicial
     precioBase: leerMonto(b.precioBase),
     precioTienda: leerMonto(b.precioTienda),
     precioMinimo: leerMonto(b.precioMinimo),
+    comisionProvis: leerMonto(b.comisionProvis),
     comision1: b.sinComision ? null : leerMonto(b.comision1),
     comision2: b.sinComision ? null : leerMonto(b.comision2),
   };
@@ -66,7 +68,7 @@ export function PanelProducto({ abierto, original, previo, porConfirmar, inicial
 
   // El formulario edita los precios del inicio del periodo; las listas con fecha se conservan.
   const limpio = { ...valores, sap: String(valores.sap ?? '').trim() || undefined, origen: previo?.origen, vigencias: previo?.vigencias };
-  for (const k of ['sap', 'origen', 'vigencias']) if (!limpio[k]) delete limpio[k];
+  for (const k of ['sap', 'origen', 'vigencias', 'comisionProvis']) if (!limpio[k]) delete limpio[k];
   const cambio = abierto && !soloLectura && hayCambios && !Object.keys(errores).length ? guardarProducto(periodo.id, limpio, original) : null;
   const efecto = useEfecto(calculo, periodo.id, cambio, JSON.stringify(b));
 
@@ -136,6 +138,8 @@ export function PanelProducto({ abierto, original, previo, porConfirmar, inicial
               </p>
             </>
           )}
+          <CampoMonto etiqueta="Comisión en ventas Provis" valor={b.comisionProvis} onCambio={cambiar('comisionProvis')} error={errores.comisionProvis} mostrar={intentado} />
+          <p className="nota campo--completo">Llénala solo si una venta Provis paga distinto. Vacía, se usa la Comisión 1.</p>
         </Seccion>
         </div>
         </fieldset>

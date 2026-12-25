@@ -11,8 +11,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { rutaDe } from '../navigation.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaHora, numero, plural, soles } from '../lib/formato.js';
-import { IconAmpliar, IconAnterior, IconCerrar, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
-import { completarProducto, consultarLinea, corregirLinea, excluirLinea, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
+import { IconAmpliar, IconAnterior, IconCerrar, IconComision, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
+import { completarProducto, consultarLinea, corregirLinea, excluirLinea, marcarProvis, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
 import { useBorrador, useBorradoresDeVentas, useQuitarBorrador } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
@@ -337,6 +337,20 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         ) });
       }
     }
+    // En una devolución manda la venta original.
+    if (linea.estado !== ESTADO_LINEA.EXCLUIDA && linea.tipoDoc !== 'NC') {
+      lista.push({ id: 'provis', boton: linea.provis
+        ? (
+          <Boton icono={IconDeshacer} onClick={() => mutate(
+            todos(marcarProvis(idPeriodo, linea.id, false), registrar({ accion: 'quitar-provis', linea: linea.id })),
+            { mensaje: `Quitaste la marca de venta Provis de ${desc}.`, volver, pagos })}>Quitar Provis</Boton>
+        ) : (
+          <Boton icono={IconComision} onClick={() => hecho(
+            todos(marcarProvis(idPeriodo, linea.id), registrar({ accion: 'marcar-provis', linea: linea.id })), `Marcaste como venta Provis ${desc}.`)}>
+            Marcar Provis
+          </Boton>
+        ) });
+    }
     if (linea.estado !== ESTADO_LINEA.EXCLUIDA) {
       lista.push({ id: 'corregir', boton: <Boton variante={variante('corregir')} icono={IconCorregir} onClick={empezarCorreccion}>Corregir montos</Boton> });
     }
@@ -422,6 +436,7 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
 
       <div className="inspector__cuerpo" ref={cuerpo}>
         <EstadoLinea estado={linea.estado} />
+        {linea.provis && <p className="nota"><Chip tono="info">Venta Provis</Chip> Su comisión no depende de la cuota y se deposita en su tarjeta.</p>}
         {borradores}
         {formularioConsulta}
         {consulta}

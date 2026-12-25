@@ -16,7 +16,7 @@ const CODIGOS = ['empresa', 'serie', 'numero', 'codigoProducto', 'codigoVendedor
 /** Si el archivo no trae este dato, queda el que ya estaba. */
 const CONSERVA_SI_VACIO = Object.values(COLUMNAS_SIEERP).filter((c) => !CAMPOS_DE_CALCULO.includes(c));
 /** Lo que la persona decidió sobre una venta: ninguna carga lo reemplaza. */
-export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'consulta'];
+export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'consulta', 'provis'];
 /** De qué carga vino la venta y qué le cambió la última que la modificó. */
 export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta'];
 
@@ -390,6 +390,7 @@ function conservarDecision(antes, { previa, despues, campos, regresa = false }, 
   return {
     ...despues, ...resto,
     ...(excluida && !regresa ? { excluida } : {}),
+    ...(excluida === false ? { excluida } : {}),
     ...(revisada && !campos.length ? { revisada } : {}),
     ...(campos.length || regresa ? {
       cambio: {

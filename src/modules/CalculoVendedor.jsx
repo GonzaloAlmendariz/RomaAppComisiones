@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { explicarCalculo } from '../domain/explicacion.js';
 import { sumar } from '../domain/dinero.js';
-import { cantidad, exacto, nombreUnidad, plural, soles } from '../lib/formato.js';
+import { cantidad, exacto, fechaCorta, nombreUnidad, plural, soles } from '../lib/formato.js';
 import { IconAnterior, IconIr, IconPasa, IconSiguiente } from '../lib/icons.js';
 import { Segmentado } from '../ui/formulario.jsx';
 import { Operacion, Operaciones, valorTexto } from '../ui/cuenta.jsx';
@@ -29,6 +29,45 @@ function MapaDelCalculo({ pasos, actual, onIr }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+const VENTAS_POR_COMPENSAR = 10;
+
+/** Cada venta por debajo del precio real: con qué ventas se recuperó la diferencia y cuánto se descuenta. */
+function Compensacion({ seguimiento, onElegir }) {
+  const [todas, setTodas] = useState(false);
+  // Primero lo que se descuenta: es lo que se conversa con el vendedor.
+  const ventas = [...seguimiento.ventas].sort((a, b) => b.porDescontar - a.porDescontar);
+  const visibles = todas ? ventas : ventas.slice(0, VENTAS_POR_COMPENSAR);
+  return (
+    <>
+      <div className="compensacion__marco"><table className="tabla-ficha compensacion" aria-label="Ventas por debajo del precio real">
+        <thead><tr><th scope="col">Venta por debajo del precio real</th><th scope="col" className="fin">Diferencia</th><th scope="col">Se compensa con</th><th scope="col" className="fin">Se descuenta</th></tr></thead>
+        <tbody>
+          {visibles.map(({ linea, diferencia, fuentes, porDescontar }) => (
+            <tr key={linea.id}>
+              <th scope="row"><Boton variante="fantasma" className="compensacion__venta" onClick={() => onElegir(linea.id)}>{linea.descripcion}</Boton><span className="nota">{documento(linea)}, {fechaCorta(linea.fecha)}</span></th>
+              <td className="fin">{soles(diferencia)}</td>
+              <td>
+                {fuentes.length === 0 && 'Ninguna venta'}
+                {fuentes.slice(0, 3).map((f) => (
+                  <span key={f.linea.id} className="compensacion__fuente">
+                    <span>{f.linea.descripcion}<span className="nota">{documento(f.linea)}{f.mismoDocumento && ', el mismo documento'}</span></span>
+                    <span>{soles(f.monto)}</span>
+                  </span>
+                ))}
+                {fuentes.length > 3 && <span className="nota">Y {plural(fuentes.length - 3, 'venta más', 'ventas más')}, por {soles(sumar(fuentes.slice(3).map((f) => f.monto)))}.</span>}
+              </td>
+              <td className="fin"><strong>{soles(porDescontar)}</strong></td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><th scope="row">{plural(ventas.length, 'venta', 'ventas')}</th><td className="fin">{soles(seguimiento.enContra)}</td><td className="fin">{soles(seguimiento.compensado)}</td><td className="fin"><strong>{soles(seguimiento.porDescontar)}</strong></td></tr></tfoot>
+      </table></div>
+      {!todas && ventas.length > visibles.length && <Boton className="calculo__mas" onClick={() => setTodas(true)}>Mostrar {plural(ventas.length - visibles.length, 'venta más', 'ventas más')}</Boton>}
+      <p className="nota">Cada diferencia se cubre primero con las ventas del mismo documento y después con las demás, de la más antigua a la más reciente. El orden no cambia el total que se descuenta.</p>
+    </>
   );
 }
 
@@ -59,6 +98,7 @@ function VentasMultiplicadas({ paso, seleccion, onElegir }) {
   const mostradas = paso.ventas.slice(0, visibles);
   const resto = paso.ventas.slice(visibles);
   const suma = (ls) => sumar(ls.map((l) => l.comision));
+  const total = suma(paso.ventas);
   const columnas = [
     { id: 'producto', titulo: 'Venta', valor: (l) => l.descripcion,
       celda: (l) => <span className="celda-doble"><strong className="celda-producto">{l.descripcion}</strong><span className="nota calculo__abrir"><span>{documento(l)}</span><span className="calculo__abrir-texto" aria-hidden="true">Ver cálculo<IconIr className="icono" /></span></span></span> },
@@ -72,7 +112,7 @@ function VentasMultiplicadas({ paso, seleccion, onElegir }) {
       { nombre: `${mostradas.length} ventas de la tabla`, valor: suma(mostradas), tipo: 'soles' },
       { nombre: plural(resto.length, 'venta restante', 'ventas restantes'), valor: Math.abs(suma(resto)), tipo: 'soles', operador: suma(resto) < 0 ? '−' : '+' },
     ],
-    resultado: paso.resultado,
+    resultado: { nombre: 'Suma de las ventas', valor: total, tipo: 'soles' },
   } : null;
   return (
     <>
@@ -83,7 +123,7 @@ function VentasMultiplicadas({ paso, seleccion, onElegir }) {
         </Boton>
       )}
       {op ? <Operacion op={op} /> : (
-        <p className="tramos__ventas"><span>Suma de {plural(paso.ventas.length, 'venta', 'ventas')}</span><strong>{soles(paso.resultado.valor)}</strong></p>
+        <p className="tramos__ventas"><span>Suma de {plural(paso.ventas.length, 'venta', 'ventas')}</span><strong>{soles(total)}</strong></p>
       )}
     </>
   );
@@ -108,6 +148,7 @@ function Paso({ paso, pasos, linea, onElegirVenta }) {
       <div className="calculo__cuenta">
         {paso.operaciones.length > 0 && <Operaciones operaciones={paso.operaciones} pasos={pasos} />}
         {paso.id === 'sobreprecio' && <p className="tramos__ventas"><span>{paso.resultado.nombre}</span><strong>{resultadoTexto(paso.resultado)}</strong></p>}
+        {paso.seguimiento?.ventas.length > 0 && <Compensacion seguimiento={paso.seguimiento} onElegir={onElegirVenta} />}
         {paso.tramos?.length > 0 && <Tramos paso={paso} />}
         {paso.id === 'comisiones' && <VentasMultiplicadas paso={paso} seleccion={linea} onElegir={onElegirVenta} />}
         {!paso.operaciones.length && !paso.tramos?.length && paso.id !== 'comisiones' && <p className="tramos__ventas"><span>{paso.resultado.nombre}</span><strong>{resultadoTexto(paso.resultado)}</strong></p>}

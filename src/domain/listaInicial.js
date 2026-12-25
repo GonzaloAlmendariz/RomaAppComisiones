@@ -88,16 +88,17 @@ export function leerListaInicial(hojas) {
       if (!hasta || fecha > hasta) hasta = fecha;
       if (tipo === 'NC' || !esProducto(codigo)) continue;
       const periodo = periodoDeFecha(fecha).id;
-      if (!acumulado.has(codigo)) acumulado.set(codigo, { fecha: '', precios: new Map(), comisiones: { 1: new Map(), 2: new Map() } });
+      if (!acumulado.has(codigo)) acumulado.set(codigo, { fecha: '', precios: new Map(), comisiones: { 1: new Map(), 2: new Map(), provis: new Map() } });
       const p = acumulado.get(codigo);
       if (fecha >= p.fecha) {
         Object.assign(p, { fecha, descripcion: texto(f[i['Descripcion del Articulo']]), unidad: texto(f[i.Unidad]), linea: texto(f[i.Linea]), marca: texto(f[i.Marca]) });
       }
       if (!esMonto(f[pv]) || f[pv] <= 0) continue;
       contar(p.precios, periodo, precioSinRecargo(f[pv], f[i.FPago]));
-      // Las ventas marcadas PR llevan otro trato en el Excel y no dicen la comisión de la lista.
+      // Las ventas marcadas PR son ventas Provis: su comisión no depende del nivel y va aparte.
       const comision = (esMonto(f[c1]) ? f[c1] : 0) + (esMonto(f[c2]) ? f[c2] : 0);
       if (!/^PR\b/i.test(texto(f[obs]))) bloque.push({ p, periodo, monto: aCent(comision) });
+      else if (aCent(comision) > 0) contar(p.comisiones.provis, periodo, aCent(comision));
     }
   }
   if (!ventas) return { productos: [], ventas: 0, error: 'El archivo no es el Excel de comisiones: no se encontró ninguna hoja con ventas y precio real.' };
@@ -113,18 +114,21 @@ export function leerListaInicial(hojas) {
     const sinComision = Boolean(n1 || n2) && !comision1 && !comision2;
     // Si solo se vendió con el nivel 2, falta saber cuánto paga el nivel 1.
     const faltaNivel1 = !n1 && comision2 !== null;
+    // Una venta Provis usa la Comisión 1; la suya solo se guarda si es otra.
+    const nProvis = masReciente(p.comisiones.provis);
+    const comisionProvis = nProvis && nProvis.valor !== comision1 ? nProvis.valor : null;
     productos.push({
       codigo, descripcion: p.descripcion, unidad: p.unidad, marca: p.marca, linea: p.linea,
-      precioBase: precio.valor, precioMinimo: null, comision1, comision2, sinComision,
+      precioBase: precio.valor, precioMinimo: null, comision1, comision2, sinComision, ...(comisionProvis ? { comisionProvis } : {}),
       origen: ORIGEN_INICIAL, ventasDeBase: precio.total,
-      ...(precio.total < MINIMO_VENTAS || repartido(precio) || repartido(n1) || repartido(n2) || faltaNivel1 ? { porConfirmar: true } : {}),
+      ...(precio.total < MINIMO_VENTAS || repartido(precio) || repartido(n1) || repartido(n2) || repartido(nProvis) || faltaNivel1 ? { porConfirmar: true } : {}),
     });
   }
   productos.sort((a, b) => a.descripcion.localeCompare(b.descripcion, 'es'));
   return { productos, ventas, desde, hasta };
 }
 
-const CAMPOS = ['precioBase', 'comision1', 'comision2'];
+const CAMPOS = ['precioBase', 'comision1', 'comision2', 'comisionProvis'];
 
 /**
  * Suma la lista inicial a la del periodo. Agrega los productos que faltan y llena los datos
@@ -139,7 +143,7 @@ export function completarLista(actuales, iniciales) {
     if (!n) return a;
     // Las dos comisiones van juntas: si ya hay una, la otra está vacía a propósito.
     const sinComision = !a.sinComision && (a.comision1 ?? null) === null && (a.comision2 ?? null) === null;
-    const llenar = CAMPOS.filter((c) => (a[c] ?? null) === null && n[c] !== null && (c === 'precioBase' || sinComision));
+    const llenar = CAMPOS.filter((c) => (a[c] ?? null) === null && (n[c] ?? null) !== null && (c === 'precioBase' || c === 'comisionProvis' || sinComision));
     if (!llenar.length && !(sinComision && n.sinComision)) return a;
     completados.push(a.codigo);
     return { ...a, ...Object.fromEntries(llenar.map((c) => [c, n[c]])), ...(sinComision && n.sinComision ? { sinComision: true } : {}), ...(n.porConfirmar ? { porConfirmar: true, ventasDeBase: n.ventasDeBase } : {}) };
