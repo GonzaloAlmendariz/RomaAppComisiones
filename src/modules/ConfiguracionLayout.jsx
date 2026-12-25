@@ -4,7 +4,7 @@ import { pestanasDe } from '../navigation.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { PageHeader } from '../ui/ui.jsx';
 
-// Configuración: una sola entrada del menú con pestañas (vendedores, reglas, datos, perfil).
+// Configuración: una sola entrada del menú con pestañas (vendedores, locales, reglas, datos, perfil).
 // Cada pestaña es un enlace, así que cada una tiene su dirección y se puede compartir.
 export default function ConfiguracionLayout() {
   const [params] = useSearchParams();
