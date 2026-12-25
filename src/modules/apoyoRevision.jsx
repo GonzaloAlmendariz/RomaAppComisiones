@@ -5,8 +5,10 @@ import { motion } from 'motion/react';
 import { Link, useLocation } from 'react-router-dom';
 import { consultaSugerida, DESTINATARIOS } from '../domain/consultas.js';
 import { contextoDeVenta, ventaDevuelta } from '../domain/contexto.js';
+import { promocionesDeLaVenta } from '../domain/listasAplicadas.js';
 import { SUGERENCIA_OBS } from '../domain/observaciones.js';
 import { nombrePeriodo } from '../domain/periodo.js';
+import { recargoDe } from '../domain/reglas.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import { IconCopiar } from '../lib/icons.js';
@@ -131,6 +133,19 @@ function Origen({ devuelta, linea }) {
       ['Cantidad devuelta', cantidad(Math.abs(linea.cantidad), linea.unidad)],
       ['Precio de venta', <Monto key="p" centimos={venta.precioVenta} simbolo />],
     ]} />
+  );
+}
+
+/** El precio de la venta es el de una promoción del comunicado. Solo informa: la persona decide si vale. */
+export function PromocionDeLaVenta({ linea, periodo, className = 'guia__item' }) {
+  if (!linea.observaciones.some((o) => o === 'BAJO_PRECIO_MINIMO' || o === 'SOBREPRECIO_NEGATIVO')) return null;
+  const [p] = promocionesDeLaVenta(periodo, linea, { factor: 1 + recargoDe(linea.formaPago, periodo.config.recargos) / 100 });
+  if (!p) return null;
+  return (
+    <div className={className} data-recorrido="promocion-venta">
+      <p className="guia__que"><strong>Coincide con una promoción.</strong> {soles(p.precio)} es su precio en "{p.titulo}", de {p.lista}, desde el {fecha(p.desde)}.</p>
+      <p className="guia__hacer"><span>Recomendación</span>Comprueba en el comunicado que la venta cumpla la promoción y si lleva comisión.</p>
+    </div>
   );
 }
 

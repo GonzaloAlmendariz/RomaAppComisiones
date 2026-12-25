@@ -32,6 +32,12 @@ const TEXTO_TAREA = {
     detalle: (t) => `Faltan los datos de ${plural(t.cantidad, 'producto', 'productos')}. Con la lista se completan a la vez.`,
     listo: 'La lista de precios está cargada',
   },
+  'listas-guardadas': {
+    icono: IconProducto,
+    pendiente: (t) => (t.cantidad === 1 ? `Aplicar ${t.nombre}` : `Aplicar ${t.cantidad} listas de precios guardadas`),
+    detalle: (t) => `La guardaste antes de abrir este periodo. Rige desde el ${fecha(t.desde)}.`,
+    listo: 'Las listas guardadas están aplicadas',
+  },
   revisar: {
     icono: IconRevisar,
     pendiente: (t) => `Revisar ${plural(t.cantidad, 'venta con observación', 'ventas con observación')}`,

@@ -5,6 +5,7 @@ import { calcularPeriodo, loRevisado } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
 import { CONCEPTO_DIFERENCIA } from '../domain/diferenciaCerrado.js';
 import { clavePunto, idsValidos, localesDe } from '../domain/locales.js';
+import { anotarLista, conPromociones, llevarALosSiguientes, quitarLista } from '../domain/listasAplicadas.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
 import { conArrastre, configPredeterminada } from '../domain/reglas.js';
 
@@ -264,6 +265,34 @@ export const guardarProducto = (idPeriodo, producto, codigoOriginal = null) => (
 
 /** Reemplaza la lista de precios de un periodo (por ejemplo, al aplicar el archivo de logística). */
 export const reemplazarProductos = (idPeriodo, productos, paquetes) => (datos) => conPeriodo(datos, idPeriodo, (p) => ({ ...p, productos, ...(paquetes ? { paquetes } : {}) }));
+
+const conPeriodoEntero = (datos, periodo) => ({ ...datos, periodos: datos.periodos.map((p) => (p.id === periodo.id ? periodo : p)) });
+
+/**
+ * Aplica una lista de precios y anota qué cambió, para poder quitarla después.
+ * lista: { lista, desde, archivo }. siguientes: lleva el cambio también a los periodos abiertos que siguen.
+ */
+export const aplicarLista = (idPeriodo, { productos, paquetes, promociones = [] }, lista, { siguientes = false, ahora = new Date().toISOString() } = {}) => (datos) => {
+  const antes = datos.periodos.find((p) => p.id === idPeriodo);
+  if (!antes || antes.estado === 'cerrado') return datos;
+  const con = conPromociones({ ...antes, productos, ...(paquetes ? { paquetes } : {}) }, promociones, lista);
+  const cambios = [{ antes, periodo: anotarLista(antes, con, { ...lista, fecha: ahora }) }, ...(siguientes ? llevarALosSiguientes(datos, antes, con) : [])
+    .map((x) => ({ antes: x.antes, periodo: anotarLista(x.antes, x.periodo, { ...lista, desde: x.antes.desde, fecha: ahora }) }))];
+  return cambios.reduce((d, x) => conPeriodoEntero(d, x.periodo), datos);
+};
+
+/** Quita una lista completa del periodo. Lo que cambió después de aplicarla se conserva (listasAplicadas.js). */
+export const quitarListaDelPeriodo = (idPeriodo, { id, lista }, { siguientes = false } = {}) => (datos) => {
+  const antes = datos.periodos.find((p) => p.id === idPeriodo);
+  if (!antes || antes.estado === 'cerrado') return datos;
+  const { periodo } = quitarLista(antes, id);
+  return [periodo, ...(siguientes ? llevarALosSiguientes(datos, antes, periodo, { quitar: lista }).map((x) => x.periodo) : [])].reduce(conPeriodoEntero, datos);
+};
+
+/** Guarda una lista que rige en otro periodo, para aplicarla en él. Con el mismo id, reemplaza la anterior. */
+export const guardarListaParaDespues = (lista) => (datos) => ({ ...datos, listasGuardadas: [...(datos.listasGuardadas ?? []).filter((l) => l.id !== lista.id), lista] });
+
+export const quitarListaGuardada = (id) => (datos) => ({ ...datos, listasGuardadas: (datos.listasGuardadas ?? []).filter((l) => l.id !== id) });
 
 /** Reglas del periodo: recargo por forma de pago y porcentaje de retención. */
 export const guardarReglas = (idPeriodo, { recargos, retencion }) => (datos) =>

@@ -118,12 +118,14 @@ export function nuevoPeriodoDesde(anterior, idNuevo) {
     // El periodo nuevo empieza con los precios con que terminó el anterior.
     productos: (anterior.productos ?? []).map((p) => ({ ...alCierre(p) })),
     ...(paquetesAlCierre(anterior).length ? { paquetes: paquetesAlCierre(anterior).map((p) => ({ ...p, desde: periodoPorId(idNuevo).desde })) } : {}),
+    // El comunicado no dice hasta cuándo valen sus promociones: se citan también en el periodo que sigue.
+    ...(anterior.promociones?.some((p) => !p.heredada) ? { promociones: anterior.promociones.filter((p) => !p.heredada).map((p) => ({ ...p, heredada: true })) } : {}),
   };
 }
 
 /* ───────── Paquetes: varios productos que se venden juntos con una sola comisión ───────── */
 
-const paquetesAlCierre = (periodo) => (periodo.paquetes ?? []).filter((p) => !p.hasta);
+export const paquetesAlCierre = (periodo) => (periodo.paquetes ?? []).filter((p) => !p.hasta);
 
 /**
  * Paquetes que rigen en la fecha de una venta.
@@ -696,14 +698,14 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
 
 /**
  * Listas con fecha que rigen dentro del periodo, agrupadas por lista y fecha, en orden.
- * @returns {{ lista: string, desde: string, productos: number }[]}
+ * @returns {{ clave: string, lista: string, desde: string, productos: number }[]} clave: el nombre como está guardado
  */
 export function cambiosDentroDelPeriodo(productos) {
   const m = new Map();
   for (const p of productos) {
     for (const v of p.vigencias ?? []) {
       const clave = `${v.desde}|${v.lista ?? ''}`;
-      const g = m.get(clave) ?? { lista: v.lista || 'Lista sin nombre', desde: v.desde, productos: 0 };
+      const g = m.get(clave) ?? { clave: v.lista ?? '', lista: v.lista || 'Lista sin nombre', desde: v.desde, productos: 0 };
       g.productos += 1;
       m.set(clave, g);
     }

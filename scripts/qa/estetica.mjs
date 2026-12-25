@@ -131,7 +131,9 @@ await enParalelo(rutas().filter((r) => !o.ruta || r.id === o.ruta), async (ruta)
   const { pagina, contexto, errores } = await abrir(navegador, ruta, { ancho: o.ancho ?? 1440, alto: o.alto ?? 900 });
   const r = await pagina.evaluate(medir);
   textos += r.textos;
-  if (r.textos < (ruta.dialogo ? 4 : 10) || r.elementos < (ruta.dialogo ? 15 : 40)) hallazgos.push({ tipo: 'sin medición', ruta: ruta.id, detalle: `${r.textos} textos y ${r.elementos} elementos` });
+  // `panel`: un panel con cambios. Se mide como un diálogo, pero al cerrarlo con Esc pregunta, y por eso no va en qa:dialogos.
+  const breve = ruta.dialogo || ruta.panel;
+  if (r.textos < (breve ? 4 : 10) || r.elementos < (breve ? 15 : 40)) hallazgos.push({ tipo: 'sin medición', ruta: ruta.id, detalle: `${r.textos} textos y ${r.elementos} elementos` });
   // Un mismo defecto repetido en muchas filas se informa una vez por ruta.
   const vistos = new Set();
   for (const h of r.hallazgos) {
