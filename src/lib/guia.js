@@ -16,13 +16,17 @@
 //   cambia                ese control cambia datos: fuera de la práctica solo lo pulsa la persona
 // Si la persona hace lo que dice el paso y aparece el elemento siguiente, la práctica avanza sola.
 
+import { casosParecidos } from '../domain/antecedentes.js';
 import { saldosPorDescontar } from '../domain/avisosPago.js';
 import { calcularPeriodo, ESTADO_LINEA } from '../domain/calculo.js';
 import { situacionDelCierre } from '../domain/cierre.js';
 import { cuotasPorConfirmar } from '../domain/cuotasPorConfirmar.js';
 import { hoyIso } from '../domain/periodo.js';
 import { SERIE_EJEMPLO } from '../domain/ejemplo.js';
+import { vendedoresBajoPrecio } from '../domain/gruposRevision.js';
 import { productosDelPeriodo } from '../domain/listasPrecios.js';
+import { OBS } from '../domain/observaciones.js';
+import { posiblesProvis } from '../domain/posiblesProvis.js';
 import { datosPractica, MOMENTO } from '../domain/practica.js';
 import { tareasWeb } from './guiaWeb.js';
 
@@ -31,6 +35,7 @@ export function contextoTarea(datos, periodo) {
   const calculo = calcularPeriodo(datos, periodo);
   const s = situacionDelCierre(periodo, calculo);
   const productos = new Set(productosDelPeriodo(datos, periodo).map((p) => p.codigo));
+  const pendientes = periodo.estado === 'cerrado' ? [] : calculo.lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR);
   return {
     periodo: periodo.id,
     abierto: periodo.estado !== 'cerrado',
@@ -52,6 +57,11 @@ export function contextoTarea(datos, periodo) {
     bajoLaCuota: calculo.liquidaciones.find((l) => l.cuotas?.length && !l.nivelCuota)?.codigoVendedor ?? null,
     hayAnterior: datos.periodos.length > 1,
     demo: Boolean(datos.demo) && !datos.practica,
+    vendedorBajoPrecio: [...vendedoresBajoPrecio(pendientes).keys()].sort()[0] ?? null,
+    ventaCliente: pendientes.find((l) => l.observaciones.includes(OBS.CLIENTE_EXCLUIDO))?.id ?? null,
+    // Miran las ventas de todos los periodos: solo se leen si una tarea las necesita.
+    get vendedorProvis() { return posiblesProvis(datos, periodo, calculo.lineas).map((p) => p.linea.codigoVendedor).sort()[0] ?? null; },
+    get ventaParecida() { return pendientes.find((l) => casosParecidos(datos, periodo, l))?.id ?? null; },
   };
 }
 
@@ -173,6 +183,15 @@ const TAREAS = [
     ],
   },
   {
+    id: 'comparar-excel', grupo: 'liquidacion', dice: ['comparar con mi excel', 'ver si cuadra con mi excel', 'el excel me da otro total', 'comprobar que la app paga lo mismo que el excel', 'por qué no coincide con mi excel', 'comparar los pagos con los de antes', 'cotejar con mi hoja de comisiones', 'mi excel dice otro monto', 'la app paga igual que el excel', 'contrastar los totales con el excel anterior'],
+    titulo: 'Comparar los pagos con un Excel anterior', resumen: 'Ves qué vendedores tienen el mismo total y por qué difieren los demás.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar' }), en: 'comparar-archivo', titulo: 'Elige tu Excel de comisiones', texto: 'En Vendedores, haz clic en "Comparar con un Excel" y elige el archivo que tiene una hoja por vendedor. Comparar no cambia ningún monto.', practica: 'Para practicar, haz clic en "Usar un Excel de ejemplo".' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar', ejemplo: '1' }), en: 'comparar-tabla', titulo: 'Mira primero los que difieren', texto: 'Hay una fila por vendedor, con el total en la app, el total en el Excel, la diferencia y su motivo. Los que no coinciden van primero.' },
+      { modulo: 'vendedores', consulta: (c) => ({ vista: 'comparar', ejemplo: '1', comparado: c.vendedor }), en: 'comparar-detalle', titulo: 'Abre el detalle', texto: 'Haz clic en "Ver detalle". Compara la liquidación concepto por concepto y las ventas que pagan distinto. Haz clic en un documento para abrir esa venta y corregirla si hace falta.' },
+    ],
+  },
+  {
     id: 'otro-vendedor', grupo: 'liquidacion', dice: ['pasar al siguiente vendedor', 'ir de un vendedor a otro', 'cambiar de vendedor sin volver a la lista', 'como las hojas del excel', 'ver las liquidaciones una por una', 'vendedor anterior'],
     titulo: 'Pasar de un vendedor a otro', resumen: 'Como al cambiar de hoja en el Excel.', falta: conVentas,
     pasos: [
@@ -185,7 +204,7 @@ const TAREAS = [
     titulo: 'Exportar las liquidaciones', resumen: 'PDF para firmar el visto bueno o Excel con fórmulas.', falta: conVentas,
     pasos: [
       { modulo: 'reportes', en: 'reporte-opciones', titulo: 'Elige de quién', texto: 'En Reportes, deja "Todos los vendedores" o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
-      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
+      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel como la hoja que antes armabas a mano: las ventas de cada vendedor con su Comisión 1 y 2, y la liquidación al pie, con fórmulas. Si quedan ventas por revisar, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
     ],
   },
   {
@@ -366,7 +385,50 @@ const TAREAS = [
     titulo: 'Revisar una devolución', resumen: 'La nota de crédito resta la comisión que pagó la venta. No se excluye.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la nota de crédito', texto: 'En "Por revisar", elige el motivo "Nota de crédito" y haz clic en "Revisar". Verás la venta que devuelve y cuánta comisión resta.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Confírmala', texto: 'Si corresponde a esa venta, haz clic en "Marcar como revisada". Excluye una nota solo si está repetida, porque excluida deja de restar.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Confírmala', texto: 'Si corresponde a esa venta, haz clic en "Marcar como revisada". Si arriba dice que varias devoluciones coinciden con su venta, puedes marcarlas juntas. Excluye una nota solo si está repetida, porque excluida deja de restar.' },
+    ],
+  },
+  {
+    id: 'posibles-provis', grupo: 'revision', dice: ['encontrar las ventas provis', 'me falta marcar ventas provis', 'marcar varias provis a la vez', 'marcar todas las provis juntas', 'qué ventas pueden ser provis', 'posibles provis', 'buscar las PR del mes', 'no sé cuáles son provis'],
+    titulo: 'Encontrar las ventas Provis que faltan marcar', resumen: 'La app propone ventas de productos que antes marcaste como Provis. Tú eliges cuáles lo son.',
+    falta: (c) => abierto(c) ?? (c.vendedorProvis ? null : 'No hay ventas por proponer. La app las propone cuando ya marcaste otras ventas Provis del mismo producto.'),
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedorProvis, vista: 'lineas', estado: 'posibles-provis' }), en: 'ventas-vendedor', titulo: 'Elige las que son Provis', texto: 'En Vendedores, abre al vendedor, entra a "Ventas" y elige "Posibles Provis". Debajo de cada producto dice por qué se propone. Marca la casilla de las que sí son Provis.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedorProvis, vista: 'lineas', estado: 'posibles-provis' }), en: 'grupo-provis', titulo: 'Confírmalas juntas', texto: 'Arriba ves cuánta comisión va a su tarjeta Provis. Haz clic en el botón azul para marcarlas. Si ninguna lo es, elige "Ninguna es Provis" y no se vuelven a proponer.' },
+    ],
+  },
+  {
+    id: 'bajo-precio-vendedor', grupo: 'revision', dice: ['aceptar juntas las ventas bajo el precio real', 'el vendedor compensó sus ventas más baratas', 'marcar juntas las ventas con sobreprecio en contra', 'muchas ventas por debajo del precio de un vendedor', 'revisar el sobreprecio en contra de un vendedor', 'aprobar todas las ventas más baratas de un vendedor'],
+    titulo: 'Aceptar juntas las ventas bajo el precio real', resumen: 'Ves si el vendedor las compensó con su sobreprecio y las marcas de una vez.',
+    falta: (c) => conVenta(c) ?? (c.vendedorBajoPrecio ? null : 'Ningún vendedor tiene dos o más ventas bajo el precio real por revisar.'),
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'motivos', titulo: 'Elige el motivo y al vendedor', texto: 'En "Por revisar", elige el motivo "Bajo el precio real" y a un vendedor.' },
+      { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'grupo-bajo-precio', titulo: 'Lee el resultado y acepta', texto: 'La primera línea dice si su sobreprecio alcanza o cuánto se le descontaría. Si estás de acuerdo, haz clic en el botón azul. Las que tienen una diferencia alta quedan aparte para verlas una por una.' },
+    ],
+  },
+  {
+    id: 'cliente-excluido', grupo: 'revision', dice: ['compró un trabajador', 'venta a un trabajador', 'transferencia entre almacenes', 'el cliente es de la empresa', 'cliente con ventas excluidas', 'siempre excluyo a este cliente', 'este cliente sí cuenta'],
+    titulo: 'Decidir sobre un cliente que ya excluiste', resumen: 'La app te avisa cuando vuelve a comprar. Tú decides si la venta cuenta.',
+    falta: (c) => conVenta(c) ?? (c.ventaCliente ? null : 'No hay ventas por revisar de clientes que hayas excluido antes.'),
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaCliente }), en: 'antecedentes', titulo: 'Mira lo que excluiste', texto: 'Al abrir una venta con el motivo "Cliente con ventas excluidas", ves qué ventas suyas excluiste antes y por qué.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaCliente }), en: 'acciones-venta', titulo: 'Decide si cuenta', texto: 'Si es un trabajador o una transferencia, haz clic en "Excluir venta". Si es una venta normal, elige "Sí cuenta" y la app no vuelve a preguntar por ese cliente.' },
+    ],
+  },
+  {
+    id: 'decisiones-anteriores', grupo: 'revision', dice: ['qué hice la vez pasada con este producto', 'cómo resolví un caso parecido', 'ver casos parecidos', 'qué decidí antes', 'decisiones anteriores', 'ya había pasado antes con este producto'],
+    titulo: 'Ver cómo resolviste casos parecidos', resumen: 'Lo que decidiste antes con el mismo producto y el mismo motivo.',
+    falta: (c) => conVenta(c) ?? (c.ventaParecida ? null : 'Ninguna venta por revisar tiene casos parecidos ya resueltos.'),
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaParecida }), en: 'antecedentes', titulo: 'Lee lo que decidiste', texto: 'Al abrir una venta, "Decisiones anteriores" dice cuántos casos parecidos resolviste y cómo. Abre la lista para ver cada venta. Es solo una ayuda: tú decides.' },
+    ],
+  },
+  {
+    id: 'anotar-motivo', grupo: 'revision', dice: ['anotar por qué excluí una venta', 'poner un comentario en una venta', 'dejar escrito el motivo', 'escribir por qué la aprobé', 'agregar una nota a la venta', 'quién autorizó esta venta'],
+    titulo: 'Anotar el motivo de una decisión', resumen: 'Es opcional. Queda guardado con la venta.', falta: conVenta,
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'motivo', titulo: 'Escribe el motivo', texto: 'Con la venta abierta, haz clic en "Anotar motivo", debajo de las decisiones. Elige uno de la lista o escribe el tuyo.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Decide', texto: 'El motivo se guarda con la decisión que elijas. También puedes anotarlo o cambiarlo después, al abrir la venta en Vendedores.' },
     ],
   },
   {

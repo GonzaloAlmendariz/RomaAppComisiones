@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { armarReporte, cuentasDelVendedor, motivoSinComision, nombreArchivo, notasDelReporte, pasosDelVendedor, textoNivel } from './reporte.js';
+import { armarReporte, cuentasDelVendedor, motivoSinComision, nombreArchivo, notasDelReporte, textoNivel } from './reporte.js';
 import { calcularPeriodo } from './calculo.js';
 import { datosDemo } from './demo.js';
 import { evaluar } from './explicacion.js';
@@ -77,7 +77,7 @@ test('toda venta sin comisión dice por qué, y solo esas', () => {
 
 test('el cálculo de un vendedor cuenta sus ventas sin comisión', () => {
   const r = armarReporte({ datos, periodo, calculo });
-  const frases = (codigo) => pasosDelVendedor(r.vendedores.find((v) => v.codigo === codigo), (c) => String(c)).join(' ');
+  const frases = (codigo) => cuentasDelVendedor(r.vendedores.find((v) => v.codigo === codigo)).textos.join(' ');
   const n = calculo.lineas.filter((l) => l.codigoVendedor === '21' && l.comision === 0).length;
   assert.match(frases('21'), new RegExp(`${n} ventas no llevan comisión: `));
   assert.doesNotMatch(frases('02'), /no llevan comisión: /, 'bajo el nivel 1 ya lo dice la cuota');

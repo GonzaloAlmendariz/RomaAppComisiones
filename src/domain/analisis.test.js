@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explicarLiquidacion, situacionCuota, productosSinRegistrar, vendedoresSinRegistrar, tareasPendientes, ventasPorDia, principalesYResto, comisionPorLineaProducto, conteoPorEstado, iniciales, liquidacionAgregada, pendientesPorMotivo, progresoRevision, tramosCascada, escalaCascada } from './analisis.js';
+import { explicarNivel, situacionCuota, productosSinRegistrar, vendedoresSinRegistrar, tareasPendientes, ventasPorDia, principalesYResto, comisionPorLineaProducto, conteoPorEstado, iniciales, liquidacionAgregada, pendientesPorMotivo, progresoRevision, tramosCascada, escalaCascada } from './analisis.js';
 
 const l = (estado, observaciones = [], extra = {}) => ({ estado, observaciones, comision: 100, total: 1000, linea: '03 Porcelanato', ...extra });
 
@@ -114,48 +114,16 @@ test('situacionCuota dice cuánto falta para el siguiente nivel', () => {
   assert.deepEqual(situacionCuota(12000, []), { nivel: null, faltaPara: null, falta: null });
 });
 
-test('explicarLiquidacion cuenta el cálculo en frases y omite los ceros', () => {
-  const liq = { lineas: 3, filas: [
-    { codigo: 'C', nombre: 'Comisiones', tipo: 'comisiones', monto: 1000 },
-    { codigo: 'P', nombre: 'Provisión de depósito', tipo: 'monto', monto: -300 },
-    { codigo: 'X', nombre: 'Cuota Celima', tipo: 'monto', monto: 0 },
-    { codigo: 'S', nombre: 'Subtotal', tipo: 'subtotal', monto: 700 },
-    { codigo: 'R', nombre: 'Retención', tipo: 'porcentaje', porcentaje: 50, monto: -350 },
-    { codigo: 'T', nombre: 'Total a pagar', tipo: 'total', monto: 350 },
-  ] };
-  assert.deepEqual(explicarLiquidacion(liq, (c) => `S/ ${c / 100}`), [
-    'Se suma la comisión de sus 3 ventas: S/ 10.',
-    'Se resta S/ 3 por el concepto "Provisión de depósito".',
-    'El subtotal es S/ 7.',
-    'Se retiene el 50 % del subtotal: S/ 3.5.',
-    'Total a pagar: S/ 3.5.',
-  ]);
-});
-
-test('explicarLiquidacion dice por qué el total es negativo', () => {
-  const liq = { lineas: 2, filas: [
-    { codigo: 'S', nombre: 'Subtotal', tipo: 'subtotal', monto: -30000 },
-    { codigo: 'R', nombre: 'Retención', tipo: 'porcentaje', porcentaje: 50, monto: 15000 },
-    { codigo: 'T', nombre: 'Total a pagar', tipo: 'total', monto: -15000 },
-  ] };
-  assert.deepEqual(explicarLiquidacion(liq, (c) => `S/ ${c / 100}`).slice(1), [
-    'El subtotal es negativo, así que la retención del 50 % reduce los descuentos en S/ 150.',
-    'Los descuentos superan a las comisiones, así que el total es negativo. Total a pagar: S/ -150.',
-  ]);
-});
-
 test('situacionCuota con nivel concedido y vendedores cerca del siguiente nivel', () => {
   assert.deepEqual(situacionCuota(10500, [8500, 11000]), { nivel: 1, faltaPara: 2, falta: 500, cerca: true });
   assert.deepEqual(situacionCuota(10500, [8500, 11000], 2), { nivel: 1, faltaPara: 2, falta: 500, concedido: 2, faltaba: 500 });
   assert.equal(situacionCuota(12000, [8500, 11000], 2).concedido, undefined, 'si ya lo alcanzó, no hay concesión');
 });
 
-test('explicarLiquidacion cuenta la cuota proporcional y el nivel concedido', () => {
-  const liq = { lineas: 1, nivelCuota: 2, nivelAlcanzado: 1, filas: [],
-    cuota: { proporcional: true, dias: 20, diasPeriodo: 31, motivoDias: 'Vacaciones', cuotas: [5161290, 6451613], nivelConcedido: 2, motivoNivel: 'Se quedó cerca.' } };
-  assert.deepEqual(explicarLiquidacion(liq, (c) => `S/ ${c / 100}`), [
-    'Trabajó 20 de 31 días (vacaciones). Su cuota baja en la misma proporción, a S/ 51612.9 para el nivel 1 y S/ 64516.13 para el nivel 2.',
+test('explicarNivel dice por qué se concede un nivel y con qué comisión se paga', () => {
+  assert.deepEqual(explicarNivel({ nivelCuota: 2, nivelAlcanzado: 1, cuotas: [1, 2], cuota: { nivelConcedido: 2, motivoNivel: 'Se quedó cerca.' } }), [
     'Se le concede el nivel 2 por consideración: se quedó cerca.',
+    'Le corresponde el nivel 2 de la cuota. Cada venta lleva la Comisión 2, o la Comisión 1 si el producto no tiene Comisión 2.',
   ]);
 });
 

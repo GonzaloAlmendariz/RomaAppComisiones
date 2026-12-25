@@ -408,6 +408,57 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   así un borrador o una cifra animada nunca pasa de uno a otro.
 - En el primero y en el último, el botón sin destino se deshabilita con su motivo.
 
+### Excel de entrega (2026-12-25)
+
+Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea una versión más pulcra del suyo.
+
+- **La hoja de cada vendedor sigue el orden de su Excel:** las ventas como vienen de SIEERP, luego el precio real,
+  las dos comisiones, la que se paga, el sobreprecio y las observaciones, y al pie la cuota y la liquidación.
+- **Fórmulas:** la liquidación se calcula sobre la columna Comisión. Si se corrige una venta, el total cambia.
+- **Observaciones:** "PR" en las ventas Provis, como ella las marca. Lo que falta revisar empieza con "Por revisar".
+  Que un vendedor no alcanzó la cuota se dice una vez, al pie, y no en cada venta.
+- **Salieron de esa hoja** las tarjetas de cifras, el cálculo contado en frases, la lista de precios, la unidad y el
+  estado. Están en "Todas las ventas", en el PDF o en la app.
+- Las ventas excluidas van en una tabla aparte, fuera de la suma.
+
+### Comparación con un Excel anterior (2026-12-25)
+
+- En Vendedores, "Comparar con un Excel" lee un Excel de comisiones ya hecho y pone el total de cada vendedor junto
+  al de la app. Es un respaldo: no carga ventas, no cambia montos y no se guarda. El archivo leído queda en la
+  memoria hasta cerrar la app.
+- **Primero el resultado:** cuántos pagos coinciden y cuántos hay que comprobar. Los distintos van arriba, cada uno
+  con el motivo que más mueve su total. El detalle por concepto y por venta se abre aparte.
+- **Una diferencia de hasta S/ 1** sin otra causa se toma como redondeo y se dice "Iguales, salvo céntimos".
+- **Un solo motivo por nivel:** si la app y el Excel pagan niveles distintos, se dice eso y no se cuentan las ventas.
+- **Lo que no se entiende se nombra:** la hoja sin "TOTAL A PAGAR", el periodo que el archivo no trae y el vendedor
+  que está en un solo lado.
+- El Excel se reconoce por sus encabezados y rótulos del pie (`src/domain/excelAnterior.js`), no por el nombre de las
+  hojas.
+
+### Ventas que se resuelven juntas y decisiones anteriores (2026-12-25)
+
+Estado: **tomada**, a partir de las propuestas aprobadas por Gonzalo ese día. La app propone con su motivo y la
+persona confirma. Ninguna propuesta cambia un pago por sí sola.
+
+- **Orden de lectura:** primero una frase con el resultado, después una sola pregunta o acción, y el detalle solo si
+  se abre. Pedido de Gonzalo: que cada pantalla sea fácil de comprender.
+- **Posibles Provis:** una venta se propone si al menos un tercio de las ventas anteriores de su producto fueron
+  Provis, o si su vendedor ya tiene marcada otra del mismo producto en el periodo. La casilla viene marcada solo con 5
+  ventas anteriores o más y 80 % de ellas Provis. SIEERP no las distingue y un mismo producto se vende de las dos
+  formas, así que nunca se marcan solas. "Ninguna es Provis" deja de proponerlas.
+- **Bajo el precio real, por vendedor:** se aceptan juntas las que solo tienen ese motivo. Antes se dice si el
+  sobreprecio del vendedor alcanza o cuánto se le descontaría. Una diferencia mayor de 20 % queda aparte, porque
+  puede ser un error de digitación. Si casi todas las ventas de un producto están por debajo, se propone comprobar su
+  precio en la lista.
+- **Devoluciones que coinciden:** mismo vendedor, producto y precio que su venta, sin devolver más de lo vendido entre
+  todas las notas de crédito. Las demás se revisan una por una.
+- **Clientes con ventas excluidas:** la venta siguiente del cliente pasa a Por revisar y sigue sumando hasta que se
+  decida. Basta una exclusión con motivo de trabajador o transferencia, o dos sin motivo. "Sí cuenta" deja de
+  preguntar por ese cliente. Una venta ya revisada no se reabre por esto.
+- **Decisiones anteriores:** mismo producto y mismo motivo. Informan y no cambian la recomendación. No se muestran
+  bajo el precio mínimo ni en devoluciones: ahí cada venta necesita su aprobación o su propia venta.
+- **Motivo de una decisión:** opcional, se guarda con ella y se quita con ella. Una carga nueva no lo borra.
+
 ### Borradores (2026-12-24)
 
 Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.

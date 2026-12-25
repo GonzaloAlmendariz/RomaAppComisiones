@@ -64,6 +64,8 @@ qué cosas modifiqué la semana pasada|consultar-cambios
 me falta la cuota de dos vendedores|cuotas-descuentos
 tuvo permiso por cinco días|dias-trabajados
 cómo saco su comisión de Pedro|comprobar-liquidacion
+en mi excel sale otro total|comparar-excel,comprobar-liquidacion
+quiero ver si la app paga igual que mi excel|comparar-excel
 cuánta plata sale este mes en comisiones|ver-total
 quiero el pdf de un solo vendedor|exportar-reportes
 ya me firmaron todos|visto-bueno
@@ -246,13 +248,19 @@ abrimos una tienda en otro distrito|registrar-local
 dónde pongo los locales|registrar-local
 Rosa ahora está en otra tienda|locales-vendedor
 en qué local está cada vendedor|locales-vendedor,registrar-local
+creo que me faltan ventas provis|posibles-provis,venta-provis
+quiero marcar varias provis de una vez|posibles-provis
+esta venta es de un trabajador|cliente-excluido,excluir-venta
+qué hice antes con un caso parecido|decisiones-anteriores
+quiero anotar por qué excluí una venta|anotar-motivo
+aceptar todas las ventas bajo el precio real de Rosa|bajo-precio-vendedor
 cómo hago una tabla dinámica|exportar-reportes
 pongo un comentario en la celda del préstamo|nota-monto
 quiero ver la C2|comision-por-nivel
 le dieron un regalo al cliente|venta-provis
 vendió un combo|comision-paquete
 mandar por whatsapp la liquidación|exportar-reportes,visto-bueno
-esa boleta es una transferencia|excluir-venta
+esa boleta es una transferencia|excluir-venta,cliente-excluido
 cuánto le retuvieron a Luis|comprobar-liquidacion
 las cuotas son las mismas del mes pasado|confirmar-cuotas
 hay un pago que me parece raro|pagos-por-confirmar

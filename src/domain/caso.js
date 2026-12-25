@@ -50,6 +50,7 @@ export function casoSiguiente(casos, idCaso, resueltas = new Set()) {
 /** Datos de una venta que se comprueban antes de decidir, con los motivos que los ponen en duda. */
 const DATOS = [
   { id: 'vendedor', falta: [OBS.VENDEDOR_DESCONOCIDO], confirmar: [OBS.POSTERIOR_A_SALIDA, OBS.ANTERIOR_A_INGRESO] },
+  { id: 'cliente', confirmar: [OBS.CLIENTE_EXCLUIDO] },
   { id: 'fecha', confirmar: [OBS.FUERA_DE_PERIODO] },
   { id: 'documento', confirmar: [OBS.ANULADA, OBS.DEVOLUCION_EXCEDIDA, OBS.NOTA_DE_CREDITO, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO, OBS.VERSIONES] },
   { id: 'producto', falta: [OBS.PRODUCTO_DESCONOCIDO] },

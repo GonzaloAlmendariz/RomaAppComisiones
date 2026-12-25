@@ -17,6 +17,7 @@ import { rutaDe } from '../navigation.js';
 import { ESPERA_CAUSA } from '../lib/movimiento.js';
 import { BotonCopiar, datosParaConsulta } from './apoyoRevision.jsx';
 import { colaDeVentas, documento, InspectorLinea, Observaciones, ReglasPorConfirmar } from './comun.jsx';
+import { useGrupoPorRevisar } from './gruposRevision.jsx';
 import { RevisionCompleta } from './RevisionCompleta.jsx';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 
@@ -107,6 +108,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   const cola = colaDeVentas({ filas, idLinea, continuar: true, ir: (id) => cambiar({ linea: id }) });
 
   const filtro = [obs && `"${nombreMotivo(obs)}"`, vendedor && nombreDe(vendedor), carga && 'Carga'].filter(Boolean).join(' de ');
+  const grupo = useGrupoPorRevisar({ periodo, calculo, obs, vendedor, carga, nombreDe, cambiar });
   const vacio = pendientes.length ? (
     <EmptyState icono={IconMarcarRevisada} titulo={`Sin ventas por revisar con el filtro ${filtro}`}
       accion={<Boton variante="primario" onClick={quitarFiltros}>Ver las {pendientes.length} ventas por revisar</Boton>} />
@@ -139,6 +141,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
         <FiltroLista etiqueta="Vendedor" valor={vendedor} onCambio={(id) => cambiar({ vendedor: id })} opciones={opcionesVendedor} />
         {dias.length > 0 && <FiltroLista etiqueta="Carga" valor={carga} onCambio={(id) => cambiar({ carga: id })} opciones={opcionesCarga} />}
       </BarraLista>
+      {grupo}
       <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
         <Region desplazable data-recorrido="tabla-revisar">
           <DataTable etiqueta="Ventas por revisar" columnas={columnas} filas={filas} seleccion={idLinea}

@@ -4,13 +4,15 @@ import { useConsulta } from '../lib/consulta.js';
 import { ESPERA_CAUSA, esperaDelTotal } from '../lib/movimiento.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { nombrePropio, cantidad, fechaCorta, numero, plural, porcentajeTexto, soles, textoCuota } from '../lib/formato.js';
-import { IconAnterior, IconBuscar, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconSiguiente, IconVendedor, IconVolver } from '../lib/icons.js';
+import { IconAnterior, IconBuscar, IconComision, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconSiguiente, IconVendedor, IconVolver } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { Boton, Chip, CifraAnimada, DataTable, EmptyState, IconButton, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { BarraLista, Busqueda, FiltroSegmentos } from '../ui/lista.jsx';
 import { Avatar, BalaCuota, BarraSegmentada, EstadoLiquidacion, Heroe, Pano } from '../ui/viz.jsx';
 import { useBorrador } from '../store/useBorrador.js';
+import { POSIBLES_PROVIS } from './antecedentes.jsx';
+import { GrupoProvis, motivoProvis, posiblesPorVendedor, useEleccionProvis } from './gruposRevision.jsx';
 import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { CampoMonto, CampoTexto, Efecto, PanelLateral, Seccion, Segmentado } from '../ui/formulario.jsx';
 import { calcularLiquidacion, nivelDeCuota, nombreTotal, saldoAnterior } from '../domain/calculo.js';
@@ -27,6 +29,7 @@ import { GraficoBarras } from '../ui/charts.jsx';
 import { motion } from 'motion/react';
 import { comisionPorLineaProducto, conteoPorEstado, principalesYResto, situacionCuota } from '../domain/analisis.js';
 import { CalculoVendedor } from './CalculoVendedor.jsx';
+import { CompararExcel } from './CompararExcel.jsx';
 import { MontosVendedores } from './MontosVendedores.jsx';
 import { colaDeVentas, documento, EstadoLinea, ESTADOS_LINEA, InspectorLinea, ReglasPorConfirmar } from './comun.jsx';
 
@@ -39,12 +42,12 @@ export function segmentosEstado(lineas) {
   return SEGMENTOS_ESTADO.map(([id, tono]) => ({ id, nombre: ESTADOS_LINEA[id].nombre, valor: c[id], tono }));
 }
 
-const VISTAS = [['', 'Liquidaciones'], ['montos', 'Cuotas y descuentos']];
+const VISTAS = [['', 'Liquidaciones'], ['montos', 'Cuotas y descuentos'], ['comparar', 'Comparar con un Excel']];
 
 export function ListaVendedores() {
   const [params, setParams] = useSearchParams();
-  const vista = params.get('vista') === 'montos' ? 'montos' : '';
-  const elegir = (id) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('vista', id); else n.delete('vista'); return n; });
+  const vista = VISTAS.some(([id]) => id === params.get('vista')) ? params.get('vista') : '';
+  const elegir = (id) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('vista', id); else n.delete('vista'); n.delete('comparado'); n.delete('ejemplo'); return n; });
   const { periodo, calculo } = usePeriodo();
   const navegar = useNavigate();
   const lineasDe = (codigo) => calculo.lineas.filter((l) => l.codigoVendedor === codigo);
@@ -95,7 +98,7 @@ export function ListaVendedores() {
           </button>
         ))}
       </div>
-      {vista === 'montos' ? <MontosVendedores key={periodo.id} periodo={periodo} calculo={calculo} /> : !calculo.liquidaciones.length ? (
+      {vista === 'montos' ? <MontosVendedores key={periodo.id} periodo={periodo} calculo={calculo} /> : vista === 'comparar' ? <CompararExcel periodo={periodo} calculo={calculo} /> : !calculo.liquidaciones.length ? (
         <section className="tarjeta tarjeta--vacia">
           <EmptyState icono={IconVendedor} titulo="El periodo no tiene ventas"
             accion={<Boton variante="primario" onClick={() => navegar(rutaDe('carga', { periodo: periodo.id }))}>Ir a Carga de ventas</Boton>} />
@@ -415,6 +418,7 @@ export function DetalleVendedor() {
   const { codigo } = useParams();
   const navegar = useNavigate();
   const lugar = useLocation();
+  const { datos, mutate } = useDatos();
   const { periodo, calculo } = usePeriodo();
   const [params, cambiar] = useConsulta(['linea', 'editar']);
   const [orden, setOrden] = useState(null);
@@ -427,8 +431,10 @@ export function DetalleVendedor() {
 
   const liq = calculo.liquidaciones.find((l) => l.codigoVendedor === codigo);
   const lineas = useMemo(() => calculo.lineas.filter((l) => l.codigoVendedor === codigo), [calculo, codigo]);
+  const provis = useMemo(() => posiblesPorVendedor(datos, periodo, calculo), [datos, periodo, calculo]);
+  const posibles = provis.get(codigo) ?? [];
+  const eleccion = useEleccionProvis(posibles);
   const seguimiento = useMemo(() => seguimientoDelSobreprecio(lineas), [lineas]);
-  const { datos, mutate } = useDatos();
   const porNivel = useMemo(() => (liq && vista === 'lineas' ? comisionPorNivel(datos, periodo, liq) : null), [datos, periodo, liq, vista]);
 
   const volver = (
@@ -477,12 +483,23 @@ export function DetalleVendedor() {
     { id: 'estado', titulo: 'Estado', valor: (l) => l.estado, celda: (l) => <EstadoLinea estado={l.estado} /> },
   ];
 
-  const filas = ordenarFilas(buscarVentas(lineas, q).filter((l) => !estado || l.estado === estado), columnas, orden);
+  // Las posibles Provis van en su orden, de la más probable a la menos, con su casilla y su motivo.
+  const eligiendoProvis = estado === POSIBLES_PROVIS;
+  const posible = new Map(posibles.map((p) => [p.linea.id, p]));
+  if (eligiendoProvis) {
+    const [producto, ...demas] = columnas;
+    columnas.splice(0, columnas.length,
+      { id: 'elegir', titulo: <span className="solo-lectores">Es Provis</span>, celda: (l) => eleccion.casilla(posible.get(l.id)) },
+      { ...producto, celda: (l) => <span className="celda-doble">{producto.celda(l)}<span className="celda-motivo">{motivoProvis(posible.get(l.id))}</span></span> }, ...demas);
+  }
+  const visibles = eligiendoProvis ? buscarVentas(posibles.map((p) => p.linea), q) : buscarVentas(lineas, q).filter((l) => !estado || l.estado === estado);
+  const filas = ordenarFilas(visibles, columnas, orden);
   const vigentes = filas.filter((l) => l.estado !== 'excluida');
   const suma = (campo) => vigentes.reduce((x, l) => x + (l[campo] ?? 0), 0);
   const cola = colaDeVentas({ filas, idLinea, continuar: estado === 'por-revisar', ir: (id) => cambiar({ linea: id }) });
 
-  const FILTROS = [['', 'Todas', lineas.length], ...Object.entries(ESTADOS_LINEA).map(([e, v]) => [e, v.nombre, conteo[e]])];
+  const FILTROS = [['', 'Todas', lineas.length], ...Object.entries(ESTADOS_LINEA).map(([e, v]) => [e, v.nombre, conteo[e]]), [POSIBLES_PROVIS, 'Posibles Provis', posibles.length]];
+  const siguienteProvis = [...provis.keys()].find((c) => c > codigo) ?? [...provis.keys()].find((c) => c !== codigo);
 
   return (
     <div className="pagina pagina--workbench">
@@ -616,7 +633,10 @@ export function DetalleVendedor() {
             <FiltroSegmentos etiqueta="Filtrar por estado" valor={estado} onCambio={(id) => cambiar({ estado: id, linea: '' })}
               opciones={FILTROS.filter(([id, , n]) => !id || n > 0 || id === estado).map(([id, nombre, cantidadVentas]) => ({ id, nombre, cantidad: cantidadVentas }))} />
           </BarraLista>
-          {porNivel && (
+          {eligiendoProvis && posibles.length > 0 && (
+            <GrupoProvis key={codigo} posibles={posibles} elegidas={eleccion.elegidas} liq={liq} nombre={nombrePropio(liq.vendedor.nombre)} periodo={periodo} calculo={calculo} onHecho={() => cambiar({ linea: '' })} />
+          )}
+          {porNivel && !eligiendoProvis && (
             <p className="nota" data-recorrido="comision-por-nivel">
               Todavía no alcanza el nivel 1 de la cuota. Con el nivel 1, sus ventas sumarían {soles(porNivel[1].total)} de comisión. Con el nivel 2, {soles(porNivel[2].total)}.
             </p>
@@ -625,7 +645,12 @@ export function DetalleVendedor() {
             <Region key={codigo} desplazable data-recorrido="ventas-vendedor">
               <DataTable etiqueta={`Ventas de ${nombrePropio(liq.vendedor.nombre)}`} columnas={columnas} filas={filas} seleccion={idLinea}
                 onSeleccionar={(id) => cambiar({ linea: id })} accion={(l) => (l.estado === 'por-revisar' ? 'Revisar' : 'Ver')} orden={orden} onOrden={setOrden}
-                vacio={(
+                vacio={eligiendoProvis && !q ? (
+                  <EmptyState icono={IconComision} titulo={`Sin más posibles Provis de ${nombrePropio(liq.vendedor.nombre)}`}
+                    accion={siguienteProvis
+                      ? <Boton variante="primario" icono={IconSiguiente} onClick={() => navegar(rutaDe('vendedores', { codigo: siguienteProvis, periodo: periodo.id, vista: 'lineas', estado: POSIBLES_PROVIS }))}>{`Continuar con ${nombrePropio(calculo.liquidaciones.find((l) => l.codigoVendedor === siguienteProvis)?.vendedor.nombre ?? siguienteProvis)}`}</Boton>
+                      : <Boton variante="primario" onClick={() => cambiar({ estado: '', q: '' })}>Ver todas las ventas</Boton>} />
+                ) : (
                   <EmptyState icono={q ? IconBuscar : IconRevisar} titulo={q ? `Ninguna venta coincide con "${q}"` : estado === 'por-revisar' ? `Sin ventas por revisar de ${nombrePropio(liq.vendedor.nombre)}` : 'Sin ventas en este estado'}
                     accion={<Boton variante="primario" onClick={() => cambiar({ estado: '', q: '' })}>Ver todas las ventas</Boton>} />
                 )}

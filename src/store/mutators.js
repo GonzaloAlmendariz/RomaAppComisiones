@@ -42,17 +42,33 @@ const decidida = (l) => ({
   ...(l.falta ? { falta: { ...l.falta, porConfirmar: false } } : {}),
 });
 
+/** El motivo es de la decisión: si se quita, se va con ella. */
+const sinMotivo = ({ motivoDecision: _, ...l }) => l;
+const sinRespuestaDeCliente = ({ clienteCuenta: _, ...l }) => l;
+
 /** lineas: identificador de una venta, o de varias que se marcan juntas. */
 export const marcarRevisada = (idPeriodo, lineas, revisada = true) => (datos) => {
   const ids = new Set([lineas].flat());
-  const marcadas = conLineas(datos, idPeriodo, ids, (l) => ({ ...sinRevision(decidida(l)), revisada }));
+  const marcadas = conLineas(datos, idPeriodo, ids, (l) => ({ ...sinRevision(decidida(revisada ? l : sinMotivo(sinRespuestaDeCliente(l)))), revisada }));
   return revisada ? conLoRevisado(marcadas, idPeriodo, ids) : marcadas;
 };
+
+/** La venta cuenta aunque se hayan excluido otras de su cliente. La app deja de preguntar por él. */
+export const confirmarCliente = (idPeriodo, idLinea) => (datos) => conLoRevisado(
+  conLinea(datos, idPeriodo, idLinea, (l) => ({ ...sinRevision(decidida(l)), revisada: true, clienteCuenta: true })), idPeriodo, new Set([idLinea]));
+
+/** Por qué se decidió así: { motivo, persona, fecha }. Sin motivo se quita el que había. */
+export const anotarMotivo = (idPeriodo, idLinea, detalle) => (datos) =>
+  conLinea(datos, idPeriodo, idLinea, ({ motivoDecision: _, ...l }) => (detalle?.motivo ? { ...l, motivoDecision: detalle } : l));
+
+/** Ventas que la app propuso como Provis y no lo son: no se vuelven a proponer. */
+export const descartarProvis = (idPeriodo, ids) => (datos) =>
+  conLineas(datos, idPeriodo, new Set(ids), (l) => ({ ...l, noProvis: true }));
 
 /** Una venta Provis lleva su comisión aparte de la cuota. Marcarla la da por revisada. */
 export const marcarProvis = (idPeriodo, lineas, provis = true) => (datos) => {
   const ids = new Set([lineas].flat());
-  const marcadas = conLineas(datos, idPeriodo, ids, ({ provis: _, revision: __, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...l, revisada: false }));
+  const marcadas = conLineas(datos, idPeriodo, ids, ({ provis: _, revision: __, noProvis: ___, ...l }) => (provis ? { ...decidida(l), provis, revisada: true } : { ...sinMotivo(l), revisada: false }));
   return provis ? conLoRevisado(marcadas, idPeriodo, ids) : marcadas;
 };
 
@@ -91,7 +107,7 @@ export const contarVersiones = (idPeriodo, idLinea) => (datos) => {
 
 export const excluirLinea = (idPeriodo, idLinea, excluida = true) => (datos) => {
   const antes = lineaDe(datos, idPeriodo, idLinea);
-  const con = conLinea(datos, idPeriodo, idLinea, ({ ausente: _, ...l }) => (excluida && l.version?.porConfirmar ? descartar(l) : { ...(excluida ? decidida(l) : l), excluida }));
+  const con = conLinea(datos, idPeriodo, idLinea, ({ ausente: _, ...l }) => (excluida && l.version?.porConfirmar ? descartar(l) : { ...(excluida ? decidida(sinRespuestaDeCliente(l)) : sinMotivo(l)), excluida }));
   if (!antes?.version || (excluida ? !antes.version.porConfirmar : !antes.version.descartada)) return con;
   // Al excluir una versión, la duda termina si queda una sola. Al incluirla otra vez, vuelve.
   const quedan = new Set(con.periodos.flatMap((p) => p.lineas.filter((l) => mismoGrupo(l, antes) && !l.excluida).map((l) => l.version.n)));
