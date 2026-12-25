@@ -39,7 +39,7 @@ const abrirTarea = async (p, tarea) => {
   const boton = p.locator('.guia__boton', { hasText: tarea.titulo });
   if (await boton.getAttribute('aria-expanded') === 'false') await boton.click();
 };
-const empezar = async (p, tarea) => { await abrirTarea(p, tarea); await p.getByRole('button', { name: 'Practicar con datos inventados' }).click(); };
+const empezar = async (p, tarea) => { await abrirTarea(p, tarea); await p.getByRole('button', { name: 'Practicar con datos de ejemplo' }).click(); };
 
 /** Todo lo que la app tiene escrito en el equipo. */
 const guardadoEnElEquipo = (p) => p.evaluate(async () => {
@@ -237,8 +237,8 @@ const cambioDeDatos = () => flujo('cambio de datos', '/guia?tarea=revisar-venta'
     mirar();
   });
   const telon = p.locator('.telon');
-  await p.getByRole('button', { name: 'Practicar con datos inventados' }).click();
-  await telon.getByText('Datos inventados', { exact: true }).waitFor();
+  await p.getByRole('button', { name: 'Practicar con datos de ejemplo' }).click();
+  await telon.getByText('Datos de ejemplo', { exact: true }).waitFor();
   await telon.waitFor({ state: 'detached' });
   await globo(p).waitFor();
   await globo(p).locator('.driver-popover-close-btn').click();

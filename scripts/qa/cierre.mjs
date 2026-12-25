@@ -1,7 +1,7 @@
 // Gate del cierre: recorre en el navegador el paso final del periodo, del último caso revisado a la reapertura.
 // Usa los datos de demostración y necesita el servidor de desarrollo.
 
-import { abrir, dejarRevisado, iniciar, terminar } from './comun.mjs';
+import { abrir, conAvisos, dejarRevisado, iniciar, rutas, terminar } from './comun.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -70,6 +70,14 @@ try {
   await ir('/reportes?periodo=2026-09');
   await boton('Reabrir periodo').click();
   await p.getByRole('dialog').getByRole('button', { name: 'Reabrir periodo' }).click();
+  // Con el periodo abierto, la fecha de salida señala ventas ya revisadas. Al quitarla, vuelven a estar resueltas.
+  await region('Periodo cerrado').waitFor({ state: 'detached' });
+  comprobar('al reabrir, un motivo nuevo devuelve ventas a Por revisar', !(await boton('Enviar a visto bueno').count()));
+  await ir('/configuracion/vendedores?editar=14&periodo=2026-09');
+  await p.getByRole('dialog').locator('label', { hasText: 'Activo' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /Guardar/ }).click();
+  await p.locator('.aviso').waitFor();
+  await ir('/reportes?periodo=2026-09');
   await boton('Enviar a visto bueno').click();
   comprobar('al reabrir se borran los vistos buenos', (await pendientes.count()) === antes.length, await pendientes.count());
   await ir('/historial?periodo=2026-09');
@@ -78,5 +86,71 @@ try {
 } catch (e) { comprobar('el recorrido termina', false, e.message); }
 comprobar('sin errores en consola', !errores.length, errores[0]);
 await contexto.close();
+
+// Los avisos previos al cierre: se responden con un clic, cambian solo lo que se elige y no vuelven al recargar.
+const avisos = async (nombre, opciones, recorrido) => {
+  const { pagina: q, contexto: otro, errores: fallos } = await abrir(navegador, opciones);
+  q.setDefaultTimeout(5000);
+  const abrirRuta = async (ruta) => {
+    await q.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+    await q.goto(new URL(ruta, q.url()).href, { waitUntil: 'networkidle' });
+  };
+  try { await recorrido(q, abrirRuta); } catch (e) { comprobar(`${nombre}: el recorrido termina`, false, e.message); }
+  comprobar(`${nombre}: sin errores en consola`, !fallos.length, fallos[0]);
+  await otro.close();
+};
+const casos = (q, titulo) => q.getByRole('region', { name: titulo }).locator('.avisos__caso');
+
+await avisos('avisos en reportes', { url: '/reportes' }, async (q, abrirRuta) => {
+  await conAvisos(q, { listos: true });
+  const registrar = q.getByRole('button', { name: /^Registrar visto bueno de/ });
+  const antes = await registrar.count();
+  comprobar('un vendedor da su visto bueno aunque a otro le falte revisar', antes > 0 && await q.getByRole('button', { name: 'Cerrar periodo' }).isDisabled(), antes);
+  await registrar.first().click();
+  await q.waitForFunction((n) => [...document.querySelectorAll('button')].filter((b) => /^Registrar visto bueno de/.test(b.ariaLabel ?? '')).length === n - 1, antes);
+
+  const pagos = casos(q, 'Pagos por confirmar');
+  const total = await pagos.count();
+  await q.locator('.avisos__resto summary').click();
+  await q.getByRole('button', { name: 'Está bien' }).first().click();
+  await q.waitForFunction((n) => document.querySelectorAll('.avisos__caso').length === n - 1, total);
+  await abrirRuta('/reportes?periodo=2026-09');
+  comprobar('un pago confirmado no vuelve al recargar', (await pagos.count()) === total - 1, await pagos.count());
+});
+
+await avisos('avisos en montos', { url: '/vendedores?vista=montos' }, async (q, abrirRuta) => {
+  await conAvisos(q);
+  const cuotas = casos(q, 'Cuotas por confirmar');
+  const total = await cuotas.count();
+  await q.getByRole('button', { name: 'Confirmar cuotas' }).click();
+  await q.waitForFunction((n) => document.querySelectorAll('[data-recorrido="cuotas-por-confirmar"] .avisos__caso').length === n - 1, total);
+  await q.getByRole('button', { name: 'Sigue sin cuota' }).click();
+  await q.getByRole('button', { name: 'Sí, poner la fecha' }).click();
+  comprobar('antes de guardar la fecha se dice qué pasa con la cuota', /Su cuota de nivel 1 baja de/.test(await q.locator('.avisos__efecto').innerText()));
+  await q.getByRole('button', { name: 'Guardar fecha' }).click();
+  await q.getByRole('region', { name: 'Cuotas por confirmar' }).waitFor({ state: 'detached' });
+  await abrirRuta('/vendedores?vista=montos&periodo=2026-09');
+  comprobar('las cuotas respondidas no vuelven al recargar', !(await cuotas.count()));
+  const saldos = casos(q, 'Saldos por descontar');
+  const pendientes = await saldos.count();
+  const monto = (await q.getByRole('button', { name: /^Descontar S/ }).first().innerText()).replace(/^Descontar S\/\s*/, '');
+  await q.getByRole('button', { name: /^Descontar S/ }).first().click();
+  await q.waitForFunction((n) => document.querySelectorAll('[data-recorrido="saldos-por-descontar"] .avisos__caso').length === n - 1, pendientes);
+  const celda = await q.locator('[data-celda="0-6"]').inputValue();
+  comprobar('el saldo elegido queda en su columna', celda === monto.replace(',00', ''), `${celda} por ${monto}`);
+});
+
+const conDiferencia = rutas().find((r) => r.id === 'carga-periodo-cerrado');
+await avisos('ventas posteriores al cierre', conDiferencia, async (q, abrirRuta) => {
+  const pagar = q.getByRole('button', { name: /^Pagar S/ });
+  if (!(await pagar.count())) await conDiferencia.preparar(q);
+  comprobar('en un periodo cerrado no se ofrece excluir ventas', !(await q.locator('[data-recorrido="carga-ausentes"]').count()));
+  const monto = (await pagar.innerText()).replace(/^Pagar S\/\s*/, '');
+  await pagar.click();
+  await q.locator('.diferencias').waitFor({ state: 'detached' });
+  await abrirRuta('/vendedores/21?periodo=2026-09');
+  const texto = await q.locator('main').innerText();
+  comprobar('la diferencia pagada queda en la liquidación con su nota', texto.includes(monto) && texto.includes('posterior al cierre'), texto);
+});
 await navegador.close();
 terminar('qa:cierre', hallazgos, { medidas: { comprobaciones: pruebas } });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { datosPractica } from '../domain/practica.js';
 import { MODULOS } from '../navigation.js';
 import { cerrarPeriodo } from '../store/mutators.js';
-import { entender, segunLoQueHace } from './buscarGuia.js';
+import { entender, preguntaQueSigue, segunLoQueHace } from './buscarGuia.js';
 import { calcularPeriodo, ESTADO_LINEA } from '../domain/calculo.js';
 import { datosDemo } from '../domain/demo.js';
 import { tareasWeb } from './guiaWeb.js';
@@ -136,7 +136,7 @@ necesito anular una factura|excluir-venta
 cómo calculan la retención|reglas,comprobar-liquidacion
 el sistema no reconoce a un vendedor|registrar-vendedor
 quiero darle un bono a alguien|descuentos-vendedor
-un cliente devolvió la mercadería|excluir-venta,revisar-venta
+un cliente devolvió la mercadería|devolucion
 trabajó solo quince días|dias-trabajados
 necesito el excel para contabilidad|exportar-reportes
 quién va ganando este mes|ver-total
@@ -207,7 +207,7 @@ qué pasa si cargo dos veces lo mismo|avisos-carga
 me llegó un correo de logística con precios|actualizar-precios
 le pusieron un precio que no era a la venta|corregir-montos
 hay una venta rara, voy a preguntarle a mi gerente|dejar-consulta
-un cliente devolvió todo|excluir-venta
+un cliente devolvió todo|devolucion
 marqué la venta equivocada|quitar-revision,deshacer
 quiero ver las ventas de cada vendedor una tras otra|pantalla-completa,buscar-venta
 una clienta reclama por su factura, cómo la ubico|buscar-venta
@@ -232,6 +232,8 @@ bajé tres meses en un solo archivo|varios-periodos
 una factura que cargué ya no sale en sieerp|ventas-ausentes
 me faltan ventas en el archivo nuevo|ventas-ausentes
 qué significa ausente en el archivo|ventas-ausentes
+la misma venta está con dos precios distintos en el excel|elegir-version
+qué hago si hay dos versiones de una boleta|elegir-version
 quiero cargar solo uno de los dos meses del excel|varios-periodos
 anularon una factura en sieerp después de cargarla|ventas-ausentes,excluir-venta
 dónde quedó guardado el pdf de agosto|encontrar-archivos,exportar-reportes
@@ -241,7 +243,18 @@ reservar un hotel|-
 abrimos una tienda en otro distrito|registrar-local
 dónde pongo los locales|registrar-local
 Rosa ahora está en otra tienda|locales-vendedor
-en qué local está cada vendedor|locales-vendedor,registrar-local`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
+en qué local está cada vendedor|locales-vendedor,registrar-local
+cómo hago una tabla dinámica|exportar-reportes
+pongo un comentario en la celda del préstamo|nota-monto
+quiero ver la C2|comision-por-nivel
+le dieron un regalo al cliente|venta-provis
+vendió un combo|comision-paquete
+mandar por whatsapp la liquidación|exportar-reportes,visto-bueno
+esa boleta es una transferencia|excluir-venta
+cuánto le retuvieron a Luis|comprobar-liquidacion
+las cuotas son las mismas del mes pasado|confirmar-cuotas
+hay un pago que me parece raro|pagos-por-confirmar
+llegaron ventas de un mes que ya está cerrado|pagar-lo-pendiente`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
 
 test('una pregunta escrita con palabras propias lleva a su tarea', () => {
   let primeras = 0;
@@ -311,6 +324,11 @@ test('primero van las tareas de la venta abierta, después lo pendiente y la pan
   assert.equal(ids('/productos')[0], 'completar-producto');
   assert.equal(ids('/configuracion/perfil')[0], 'perfil');
   assert.ok(ids('').length <= 4 && ids('').includes('revisar-venta'));
+});
+
+test('preguntar qué sigue muestra lo pendiente, y no una tarea con palabras parecidas', () => {
+  for (const q of ['ya cargué las ventas y ahora qué', '¿y ahora qué hago?', 'qué me falta', 'qué falta para cerrar', 'por dónde empiezo', 'qué sigue', 'cómo sigo', 'qué tengo que hacer hoy']) assert.ok(preguntaQueSigue(q), q);
+  for (const q of ['qué falta revisar', 'falta un producto', 'qué hago con las ventas en amarillo', 'ahora está en otra tienda', 'qué sigue después de revisar', '']) assert.ok(!preguntaQueSigue(q), q);
 });
 
 test('la guía de la versión web no manda a instalar ni a elegir una carpeta', () => {

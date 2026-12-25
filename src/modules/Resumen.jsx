@@ -6,7 +6,7 @@ import { sumar } from '../domain/dinero.js';
 import { TEXTO_OBS } from '../domain/observaciones.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { nombrePropio, plural, porcentajeTexto, soles } from '../lib/formato.js';
-import { IconMarcarRevisada, IconPago, IconRevisar, IconVentas } from '../lib/icons.js';
+import { IconCargar, IconMarcarRevisada, IconPago, IconRevisar, IconVentas } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { usePeriodo } from '../store/DatosContext.jsx';
 import { Boton, CifraAnimada, EmptyState, PageHeader, Region } from '../ui/ui.jsx';
@@ -57,6 +57,13 @@ export default function Resumen() {
         <Pasos pasos={pasosDelPeriodo(progreso.pendientes, calculo.lineas.length, situacionDelCierre(periodo, calculo))} actual={periodo.estado} />
       </section>
 
+      {!liq.length ? (
+        // Sin ventas no hay nada que graficar: solo la etapa y la acción que llena la pantalla.
+        <section className="tarjeta tarjeta--vacia">
+          <EmptyState icono={IconCargar} titulo="El periodo no tiene ventas"
+            accion={<Boton variante="primario" onClick={() => ir('carga')}>Ir a Carga de ventas</Boton>} />
+        </section>
+      ) : (<>
       <div className="tablero tablero--tres" data-recorrido="cifras">
         <section className="tarjeta" aria-label={nombreTotal(periodo)}>
           <Heroe etiqueta={nombreTotal(periodo)} icono={IconPago} valor={<CifraAnimada valor={reparto.total} formato={soles} />}>
@@ -134,6 +141,7 @@ export default function Resumen() {
             vacio={<p className="nota">Las ventas del periodo no suman comisión.</p>} />
         </Region>
       </div>
+      </>)}
     </div>
   );
 }

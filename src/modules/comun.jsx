@@ -11,12 +11,12 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { rutaDe } from '../navigation.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaHora, numero, plural, soles } from '../lib/formato.js';
-import { IconAmpliar, IconAnterior, IconCerrar, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
-import { completarProducto, consultarLinea, corregirLinea, excluirLinea, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
+import { IconAmpliar, IconAnterior, IconCerrar, IconComision, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
+import { completarProducto, consultarLinea, contarVersiones, corregirLinea, elegirVersion, excluirLinea, marcarProvis, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
 import { useBorrador, useBorradoresDeVentas, useQuitarBorrador } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
-import { CambioVenta, CompararVenta, ConsultaVenta, documento, FormularioConsulta } from './apoyoRevision.jsx';
+import { CambioVenta, CompararVenta, ConsultaVenta, documento, FormularioConsulta, versionesDe, VersionesVenta } from './apoyoRevision.jsx';
 import { BorradoresDeVenta } from './borradoresVenta.jsx';
 import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { avisoInusual, CampoMonto, CampoTexto, Efecto } from '../ui/formulario.jsx';
@@ -261,7 +261,7 @@ export function colaDeVentas({ filas, idLinea, continuar, ir }) {
  * vista a pantalla completa, para que las dos ofrezcan las mismas acciones con el mismo efecto.
  */
 export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
-  const { mutate } = useDatos();
+  const { datos, mutate } = useDatos();
   const { perfil } = usePerfil();
   const [consultando, setConsultando] = useState(false);
   const navegar = useNavigate();
@@ -316,7 +316,25 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
     if (recomendada === 'producto') {
       lista.push({ id: 'producto', boton: <Boton variante="primario" icono={IconProducto} onClick={() => navegar(rutaDe('productos', { periodo: idPeriodo, nuevo: '1', codigo: linea.codigoProducto }), { state: { volver: urlVenta } })}>Agregar a la lista de precios</Boton> });
     }
-    if (pendiente) {
+    // Primero se decide qué versión vale: revisar la venta sin decidirlo dejaría contando las dos.
+    const enDuda = pendiente && linea.observaciones.includes('VERSIONES');
+    if (enDuda) {
+      const filas = versionesDe(datos.periodos, linea).flat();
+      const cuentan = filas.filter((l) => !l.excluida);
+      const decidir = (fn, accion, mensaje) => {
+        mutate(conRespuesta(todos(fn, registrar({ accion, linea: linea.id }))), { mensaje, volver, pagos });
+        onResuelta?.(new Set(filas.map((l) => l.id)));
+      };
+      lista.push({ id: 'version', boton: (
+        <Boton variante={variante('version')} icono={IconMarcarRevisada} onClick={() => decidir(elegirVersion(idPeriodo, linea.id), 'elegir-version', `Elegiste la versión de ${desc} con total de ${soles(linea.total)}.`)}>Usar esta versión</Boton>
+      ) });
+      if (cuentan.length > 1) {
+        lista.push({ id: 'contar', boton: (
+          <Boton onClick={() => decidir(contarVersiones(idPeriodo, linea.id), 'contar-versiones', `${desc} cuenta como ${cuentan.length} ventas distintas.`)}>{cuentan.length === 2 ? 'Contar las dos' : `Contar las ${cuentan.length}`}</Boton>
+        ) });
+      }
+    }
+    if (pendiente && !enDuda) {
       lista.push({ id: 'revisada', boton: (
         <Boton variante={variante('revisada')} icono={IconMarcarRevisada} onClick={() => hecho(
           todos(marcarRevisada(idPeriodo, linea.id), registrar({ accion: 'marcar-revisada', linea: linea.id })), `Marcaste como revisada ${desc}.`)}>
@@ -328,11 +346,37 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         const ids = [linea.id, ...equivalentes.map((l) => l.id)];
         lista.push({ id: 'equivalentes', boton: (
           <Boton icono={IconMarcarRevisada} onClick={() => {
-            mutate(conRespuesta(todos(...ids.map((id) => marcarRevisada(idPeriodo, id)), registrar({ accion: 'marcar-revisadas', lineas: ids }))),
+            mutate(conRespuesta(todos(marcarRevisada(idPeriodo, ids), registrar({ accion: 'marcar-revisadas', lineas: ids }))),
               { mensaje: `Marcaste como revisadas ${ids.length} ventas de ${linea.descripcion}.`, volver });
             onResuelta?.(new Set(ids));
           }}>
             Marcar las {ids.length} ventas iguales
+          </Boton>
+        ) });
+      }
+    }
+    // En una devolución manda la venta original.
+    if (linea.estado !== ESTADO_LINEA.EXCLUIDA && linea.tipoDoc !== 'NC' && !enDuda) {
+      lista.push({ id: 'provis', boton: linea.provis
+        ? (
+          <Boton icono={IconDeshacer} onClick={() => mutate(
+            todos(marcarProvis(idPeriodo, linea.id, false), registrar({ accion: 'quitar-provis', linea: linea.id })),
+            { mensaje: `Quitaste la marca de venta Provis de ${desc}.`, volver, pagos })}>Quitar Provis</Boton>
+        ) : (
+          <Boton variante={variante('provis')} icono={IconComision} onClick={() => hecho(
+            todos(marcarProvis(idPeriodo, linea.id), registrar({ accion: 'marcar-provis', linea: linea.id })), `Marcaste como venta Provis ${desc}.`)}>
+            Marcar Provis
+          </Boton>
+        ) });
+      if (recomendada === 'provis' && equivalentes.length) {
+        const ids = [linea.id, ...equivalentes.map((l) => l.id)];
+        lista.push({ id: 'equivalentes', boton: (
+          <Boton icono={IconComision} onClick={() => {
+            mutate(conRespuesta(todos(marcarProvis(idPeriodo, ids), registrar({ accion: 'marcar-provis', lineas: ids }))),
+              { mensaje: `Marcaste como Provis ${ids.length} ventas de ${linea.descripcion}.`, volver, pagos });
+            onResuelta?.(new Set(ids));
+          }}>
+            Marcar Provis las {ids.length} iguales
           </Boton>
         ) });
       }
@@ -368,7 +412,9 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
           todos(excluirLinea(idPeriodo, linea.id), registrar({ accion: 'excluir-linea', linea: linea.id })),
           `Excluiste ${desc}. Ya no suma comisión.`)}>Excluir venta</Boton>
       ) });
-    const orden = (x) => (x.id === recomendada ? 0 : 1);
+    // A precio cero se decide entre Provis y corregir el precio: dar por buena la venta queda al final.
+    const aPrecioCero = ['provis', 'equivalentes', 'corregir', 'consultar', 'revisada', 'excluir'];
+    const orden = (x) => (recomendada === 'provis' ? aPrecioCero.indexOf(x.id) : x.id === recomendada ? 0 : 1);
     return lista.sort((a, b) => orden(a) - orden(b));
   };
 
@@ -422,9 +468,12 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
 
       <div className="inspector__cuerpo" ref={cuerpo}>
         <EstadoLinea estado={linea.estado} />
+        {linea.provis && <p className="nota"><Chip tono="info">Venta Provis</Chip> Su comisión no depende de la cuota y se deposita en su tarjeta.</p>}
+        {linea.paquete && !linea.paquete.faltan && <p className="nota"><Chip tono="info">Paquete</Chip> Se vendió con {linea.paquete.otras.join(' y ')}. {linea.paquete.lleva ? 'La comisión del paquete va en esta venta.' : 'La comisión del paquete va en otra de sus ventas.'}</p>}
         {borradores}
         {formularioConsulta}
         {consulta}
+        {!corrigiendo && <VersionesVenta linea={linea} />}
         {!corrigiendo && <CambioVenta cambio={linea.cambio} />}
         {!corrigiendo && motivos.length > 0 && (
           <div className="guia">

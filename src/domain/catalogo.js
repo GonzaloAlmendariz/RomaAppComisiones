@@ -1,7 +1,7 @@
 // Lo que la app sabe de cada producto, reunido para el catálogo: qué paga en cada precio, qué dato le
 // falta, cómo cambiaron sus precios y cuánto se vendió. Solo lee lo que ya está cargado y calculado.
 
-import { ESTADO_LINEA, escalonDePrecio, preciosDe, rebajaDeEscalon } from './calculo.js';
+import { ESTADO_LINEA, escalonDePrecio, estaExcluida, preciosDe, rebajaDeEscalon } from './calculo.js';
 import { CAMPOS_VIGENCIA, preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 import { comisionSegunNivel } from './reglas.js';
 
@@ -129,7 +129,7 @@ export function ventasDeProducto(lineas, codigo) {
 /** Cantidad y monto vendidos de un producto en los periodos anteriores, del más reciente al más antiguo. */
 export function ventasAnteriores(datos, periodo, codigo, tope = 3) {
   return datos.periodos.filter((p) => p.desde < periodo.desde).slice(-tope).reverse().map((p) => {
-    const ventas = p.lineas.filter((l) => l.codigoProducto === codigo && !l.excluida);
+    const ventas = p.lineas.filter((l) => l.codigoProducto === codigo && !estaExcluida(l));
     return {
       periodo: p,
       ventas: ventas.length,

@@ -31,7 +31,7 @@ test('migrarReglas pasa a las reglas del cuestionario sin perder cuotas, retenci
 test('migrarReglas conserva la Cuota Celima solo si el periodo la usó', () => {
   const codigos = (montos) => migrarReglas(anterior(), montos).conceptos.map((c) => c.codigo);
   assert.ok(!codigos({ '01': { CUOTA_CELIMA: 0 } }).includes('CUOTA_CELIMA'));
-  assert.deepEqual(codigos({ '01': { CUOTA_CELIMA: 5000 } }).slice(0, 4), ['COMISIONES', 'PROVISION_DEPOSITO', 'CUOTA_CELIMA', 'SUBTOTAL']);
+  assert.deepEqual(codigos({ '01': { CUOTA_CELIMA: 5000 } }).slice(0, 5), ['COMISIONES', 'PROVISION_DEPOSITO', 'CORRECCION_ANTERIOR', 'CUOTA_CELIMA', 'SUBTOTAL']);
 });
 
 test('los datos guardados se actualizan una vez y queda en el historial', () => {

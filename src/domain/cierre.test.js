@@ -56,8 +56,8 @@ test('un periodo cerrado conserva cada venta y cada liquidación', () => {
   const antes = calculoDe(respondido);
   const despues = calculoDe(cerrado);
   assert.deepEqual(despues.liquidaciones, antes.liquidaciones);
-  assert.deepEqual(despues.lineas.map(({ periodoOrigen, ...l }) => ({ ...l, periodoOrigen: periodoOrigen ?? null })),
-    antes.lineas.map((l) => ({ ...l, periodoOrigen: l.periodoOrigen ?? null })));
+  const completa = (l) => ({ ...l, periodoOrigen: l.periodoOrigen ?? null, copiaDe: l.copiaDe ?? null, cambioDePrecio: l.cambioDePrecio ?? null, paquete: l.paquete ?? null, devolucion: l.devolucion ?? null });
+  assert.deepEqual(despues.lineas.map(completa), antes.lineas.map(completa));
 });
 
 test('después del cierre nada cambia los montos', () => {

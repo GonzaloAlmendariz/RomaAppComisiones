@@ -54,6 +54,17 @@ export function nombrePeriodo(periodo, anioActual = new Date().getFullYear()) {
   return `Del ${ini} al ${fin}`;
 }
 
+/**
+ * El mismo nombre en dos líneas cortas, para el menú: «Del 22 de agosto» y «al 21 de setiembre».
+ * Con año, el mes va abreviado: «Del 22 dic 2026» y «al 21 ene 2027».
+ */
+export function lineasPeriodo(periodo, anioActual = new Date().getFullYear()) {
+  const [d, h] = [partes(periodo.desde), partes(periodo.hasta)];
+  const conAnio = h.anio !== anioActual || d.anio !== h.anio;
+  const dia = (x) => (conAnio ? `${x.dia} ${MESES[x.mes - 1].slice(0, 3)} ${x.anio}` : `${x.dia} de ${MESES[x.mes - 1]}`);
+  return [`Del ${dia(d)}`, `al ${dia(h)}`];
+}
+
 /** Periodo siguiente o anterior: desplazar('2026-01', -1) → '2025-12'. */
 export function desplazarPeriodo(idPeriodo, pasos) {
   const [a, m] = idPeriodo.split('-').map(Number);

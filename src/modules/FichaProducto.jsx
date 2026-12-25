@@ -85,6 +85,7 @@ function Precios({ vigente, ultimo, periodo }) {
         </tbody>
       </table>
       <p className="nota">{vigente.sinComision ? 'Este producto no paga comisión.' : 'Montos en soles, por unidad vendida.'}</p>
+      {vigente.comisionProvis > 0 && <p className="nota">Comisión en ventas Provis: <strong>{soles(vigente.comisionProvis)}</strong></p>}
       {conPrecio && porPorcentaje.map(({ pct, formas }) => (
         <p key={pct} className="nota">Precio público con {formas}, {exacto(pct).replace(/,00$/, '')} % más: <strong>{soles(redondear(vigente.precioBase * (1 + pct / 100)))}</strong></p>
       ))}

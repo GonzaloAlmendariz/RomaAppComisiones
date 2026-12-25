@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AUSENTES, ausentesDe, buscarRepetidas, cargasRecientes, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, tratoSugerido, ventasQueCambian } from '../domain/carga.js';
+import { AUSENTES, ausentesDe, buscarRepetidas, cargasRecientes, conVersiones, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
 import { ARCHIVOS_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
 import { columnasVisibles } from '../domain/formatos.js';
@@ -17,7 +17,10 @@ import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, 
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
 import { Boton, DataTable, Monto, PageHeader, Region, SinDato } from '../ui/ui.jsx';
+import { CargaCompleta } from './CargaCompleta.jsx';
+import { DiferenciasDelCierre } from './DiferenciasDelCierre.jsx';
 import { Cambios, ListaVentas } from './apoyoCarga.jsx';
+import { camposDistintos } from './apoyoRevision.jsx';
 import { BotonFormato, PanelFormato } from './FormatoArchivo.jsx';
 import { DeshacerCarga } from './DeshacerCarga.jsx';
 
@@ -210,7 +213,7 @@ function Informacion({ periodo, productos, vendedores, cargas, onRevisar, onList
           <p className="informacion__dato">{!delPeriodo.length ? 'Sin vendedores' : conCuota === delPeriodo.length ? 'Cuotas completas' : conCuota ? `${delPeriodo.length - conCuota === 1 ? 'Falta' : 'Faltan'} ${numero(delPeriodo.length - conCuota, 0)} de ${numero(delPeriodo.length, 0)}` : 'Sin cuotas'}</p>
           <p className="nota">{!delPeriodo.length ? 'Los vendedores se agregan al cargar las ventas.' : conCuota === delPeriodo.length
             ? `${plural(conCuota, 'vendedor tiene', 'vendedores tienen')} su cuota registrada.`
-            : 'Sin cuota no se sabe qué comisión corresponde a sus ventas.'}</p>
+            : 'Sin cuota registrada, sus ventas se pagan con la Comisión 1.'}</p>
           <div className="informacion__acciones">
             {!cerrado && delPeriodo.length > 0 && <Boton icono={IconCuota} onClick={onCuotas}>{conCuota === delPeriodo.length ? 'Ver cuotas' : 'Registrar cuotas'}</Boton>}
             <BotonFormato de="cuotas por vendedor" onClick={() => onFormato('cuotas')} />
@@ -295,13 +298,14 @@ export default function Carga() {
     w.postMessage(orden);
   };
 
-  const lineas = useMemo(() => {
-    if (!leido || !leido.lineas.length || cerrado || leido.errores.some((e) => !omitir || !(e.fila > 0))) return null;
+  const { lineas, distintas } = useMemo(() => {
+    if (!leido || !leido.lineas.length || cerrado || leido.errores.some((e) => !omitir || !(e.fila > 0))) return { lineas: null, distintas: [] };
     const ocultas = new Set(conOcultas ? [] : leido.ocultas);
     const visibles = ocultas.size ? leido.lineas.filter((l) => !ocultas.has(l)) : leido.lineas;
     // Sin las ocultas, la copia que queda a la vista es la que cuenta.
-    const copias = new Set(!unaVez ? [] : ocultas.size ? buscarRepetidas(visibles, leido.inicios).repetidas : leido.repetidas);
-    return copias.size ? visibles.filter((l) => !copias.has(l)) : visibles;
+    const revision = ocultas.size ? buscarRepetidas(visibles, leido.inicios) : leido;
+    const copias = new Set(unaVez ? revision.repetidas : []);
+    return { lineas: conVersiones(copias.size ? visibles.filter((l) => !copias.has(l)) : visibles, revision.distintas, leido.lugares), distintas: revision.distintas };
   }, [leido, unaVez, conOcultas, omitir, cerrado]);
   const totales = useMemo(() => (lineas ? totalesPorVendedor(reconocerCodigos(datos, periodo, lineas)) : []), [lineas, datos, periodo]);
 
@@ -351,8 +355,14 @@ export default function Carga() {
   const ausentes = parte ? ausentesDe(comparacion, parte.opciones) : [];
   const futuras = lineas?.filter((l) => l.fecha > hoyIso()) ?? [];
   // Un archivo descargado antes que el último cargado trae datos viejos: sus cambios desharían los recientes.
-  const masReciente = (suPeriodo?.cargas ?? []).filter((c) => c.modificado && (!c.vendedores || c.vendedores.some((v) => comparacion?.vendedores.includes(v)))).sort((a, b) => a.modificado.localeCompare(b.modificado)).at(-1);
+  // Si el archivo se volvió a guardar, su fecha no lo dice: entonces lo muestran las ventas que vuelven a un dato ya reemplazado.
+  const masReciente = comparacion && ultimaDescarga(suPeriodo, comparacion.vendedores);
   const anterior = Boolean(comparacion && modificado && masReciente && modificado < masReciente.modificado && comparacion.cambiadas.length);
+  const vuelven = comparacion?.cambiadas.filter((c) => c.vuelve).length ?? 0;
+  // Los otros periodos del archivo se comparan sin estar a la vista.
+  const otrosAnteriores = partes.filter((p) => p.id !== parte?.id && p.comparacion.cambiadas.some((c) => c.vuelve));
+  const grupos = new Set([...(comparacion?.versiones.values() ?? [])].map((v) => v.grupo));
+  const porDecidir = distintas.filter((d) => grupos.has(d.grupo));
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
 
   const irAPeriodo = (id) => setParams((p) => { const n = new URLSearchParams(p); n.set('periodo', id); return n; });
@@ -430,6 +440,7 @@ export default function Carga() {
         </Banner>
       )}
 
+      {!comparacion && <CargaCompleta periodo={periodo} />}
       {!comparacion && (
         <Informacion periodo={periodo} productos={productosDelPeriodo(datos, periodo)} vendedores={datos.vendedores} cargas={cargas}
           onRevisar={(carga) => navegar(rutaDe('revisar', { periodo: periodo.id, carga }))}
@@ -486,11 +497,28 @@ export default function Carga() {
               <div><strong>{numero(comparacion.nuevas.length, 0)}</strong><span>Nuevas</span></div>
               <div><strong>{numero(comparacion.cambiadas.length, 0)}</strong><span>Con cambios</span></div>
               <div><strong>{numero(comparacion.iguales, 0)}</strong><span>Ya cargadas</span></div>
-              <div className={ausentes.length ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
+              <div className={ausentes.length && parte.estado !== 'cerrado' ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
             </div>
 
+            {parte.estado === 'cerrado' && comparacion.nuevas.length > 0 && <DiferenciasDelCierre cerrado={suPeriodo} ventas={comparacion.nuevas} />}
             {anterior && (
               <Banner><strong>Este archivo es anterior al último que cargaste ({masReciente.archivo}).</strong> Si lo cargas, {comparacion.cambiadas.length === 1 ? '1 venta vuelve a sus datos anteriores' : `${numero(comparacion.cambiadas.length, 0)} ventas vuelven a sus datos anteriores`}. Revisa los cambios o elige la descarga más reciente.</Banner>
+            )}
+            {!anterior && vuelven > 0 && (
+              <Banner><strong>{plural(vuelven, 'venta vuelve', 'ventas vuelven')} a un dato que una carga anterior ya había cambiado.</strong> Ocurre con una descarga antigua que se volvió a guardar. Revisa los cambios o elige la descarga más reciente.</Banner>
+            )}
+            {otrosAnteriores.length > 0 && (
+              <Banner><strong>También hay ventas que vuelven a un dato anterior en {otrosAnteriores.length === 1 ? 'el periodo' : 'los periodos'} {otrosAnteriores.map((p) => nombreDe(p.id)).join(', ')}.</strong> Elige su fila en "Periodos del archivo" para verlas.</Banner>
+            )}
+            {porDecidir.length > 0 && (
+              <>
+                <Banner><strong>{plural(porDecidir.length, 'venta figura', 'ventas figuran')} más de una vez con datos distintos.</strong> Suele ser una versión antigua que quedó en el Excel, a veces en una hoja oculta. Al cargar pasa{porDecidir.length === 1 ? '' : 'n'} a Por revisar, donde eliges cuál vale. Mientras tanto se cuentan todas.</Banner>
+                <Cambios titulo="Versiones por decidir" rotulos={['Una versión', 'Otra versión']} notaDe={() => ''}
+                  cambiadas={porDecidir.map(({ versiones: [[una], [otra]] }) => ({ antes: una, despues: otra, campos: camposDistintos([una, otra]) }))} />
+              </>
+            )}
+            {distintas.length > porDecidir.length && (
+              <p className="nota">{distintas.length - porDecidir.length === 1 ? '1 venta con varias versiones no se señala: ya decidiste sobre ella o es de otro periodo.' : `${distintas.length - porDecidir.length} ventas con varias versiones no se señalan: ya decidiste sobre ellas o son de otro periodo.`}</p>
             )}
             {comparacion.salto && (
               <Banner><strong>No hay ventas {comparacion.salto.desde === comparacion.salto.hasta ? `del ${fecha(comparacion.salto.desde)}` : `del ${fecha(comparacion.salto.desde)} al ${fecha(comparacion.salto.hasta)}`}.</strong> Ni en la app ni en este archivo. Si las hubo, descarga también esos días.</Banner>
@@ -518,10 +546,6 @@ export default function Carga() {
                 <Interruptor etiqueta="Contar una sola vez las filas repetidas" detalle="Si lo desactivas, cada repetición suma como otra venta." activo={unaVez} onCambio={setUnaVez} />
               </>
             )}
-            {leido.distintas.length > 0 && (
-              <ListaVentas titulo={`${plural(leido.distintas.length, 'venta figura', 'ventas figuran')} dos veces con datos distintos`} ventas={leido.distintas.map((d) => d.otra)}
-                detalle="Se cuentan las dos. Si el archivo une una descarga antigua y una reciente, borra en Excel la fila antigua y vuelve a elegirlo." />
-            )}
 
             {leido.tablas.length > 1 && (
               <p className="nota">Ventas leídas: {leido.tablas.map((t) => `${archivosLeidos > 1 ? t.archivo : ''}${archivosLeidos > 1 && leido.tablas.some((x) => x !== t && x.archivo === t.archivo) ? ', ' : ''}${archivosLeidos === 1 || leido.tablas.some((x) => x !== t && x.archivo === t.archivo) ? `hoja ${t.hoja}` : ''} (${numero(t.ventas, 0)})`).join(', ')}.</p>
@@ -536,12 +560,12 @@ export default function Carga() {
               <p className="nota">{plural(leido.seguidas, 'fila es idéntica', 'filas son idénticas')} a otra seguida del mismo documento. Se cuentan todas, porque un producto puede anotarse dos veces en una venta.</p>
             )}
 
-            {comparacion.cambiadas.length > 0 && <Cambios cambiadas={comparacion.cambiadas} />}
+            {comparacion.cambiadas.length > 0 && <Cambios cambiadas={comparacion.cambiadas} notaDe={(c) => [c.vuelve && 'Vuelve a un dato anterior', c.antes.correccion && 'Conserva su corrección'].filter(Boolean).join('. ')} />}
             {comparacion.corregidas > 0 && (
               <p className="nota">{comparacion.corregidas === 1 ? '1 venta con cambios tiene una corrección manual, que se conserva.' : `${numero(comparacion.corregidas, 0)} ventas con cambios tienen correcciones manuales, que se conservan.`}</p>
             )}
 
-            <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />
+            {parte.estado !== 'cerrado' && <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />}
             {comparacion.reaparecen.length > 0 && (
               <p className="nota">{plural(comparacion.reaparecen.length, 'venta señalada como ausente vuelve', 'ventas señaladas como ausentes vuelven')} a figurar en el archivo. Se quita la señal.</p>
             )}

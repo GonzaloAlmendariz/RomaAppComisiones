@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { nombreTotal } from '../domain/calculo.js';
 import { RESPUESTA, situacionDelCierre } from '../domain/cierre.js';
+import { pagosPorConfirmar } from '../domain/avisosPago.js';
+import { cuotasPendientes } from '../domain/cuotasPorConfirmar.js';
 import { sumar } from '../domain/dinero.js';
 import { hoyIso, nombrePeriodo } from '../domain/periodo.js';
-import { fecha, fechaCorta, plural, soles } from '../lib/formato.js';
+import { enLista, fecha, fechaCorta, plural, soles } from '../lib/formato.js';
 import { IconAlDia, IconInfo } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos } from '../store/DatosContext.jsx';
@@ -15,12 +17,14 @@ import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { Banner, CampoFecha, CampoParrafo, Efecto, PanelLateral, Segmentado } from '../ui/formulario.jsx';
 import { Boton, Chip, DataTable, Ficha, Monto, Region, SinDato } from '../ui/ui.jsx';
 import { Medidor } from '../ui/viz.jsx';
+import { PagosPorConfirmar, resumenDeAvisos } from './porConfirmar.jsx';
 
 const ESTADOS = {
   [RESPUESTA.PENDIENTE]: { nombre: 'Pendiente', tono: 'neutro' },
   [RESPUESTA.RECIBIDO]: { nombre: 'Recibido', tono: 'exito' },
   [RESPUESTA.CONSULTA]: { nombre: 'Con consulta', tono: 'advertencia' },
   [RESPUESTA.SIN_RESPUESTA]: { nombre: 'Sin respuesta', tono: 'corregido' },
+  [RESPUESTA.POR_REVISAR]: { nombre: 'Por revisar', tono: 'advertencia' },
 };
 const OPCIONES = [[RESPUESTA.RECIBIDO, 'Visto bueno'], [RESPUESTA.CONSULTA, 'Con consulta'], [RESPUESTA.SIN_RESPUESTA, 'Sin respuesta']];
 const NOTA = {
@@ -70,7 +74,8 @@ function PanelRespuesta({ r, periodo, onGuardar, onCerrar }) {
 }
 
 /** Confirmación del cierre o de la reapertura, con lo que implica. */
-function PanelCierre({ reabrir, periodo, s, onAceptar, onCerrar }) {
+function PanelCierre({ reabrir, periodo, calculo, s, avisos, onAceptar, onCerrar }) {
+  const sinCuota = reabrir ? [] : cuotasPendientes(periodo, calculo);
   const sinRespuesta = s.respuestas.filter((r) => r.estado === RESPUESTA.SIN_RESPUESTA).length;
   return (
     <PanelLateral abierto onCerrar={onCerrar} antetitulo={nombrePeriodo(periodo)} titulo={reabrir ? 'Reapertura del periodo' : 'Cierre del periodo'}
@@ -86,9 +91,21 @@ function PanelCierre({ reabrir, periodo, s, onAceptar, onCerrar }) {
           ['Vendedores', s.respuestas.length],
           !reabrir && sinRespuesta > 0 && ['Vendedores sin respuesta', sinRespuesta],
         ]} />
+        {sinCuota.length > 0 && (
+          <Banner>
+            <strong>{sinCuota.length === 1 ? 'Hay una cuota pendiente' : `Hay ${sinCuota.length} cuotas pendientes`}: {enLista(sinCuota.map((v) => v.nombre))}.</strong> Sin cuota registrada, sus ventas se pagan con la Comisión 1.{' '}
+            <Link className="enlace" to={rutaDe('vendedores', { periodo: periodo.id, vista: 'montos' })}>Ver cuotas</Link>
+          </Banner>
+        )}
+        {!reabrir && avisos.length > 0 && (
+          <section aria-label="Pagos por confirmar antes del cierre">
+            <h3 className="avisos__titulo">Pagos por confirmar</h3>
+            <PagosPorConfirmar avisos={avisos} periodo={periodo} calculo={calculo} />
+          </section>
+        )}
         <Banner tono="info" icono={IconInfo}>
           {reabrir
-            ? 'El periodo vuelve a revisión y sus montos se calculan otra vez con los datos actuales. Se borran los vistos buenos registrados.'
+            ? 'El periodo vuelve a revisión y sus montos se calculan otra vez con los datos actuales. Se borran los vistos buenos registrados. Lo que se pagó a cada vendedor se conserva, para compararlo.'
             : 'Los montos quedan fijos, aunque después cambien las reglas, la lista de precios o los datos de un vendedor. El periodo se puede reabrir, y al hacerlo se borran los vistos buenos.'}
         </Banner>
       </div>
@@ -98,7 +115,7 @@ function PanelCierre({ reabrir, periodo, s, onAceptar, onCerrar }) {
 
 /** Paso final del periodo: envío a visto bueno, respuesta de cada vendedor, cierre y reapertura. */
 export function CierreDelPeriodo({ periodo, calculo }) {
-  const { mutate } = useDatos();
+  const { datos, mutate } = useDatos();
   const { perfil } = usePerfil();
   const [panel, setPanel] = useState(null); // código de un vendedor, 'cerrar' o 'reabrir'
   const s = situacionDelCierre(periodo, calculo);
@@ -108,21 +125,34 @@ export function CierreDelPeriodo({ periodo, calculo }) {
   const quitarPanel = () => setPanel(null);
   const anotar = (accion, extra = {}) => registrar({ accion, periodo: periodo.id, persona: perfil.nombre, ...extra });
 
-  if (!cerrado && !enviado) {
+  // La liquidación de un vendedor se puede entregar apenas termina el periodo, aunque a otro le falten ventas por revisar.
+  const terminado = hoyIso() > periodo.hasta;
+  const avisos = cerrado || !(s.listos && (terminado || enviado || s.revisado)) ? [] : pagosPorConfirmar(datos, periodo, calculo)
+    .filter((a) => !calculo.liquidaciones.some((l) => l.codigoVendedor === a.codigo && l.porRevisar));
+  const pagos = avisos.length > 0 && (
+    <Region titulo="Pagos por confirmar" subtitulo={resumenDeAvisos(avisos.length)} className="region--avisos" data-recorrido="pagos-por-confirmar">
+      <PagosPorConfirmar avisos={avisos} periodo={periodo} calculo={calculo} />
+      {avisos.length < s.listos && <p className="nota avisos__demas">Los demás pagos se parecen a los de sus periodos anteriores.</p>}
+    </Region>
+  );
+  const enviar = <Boton data-recorrido="enviar-visto-bueno" variante="primario" onClick={() => mutate(todos(cambiarEstadoPeriodo(periodo.id, 'en-visto-bueno'), anotar('enviar-a-visto-bueno')), { mensaje: 'El periodo pasó a visto bueno.' })}>Enviar a visto bueno</Boton>;
+
+  if (!cerrado && !enviado && !terminado) {
     if (!s.revisado) return null;
     return (
-      <Banner tono="info" icono={IconAlDia} accion={(
-        <Boton data-recorrido="enviar-visto-bueno" variante="primario" onClick={() => mutate(todos(cambiarEstadoPeriodo(periodo.id, 'en-visto-bueno'), anotar('enviar-a-visto-bueno')), { mensaje: 'El periodo pasó a visto bueno.' })}>
-          Enviar a visto bueno
-        </Boton>
-      )}>
-        <strong>No quedan ventas por revisar.</strong> Entrega a cada vendedor su liquidación en PDF y registra aquí su respuesta.
-      </Banner>
+      <>
+        {pagos}
+        <Banner tono="info" icono={IconAlDia} accion={enviar}>
+          <strong>No quedan ventas por revisar.</strong> Entrega a cada vendedor su liquidación en PDF y registra aquí su respuesta.
+        </Banner>
+      </>
     );
   }
 
   const responder = (r, { nota, ...respuesta }) => {
     mutate(todos(
+      // Con todo revisado, la primera respuesta deja el periodo en visto bueno.
+      ...(s.revisado && !enviado ? [cambiarEstadoPeriodo(periodo.id, 'en-visto-bueno'), anotar('enviar-a-visto-bueno')] : []),
       registrarVistoBueno(periodo.id, r.codigo, { ...respuesta, ...(nota ? { nota } : {}), persona: perfil.nombre, total: r.total }),
       anotar('registrar-visto-bueno', { vendedor: r.codigo, respuesta: respuesta.estado, total: r.total }),
     ), { mensaje: respuesta.estado === RESPUESTA.RECIBIDO ? `Registraste el visto bueno de ${r.nombre}.` : `Guardaste la respuesta de ${r.nombre}.` });
@@ -153,12 +183,14 @@ export function CierreDelPeriodo({ periodo, calculo }) {
         <span className="celda-doble celda-doble--fin">
           <Monto centimos={r.total} simbolo fuerte />
           {r.totalAntes !== undefined && <span className="nota">Antes: {soles(r.totalAntes)}</span>}
+          {r.pagado !== undefined && <span className="nota">En el cierre anterior: {soles(r.pagado)}</span>}
         </span>
       ) },
     { id: 'estado', titulo: 'Visto bueno', valor: (r) => ESTADOS[r.estado].nombre,
       celda: (r) => (
         <span className="celda-doble cierre__estado">
-          <Chip tono={ESTADOS[r.estado].tono}>{ESTADOS[r.estado].nombre}</Chip>
+          <Chip tono={ESTADOS[r.estado].tono}>{r.estado === RESPUESTA.POR_REVISAR ? plural(r.porRevisar, 'venta por revisar', 'ventas por revisar') : ESTADOS[r.estado].nombre}</Chip>
+          {r.estado === RESPUESTA.CONSULTA && r.porRevisar > 0 && <span className="nota">Tiene {plural(r.porRevisar, 'venta', 'ventas')} por revisar.</span>}
           {r.nota && <span className="nota">{r.nota}</span>}
           {r.estado === RESPUESTA.PENDIENTE && r.totalAntes !== undefined && <span className="nota">El total cambió después de su respuesta.</span>}
         </span>
@@ -167,7 +199,9 @@ export function CierreDelPeriodo({ periodo, calculo }) {
     ...(cerrado ? [] : [{ id: 'acciones', titulo: <span className="solo-lectores">Acciones</span>, alinear: 'fin',
       celda: (r) => (
         <span className="cierre__acciones">
-          {r.estado === RESPUESTA.PENDIENTE ? (
+          {r.estado === RESPUESTA.POR_REVISAR ? (
+            <Link className="boton boton--secundario" aria-label={`Revisar ventas de ${r.nombre}`} to={rutaDe('revisar', { periodo: periodo.id, vendedor: r.codigo })}><span>Revisar ventas</span></Link>
+          ) : r.estado === RESPUESTA.PENDIENTE ? (
             <>
               <Boton variante="fantasma" aria-label={`Otra respuesta de ${r.nombre}`} onClick={() => setPanel(r.codigo)}>Otra respuesta</Boton>
               <Boton aria-label={`Registrar visto bueno de ${r.nombre}`} onClick={() => responder(r, { estado: RESPUESTA.RECIBIDO, fecha: hoyIso() })}>Registrar visto bueno</Boton>
@@ -183,14 +217,16 @@ export function CierreDelPeriodo({ periodo, calculo }) {
 
   return (
     <>
+      {pagos}
       <Region titulo={cerrado ? 'Periodo cerrado' : 'Visto bueno de los vendedores'} data-recorrido="vistos-buenos"
         subtitulo={cerrado
           ? `${periodo.cierre ? `Cerrado el ${fecha(periodo.cierre.fecha.slice(0, 10), 0)}${periodo.cierre.persona ? ` por ${periodo.cierre.persona}` : ''}. ` : ''}Los montos están fijos.`
-          : `${dieron} de ${plural(n, 'vendedor dio', 'vendedores dieron')} su visto bueno.`}
+          : `${s.listos < n ? `${s.listos} de ${plural(n, 'liquidación está lista', 'liquidaciones están listas')} para entregar. ` : 'Entrega a cada vendedor su liquidación en PDF. '}${dieron} de ${n} ${n === 1 ? 'dio' : 'dieron'} su visto bueno.`}
         acciones={(
           <span className="cierre__acciones" data-recorrido="cerrar-periodo">
             {cerrado
               ? <Boton onClick={() => setPanel('reabrir')}>Reabrir periodo</Boton>
+              : s.revisado && !enviado && !s.listo ? enviar
               : <Boton variante="primario" disabled={!s.listo} motivo={motivo} onClick={() => setPanel('cerrar')}>Cerrar periodo</Boton>}
           </span>
         )}>
@@ -199,7 +235,7 @@ export function CierreDelPeriodo({ periodo, calculo }) {
       </Region>
       {elegido && !cerrado && <PanelRespuesta key={elegido.codigo} r={elegido} periodo={periodo} onCerrar={quitarPanel} onGuardar={(b) => responder(elegido, b)} />}
       {(panel === 'cerrar' && s.listo) || (panel === 'reabrir' && cerrado)
-        ? <PanelCierre reabrir={panel === 'reabrir'} periodo={periodo} s={s} onCerrar={quitarPanel} onAceptar={panel === 'reabrir' ? reabrir : cerrar} /> : null}
+        ? <PanelCierre reabrir={panel === 'reabrir'} periodo={periodo} calculo={calculo} s={s} avisos={avisos} onCerrar={quitarPanel} onAceptar={panel === 'reabrir' ? reabrir : cerrar} /> : null}
     </>
   );
 }

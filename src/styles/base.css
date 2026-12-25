@@ -605,7 +605,7 @@ button, input, select { font: inherit; color: inherit; }
 .al-dia ul { list-style: none; margin: var(--espacio-2) 0 0; padding: 0; display: grid; gap: var(--espacio-2); }
 .al-dia li { display: flex; align-items: center; gap: var(--espacio-2); }
 .al-dia .icono { color: var(--color-exito); }
-.todo-listo { display: grid; justify-items: center; gap: var(--espacio-2); padding: var(--espacio-7); text-align: center; }
+.todo-listo { display: grid; justify-items: center; align-content: center; gap: var(--espacio-2); padding: var(--espacio-7); text-align: center; }
 .todo-listo__icono { inline-size: var(--espacio-8); block-size: var(--espacio-8); color: var(--color-exito); }
 
 .columna { display: flex; flex-direction: column; gap: var(--espacio-4); }
@@ -752,6 +752,7 @@ button, input, select { font: inherit; color: inherit; }
 .franja__bloque { display: flex; flex-direction: column; gap: var(--espacio-2); padding: var(--espacio-5); min-inline-size: 0; }
 .franja__bloque + .franja__bloque { border-inline-start: 1px solid var(--color-borde); }
 .franja__detalle { font-size: var(--texto-nota); color: var(--color-tinta-3); }
+.franja__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
 @container (max-width: 44rem) { .franja { grid-template-columns: minmax(0, 1fr); } }
 
 /* ───────── Estado de cuenta de la liquidación ───────── */
@@ -1372,6 +1373,16 @@ button, input, select { font: inherit; color: inherit; }
 .calculo .tabla th { position: static; background: transparent; }
 .tramos__ventas { display: flex; align-items: baseline; justify-content: space-between; gap: var(--espacio-3); color: var(--color-tinta-2); }
 .tramos__ventas strong { color: var(--color-tinta-1); font-variant-numeric: tabular-nums; }
+.compensacion__marco { overflow-x: auto; }
+.compensacion { min-inline-size: calc(var(--espacio-9) * 11); }
+.compensacion td:nth-child(3) { white-space: normal; }
+.compensacion :is(th, td):nth-child(3) { padding-inline-start: var(--espacio-5); }
+.compensacion__fuente { display: flex; justify-content: space-between; gap: var(--espacio-3); }
+.compensacion__fuente + .compensacion__fuente { margin-block-start: var(--espacio-2); }
+.compensacion__fuente .nota { display: block; }
+.compensacion__fuente > :last-child { white-space: nowrap; }
+.compensacion__venta { padding-inline: 0; block-size: auto; min-block-size: var(--espacio-9); text-align: start; white-space: normal; }
+.compensacion tfoot > tr > * { border-block-start: 1px solid var(--color-borde-fuerte); }
 .tramos { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--color-borde); border-radius: var(--radio-tarjeta); overflow: hidden; }
 .tramos__uno { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--espacio-3); min-block-size: var(--alto-cta); padding: var(--espacio-1) var(--espacio-4); font-variant-numeric: tabular-nums; }
 .tramos__uno + .tramos__uno { border-block-start: 1px solid var(--color-borde); }

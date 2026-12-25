@@ -1,6 +1,7 @@
 // Liquidación en PDF, pensada para imprimir y firmar: portada, resumen del periodo, una página
 // por vendedor (con espacio para su visto bueno) y, si se pide, el detalle de sus ventas.
 
+import { CONCEPTO_PROVIS } from '../domain/reglas.js';
 import { Document, G, Page, Path, Rect, Svg, Text, View, pdf } from '@react-pdf/renderer';
 import { PIEZAS } from '../ui/piezasMarca.js';
 import { iniciales } from '../domain/analisis.js';
@@ -84,7 +85,7 @@ function Avisos({ avisos, s }) {
 
 /** Pastilla con el nivel alcanzado, con otro color si fue concedido. */
 function Nivel({ s, v }) {
-  if (!v.cuotas.length) return <Text style={s.pastillaBajo}>Sin cuota</Text>;
+  if (!v.cuotas.length) return <Text style={s.pastillaBajo}>{v.nivel}</Text>;
   if (v.nivelCuota > v.nivelAlcanzado) return <Text style={s.pastillaConcedido}>Nivel {v.nivelCuota} concedido</Text>;
   if (!v.nivelCuota) return <Text style={s.pastillaBajo}>Bajo el nivel 1</Text>;
   return <Text style={v.nivelCuota >= 2 ? s.pastillaNivel2 : s.pastillaNivel1}>Nivel {v.nivelCuota}</Text>;
@@ -164,7 +165,10 @@ function Conceptos({ s, filas }) {
         const cero = f.monto === 0;
         return (
           <View key={f.codigo} style={s.concepto} wrap={false}>
-            <Text style={[f.monto < 0 && s.conceptoResta, cero && s.conceptoCero]}>{nombre}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[f.monto < 0 && s.conceptoResta, cero && s.conceptoCero]}>{nombre}</Text>
+              {f.nota && <Text style={[s.nota, f.monto < 0 && s.conceptoResta]}>{f.nota}</Text>}
+            </View>
             <Text style={cero ? s.conceptoCero : f.monto < 0 ? s.negativo : undefined}>{soles(f.monto)}</Text>
           </View>
         );
@@ -269,9 +273,10 @@ function Portada({ r, s, c, conDetalle }) {
 /** Cuánto de las comisiones se paga, se retiene o se descuenta. */
 function Reparto({ s, c, filas }) {
   const retenido = -filas.filter((f) => f.tipo === 'porcentaje').reduce((a, f) => a + f.monto, 0);
-  const descuentos = -filas.filter((f) => (f.tipo === 'monto' || f.tipo === 'sobreprecio') && f.monto < 0).reduce((a, f) => a + f.monto, 0);
+  const descuentos = -filas.filter((f) => (f.tipo === 'monto' || f.tipo === 'sobreprecio') && f.codigo !== CONCEPTO_PROVIS && f.monto < 0).reduce((a, f) => a + f.monto, 0);
+  const provis = -(filas.find((f) => f.codigo === CONCEPTO_PROVIS)?.monto ?? 0);
   const paga = filas.at(-1)?.monto ?? 0;
-  const partes = [['Pago', paga, c['dato-listo']], ['Retención', retenido, c['dato-excluido']], ['Descuentos', descuentos, c['dato-negativo']]]
+  const partes = [['Pago', paga, c['dato-listo']], ['Tarjeta Provis', provis, c['dato-corregido']], ['Retención', retenido, c['dato-excluido']], ['Descuentos', descuentos, c['dato-negativo']]]
     .filter(([, v]) => v > 0);
   const total = partes.reduce((a, [, v]) => a + v, 0) || 1;
   return (
@@ -306,7 +311,7 @@ function PaginaResumen({ r, s, c }) {
       </>
     ) },
     { titulo: 'Ventas', ancho: 1.25, fin: true, valor: (v) => soles(v.ventas) },
-    { titulo: 'Avance', ancho: 0.95, valor: (v) => (v.avance === null ? <Text style={s.nota}>Sin cuota</Text> : (
+    { titulo: 'Avance', ancho: 0.95, valor: (v) => (v.avance === null ? <Text style={s.nota}>Sin avance</Text> : (
       <>
         <Text style={s.fin}>{porcentajeTexto(v.avance)}</Text>
         <View style={s.miniBarra}><View style={[s.miniRelleno, { width: `${Math.min(100, v.avance * 100)}%` }]} /></View>
@@ -363,7 +368,7 @@ function PaginaResumen({ r, s, c }) {
 
 /** Barra de avance de cuota con las marcas de cada nivel. */
 function Avance({ s, v }) {
-  if (!v.cuotas.length) return <Text style={[s.nota, { marginTop: 8 }]}>Sin cuota registrada</Text>;
+  if (!v.cuotas.length) return <Text style={[s.nota, { marginTop: 8 }]}>{v.nivel}</Text>;
   const tope = Math.max(v.ventas, v.cuotas.at(-1)) * 1.08;
   const pct = (x) => `${Math.min(100, (x / tope) * 100)}%`;
   return (
@@ -435,7 +440,7 @@ function PaginaVendedor({ r, s, c, v, indice }) {
     ['Ventas del periodo', soles(v.ventas), plural(v.cantidadVentas, 'venta', 'ventas')],
     ['Días trabajados', cuota ? `${cuota.dias} de ${cuota.diasPeriodo}${cuota.motivoDias ? ` (${cuota.motivoDias.toLowerCase()})` : ''}` : ''],
     ...v.cuotas.map((q, i) => [`Cuota nivel ${i + 1}${cuota?.proporcional ? ' (proporcional)' : ''}`, soles(q)]),
-    ['Avance de cuota', v.avance === null ? 'Sin cuota' : porcentajeTexto(v.avance)],
+    ['Avance de cuota', v.avance === null ? v.nivel : porcentajeTexto(v.avance)],
     ...(concedido && cuota.motivoNivel ? [['Motivo del nivel', cuota.motivoNivel]] : []),
     ...(concedido && cuota.autorizadoPor ? [['Confirmado por', cuota.autorizadoPor]] : []),
   ];
@@ -474,6 +479,12 @@ function PaginaVendedor({ r, s, c, v, indice }) {
             <Text style={s.datoEtiqueta}>Saldo de sobreprecio (si es negativo, se descuenta)</Text>
             <Text style={s.datoEtiqueta}>{soles(v.sobreprecio)}</Text>
           </View>
+          {v.provis?.deposito > 0 && (
+            <View style={s.sobreprecio}>
+              <Text style={s.datoEtiqueta}>Depósito en tarjeta Provis, aparte del total y sin retención</Text>
+              <Text style={s.datoEtiqueta}>{soles(v.provis.deposito)}</Text>
+            </View>
+          )}
         </View>
         <View style={s.columna}>
           <Seccion s={s} titulo="Cuota" />
@@ -507,7 +518,7 @@ function PaginaVendedor({ r, s, c, v, indice }) {
 /** Lo que hay que saber de la venta en una línea: si suma, si falta revisarla y por qué no lleva comisión. */
 function observacion(d) {
   if (d.excluida) return 'Excluida, no suma';
-  return [d.sinComision, d.estado !== 'Calculada' && d.estado].filter(Boolean).join('. ');
+  return [d.provis && 'Venta Provis', d.sinComision, d.estado !== 'Calculada' && d.estado].filter(Boolean).join('. ');
 }
 
 function PaginasVentas({ r, s, c, v, conPortada }) {

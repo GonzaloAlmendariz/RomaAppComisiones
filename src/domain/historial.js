@@ -22,12 +22,23 @@ const ACCIONES = {
   'marcar-revisadas': ['ventas', 'Ventas marcadas como revisadas'],
   'quitar-revision': ['ventas', 'Revisión quitada'],
   'excluir-linea': ['ventas', 'Venta excluida'],
+  'elegir-version': ['ventas', 'Versión de la venta elegida'],
+  'contar-versiones': ['ventas', 'Versiones contadas como ventas distintas'],
   'incluir-linea': ['ventas', 'Venta incluida de nuevo'],
+  'marcar-provis': ['ventas', 'Venta marcada como Provis'],
+  'quitar-provis': ['ventas', 'Marca de venta Provis quitada'],
   'consultar-linea': ['ventas', 'Venta en consulta'],
   'responder-consulta': ['ventas', 'Respuesta registrada'],
   'quitar-consulta': ['ventas', 'Consulta quitada'],
   'editar-montos': ['vendedores', 'Cuotas y descuentos cambiados'],
   'editar-descuentos': ['vendedores', 'Descuentos cambiados'],
+  'sin-cuota': ['vendedores', 'Vendedor sin cuota'],
+  'confirmar-cuotas': ['vendedores', 'Cuotas confirmadas'],
+  'confirmar-dias': ['vendedores', 'Periodo completo confirmado'],
+  'confirmar-pago': ['vendedores', 'Pago confirmado'],
+  'saldo-sin-descontar': ['vendedores', 'Saldo anterior sin descontar'],
+  'diferencia-de-cierre': ['vendedores', 'Diferencia de un periodo cerrado'],
+  'cuota-pendiente': ['vendedores', 'Cuota por registrar'],
   'ajustar-cuota': ['vendedores', 'Cuota ajustada'],
   'registrar-vendedor': ['vendedores', 'Vendedor registrado'],
   'editar-vendedor': ['vendedores', 'Vendedor editado'],
@@ -44,6 +55,7 @@ const ACCIONES = {
   'aplicar-lista-precios': ['productos', 'Lista de precios aplicada'],
   'lista-inicial': ['productos', 'Lista de precios completada con el Excel de comisiones'],
   'cargar-ventas': ['carga', 'Ventas cargadas'],
+  'confirmar-carga': ['carga', 'Carga confirmada como completa'],
   'deshacer-carga': ['carga', 'Carga de ventas deshecha'],
   'abrir-periodo': ['carga', 'Periodo abierto'],
   'pasar-a-revision': ['carga', 'Periodo pasado a revisión'],
@@ -62,6 +74,7 @@ const DATOS = {
   precioReal: ['Precio real', 'monto'],
   comision1: ['Comisión 1', 'monto'],
   comision2: ['Comisión 2', 'monto'],
+  comisionProvis: ['Comisión Provis', 'monto'],
   precioBase: ['Precio público', 'monto'],
   precioTienda: ['Precio de tienda', 'monto'],
   precioMinimo: ['Precio mínimo', 'monto'],
@@ -81,12 +94,13 @@ const DATOS = {
   cuota1: ['Cuota nivel 1', 'monto'],
   cuota2: ['Cuota nivel 2', 'monto'],
   dias: ['Días trabajados', 'numero'],
+  diasBase: ['Días laborables del periodo', 'numero'],
   nivel: ['Nivel concedido', 'numero'],
   retencion: ['Retención', 'porcentaje'],
   total: ['Total a pagar', 'monto'],
 };
 const CORRECCION = ['precioReal', 'comision1', 'comision2'];
-const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', ...CAMPOS_VIGENCIA];
+const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', 'comisionProvis', ...CAMPOS_VIGENCIA];
 const VENDEDOR = ['codigo', 'nombre', 'estado', 'fechaIngreso', 'fechaSalida', 'locales', 'cuota1', 'cuota2'];
 
 const valor = (x) => (x === undefined || x === '' ? null : x);
@@ -175,7 +189,7 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
     else if (e.accion === 'editar-vendedor' || e.accion === 'registrar-vendedor') cambios = cambiosDeVendedor(anterior, nuevos, id, e.vendedor);
     else if (e.accion === 'editar-local' || e.accion === 'registrar-local') cambios = cambiosDeLocal(anterior, nuevos, e.local);
     else if (e.accion === 'editar-descuentos' && pn) cambios = diferencias(pa?.montos?.[e.vendedor], pn.montos?.[e.vendedor], Object.keys(e.montos)).filter((c) => (c.antes ?? 0) !== (c.ahora ?? 0));
-    else if (e.accion === 'ajustar-cuota' && pn) cambios = diferencias(pa?.ajustesCuota?.[e.vendedor], pn.ajustesCuota?.[e.vendedor], ['dias', 'nivel']);
+    else if (e.accion === 'ajustar-cuota' && pn) cambios = diferencias(pa?.ajustesCuota?.[e.vendedor], pn.ajustesCuota?.[e.vendedor], ['dias', 'diasBase', 'nivel']);
     else if (e.accion === 'editar-reglas' && pa && pn) cambios = cambiosDeReglas(pa, pn);
 
     const consulta = ['consultar-linea', 'responder-consulta'].includes(e.accion) && pn?.lineas.find((l) => l.id === venta)?.consulta;
@@ -235,11 +249,12 @@ function notasDe(e) {
   if (e.accion === 'cambiar-precio') return [e.lista && `Comunicado o lista: ${e.lista}`];
   if (e.accion === 'registrar-visto-bueno') return [{ recibido: 'Dio su visto bueno.', consulta: 'Tiene una consulta.', 'sin-respuesta': 'No respondió.' }[e.respuesta], e.nota];
   if (e.accion === 'quitar-local') return [e.loTenian && `Lo tenían: ${e.loTenian.join(', ')}.`];
-  if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos.'];
+  if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos. Lo pagado en el cierre se conserva.'];
   if (e.accion === 'restaurar-copia') return [e.copia && `Copia del ${fechaHora(e.copia)}. Lo registrado después de esa fecha está en la copia que se guardó antes de restaurar.`];
   if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
   if (e.accion === 'responder-consulta') return [e.nota && `Respuesta: ${e.nota}`];
   return [
+    e.detalle,
     e.motivo && `Motivo: ${e.motivo}`,
     e.motivoDias && `Motivo de los días: ${e.motivoDias}`,
     e.motivoNivel && `Motivo del nivel: ${e.motivoNivel}`,

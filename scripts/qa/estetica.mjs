@@ -1,7 +1,7 @@
 // Gate de estética y contraste: radios en la escalera, alturas de control en la escalera,
 // sombras que son tokens, cajas elevadas anidadas y contraste WCAG sobre el fondo real.
 
-import { abrir, iniciar, opciones, rutas, terminar } from './comun.mjs';
+import { abrir, enParalelo, iniciar, opciones, rutas, terminar } from './comun.mjs';
 
 function medir() {
   const raizCss = getComputedStyle(document.documentElement);
@@ -127,7 +127,7 @@ const o = opciones();
 const navegador = await iniciar();
 const hallazgos = [];
 let textos = 0;
-for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
+await enParalelo(rutas().filter((r) => !o.ruta || r.id === o.ruta), async (ruta) => {
   const { pagina, contexto, errores } = await abrir(navegador, ruta, { ancho: o.ancho ?? 1440, alto: o.alto ?? 900 });
   const r = await pagina.evaluate(medir);
   textos += r.textos;
@@ -142,6 +142,6 @@ for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
   }
   for (const e of errores) hallazgos.push({ tipo: 'error de página', ruta: ruta.id, detalle: e.slice(0, 160) });
   await contexto.close();
-}
+});
 await navegador.close();
 terminar('qa:estetica', hallazgos, { json: o.json, medidas: { textos } });

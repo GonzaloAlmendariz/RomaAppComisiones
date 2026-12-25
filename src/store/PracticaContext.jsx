@@ -5,7 +5,7 @@ import { CambioDeDatos } from '../ui/CambioDeDatos.jsx';
 import { DatosCtx, useCambios } from './DatosContext.jsx';
 import { vaciarBorradoresDePractica } from './useBorrador.js';
 
-// La práctica de la guía de uso pone un mes inventado en lugar de los datos de la persona, que siguen
+// La práctica de la guía de uso pone un mes de ejemplo en lugar de los datos de la persona, que siguen
 // abiertos y guardándose por debajo (DatosProvider). Nada de lo que se hace aquí se escribe en el
 // equipo ni entra en las copias: al salir o al cerrar la app desaparece.
 
