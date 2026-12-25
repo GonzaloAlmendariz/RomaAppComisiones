@@ -5,6 +5,8 @@ import { aplicarCarga, compararCarga, periodosDeVentas, ventasQueCambian } from 
 
 /** Con menos de esta parte del archivo, un periodo que no está abierto no se propone: suelen ser fechas mal escritas. */
 const PARTE_PARA_ABRIR = 0.05;
+/** Un archivo con más periodos que estos es un histórico: no se propone abrir los anteriores al primero que se usa en la app. */
+const MESES_DE_ARCHIVO = 3;
 
 /**
  * Compara el archivo con cada periodo del que trae ventas. Una venta que ya está cargada sigue en su
@@ -15,16 +17,18 @@ const PARTE_PARA_ABRIR = 0.05;
  *   ventas     del archivo que son de ese periodo
  *   propuesto  si conviene cargarlo sin que la persona lo pida
  */
-export function repartirCarga(datos, lineas, { nuevos = new Set(), hoy = '9999-12-31' } = {}) {
+export function repartirCarga(datos, lineas, { nuevos = new Set(), hoy = '9999-12-31', sinCargar } = {}) {
   const conFecha = new Set(periodosDeVentas(lineas).map((p) => p.id));
   const documentos = new Set(lineas.map((l) => l.numero.replace(/^0+/, '')));
+  const anual = conFecha.size > MESES_DE_ARCHIVO;
+  const primero = datos.periodos.filter((p) => !nuevos.has(p.id)).reduce((m, p) => (!m || p.desde < m ? p.desde : m), '');
   return datos.periodos
     .filter((p) => conFecha.has(p.id) || p.lineas.some((l) => documentos.has(l.numero.replace(/^0+/, ''))))
     .map((p) => {
-      const comparacion = compararCarga(datos, p, lineas);
+      const comparacion = compararCarga(datos, p, lineas, { sinCargar });
       const ventas = lineas.length - comparacion.otrasFechas.length - comparacion.enOtroPeriodo.length;
       const estado = p.estado === 'cerrado' ? 'cerrado' : nuevos.has(p.id) ? 'nuevo' : 'abierto';
-      const propuesto = estado === 'abierto' || (estado === 'nuevo' && p.desde <= hoy && ventas >= lineas.length * PARTE_PARA_ABRIR);
+      const propuesto = estado === 'abierto' || (estado === 'nuevo' && !(anual && p.desde < primero) && p.desde <= hoy && ventas >= lineas.length * PARTE_PARA_ABRIR);
       return { id: p.id, estado, comparacion, ventas, propuesto };
     })
     .filter((x) => x.ventas > 0);

@@ -147,3 +147,10 @@ test('las ventas de un vendedor que el archivo no menciona solo son ausentes si 
   const final = aplicarCarga('2026-09', c, { ausentes: AUSENTES.REVISAR, todosLosVendedores: true }, B)(d);
   assert.equal(venta(final, '9').falta.porConfirmar, true);
 });
+
+test('un archivo de todo un año no propone abrir los periodos anteriores al primero que se usa', () => {
+  const lineas = leer(...['2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01'].map((Fecha, i) => ({ Fecha, NroDoc: String(i + 1) })));
+  const nuevos = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-10'];
+  const datos = { vendedores: [], historial: [], periodos: ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((id) => ({ ...periodoPorId(id), estado: 'en-carga', config: configPredeterminada(), montos: {}, productos: [], lineas: [] })) };
+  assert.deepEqual(repartirCarga(datos, lineas, { nuevos: new Set(nuevos) }).filter((x) => x.propuesto).map((x) => x.id), ['2026-09', '2026-10']);
+});

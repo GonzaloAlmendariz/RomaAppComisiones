@@ -199,9 +199,27 @@
 .detalle-plegable ol { margin: var(--espacio-3) 0 0; padding-inline-start: var(--espacio-5); display: grid; gap: var(--espacio-2); }
 
 /* ───────── Estado de la información ───────── */
-.informacion { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto auto; gap: 0 var(--junta-pared); }
+.informacion { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto auto; gap: 0 var(--junta-pared); }
 .informacion > .tarjeta { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: var(--espacio-2); align-content: start; }
-.informacion .boton { justify-self: start; margin-block-start: var(--espacio-2); }
+.montos__cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-4); }
+.montos__cabecera .informacion__acciones { flex: none; margin: 0; }
+.informacion__titulo { margin-block-start: var(--espacio-2); font-size: var(--texto-seccion); margin-block-end: var(--espacio-3); }
+.informacion__acciones { display: flex; flex-wrap: wrap; align-items: center; align-self: start; gap: var(--espacio-2); margin-block-start: var(--espacio-2); }
+
+/* Formato de un archivo: las primeras filas como en Excel y la tabla de columnas */
+.hoja-ejemplo { overflow-x: auto; border: 1px solid var(--color-borde-fuerte); border-radius: var(--radio-interior); }
+.hoja-ejemplo table { inline-size: 100%; border-collapse: collapse; font-size: var(--texto-pie); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hoja-ejemplo :is(th, td) { padding: var(--espacio-1); border-inline-end: 1px solid var(--color-borde); border-block-end: 1px solid var(--color-borde); text-align: start; }
+.hoja-ejemplo thead tr:first-child th, .hoja-ejemplo th:first-child { background: var(--color-superficie-2); color: var(--color-tinta-3); font-weight: var(--peso-normal); text-align: center; }
+.hoja-ejemplo thead tr:last-child th:not(:first-child) { font-weight: var(--peso-fuerte); }
+.hoja-ejemplo .fin { text-align: end; }
+.titulo-formato { font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
+.tabla-formato .nota, .tabla-formato__formato { display: block; }
+.tabla-formato td:first-child { inline-size: 24%; }
+.tabla-formato td:last-child { inline-size: 32%; }
+.lista-formato { margin: var(--espacio-2) 0 0; padding-inline-start: var(--espacio-5); display: grid; gap: var(--espacio-2); }
+.detalle-plegable--formato .formulario-panel { margin-block: var(--espacio-3); }
+.detalle-plegable--formato .lista-formato { max-block-size: none; }
 .informacion__dato { font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 
 /* Las acciones ocupan poco alto: la recomendada en su fila y las demás de a dos, para que se lean los datos. */

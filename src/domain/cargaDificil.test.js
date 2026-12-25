@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcularPeriodo } from './calculo.js';
-import { aplicarCarga, compararCarga, leerHojasSieerp, reconocerCodigos, ventasQueCambian } from './carga.js';
+import { aplicarCarga, compararCarga, esExcelDeComisiones, leerHojasSieerp, reconocerCodigos, ventasQueCambian } from './carga.js';
 import { configPredeterminada } from './reglas.js';
 import { periodoPorId } from './periodo.js';
 
@@ -173,4 +173,80 @@ test('avisa los días sin ventas entre una descarga y la siguiente, y los vended
   const c = comparar(d, leer({}, { NroDoc: '0000003', cdVend: '07' }));
   assert.deepEqual(c.sinVendedor, [{ codigo: '05', nombre: 'LUIS DEMO', ventas: 1 }]);
   assert.equal(ventasQueCambian(c), 1);
+});
+
+// Ventas descargadas vendedor por vendedor: archivos sueltos o un libro con una hoja por vendedor.
+const ANA = [venta(), venta({ NroDoc: '0000002', Fecha: '2026-09-20' })];
+const LUZ = [venta({ NroDoc: '0000003', cdVend: '05', NOMBRE_VENDEDOR: 'LUZ DEMO' }), venta({ NroDoc: '0000004', cdVend: '05', NOMBRE_VENDEDOR: 'LUZ DEMO', Fecha: '2026-09-18' })];
+const tabla = (ventas, extra = {}, columnas = COLUMNAS) => ({ ...hoja(ventas, columnas)[0], ...extra });
+
+test('el archivo de un vendedor no marca como ausentes las ventas de los demás', () => {
+  const d = cargar(datosCon(), leer(...ANA, ...LUZ));
+  const r = comparar(d, leer(...ANA));
+  assert.deepEqual([r.ausentes.length, r.deSinVendedor.length, r.iguales, r.salto], [0, 0, 2, null]);
+  // La ausencia se mira solo entre las ventas de ese vendedor.
+  assert.deepEqual(comparar(d, leer(ANA[0], { ...ANA[1], NroDoc: '0000009' })).ausentes.map((l) => l.numero), ['0000002']);
+});
+
+test('los días sin ventas se cuentan desde las últimas de los vendedores del archivo', () => {
+  const d = cargar(datosCon(), leer(ANA[0]));
+  assert.equal(comparar(d, leer(LUZ[1])).salto, null);
+  assert.deepEqual(comparar(d, leer(ANA[1])).salto, { desde: '2026-09-02', hasta: '2026-09-19' });
+});
+
+test('varios archivos y varias hojas dan lo mismo que un archivo con todos los vendedores', () => {
+  const datos = (r) => r.lineas.map(({ filaOrigen: _, ...l }) => l);
+  const juntas = leerHojasSieerp(hoja([...ANA, ...LUZ]));
+  const porHoja = leerHojasSieerp([{ sheet: 'Notas', data: [['Pendientes']] }, tabla(ANA, { sheet: 'Ana' }), tabla(LUZ, { sheet: 'Luz' }, [...COLUMNAS].reverse())]);
+  const porArchivo = leerHojasSieerp([tabla(ANA, { archivo: 'ana.xlsx', sheet: 'Hoja1' }), tabla(LUZ, { archivo: 'luz.xlsx', sheet: 'Hoja1' })]);
+  assert.deepEqual(datos(porHoja), datos(juntas));
+  assert.deepEqual(datos(porArchivo), datos(juntas));
+  assert.deepEqual(porHoja.tablas.map((t) => [t.hoja, t.ventas]), [['Ana', 2], ['Luz', 2]]);
+});
+
+test('una hoja con todas las ventas y otra por vendedor no las cuenta dos veces', () => {
+  const r = leerHojasSieerp([tabla([...ANA, ...LUZ], { sheet: 'Todas' }), tabla(ANA, { sheet: 'Ana' }), tabla(LUZ, { sheet: 'Luz' })]);
+  assert.equal(r.repetidas.length, 4);
+  assert.equal(new Set(r.lineas.map((l) => l.id)).size, 8);
+  // También si la hoja siguiente empieza con el documento en que terminó la anterior.
+  assert.equal(leerHojasSieerp([tabla([ANA[0]], { sheet: '1' }), tabla([ANA[0]], { sheet: '2' })]).repetidas.length, 1);
+});
+
+test('un error en varios archivos dice en cuál está, y un archivo equivocado impide cargar los demás', () => {
+  const malo = leerHojasSieerp([tabla(ANA, { archivo: 'ana.xlsx' }), tabla([{ ...LUZ[0], Cantidad: 'dos' }], { archivo: 'luz.xlsx' })]).errores[0];
+  assert.deepEqual([malo.lugar, malo.celda], ['luz.xlsx', 'G2']);
+  const otro = leerHojasSieerp([tabla(ANA, { archivo: 'ana.xlsx' }), { archivo: 'notas.xlsx', data: [['Notas']] }]);
+  assert.equal(otro.lineas.length, 0);
+  assert.match(otro.errores[0].mensaje, /^notas\.xlsx: /);
+});
+
+test('las columnas propias se ignoran y se nombran, y las hojas incompletas y filas ocultas se señalan', () => {
+  const propias = [...COLUMNAS.slice(0, 5), 'Mi comisión', ...COLUMNAS.slice(5), 'Pagado'];
+  const conPropias = ANA.map((v) => ({ ...v, 'Mi comisión': 5, Pagado: 'sí' }));
+  const sinPrecio = COLUMNAS.filter((c) => c !== 'Precio' && c !== 'Total');
+  const r = leerHojasSieerp([tabla(conPropias, { sheet: 'Ana', filasOcultas: new Set([3]) }, propias), tabla(LUZ, { sheet: 'Resumen' }, sinPrecio)]);
+  assert.deepEqual(r.errores, []);
+  assert.deepEqual(r.sobran, ['Mi comisión', 'Pagado']);
+  assert.deepEqual(r.ocultas.map((l) => l.numero), ['0000002']);
+  assert.deepEqual(r.lineas.map((l) => l.numero), ['0000001', '0000002']);
+  assert.equal(r.sinLeer[0].hoja, 'Resumen');
+  assert.match(r.sinLeer[0].motivo, /Precio/);
+  assert.equal(leerHojasSieerp([tabla(ANA, { oculta: true })]).ocultas.length, 2);
+});
+
+test('una fila ilegible no hace pasar por ausente la venta que ya estaba, y propone el tipo de documento', () => {
+  const d = cargar(datosCon(), leer(...ANA));
+  const r = leerHojasSieerp(hoja([ANA[0], { ...ANA[1], Tdoc: 'º' }]));
+  assert.match(r.errores[0].mensaje, /Por su serie parece BV \(boleta\)/);
+  assert.equal(r.lineas.length, 1);
+  assert.equal(comparar(d, r.lineas).ausentes.length, 0, 'su fecha queda fuera de las del archivo');
+  const conFecha = leerHojasSieerp(hoja([ANA[0], { ...ANA[1], Tdoc: null }, venta({ NroDoc: '0000008', Fecha: '2026-09-21' })]));
+  assert.equal(comparar(d, conFecha.lineas).ausentes.length, 1);
+  assert.equal(compararCarga(d, elDe(d), conFecha.lineas, { sinCargar: conFecha.errores.map((e) => e.venta) }).ausentes.length, 0);
+});
+
+test('reconoce el Excel de comisiones por sus columnas', () => {
+  const con = (propias) => leerHojasSieerp([tabla(ANA, {}, [...COLUMNAS, ...propias])]);
+  assert.equal(esExcelDeComisiones(con(['PV', 'C1', 'C2', 'COM', 'SP', 'OBS', '.'])), true);
+  assert.equal(esExcelDeComisiones(con(['Familia', 'OBS'])), false);
 });

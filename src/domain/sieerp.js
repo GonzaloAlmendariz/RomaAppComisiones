@@ -76,7 +76,14 @@ const fechaReal = (a, m, d) => {
   return f.toISOString().slice(0, 10);
 };
 
-/** Acepta Date, «AAAA-MM-DD», «DD/MM/AAAA» o «DD-MM-AA», con hora o sin ella, y el número de serie de Excel. */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+/** Número del mes por su nombre completo o sus tres primeras letras. */
+function mesDeNombre(nombre) {
+  const n = nombre.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/^sep(t|tiembre)?$/, 'setiembre');
+  return MESES.findIndex((m) => m === n || (n.length >= 3 && m.startsWith(n))) + 1;
+}
+
+/** Acepta Date, «AAAA-MM-DD», «DD/MM/AAAA», «DD-MM-AA» o «22 de setiembre de 2026», con hora o sin ella, y el número de serie de Excel. */
 export function aFechaIso(v) {
   // Excel guarda la fecha y la hora sin zona, y el lector las entrega en UTC: leerlas en hora de Lima
   // correría al día anterior una venta de la madrugada.
@@ -85,6 +92,12 @@ export function aFechaIso(v) {
   const s = texto(v);
   let m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ].*)?$/.exec(s);
   if (m) return fechaReal(m[1], m[2], m[3]);
+  // «22-set-2026» o «22 de setiembre de 2026».
+  m = /^(\d{1,2})(?:[-/. ]+de)?[-/. ]+([a-záéíóú]{3,10})\.?(?:[-/. ]+del?)?[-/. ]+(\d{4}|\d{2})(?: .*)?$/i.exec(s);
+  if (m) {
+    const mes = mesDeNombre(m[2]);
+    return mes ? fechaReal(m[3].length === 2 ? `20${m[3]}` : m[3], mes, m[1]) : null;
+  }
   m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?: .*)?$/.exec(s);
   return m ? fechaReal(m[3].length === 2 ? `20${m[3]}` : m[3], m[2], m[1]) : null;
 }
@@ -119,7 +132,26 @@ function fechasInvertidas(filas) {
   return deExcel > 0 && deTexto > 0;
 }
 
+const CODIGOS = ['Emp', 'Serie', 'NroDoc', 'Codigo', 'cdVend'];
+/** Por qué un código no se puede usar como viene, o null. */
+function codigoIlegible(crudo, v) {
+  if (ERROR_DE_EXCEL.test(v)) return `La celda tiene un error de Excel: "${v}".`;
+  if (crudo instanceof Date) return 'Excel convirtió el código en una fecha. Dale formato de texto a la columna y escribe el código otra vez.';
+  if (/^\d(?:[.,]\d+)?E\+\d+$/i.test(v)) return `Excel abrevió el código: "${v}". Dale formato de texto a la columna y escribe el código completo.`;
+  return null;
+}
+
 const ERROR_DE_EXCEL = /^#[A-ZÁÉÍÓÚÑ¡!¿?/0]+[!?]?$/i;
+
+const noEsNumero = (dato, crudo, ejemplo) => (texto(crudo)
+  ? `${dato} no es un número: "${crudo instanceof Date ? 'una fecha' : texto(crudo)}". Escribe solo la cifra, por ejemplo ${ejemplo}.`
+  : `${dato} está ${dato.startsWith('La') ? 'vacía' : 'vacío'}. Escribe la cifra, por ejemplo ${ejemplo}.`);
+
+/** Lo que parece ser un documento sin tipo. Se propone en el mensaje: el tipo nunca se completa solo. */
+function tipoProbable(f) {
+  const tipo = lecturasDeNumero(f.Cantidad).at(-1) < 0 ? 'NC' : { B: 'BV', F: 'FT' }[texto(f.Serie)[0]?.toUpperCase()];
+  return tipo ? ` Por su ${tipo === 'NC' ? 'cantidad negativa' : 'serie'} parece ${tipo} (${TIPOS_DOC[tipo].toLowerCase()}).` : '';
+}
 
 /**
  * Valida y normaliza una carga.
@@ -146,30 +178,34 @@ export function leerCargaSieerp(filas, { primeraFila = 2 } = {}) {
   const vistas = new Map();
   filas.forEach((f, i) => {
     const fila = primeraFila + i;
-    const error = (columna, mensaje) => errores.push({ fila, columna, mensaje });
+    // Con el documento y el producto se reconoce la venta, aunque no se pueda leer completa.
+    const venta = { serie: texto(f.Serie), numero: texto(f.NroDoc), codigoProducto: texto(f.Codigo) };
+    const error = (columna, mensaje) => errores.push({ fila, columna, mensaje, venta });
     const tipoDoc = texto(f.Tdoc).toUpperCase();
     if (!TIPOS_DOC[tipoDoc]) {
       // Encabezados repetidos, totales al pie y filas vacías se saltan. Una fila con documento y producto es una venta.
       if (tipoDoc === 'TDOC' || !texto(f.NroDoc) || !texto(f.Codigo)) return;
-      error('Tdoc', tipoDoc ? `Tipo de documento desconocido: "${texto(f.Tdoc)}".` : 'Falta el tipo de documento.');
+      error('Tdoc', tipoDoc ? `Tipo de documento desconocido: "${texto(f.Tdoc)}". Usa BV (boleta), FT (factura) o NC (nota de crédito).${tipoProbable(f)}` : `Falta el tipo de documento.${tipoProbable(f)}`);
       return;
     }
     const l = {};
     for (const [col, campo] of PARES_COLUMNAS) l[campo] = texto(f[col]);
+    // Al pasar por otro programa, un código puede quedar como «9001.0» o con el apóstrofo que lo marcaba como texto.
+    for (const col of CODIGOS) l[COLUMNAS_SIEERP[col]] = l[COLUMNAS_SIEERP[col]].replace(/^'/, '').replace(/^(\d+)[.,]0+$/, '$1');
     l.tipoDoc = tipoDoc;
     l.fecha = aFechaIso(f.Fecha);
     const previos = errores.length;
     const { cantidad, precio, total, dudoso } = montosDeFila(f);
     if (!l.fecha) error('Fecha', texto(f.Fecha) ? `Fecha no reconocida: "${texto(f.Fecha)}". Usa día, mes y año, por ejemplo 22/09/2026.` : 'Falta la fecha.');
-    if (cantidad === null || Number.isNaN(cantidad)) error('Cantidad', 'La cantidad no es un número.');
+    if (cantidad === null || Number.isNaN(cantidad)) error('Cantidad', noEsNumero('La cantidad', f.Cantidad, '10 o 8.64'));
     else if (tipoDoc === 'NC' && cantidad > 0) error('Cantidad', 'La cantidad de una nota de crédito debe ser negativa, porque es una devolución.');
-    if (precio === null || Number.isNaN(precio)) error('Precio', 'El precio no es un número.');
-    if (Number.isNaN(total)) error('Total', 'El total no es un número.');
+    if (precio === null || Number.isNaN(precio)) error('Precio', noEsNumero('El precio', f.Precio, '27.90'));
+    if (Number.isNaN(total)) error('Total', noEsNumero('El total', f.Total, '279.00'));
     if (dudoso) error(dudoso, `No se distingue si "${texto(f[dudoso])}" lleva miles o decimales. Convierte la columna a número en Excel.`);
-    for (const col of ['Emp', 'Serie', 'NroDoc', 'Codigo', 'cdVend']) {
+    for (const col of CODIGOS) {
       const v = l[COLUMNAS_SIEERP[col]];
       if (!v) error(col, `Falta el dato: ${DATO_DE_COLUMNA[col]}.`);
-      else if (ERROR_DE_EXCEL.test(v)) error(col, `La celda tiene un error de Excel: "${v}".`);
+      else { const motivo = codigoIlegible(f[col], v); if (motivo) error(col, motivo); }
     }
     if (errores.length > previos) return;
 

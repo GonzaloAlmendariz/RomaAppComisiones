@@ -38,8 +38,10 @@ test('rechaza el archivo completo si falta una columna obligatoria', () => {
 
 test('informa fila y columna del dato inválido', () => {
   const { lineas, errores } = leerCargaSieerp([fila({ Cantidad: 'diez' })], { primeraFila: 3 });
+  assert.deepEqual(errores[0].venta, { serie: 'B002', numero: '0000101', codigoProducto: '9000034' });
+  delete errores[0].venta;
   assert.equal(lineas.length, 0);
-  assert.deepEqual(errores[0], { fila: 3, columna: 'Cantidad', mensaje: 'La cantidad no es un número.' });
+  assert.deepEqual(errores[0], { fila: 3, columna: 'Cantidad', mensaje: 'La cantidad no es un número: "diez". Escribe solo la cifra, por ejemplo 10 o 8.64.' });
 });
 
 test('una fecha de Excel conserva su día en la hora de Lima', () => {
