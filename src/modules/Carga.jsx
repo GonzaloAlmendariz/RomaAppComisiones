@@ -51,6 +51,8 @@ const seCarga = ({ lineas, errores }) => lineas.length > 0 && errores.every((e) 
 
 /** La falla para el registro de errores, sin datos de las ventas. */
 function fallaDeLectura(leido) {
+  // Con varios archivos, el que no se pudo leer va en las fallas aunque los demás se carguen.
+  if (leido?.fallas?.length) return 'Excel de ventas: no se pudo leer';
   if (!leido?.errores.length) return null;
   const filas = leido.errores.filter((e) => e.fila > 0);
   return filas.length ? `Excel de ventas: ${plural(filas.length, 'fila', 'filas')} sin leer, desde la fila ${filas[0].fila}` : 'Excel de ventas: no se pudo leer';

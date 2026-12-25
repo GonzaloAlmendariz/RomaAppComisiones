@@ -249,9 +249,12 @@ try {
     await a.goto(`${BASE}/carga?periodo=2026-09`);
     const roto = { ...EXCEL, name: 'incompleto.xlsx', buffer: EXCEL.buffer.subarray(0, 200) };
     await Promise.all([a.waitForResponse((r) => r.url().endsWith('/api/errores')), a.setInputFiles('.zona-archivo input', roto)]);
-    await a.getByText(/^No se pudo leer el archivo/).waitFor();
+    await a.getByText(/^No se pudo leer/).waitFor();
+    // Elegido junto con uno correcto, también se anota.
+    await a.goto(`${BASE}/carga?periodo=2026-09`);
+    await Promise.all([a.waitForResponse((r) => r.url().endsWith('/api/errores')), a.setInputFiles('.zona-archivo input', [EXCEL, roto])]);
     await s.goto(`${BASE}/configuracion/acceso?periodo=2026-09`);
-    await s.getByRole('table', { name: 'Registro de errores' }).getByText('Excel de ventas: no se pudo leer').waitFor();
+    await s.getByRole('table', { name: 'Registro de errores' }).getByText('Excel de ventas: no se pudo leer').nth(1).waitFor();
     await s.goto(`${BASE}/configuracion/datos?periodo=2026-09`);
     await s.getByRole('table', { name: 'Excel elegidos' }).getByRole('row', { name: /incompleto/ }).waitFor();
     return true;
