@@ -180,6 +180,7 @@ const QUE_SIGUE = [
 export const preguntaQueSigue = (texto) => { const t = sinTildes(texto).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return QUE_SIGUE.some((r) => r.test(t)); };
 
 const POR_ACCION = {
+  version: ['elegir-version', 'dejar-consulta', 'revisar-venta'],
   vendedor: ['registrar-vendedor', 'revisar-venta'],
   producto: ['registrar-producto', 'revisar-venta'],
   excluir: ['excluir-venta', 'revisar-venta', 'dejar-consulta'],

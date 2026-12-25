@@ -22,7 +22,9 @@ const trabajo = ({ correccion = null, consulta = null, excluida = false }) => JS
 ]);
 
 /** La venta como estaba antes de la carga, sin perder lo que se decidió después de ella. */
-function devolver(l, { datos, campos, regresa, propios }, idCarga) {
+function devolver(linea, { datos, campos, regresa, propios }, idCarga) {
+  // Se descartó al elegir otra versión que trajo la carga: sin ella, vuelve a contar.
+  const l = linea.version?.descartada && linea.version.carga === idCarga ? { ...linea, excluida: false } : linea;
   const venta = { ...l };
   for (const [c, v] of Object.entries(datos)) { if (v === null) delete venta[c]; else venta[c] = v; }
   // Cambió solo un dato que no afecta el pago: la revisión sigue valiendo.
@@ -71,7 +73,7 @@ function compartenVentas(periodo, carga, posterior) {
  * Qué pasa si se deshace una carga, sin cambiar nada todavía.
  * @returns {null | { carga, impedimento: string|null, posterior: object|null, salen: object[], decididas: object[],
  *   vuelven: { antes, despues, campos, regresa }[], incluidas: object[], sinSenal: object[], conSenal: object[], vendedores: object[], porConfirmar: number,
- *   sinMarca: number, informativas: number, periodo: object }}
+ *   sinMarca: number, informativas: number, versiones: number, periodo: object }}
  *   salen        ventas que trajo la carga
  *   decididas    las de «salen» en las que ya se decidió algo: se guarda por si vuelven a cargarse
  *   vuelven      ventas que recuperan sus datos anteriores
@@ -81,6 +83,7 @@ function compartenVentas(periodo, carga, posterior) {
  *   vendedores   vendedores que agregó la carga y que se quitan
  *   porConfirmar ventas de «vuelven» que conservan una decisión posterior y pasan a Por revisar
  *   sinMarca     ventas de «vuelven» que pierden la marca de revisada
+ *   versiones    ventas que ya estaban y dejan de tener otra versión
  *   periodo      el periodo como queda
  *   null si la carga ya no está en el historial.
  */
@@ -90,7 +93,7 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   if (!carga) return null;
   const posterior = periodo.cargas.filter((c) => c.fecha > carga.fecha && compartenVentas(periodo, carga, c)).reduce((m, c) => (c.fecha > (m?.fecha ?? '') ? c : m), null);
   const impedimento = periodo.estado === 'cerrado' ? IMPEDIMENTO.CERRADO : !carga.deshacer ? IMPEDIMENTO.SIN_DATOS : posterior ? IMPEDIMENTO.POSTERIOR : null;
-  const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], sinSenal: [], conSenal: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, periodo };
+  const r = { carga, impedimento, posterior, salen: [], decididas: [], vuelven: [], incluidas: [], sinSenal: [], conSenal: [], vendedores: [], porConfirmar: 0, sinMarca: 0, informativas: 0, versiones: 0, periodo };
   if (impedimento) return r;
 
   const { previas, ausentes } = carga.deshacer;
@@ -107,7 +110,8 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
     } else if (previas[l.id]) {
       const previa = previas[l.id];
       const despues = devolver(l, previa, idCarga);
-      if (previa.senal) (previa.senal === 'puesta' ? r.sinSenal : r.conSenal).push(l);
+      if (previa.senal === 'version') r.versiones += 1;
+      else if (previa.senal) (previa.senal === 'puesta' ? r.sinSenal : r.conSenal).push(l);
       else if (previa.campos) {
         r.vuelven.push({ antes: l, despues, campos: previa.campos, regresa: previa.regresa });
         if (despues.cambio?.deshecha && despues.cambio.porConfirmar) r.porConfirmar += 1;
@@ -118,7 +122,8 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   }
   const guardadas = new Set(r.decididas.map((l) => l.id));
   const retiradas = [...(periodo.retiradas ?? []).filter((l) => !guardadas.has(l.id)), ...r.decididas];
-  r.periodo = { ...periodo, lineas, cargas: periodo.cargas.filter((c) => c !== carga), ...(retiradas.length ? { retiradas } : {}) };
+  r.periodo = { ...periodo, lineas, cargas: periodo.cargas.filter((c) => c !== carga),
+    ...(periodo.descargas ? { descargas: periodo.descargas.filter((d) => d.id !== idCarga) } : {}), ...(retiradas.length ? { retiradas } : {}) };
   r.vendedores = vendedoresQueSalen(datos, carga.deshacer.vendedores, datos.periodos.map((p) => (p === periodo ? r.periodo : p)));
   return r;
 }

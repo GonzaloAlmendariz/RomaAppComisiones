@@ -20,7 +20,9 @@ export const documento = (l) => `${l.serie}-${l.numero}`;
 
 const NOMBRE_CAMPO = {
   fecha: 'Fecha', cantidad: 'Cantidad', precioVenta: 'Precio de venta', total: 'Total', codigoVendedor: 'Vendedor', estadoSieerp: 'Estado en SIEERP', formaPago: 'Forma de pago',
+  puntoVenta: 'Punto de venta', observacionSieerp: 'Observación de SIEERP',
 };
+export const camposDistintos = (ventas) => Object.keys(NOMBRE_CAMPO).filter((c) => new Set(ventas.map((l) => l[c] ?? '')).size > 1);
 export const nombreCampo = (campo) => NOMBRE_CAMPO[campo];
 export function valorCampo(campo, v) {
   if (v === null || v === undefined || v === '') return 'Sin dato';
@@ -47,6 +49,47 @@ export function CambioVenta({ cambio }) {
           </tbody>
         </table>
       )}
+    </section>
+  );
+}
+
+const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Las versiones de una venta que comparten documento y producto, con sus filas. Primero la de esta venta. */
+export function versionesDe(periodos, linea) {
+  if (!linea.version) return [];
+  const m = new Map();
+  for (const l of periodos.flatMap((p) => p.lineas)) {
+    if (l.version?.grupo !== linea.version.grupo) continue;
+    m.set(l.version.n, [...(m.get(l.version.n) ?? []), l]);
+  }
+  return [...m].sort(([a], [b]) => (b === linea.version.n) - (a === linea.version.n) || a - b).map(([, filas]) => filas);
+}
+
+/** Las versiones lado a lado, solo con los datos en que difieren. */
+export function VersionesVenta({ linea }) {
+  const { datos } = useDatos();
+  const versiones = useMemo(() => versionesDe(datos.periodos, linea), [datos, linea]);
+  if (!versiones.length) return null;
+  const campos = camposDistintos(versiones.flat());
+  const valores = (filas, f) => [...new Set(filas.map(f))].join(' y ');
+  return (
+    <section aria-label="Versiones de la venta">
+      <h3 className="region__titulo">Versiones de la venta</h3>
+      {versiones.length < 2 && <p className="nota">La otra versión no está cargada.</p>}
+      {versiones.length > 1 && (
+        <table className="tabla-cambios">
+          <thead><tr><th scope="col">Dato</th>{versiones.map((filas, i) => <th key={filas[0].id} scope="col" className="fin">{i ? versiones.length > 2 ? `Otra versión (${i})` : 'Otra versión' : 'Esta versión'}</th>)}</tr></thead>
+          <tbody>
+            {campos.map((c) => (
+              <tr key={c}><td>{nombreCampo(c)}</td>{versiones.map((filas) => <td key={filas[0].id} className="fin"><strong>{valores(filas, (l) => valorCampo(c, l[c]))}</strong></td>)}</tr>
+            ))}
+            {versiones.flat().some((l) => l.version.lugar) && <tr><td>Lugar en el Excel</td>{versiones.map((filas) => <td key={filas[0].id} className="fin">{valores(filas, (l) => mayuscula(l.version.lugar ?? 'Sin dato'))}</td>)}</tr>}
+            <tr><td>Estado</td>{versiones.map((filas) => <td key={filas[0].id} className="fin">{filas.every((l) => l.excluida) ? 'Excluida' : 'Cuenta'}</td>)}</tr>
+          </tbody>
+        </table>
+      )}
+      {versiones.length > 1 && !campos.length && <p className="nota">Difieren en un dato que no afecta el pago.</p>}
     </section>
   );
 }
