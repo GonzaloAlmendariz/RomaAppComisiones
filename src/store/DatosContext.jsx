@@ -178,6 +178,12 @@ export function useGuardado() {
 }
 
 const SIN_LINEA = Object.freeze({ estado: () => null, suscribir: () => () => {} });
+/** En la web, anota una falla que la app sí explicó en pantalla, como un Excel que no se pudo leer. Sin nombres ni montos. */
+export function useAnotarFalla(mensaje) {
+  const anotar = useDatos().enLinea?.anotarFalla;
+  useEffect(() => { if (mensaje) anotar?.(mensaje); }, [mensaje, anotar]);
+}
+
 /** Versión web: { estado, enviado, sinConexion, ...acciones }. En la app instalada devuelve null. */
 export function useEnLinea() {
   const { enLinea } = useDatos();
@@ -195,21 +201,24 @@ export function useCopias() {
 }
 
 /**
- * Conserva el Excel que se acaba de cargar en la carpeta de cada periodo que cambió. Va en la misma pulsación que lo carga.
+ * Conserva el Excel que se acaba de cargar, o varios, en la carpeta de cada periodo que cambió. Va en la misma pulsación que lo carga.
  * La carga no depende de esto: si falla, solo se dice.
  */
 export function useConservarExcel() {
   const { datos, copias, ampliarAviso } = useDatos();
-  return async (periodos, archivo) => {
-    if (datos.demo || !archivo || !copias.estado().carpeta) return;
+  return async (periodos, elegidos) => {
+    const archivos = [elegidos].flat().filter(Boolean);
+    if (datos.demo || !archivos.length || !copias.estado().carpeta) return;
     try {
       if (!await copias.pedirPermiso()) throw new Error('Sin permiso para la carpeta');
-      const nombre = limpiarNombre(archivo.name);
       // Todas se piden a la vez para que el cierre de la app las espere.
-      await Promise.all(periodos.map((p) => copias.guardarArchivo([carpetaDePeriodo(p), CARPETA_CARGADOS], `${hoyIso()} ${nombre}`, archivo, { unico: nombre })));
+      await Promise.all(archivos.flatMap((archivo) => {
+        const nombre = limpiarNombre(archivo.name);
+        return periodos.map((p) => copias.guardarArchivo([carpetaDePeriodo(p), CARPETA_CARGADOS], `${hoyIso()} ${nombre}`, archivo, { unico: nombre }));
+      }));
     } catch (e) {
       console.error(e);
-      ampliarAviso(`No se pudo guardar el Excel en la carpeta ${copias.estado().carpeta}. Conserva el original.`);
+      ampliarAviso(`No se ${archivos.length > 1 ? 'pudieron guardar los Excel' : 'pudo guardar el Excel'} en la carpeta ${copias.estado().carpeta}. Conserva ${archivos.length > 1 ? 'los originales' : 'el original'}.`);
     }
   };
 }

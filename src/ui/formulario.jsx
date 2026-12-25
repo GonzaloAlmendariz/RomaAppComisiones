@@ -204,17 +204,21 @@ export function CampoSelect({ etiqueta, valor, onCambio, opciones, error, ancho 
   );
 }
 
-/** Zona para elegir un archivo o soltarlo encima. «lista» indica que ya se leyó bien. */
-export function ZonaArchivo({ accept, lista, titulo, detalle, onArchivo: alElegir }) {
+/** Zona para elegir un archivo o soltarlo encima. «lista» indica que ya se leyó bien. Con «varios», onArchivo recibe la lista de archivos elegidos. */
+export function ZonaArchivo({ accept, lista, titulo, detalle, varios = false, onArchivo }) {
   const enLinea = useContext(DatosCtx)?.enLinea;
-  // En la web se conserva el Excel como vino, aunque después no se pueda leer: así se puede corregir la falla.
-  const onArchivo = (archivo) => { if (accept === ACEPTA_EXCEL) enLinea?.conservarExcel(archivo); alElegir(archivo); };
+  const recibir = (archivos) => {
+    if (!archivos?.length) return;
+    // En la web se conserva cada Excel como vino, aunque después no se pueda leer: así se puede corregir la falla.
+    if (accept === ACEPTA_EXCEL) [...archivos].forEach((a) => enLinea?.conservarExcel(a));
+    onArchivo(varios ? [...archivos] : archivos[0]);
+  };
   const [encima, setEncima] = useState(false);
   return (
     <label className={cx('zona-archivo', lista && 'zona-archivo--lista', encima && 'zona-archivo--encima')}
       onDragOver={(e) => { e.preventDefault(); setEncima(true); }} onDragLeave={() => setEncima(false)}
-      onDrop={(e) => { e.preventDefault(); setEncima(false); onArchivo(e.dataTransfer.files?.[0]); }}>
-      <input type="file" accept={accept} onChange={(e) => { onArchivo(e.target.files?.[0]); e.target.value = ''; }} />
+      onDrop={(e) => { e.preventDefault(); setEncima(false); recibir(e.dataTransfer.files); }}>
+      <input type="file" accept={accept} multiple={varios} onChange={(e) => { recibir(e.target.files); e.target.value = ''; }} />
       <IconCargar className="zona-archivo__icono" aria-hidden="true" />
       <span className="zona-archivo__texto">
         <strong>{encima ? 'Suelta el archivo aquí' : titulo}</strong>

@@ -2,7 +2,8 @@
 // tiene el periodo, y de la comparación a los datos. Nada se aplica hasta confirmar.
 
 import { sumar } from './dinero.js';
-import { productosDelPeriodo } from './listasPrecios.js';
+import { letraDe, reconocerColumnas, simple } from './formatos.js';
+import { esListaDePrecios, productosDelPeriodo } from './listasPrecios.js';
 import { diasEntre, fechaEnPeriodo, periodoDeFecha, sumarDias } from './periodo.js';
 import { recargoDe } from './reglas.js';
 import { COLUMNAS_SIEERP, DATO_DE_COLUMNA, leerCargaSieerp, NECESARIAS_PARA_EL_PAGO, OBLIGATORIAS, sinCeros } from './sieerp.js';
@@ -23,19 +24,19 @@ export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta'];
 const texto = (v) => String(v ?? '').replace(/\u00a0/g, ' ').trim();
 const falla = (mensaje) => ({ lineas: [], errores: [{ fila: 0, columna: '', mensaje }] });
 
-const simple = (v) => texto(v).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const COLUMNA_POR_NOMBRE = new Map(Object.keys(COLUMNAS_SIEERP).map((c) => [simple(c), c]));
-/** Columnas de SIEERP que hay en una fila: «Nro. Doc» es NroDoc. Las demás quedan en null. */
-const columnasDe = (fila) => (fila ?? []).map((c) => (typeof c === 'string' ? COLUMNA_POR_NOMBRE.get(simple(c)) ?? null : null));
+/** Columnas de SIEERP que hay en una fila: «Nro. Doc» y «Número de documento» son NroDoc. Las demás quedan en null. */
+const reconocer = (fila) => reconocerColumnas('ventas', fila, COLUMNA_POR_NOMBRE);
 const MINIMO_ENCABEZADO = 5;
-const esEncabezado = (fila) => new Set(columnasDe(fila).filter(Boolean)).size >= MINIMO_ENCABEZADO;
+const esEncabezado = (fila) => (fila ?? []).filter((c) => typeof c === 'string').length >= MINIMO_ENCABEZADO
+  && new Set(reconocer(fila).campos.filter(Boolean)).size >= MINIMO_ENCABEZADO;
 
 const lista = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
 
 /** Qué es un archivo sin ventas de SIEERP, para decir dónde va. */
 function archivoSinVentas(hojas) {
   if (!hojas.some(({ data }) => data.some((f) => f?.some((c) => texto(c))))) return falla('El archivo está vacío. Descarga otra vez las ventas de SIEERP.');
-  if (hojas.some(({ data }) => data.some((f) => f?.some((c) => simple(c) === 'p1') && f.some((c) => simple(c) === 'p3')))) {
+  if (hojas.some(({ data }) => data.some(esListaDePrecios))) {
     return falla('Este archivo es una lista de precios. Se carga en Catálogo de productos, con el botón "Actualizar lista de precios".');
   }
   return falla('El archivo no tiene las columnas del Excel de ventas de SIEERP. Revisa que sea el que descargaste de SIEERP.');
@@ -43,23 +44,29 @@ function archivoSinVentas(hojas) {
 
 const claveDocumento = (l) => [l.empresa, l.tipoDoc, l.serie, l.numero].map(sinCeros).join('|');
 /** Una venta es la misma aunque Excel haya quitado los ceros a la izquierda de sus códigos. */
-const claveDe = (l) => `${claveDocumento(l)}|${sinCeros(l.codigoProducto)}`;
+const claveDe = (l) => {
+  if (!CLAVES.has(l)) CLAVES.set(l, `${claveDocumento(l)}|${sinCeros(l.codigoProducto)}`);
+  return CLAVES.get(l);
+};
+/** Una venta no cambia después de leída: su clave se calcula una vez aunque se compare con muchos periodos. */
+const CLAVES = new WeakMap();
 
 /**
  * Ventas que figuran dos veces porque el archivo une descargas con fechas en común. El mismo producto anotado
  * dos veces en un documento viene en filas seguidas; una copia vuelve a aparecer después de otros documentos.
+ * @param inicios primera venta de cada hoja: lo que se repite de una hoja a otra es copia
  * @returns {{ repetidas: object[], distintas: object[], seguidas: number }}
  *   repetidas  copias idénticas de una venta que ya está en el archivo
  *   distintas  ventas que vuelven a aparecer con otros datos: { una, otra }
  *   seguidas   filas idénticas que siguen a la primera en su documento: se cuentan
  */
-export function buscarRepetidas(lineas) {
+export function buscarRepetidas(lineas, inicios = new Set()) {
   const grupos = new Map();
   let tramo = 0;
   let anterior = null;
   for (const l of lineas) {
     const doc = claveDocumento(l);
-    if (doc !== anterior) { tramo += 1; anterior = doc; }
+    if (doc !== anterior || inicios.has(l)) { tramo += 1; anterior = doc; }
     const clave = claveDe(l);
     if (!grupos.has(clave)) grupos.set(clave, []);
     grupos.get(clave).push({ l, tramo });
@@ -91,40 +98,98 @@ export function buscarRepetidas(lineas) {
   return { repetidas, distintas, seguidas };
 }
 
-/**
- * Lee las hojas del archivo y busca la tabla de ventas por sus encabezados, en cualquier orden de columnas.
- * @param {{ sheet?: string, data: unknown[][] }[]} hojas
- * @returns {{ lineas: object[], errores: object[], repetidas?: object[], distintas?: object[], seguidas?: number }}
- */
-export function leerHojasSieerp(hojas) {
-  const tablas = hojas
-    .map(({ data }) => ({ data, encabezado: data.findIndex(esEncabezado) }))
-    .filter((t) => t.encabezado >= 0);
-  if (!tablas.length) return archivoSinVentas(hojas);
-  if (tablas.length > 1) return falla(`El archivo tiene ventas en ${tablas.length} hojas. Elige el Excel descargado de SIEERP, que tiene una sola hoja.`);
-
-  const [{ data, encabezado }] = tablas;
-  let columnas = columnasDe(data[encabezado]);
+/** Lee la tabla de ventas de una hoja. Si no se puede, devuelve { motivo }. */
+function leerTabla({ data, filasOcultas, oculta }, encabezado) {
+  const { campos, equivalentes, dudosas } = reconocer(data[encabezado]);
+  if (dudosas.length) return { motivo: dudosas.map((d) => `Hay más de una columna para "${d.campo}" (${DATO_DE_COLUMNA[d.campo] ?? 'dato opcional'}): ${lista(d.nombres.map((n) => `"${n}"`))}. Deja solo la correcta y vuelve a elegir el archivo.`).join(' ') };
+  let columnas = campos;
   const presentes = new Set(columnas);
+  const sobran = [...new Set(data[encabezado].map(texto).filter((c, i) => /[\p{L}\p{N}]/u.test(c) && !columnas[i]))];
   const faltan = [...OBLIGATORIAS, ...NECESARIAS_PARA_EL_PAGO].filter((c) => !presentes.has(c));
   if (faltan.length) {
-    const sobran = data[encabezado].map(texto).filter((c, i) => c && !columnas[i]);
-    return falla(`${faltan.length === 1 ? 'Falta la columna' : 'Faltan las columnas'} ${lista(faltan.map((c) => `"${c}" (${DATO_DE_COLUMNA[c]})`))}. `
-      + `Si le cambiaste el nombre en Excel, vuelve a poner el de SIEERP. Si no, descarga el archivo otra vez.${sobran.length ? ` Columnas que no se reconocen: ${lista(sobran.slice(0, 12))}.` : ''}`);
+    return { motivo: `${faltan.length === 1 ? 'Falta la columna' : 'Faltan las columnas'} ${lista(faltan.map((c) => `"${c}" (${DATO_DE_COLUMNA[c]})`))}. `
+      + `Si le cambiaste el nombre en Excel, vuelve a poner el de SIEERP. Si no, descarga el archivo otra vez.${sobran.length ? ` Columnas que no se reconocen: ${lista(sobran.slice(0, 12))}.` : ''}` };
   }
-  const filas = data.slice(encabezado + 1).map((f) => {
+  const deFila = []; // columnas que rigen en cada fila, para señalar la celda de un error
+  const filas = data.slice(encabezado + 1).map((f, i) => {
     // Al unir dos descargas, la segunda trae sus encabezados y puede tener otro orden.
-    if (esEncabezado(f)) { columnas = columnasDe(f); return {}; }
+    if (esEncabezado(f)) { columnas = reconocer(f).campos; return {}; }
+    deFila[i] = columnas;
     const o = {};
     // Si un encabezado se repite, vale la primera columna.
     columnas.forEach((c, i) => { if (c && !(c in o)) o[c] = f?.[i] ?? null; });
     return o;
   });
-  if (!filas.length) return falla('El archivo tiene los encabezados, pero ninguna venta.');
-  const leido = leerCargaSieerp(filas, { primeraFila: encabezado + 2 });
-  if (!leido.lineas.length && !leido.errores.length) return falla('El archivo tiene los encabezados, pero ninguna venta.');
-  return { ...leido, ...buscarRepetidas(leido.lineas) };
+  const leido = filas.length ? leerCargaSieerp(filas, { primeraFila: encabezado + 2 }) : { lineas: [], errores: [] };
+  if (!leido.lineas.length && !leido.errores.length) return { vacia: true, motivo: 'El archivo tiene los encabezados, pero ninguna venta.' };
+  const errores = leido.errores.map((e) => {
+    const lugar = deFila[e.fila - encabezado - 2]?.indexOf(e.columna) ?? -1;
+    return lugar < 0 ? e : { ...e, celda: `${letraDe(lugar)}${e.fila}` };
+  });
+  return { lineas: leido.lineas, errores, equivalentes, sobran, ocultas: leido.lineas.filter((l) => oculta || filasOcultas?.has(l.filaOrigen)) };
 }
+
+/** Dos tablas pueden traer el mismo documento: la aparición se numera otra vez entre todas. */
+function numerar(lineas) {
+  const vistas = new Map();
+  for (const l of lineas) {
+    const base = l.id.slice(0, l.id.lastIndexOf('|'));
+    vistas.set(base, (vistas.get(base) ?? 0) + 1);
+    l.id = `${base}|${vistas.get(base)}`;
+  }
+}
+
+/**
+ * Lee las ventas de uno o varios archivos. Sirve un archivo de todos los vendedores, uno por vendedor o un
+ * libro con una hoja por vendedor. La tabla se busca por sus encabezados, en cualquier orden de columnas.
+ * @param {{ archivo?: string, sheet?: string, data: unknown[][], oculta?: boolean, filasOcultas?: Set<number> }[]} hojas
+ * @returns {{ lineas: object[], errores: object[], repetidas?: object[], distintas?: object[], seguidas?: number,
+ *   equivalentes?: { nombre, campo }[], sobran?: string[], ocultas?: object[], tablas?: object[], sinLeer?: object[], inicios?: Set<object> }}
+ *   equivalentes  columnas reconocidas con un nombre distinto del de SIEERP
+ *   sobran        columnas que no se usan
+ *   ocultas       ventas de filas u hojas ocultas en Excel, que también están en «lineas»
+ *   inicios       primera venta de cada hoja, para buscarRepetidas
+ *   tablas        de dónde salieron las ventas: [{ archivo, hoja, ventas }]
+ *   sinLeer       hojas que parecen de ventas y no se pudieron leer: [{ archivo, hoja, motivo }]
+ */
+export function leerHojasSieerp(hojas) {
+  const archivos = [...new Set(hojas.map((h) => h.archivo))];
+  const leidas = [];
+  const sinLeer = [];
+  const fallas = [];
+  for (const archivo of archivos) {
+    const propias = hojas.filter((h) => h.archivo === archivo);
+    const conTabla = propias.map((hoja) => ({ hoja, encabezado: hoja.data.findIndex(esEncabezado) })).filter((t) => t.encabezado >= 0)
+      .map(({ hoja, encabezado }) => ({ archivo, hoja: hoja.sheet, ...leerTabla(hoja, encabezado) }));
+    const bien = conTabla.filter((t) => !t.motivo);
+    if (bien.length) {
+      leidas.push(...bien);
+      sinLeer.push(...conTabla.filter((t) => t.motivo && !t.vacia));
+    } else {
+      const motivo = conTabla.length ? (conTabla.find((t) => !t.vacia) ?? conTabla[0]).motivo : archivoSinVentas(propias).errores[0].mensaje;
+      fallas.push(...falla(archivos.length > 1 ? `${archivo}: ${motivo}` : motivo).errores);
+    }
+  }
+  if (fallas.length) return { lineas: [], errores: fallas };
+
+  const varias = leidas.length > 1;
+  const lugar = (t) => [archivos.length > 1 && t.archivo, leidas.some((x) => x !== t && x.archivo === t.archivo) && t.hoja && `hoja ${t.hoja}`].filter(Boolean).join(', ');
+  const errores = leidas.flatMap((t) => t.errores.map((e) => (varias ? { ...e, lugar: lugar(t), ...(e.fila ? {} : { mensaje: `${lugar(t)}: ${e.mensaje}` }) } : e)));
+  const lineas = leidas.flatMap((t) => t.lineas);
+  if (varias) numerar(lineas);
+  const inicios = new Set(leidas.map((t) => t.lineas[0]).filter(Boolean));
+  const unicos = new Map(leidas.flatMap((t) => t.equivalentes).map((e) => [`${e.nombre}|${e.campo}`, e]));
+  return {
+    lineas, errores, equivalentes: [...unicos.values()], sobran: [...new Set(leidas.flatMap((t) => t.sobran))], ocultas: leidas.flatMap((t) => t.ocultas),
+    tablas: leidas.map((t) => ({ archivo: t.archivo, hoja: t.hoja, ventas: t.lineas.length })),
+    sinLeer: sinLeer.map(({ archivo, hoja, motivo }) => ({ archivo, hoja, motivo })),
+    inicios, ...buscarRepetidas(lineas, inicios),
+  };
+}
+
+/** El Excel de trabajo con las comisiones calculadas a mano, que no es la descarga de SIEERP: tiene sus columnas. */
+const COLUMNAS_DE_TRABAJO = ['pv', 'c1', 'c2', 'com', 'sp', 'obs'];
+export const esExcelDeComisiones = ({ sobran = [] }) => COLUMNAS_DE_TRABAJO.filter((c) => sobran.some((s) => simple(s) === c)).length > 3;
 
 /** Periodos a los que pertenecen las ventas, del que tiene más al que tiene menos: [{ id, ventas }]. */
 export function periodosDeVentas(lineas) {
@@ -145,11 +210,13 @@ function cambiosDeCalculo(a, b, recargos) {
   return campos;
 }
 
+const SIN_PARES = new Map();
 /**
  * Empareja las ventas de un mismo documento y producto. Cuando el producto se repite en el
  * documento, primero se juntan las idénticas, para que un cambio de orden no parezca un cambio de monto.
  */
 function emparejar(existentes, recibidas) {
+  if (!existentes.length) return SIN_PARES;
   const libres = [...existentes];
   const pares = new Map();
   const mismoCodigo = (e, r) => e.codigoProducto === r.codigoProducto;
@@ -164,13 +231,44 @@ function emparejar(existentes, recibidas) {
   return pares;
 }
 
+const GRUPOS = new WeakMap();
+/** Las ventas por su clave. El mismo archivo se compara con varios periodos, y se agrupa una vez. */
 function agrupar(lineas) {
+  if (GRUPOS.has(lineas)) return GRUPOS.get(lineas);
   const m = new Map();
+  GRUPOS.set(lineas, m);
   for (const l of lineas) {
     const b = claveDe(l);
     if (m.has(b)) m.get(b).push(l); else m.set(b, [l]);
   }
   return m;
+}
+
+const INDICES = new WeakMap();
+/** Las ventas ya cargadas, por su clave: [{ p, previas }] en el orden de los periodos. Un archivo se compara con todos sobre el mismo índice. */
+function ventasCargadas(periodos) {
+  if (INDICES.has(periodos)) return INDICES.get(periodos);
+  const m = new Map();
+  for (const p of periodos) {
+    for (const [clave, previas] of agrupar(p.lineas)) {
+      if (m.has(clave)) m.get(clave).push({ p, previas }); else m.set(clave, [{ p, previas }]);
+    }
+  }
+  INDICES.set(periodos, m);
+  return m;
+}
+
+/** Cuántas ventas del archivo cambian el cálculo de otro periodo. El resultado se guarda para las comparaciones siguientes del mismo archivo. */
+function cambianEn(otro, recibidas) {
+  const { visto } = otro;
+  if (visto?.recibidas.length === recibidas.length && visto.recibidas.every((x, i) => x === recibidas[i])) return visto.cambian;
+  const pares = emparejar(otro.previas, recibidas);
+  const cambian = recibidas.filter((x) => {
+    const antes = pares.get(x);
+    return !antes || cambiosDeCalculo(antes, sobre(antes, x), otro.p.config?.recargos).length;
+  }).length;
+  otro.visto = { recibidas, cambian };
+  return cambian;
 }
 
 /** Código sin ceros → código registrado, o null si dos códigos solo difieren en los ceros. */
@@ -187,10 +285,14 @@ export function reconocerCodigos(datos, periodo, lineas) {
     codigoProducto: indiceDeCodigos(productosDelPeriodo(datos, periodo).map((p) => p.codigo)),
     empresa: indiceDeCodigos(periodo.lineas.map((l) => l.empresa)),
   };
-  return lineas.map((l) => {
+  let iguales = true;
+  const conCeros = lineas.map((l) => {
     const cambios = Object.entries(indices).map(([campo, indice]) => [campo, indice.get(sinCeros(l[campo]))]).filter(([campo, c]) => c && c !== l[campo]);
-    return cambios.length ? { ...l, ...Object.fromEntries(cambios) } : l;
+    if (!cambios.length) return l;
+    iguales = false;
+    return { ...l, ...Object.fromEntries(cambios) };
   });
+  return iguales ? lineas : conCeros;
 }
 
 /** La venta del archivo con la identidad de la que ya estaba: conserva sus ceros y no borra un dato con uno vacío. */
@@ -221,16 +323,15 @@ const DIAS_SIN_VENTAS = 2;
  * - reaparecen: estaban señaladas como ausentes y el archivo las trae sin cambios en el pago.
  * - rango: { desde, hasta } de las ventas del archivo que son de este periodo, o null.
  * - recuperadas: Map(venta nueva → la que se retiró al deshacer su carga, con lo que se había decidido).
- * - salto: días sin ventas entre lo cargado y el archivo: { desde, hasta } o null.
+ * - vendedores: códigos de los vendedores que trae el archivo.
+ * - salto: días sin ventas entre lo cargado de esos vendedores y el archivo: { desde, hasta } o null.
+ * @param sinCargar ventas que el archivo trae y no se cargan, por un dato ilegible o porque se dejaron fuera:
+ *   [{ serie, numero, codigoProducto }]. No se cuentan como ausentes.
  */
-export function compararCarga(datos, periodo, delArchivo) {
+export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {}) {
   const lineas = reconocerCodigos(datos, periodo, delArchivo);
   const recargos = periodo.config?.recargos;
-  const enOtros = new Map();
-  for (const p of datos.periodos) {
-    if (p.id === periodo.id) continue;
-    for (const [clave, previas] of agrupar(p.lineas)) if (!enOtros.has(clave)) enOtros.set(clave, { p, previas });
-  }
+  const cargadas = ventasCargadas(datos.periodos);
   const existentes = agrupar(periodo.lineas);
   const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map(), reaparecen: [] };
   const retiradas = agrupar(periodo.retiradas ?? []);
@@ -240,14 +341,10 @@ export function compararCarga(datos, periodo, delArchivo) {
 
   for (const [clave, recibidas] of agrupar(lineas)) {
     const previas = existentes.get(clave) ?? [];
-    const otro = enOtros.get(clave);
+    const otro = cargadas.get(clave)?.find((x) => x.p.id !== periodo.id);
     if (!previas.length && otro) {
       r.enOtroPeriodo.push(...recibidas);
-      const pares = emparejar(otro.previas, recibidas);
-      const cambian = recibidas.filter((x) => {
-        const antes = pares.get(x);
-        return !antes || cambiosDeCalculo(antes, sobre(antes, x), otro.p.config?.recargos).length;
-      }).length;
+      const cambian = cambianEn(otro, recibidas);
       if (cambian) cambiadasEnOtro.set(otro.p.id, (cambiadasEnOtro.get(otro.p.id) ?? 0) + cambian);
       continue;
     }
@@ -281,9 +378,8 @@ export function compararCarga(datos, periodo, delArchivo) {
   }
   r.cambiadasEnOtro = [...cambiadasEnOtro].map(([id, ventas]) => ({ id, ventas })).sort((a, b) => a.id.localeCompare(b.id));
 
-  const fechas = lineas.map((l) => l.fecha).sort();
-  r.desde = fechas[0] ?? null;
-  r.hasta = fechas.at(-1) ?? null;
+  r.desde = lineas.reduce((m, l) => (m === null || l.fecha < m ? l.fecha : m), null);
+  r.hasta = lineas.reduce((m, l) => (m === null || l.fecha > m ? l.fecha : m), null);
   deAqui.sort();
   r.rango = deAqui.length ? { desde: deAqui[0], hasta: deAqui.at(-1) } : null;
   // Un archivo de un solo vendedor no dice nada de las ventas de los demás.
@@ -291,7 +387,11 @@ export function compararCarga(datos, periodo, delArchivo) {
   const alcance = new Set(lineas.map(deVendedor));
   const enFechas = periodo.lineas.filter((l) => !l.excluida && l.fecha >= r.desde && l.fecha <= r.hasta);
   const conservada = (l) => l.falta && !l.falta.porConfirmar;
-  const pendientes = enFechas.filter((l) => !encontradas.has(l.id) && !conservada(l));
+  const enArchivo = new Map();
+  for (const x of sinCargar) enArchivo.set(sinCeros(x.numero), [...(enArchivo.get(sinCeros(x.numero)) ?? []), x]);
+  const mismo = (a, b) => !a || sinCeros(a) === sinCeros(b);
+  const figura = (l) => Boolean(enArchivo.get(sinCeros(l.numero))?.some((x) => mismo(x.serie, l.serie) && mismo(x.codigoProducto, l.codigoProducto)));
+  const pendientes = enFechas.filter((l) => !encontradas.has(l.id) && !conservada(l) && !figura(l));
   r.comparables = enFechas.filter((l) => alcance.has(deVendedor(l))).length;
   r.ausentes = pendientes.filter((l) => alcance.has(deVendedor(l)));
   const vendedores = new Set(lineas.map((l) => sinCeros(l.codigoVendedor)));
@@ -299,10 +399,12 @@ export function compararCarga(datos, periodo, delArchivo) {
   r.sinVendedor = totalesPorVendedor(r.deSinVendedor)
     .map(({ codigo, nombre, ventas }) => ({ codigo, nombre, ventas }));
 
-  const cargadoHasta = periodo.lineas.reduce((m, l) => (l.fecha > m ? l.fecha : m), '');
+  // Si se carga un archivo por vendedor, los días sin ventas se cuentan desde las últimas de ese vendedor.
+  const cargadoHasta = periodo.lineas.filter((l) => alcance.has(deVendedor(l))).reduce((m, l) => (l.fecha > m ? l.fecha : m), '');
   const faltan = cargadoHasta && r.desde ? diasEntre(cargadoHasta, r.desde) - 1 : 0;
   r.salto = faltan >= DIAS_SIN_VENTAS ? { desde: sumarDias(cargadoHasta, 1), hasta: sumarDias(r.desde, -1) } : null;
 
+  r.vendedores = [...new Set(lineas.map((l) => l.codigoVendedor))].sort();
   r.corregidas = r.cambiadas.filter((c) => c.antes.correccion).length;
   r.vendedoresNuevos = vendedoresSinRegistrar([...r.nuevas, ...r.cambiadas.map((c) => c.despues)], datos.vendedores);
   r.productosNuevos = productosSinRegistrar(r.nuevas, productosDelPeriodo(datos, periodo));
@@ -473,6 +575,7 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
   const carga = {
     id: ahora, fecha: ahora, archivo, persona, ...(modificado ? { modificado } : {}),
     ...(grupo ? { grupo } : {}),
+    vendedores: comparacion.vendedores,
     ...(incluirOtrasFechas || !comparacion.rango ? { desde: comparacion.desde, hasta: comparacion.hasta } : comparacion.rango),
     nuevas: agregadas.length, cambiadas: comparacion.cambiadas.length, iguales: comparacion.iguales,
     excluidas: excluidas.length, senaladas: senaladas.length,

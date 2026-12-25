@@ -2,7 +2,7 @@
 // vendedores y qué devuelve «Deshacer». Usa los datos de demostración.
 
 import { abrir, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comunicadoConPromociones, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -545,6 +545,77 @@ const catalogo = () => flujo('catálogo', '/productos', async (p) => {
   comprobar('la ficha abre una de sus ventas', (await p.locator('.inspector').innerText()).includes('9100001'));
 });
 
+const vendedorPorVendedor = () => flujo('vendedor por vendedor', '/carga?periodo=2026-09', async (p) => {
+  const elegir = (x) => p.setInputFiles('.zona-archivo input', x);
+  const boton = p.locator('.carga__acciones .boton--primario');
+  const texto = () => p.locator('[data-recorrido="carga-comparacion"]').innerText();
+  await elegir(await porHoja());
+  await boton.waitFor();
+  comprobar('un libro con una hoja por vendedor se lee entero', (await boton.innerText()) === 'Cargar 3 ventas', await boton.innerText());
+  comprobar('dice qué hojas leyó y qué columnas no usa', /hoja Ana \(2\), hoja Elena \(1\)/.test(await texto()) && /no se usan: Mi comisión, Pagado/.test(await texto()), await texto());
+  comprobar('avisa de la fila oculta', /1 venta está en una fila u hoja oculta/.test(await texto()));
+  await p.getByRole('switch', { name: 'Contar las ventas ocultas' }).click();
+  comprobar('una fila oculta se puede dejar fuera', (await boton.innerText()) === 'Cargar 2 ventas', await boton.innerText());
+  await elegir(porArchivo());
+  await p.locator('.zona-archivo').getByText('ana.xlsx y 1 archivo más').waitFor();
+  comprobar('varios archivos se cargan juntos', (await boton.innerText()) === 'Cargar 3 ventas', await boton.innerText());
+  await boton.click();
+  await p.locator('.informacion').waitFor();
+  // El de un solo vendedor no dice nada de las ventas de los demás.
+  await elegir(porArchivo()[1]);
+  await boton.waitFor();
+  comprobar('el archivo de un vendedor no deja ausentes a los demás', /0\s+Ausentes/.test(await texto()) && !/El archivo es de todos los vendedores/.test(await texto()), await texto());
+});
+
+const listaConPromociones = () => flujo('lista con promociones', '/productos?periodo=2026-09&actualizar=1', async (p) => {
+  const panel = p.locator('.panel');
+  await p.setInputFiles('.panel .zona-archivo input', await comunicadoConPromociones());
+  await panel.locator('.resumen-cambios').waitFor();
+  const texto = await panel.innerText();
+  comprobar('las promociones no se aplican y se muestran', /2 promociones no se aplican/.test(texto) && !/Sin precio/.test(texto), texto);
+  comprobar('la fecha sale del comunicado', (await panel.getByLabel('Rige desde').inputValue()) === '2026-09-10');
+  comprobar('una comisión vacía dice qué productos dejan de pagarla', /2 productos dejan de pagar comisión/.test(texto), texto);
+  await panel.getByRole('switch', { name: /No pagar comisión/ }).click();
+  comprobar('se puede conservar la comisión registrada', !/dejan? de pagar comisión/.test(await panel.innerText()));
+  comprobar('las filas que comparten la comisión son un paquete', /1 paquete con una sola comisión/.test(texto) && /Comisión de S\/\s?6/.test(texto), texto);
+  const cambian = () => panel.locator('.resumen-cambios').innerText();
+  const antes = await cambian();
+  await panel.getByText(/^Fila 18, /).click();
+  comprobar('un producto repetido se aplica al elegir su fila', (await cambian()) !== antes, antes);
+});
+
+const precioDeUnProducto = () => flujo('precio de un producto', '/productos?periodo=2026-09&producto=9100001', async (p) => {
+  const panel = p.locator('.panel');
+  const ficha = p.locator('.ficha-producto');
+  const abrirPanel = async () => { await ficha.getByRole('button', { name: 'Editar producto' }).click(); await panel.waitFor(); };
+  const guardar = async () => { await panel.locator('.panel__pie .boton--primario').click(); await panel.waitFor({ state: 'detached' }); };
+  const publico = panel.getByLabel('Precio público (P3)');
+  await abrirPanel();
+  await panel.getByText('El precio cambió desde una fecha').click();
+  await publico.fill('99,90');
+  await panel.locator('.panel__pie .boton--primario').click();
+  comprobar('un precio nuevo pide su fecha', await panel.getByText('Elige la fecha desde la que rige.').isVisible());
+  await panel.getByLabel('Rige desde').fill('2026-09-15');
+  await panel.getByLabel('Comunicado o lista (opcional)').fill('Comunicado de prueba');
+  await panel.getByRole('button', { name: 'Cerrar' }).last().click();
+  await panel.waitFor({ state: 'detached' });
+  await abrirPanel();
+  comprobar('lo escrito en un precio nuevo se recupera al volver', (await publico.inputValue()) === '99,90' && (await panel.getByLabel('Rige desde').inputValue()) === '2026-09-15', await publico.inputValue());
+  await guardar();
+  await abrirPanel();
+  const opciones = await panel.getByLabel('Precio por corregir').locator('option').allInnerTexts();
+  comprobar('el precio nuevo se agrega a los del periodo', opciones.some((o) => /15.*99,90.*Comunicado de prueba/.test(o)), opciones.join(' | '));
+  await publico.fill('98,90');
+  await guardar();
+  await deshacer(p);
+  await panel.waitFor();
+  comprobar('deshacer una corrección devuelve lo escrito', (await publico.inputValue()) === '98,90', await publico.inputValue());
+  await guardar();
+  await p.goto(`${new URL(p.url()).origin}/historial`);
+  const texto = await p.locator('table').first().innerText();
+  comprobar('el historial distingue la corrección y el cambio con fecha', texto.includes('Precio corregido') && texto.includes('Precio nuevo desde una fecha'), texto.slice(0, 200));
+});
+
 const confirmar = () => flujo('confirmar', '/productos?inicial=1', async (p) => {
   await p.setInputFiles('.panel .zona-archivo input', archivoDeComisiones('comisiones.xlsx'));
   await p.getByRole('button', { name: 'Agregar 3 productos' }).click();
@@ -739,6 +810,7 @@ const locales = () => flujo('locales de los vendedores', '/configuracion/locales
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
-await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes(), locales()]);
+await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
+await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), listaConPromociones(), locales()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

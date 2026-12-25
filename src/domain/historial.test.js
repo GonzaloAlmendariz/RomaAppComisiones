@@ -127,3 +127,27 @@ test('la búsqueda encuentra por documento, dato cambiado y motivo', () => {
   for (const texto of [venta.numero, 'precio real', 'obsequio', 'corregida']) assert.equal(buscarCambios(filas, texto).length, 1, texto);
   assert.equal(buscarCambios(filas, '').length, 2);
 });
+
+test('un precio corregido y uno nuevo desde una fecha quedan con el valor anterior, el nuevo y la fecha', async () => {
+  const { cambiarPrecio } = await import('./listasPrecios.js');
+  const { sumarDias } = await import('./periodo.js');
+  const p = periodo.productos.find((x) => !x.vigencias && x.precioBase && calculo.lineas.some((l) => l.codigoProducto === x.codigo));
+  const desde = sumarDias(periodo.desde, 10);
+  const conCambio = cambiarPrecio(p, { ...p, precioBase: p.precioBase + 300 }, { desde, nuevo: true, lista: 'Comunicado 99' });
+  let d = guardar(datos, m.todos(m.guardarProducto(periodo.id, conCambio, p.codigo), m.registrar({ accion: 'cambiar-precio', producto: p.codigo, desde, lista: 'Comunicado 99' })));
+  let fila = leerHistorial(d)[0];
+  assert.equal(fila.titulo, 'Precio nuevo desde una fecha');
+  assert.equal(fila.sobre.desde, desde);
+  assert.deepEqual(valores(fila), [['Precio público', p.precioBase, p.precioBase + 300]]);
+  // Las ventas anteriores a la fecha no cambian de precio.
+  const antes = new Map(calculo.lineas.map((l) => [l.id, l]));
+  const despues = calcularPeriodo(d, d.periodos.find((x) => x.id === periodo.id)).lineas.filter((l) => l.codigoProducto === p.codigo);
+  despues.filter((l) => l.fecha < desde).forEach((l) => assert.equal(l.comision, antes.get(l.id).comision));
+
+  const guardado = d.periodos.find((x) => x.id === periodo.id).productos.find((x) => x.codigo === p.codigo);
+  const corregido = cambiarPrecio(guardado, { ...guardado, precioBase: p.precioBase + 250 }, { desde });
+  d = guardar(d, m.todos(m.guardarProducto(periodo.id, corregido, p.codigo), m.registrar({ accion: 'corregir-precio', producto: p.codigo, desde })));
+  fila = leerHistorial(d)[0];
+  assert.equal(fila.titulo, 'Precio corregido');
+  assert.deepEqual(valores(fila), [['Precio público', p.precioBase + 300, p.precioBase + 250]]);
+});

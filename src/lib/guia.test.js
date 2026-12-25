@@ -152,6 +152,14 @@ logística cambió precios desde el 10|actualizar-precios
 ya terminé de revisar, qué sigue|visto-bueno,cerrar-periodo
 cómo ordeno mis vacaciones en la playa|dias-trabajados,-
 hola|-
+bajo las ventas por vendedor, uno por uno|cargar-por-vendedor
+puedo subir varios excel a la vez|cargar-por-vendedor
+qué columnas necesita el excel de ventas|ver-formato
+dónde descargo la plantilla|ver-formato
+el archivo tiene un error en una fila|filas-con-error
+no carga el excel|filas-con-error
+el precio de un producto cambió desde el 10|cambiar-producto
+logística se equivocó en el precio de un producto|cambiar-producto
 cómo subo el excel de sieerp|cargar-ventas
 quiero meter las ventas de esta semana|cargar-ventas
 me mandaron una nueva lista de precios|actualizar-precios
@@ -269,7 +277,7 @@ const EQUIVOCACIONES = {
   'le puse mal la fecha de ingreso': ['editar-vendedor', 'actualizar-precios', 'deshacer'],
   'cerré el mes sin querer': ['reabrir-periodo', 'deshacer'],
   'borré una venta sin querer': ['excluir-venta', 'quitar-revision', 'deshacer'],
-  'me equivoqué de archivo': ['avisos-carga', 'deshacer-carga', 'deshacer'],
+  'me equivoqué de archivo': ['filas-con-error', 'deshacer-carga', 'deshacer'],
 };
 
 test('si escribe que se equivocó en algo, propone cómo corregirlo y no solo deshacer', () => {

@@ -62,6 +62,9 @@ export function useBorrador(lugar, inicial, { recuperado, activo = true, secunda
   };
 }
 
+/** Si un formulario tiene un borrador, sin abrirlo. */
+export const tieneBorrador = (datos, lugar) => Boolean(borradoresDe(datos).leer(claveBorrador({ demo: datos.demo, ...lugar })));
+
 /**
  * Textos sin guardar de una tabla: { celda: texto }. Se guardan celda por celda, así que solo queda aquí
  * lo que no se entendió o lo que se escribía al cerrar la app.
