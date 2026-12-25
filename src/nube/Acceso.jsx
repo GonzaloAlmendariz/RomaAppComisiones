@@ -3,10 +3,11 @@ import { fechaHora } from '../lib/formato.js';
 import { IconSalir } from '../lib/icons.js';
 import { useEnLinea } from '../store/DatosContext.jsx';
 import { Boton, DataTable, Region } from '../ui/ui.jsx';
+import { Errores } from './Errores.jsx';
 import { textoDeError } from './errores.js';
 
 const EVENTOS = {
-  'dni-agregado': 'DNI agregado', 'dni-retirado': 'DNI retirado', 'laptop-nueva': 'Primer ingreso en una laptop', 'laptop-retirada': 'Laptop retirada', ingreso: 'Ingreso', 'ingreso-fallido': 'Clave equivocada',
+  'dni-agregado': 'DNI agregado', 'dni-retirado': 'DNI retirado', 'soporte-modifica': 'Soporte con cambios permitidos', 'soporte-solo-ve': 'Soporte solo para ver', 'laptop-nueva': 'Primer ingreso en una laptop', 'laptop-retirada': 'Laptop retirada', ingreso: 'Ingreso', 'ingreso-fallido': 'Clave equivocada',
   'clave-cambiada': 'Clave cambiada', 'codigo-cambiado': 'Código de administrador cambiado', salida: 'Cierre de sesión',
 };
 const iso = (ms) => new Date(ms).toISOString();
@@ -44,6 +45,14 @@ function AccesoDeLaCuenta({ enLinea }) {
           <Boton icono={IconSalir} onClick={cerrarSesion} disabled={saliendo} motivo="Enviando los últimos cambios">Cerrar sesión</Boton>
         </div>
       </Region>
+      <Region titulo="DNI permitidos" subtitulo="Los define quien administra la app">
+        <DataTable etiqueta="DNI permitidos" filas={(datos?.personas ?? []).map((p) => ({ ...p, id: p.dni }))} vacio={<p role="status">{falla ? 'Se muestran con conexión.' : 'Cargando'}</p>}
+          columnas={[
+            { id: 'dni', titulo: 'DNI', valor: (p) => p.dni },
+            { id: 'acceso', titulo: 'Acceso', valor: (p) => (p.soporte ? 'Soporte: ve los datos y los Excel cargados para corregir fallas. No modifica, salvo que lo permita y quede registrado' : 'Trabajo: ve y modifica') },
+          ]} />
+      </Region>
+      {enLinea.soporte && <Errores enLinea={enLinea} />}
       <Region titulo="Laptops con acceso" subtitulo="Si una se pierde, retírala desde la otra y pide una clave nueva a quien administra la app">
         <DataTable etiqueta="Laptops con acceso" filas={datos?.equipos ?? []} vacio={<p role="status">{falla ? 'Se muestran con conexión.' : 'Cargando'}</p>}
           columnas={[
