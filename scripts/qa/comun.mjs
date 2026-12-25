@@ -278,8 +278,10 @@ export function rutas() {
     { id: 'practica-comparar', url: '/vendedores?vista=comparar&ejemplo=1', antes: practicando },
     {
       id: 'practica-comparar-detalle', url: '/vendedores?vista=comparar&ejemplo=1', dialogo: true, antes: practicando,
-      preparar: async (p) => { await p.locator('[data-recorrido="comparar-tabla"] tbody tr').first().click(); await p.locator('.panel').waitFor(); },
+      preparar: async (p) => { await p.locator('[data-recorrido="comparar-tabla"] tbody tr', { hasText: '2 diferencias' }).click(); await p.locator('.panel .lado__resultado', { hasText: 'S/' }).first().waitFor(); await p.locator('.panel summary').first().click(); },
     },
+    { id: 'practica-comparar-motivos', url: '/vendedores?vista=comparar&ejemplo=1&por=motivo', antes: practicando },
+    { id: 'practica-comparar-motivo', url: '/vendedores?vista=comparar&ejemplo=1&por=motivo&motivo=provis', dialogo: true, antes: practicando },
     { id: 'periodo-cerrado', url: '/resumen', periodo: '2026-08' },
     { id: 'inicio-cerrado', url: '/inicio', periodo: '2026-08' },
     { id: 'inicio-sin-nombre', url: '/inicio', antes: () => localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: '', presentacion: false })) },

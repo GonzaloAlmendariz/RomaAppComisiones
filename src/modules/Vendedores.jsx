@@ -17,7 +17,7 @@ import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { CampoMonto, CampoTexto, Efecto, PanelLateral, Seccion, Segmentado } from '../ui/formulario.jsx';
 import { calcularLiquidacion, nivelDeCuota, nombreTotal, saldoAnterior } from '../domain/calculo.js';
 import { cuotaProporcional, diasDelPeriodo, diasLaborables, diasSegunFechas, laborablesSegunFechas, textoSinCuota } from '../domain/cuotas.js';
-import { CONCEPTO_PROVIS } from '../domain/reglas.js';
+import { CONCEPTO_PROVIS, esAjuste } from '../domain/reglas.js';
 import { comisionPorNivel } from '../domain/comisionPorNivel.js';
 import { explicarCalculo } from '../domain/explicacion.js';
 import { seguimientoDelSobreprecio } from '../domain/sobreprecio.js';
@@ -136,7 +136,7 @@ function detallesLiquidacion(liq, notas = {}) {
   const deLaFila = (f) => (f.codigo === CONCEPTO_PROVIS ? deProvis
       : f.tipo === 'comisiones' ? `Suma de ${plural(liq.vigentes, 'venta', 'ventas')}`
       : f.tipo === 'porcentaje' ? `${soles(f.base)} × ${numero(f.porcentaje, Number.isInteger(f.porcentaje) ? 0 : 2)} %`
-        : f.tipo === 'sobreprecio' ? `Saldo del periodo: ${soles(liq.sobreprecio)}` : null);
+        : f.tipo === 'sobreprecio' ? `Saldo del periodo: ${soles(liq.sobreprecio)}${f.elegido ? '. Se eligió el monto del Excel' : ''}` : null);
   return Object.fromEntries(liq.filas.map((f) => [f.codigo, [deLaFila(f), notas[f.codigo]].filter(Boolean).join('. ') || null]));
 }
 
@@ -160,12 +160,12 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
   const valores = Object.fromEntries(conceptos.map(({ codigo: k }) => [k, leerMonto(b[k]) ?? (k === CONCEPTO_PROVIS ? null : 0)]));
   const tope = Object.fromEntries(conceptos.filter((c) => c.maximo).map((c) => [c.codigo, c.maximo]));
   const errores = Object.fromEntries(Object.entries(valores)
-    .filter(([k, v]) => Number.isNaN(v) || v < 0 || (tope[k] && v > tope[k]))
+    .filter(([k, v]) => Number.isNaN(v) || (v < 0 && !esAjuste(k)) || (tope[k] && v > tope[k]))
     .map(([k, v]) => [k, Number.isNaN(v) ? 'Escribe un monto, por ejemplo 42,00.'
       : v < 0 ? 'Escribe el monto sin signo.' : `El máximo es ${soles(tope[k])}.`]));
   const hayCambios = JSON.stringify(b) !== JSON.stringify(inicial);
   const valido = !Object.keys(errores).length;
-  const nueva = valido ? calcularLiquidacion({ lineas, conceptos: periodo.config.conceptos, cuotas: liq.cuotas, cuota: liq.cuota, montos: valores }) : null;
+  const nueva = valido ? calcularLiquidacion({ lineas, conceptos: periodo.config.conceptos, cuotas: liq.cuotas, cuota: liq.cuota, montos: { ...actuales, ...valores }, retencion: periodo.retenciones?.[liq.codigoVendedor] ?? null }) : null;
 
   const guardar = (e) => {
     e.preventDefault();
@@ -193,7 +193,7 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
             {...(c.codigo === CONCEPTO_PROVIS ? { placeholder: aTexto(Math.min(liq.provis?.ventas ?? 0, c.maximo ?? Infinity)) } : {})}
             onCambio={(v) => setB((x) => ({ ...x, [c.codigo]: v }))} />
         ))}
-        {lista.filter((c) => valores[c.codigo] > 0).map((c) => (
+        {lista.filter((c) => valores[c.codigo] > 0 || (esAjuste(c.codigo) && valores[c.codigo])).map((c) => (
           <CampoTexto key={claveNota(c.codigo)} ancho etiqueta={`Nota de "${c.nombre}" (opcional)`} valor={b[claveNota(c.codigo)]} maxLength={120}
             onCambio={(v) => setB((x) => ({ ...x, [claveNota(c.codigo)]: v }))} />
         ))}
@@ -435,6 +435,7 @@ export function DetalleVendedor() {
   const posibles = provis.get(codigo) ?? [];
   const eleccion = useEleccionProvis(posibles);
   const seguimiento = useMemo(() => seguimientoDelSobreprecio(lineas), [lineas]);
+  const { monto: seDescuenta = 0, elegido: sobreprecioElegido } = liq.filas.find((f) => f.tipo === 'sobreprecio') ?? {};
   const porNivel = useMemo(() => (liq && vista === 'lineas' ? comisionPorNivel(datos, periodo, liq) : null), [datos, periodo, liq, vista]);
 
   const volver = (
@@ -601,12 +602,12 @@ export function DetalleVendedor() {
               <div className="dato-aparte" data-recorrido="sobreprecio">
                 <span>Sobreprecio del periodo</span>
                 <strong><Monto centimos={liq.sobreprecio} simbolo /></strong>
-                <Chip tono={liq.sobreprecio < 0 ? 'peligro' : undefined}>{liq.sobreprecio < 0 ? 'Se descuenta del total' : 'Sin descuento'}</Chip>
+                <Chip tono={seDescuenta < 0 ? 'peligro' : undefined}>{seDescuenta < 0 ? 'Se descuenta del total' : 'Sin descuento'}</Chip>
               </div>
               {seguimiento.ventas.length > 0 && (
                 <>
                   <p className="nota">
-                    Vendió {soles(seguimiento.enContra)} por debajo del precio real en {plural(seguimiento.ventas.length, 'venta', 'ventas')}. Recuperó {soles(seguimiento.compensado)} con otras ventas y {seguimiento.porDescontar ? `se le descuentan ${soles(seguimiento.porDescontar)}` : 'no se le descuenta nada'}.
+                    Vendió {soles(seguimiento.enContra)} por debajo del precio real en {plural(seguimiento.ventas.length, 'venta', 'ventas')}. Recuperó {soles(seguimiento.compensado)} con otras ventas y {seDescuenta < 0 ? `se le descuentan ${soles(-seDescuenta)}` : 'no se le descuenta nada'}{sobreprecioElegido ? ', como en el Excel de comisiones' : ''}.
                   </p>
                   <Boton className="region__pie-accion" icono={IconIr} onClick={() => cambiar({ vista: 'calculo', paso: String(explicarCalculo(liq, lineas).find((p) => p.id === 'sobreprecio')?.numero ?? 1) })}>Ver con qué ventas se compensó</Boton>
                 </>

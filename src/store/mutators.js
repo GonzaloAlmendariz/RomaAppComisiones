@@ -4,6 +4,7 @@
 import { calcularPeriodo, loRevisado } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
 import { CONCEPTO_DIFERENCIA } from '../domain/diferenciaCerrado.js';
+import { elegir, quitarEleccion, ventasQueCambian } from '../domain/eleccionExcel.js';
 import { clavePunto, idsValidos, localesDe } from '../domain/locales.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
 import { conArrastre, configPredeterminada } from '../domain/reglas.js';
@@ -125,6 +126,8 @@ export const excluirLinea = (idPeriodo, idLinea, excluida = true) => (datos) => 
 export const corregirLinea = (idPeriodo, idLinea, correccion, detalle = null) => (datos) => conLoRevisado(
   conLinea(datos, idPeriodo, idLinea, (l) => {
     const c = { ...(l.correccion ?? {}), ...correccion };
+    // La comisión del Excel deja de valer con cualquier nivel si después se escribe otra.
+    if ('comision1' in correccion || 'comision2' in correccion) delete c.fija;
     for (const k of Object.keys(c)) if (c[k] === null || c[k] === undefined) delete c[k];
     const { correccion: _, detalleCorreccion: previo, ...resto } = decidida(l);
     if (!Object.keys(c).length) return resto;
@@ -187,6 +190,14 @@ export const decidirDiferencia = (idPeriodo, { de, vendedor, ventas, monto, nota
 /** Da por bueno un aviso del periodo con el valor que se vio (confirmados.js). */
 export const confirmarAviso = (idPeriodo, clave, valor) => (datos) =>
   conPeriodo(datos, idPeriodo, (p) => ({ ...p, confirmados: { ...p.confirmados, [clave]: valor } }));
+
+/**
+ * Elige, ante unas diferencias con el Excel de comisiones, el dato de la app o el del Excel (eleccionExcel.js).
+ * vale null quita la elección y vuelve a lo que había.
+ */
+export const elegirDelExcel = (idPeriodo, casos, vale, sello = {}) => (datos) => conLoRevisado(
+  conPeriodo(datos, idPeriodo, (p) => (vale ? elegir(p, casos, vale, sello) : quitarEleccion(p, casos))), idPeriodo,
+  ventasQueCambian(datos.periodos.find((p) => p.id === idPeriodo) ?? {}, casos, vale));
 
 /** Agrega una entrada al historial de cambios. */
 export const registrar = (entrada, ahora = new Date().toISOString()) => (datos) => ({

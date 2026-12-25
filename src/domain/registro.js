@@ -1,6 +1,7 @@
 // Apoyo al registro de datos: qué cambia con lo que se está escribiendo, qué valores
 // conviene confirmar y cómo se lee lo que se pega desde Excel. Funciones puras.
 
+import { esAjuste } from './reglas.js';
 import { calcularPeriodo, ESTADO_LINEA } from './calculo.js';
 import { leerMonto, redondear, sumar } from './dinero.js';
 import { reconocerColumnas, simple } from './formatos.js';
@@ -172,7 +173,7 @@ export function revisarFila(textos, actuales, maximos = {}) {
   for (const [columna, texto] of Object.entries(textos)) {
     const v = leerMonto(texto);
     if (noEsMonto(v)) errores[columna] = 'Escribe un monto, por ejemplo 42,00.';
-    else if (v !== null && v < 0) errores[columna] = 'Escribe el monto sin signo.';
+    else if (v !== null && v < 0 && !esAjuste(columna)) errores[columna] = 'Escribe el monto sin signo.';
     else if (maximos[columna] && v > maximos[columna]) errores[columna] = `El máximo es S/ ${maximos[columna] / 100}.`;
     else valores[columna] = v;
   }

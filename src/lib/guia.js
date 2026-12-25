@@ -186,9 +186,18 @@ const TAREAS = [
     id: 'comparar-excel', grupo: 'liquidacion', dice: ['comparar con mi excel', 'ver si cuadra con mi excel', 'el excel me da otro total', 'comprobar que la app paga lo mismo que el excel', 'por qué no coincide con mi excel', 'comparar los pagos con los de antes', 'cotejar con mi hoja de comisiones', 'mi excel dice otro monto', 'la app paga igual que el excel', 'contrastar los totales con el excel anterior'],
     titulo: 'Comparar los pagos con un Excel anterior', resumen: 'Ves qué vendedores tienen el mismo total y por qué difieren los demás.', falta: conVentas,
     pasos: [
-      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar' }), en: 'comparar-archivo', titulo: 'Elige tu Excel de comisiones', texto: 'En Vendedores, haz clic en "Comparar con un Excel" y elige el archivo que tiene una hoja por vendedor. Comparar no cambia ningún monto.', practica: 'Para practicar, haz clic en "Usar un Excel de ejemplo".' },
-      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar', ejemplo: '1' }), en: 'comparar-tabla', titulo: 'Mira primero los que difieren', texto: 'Hay una fila por vendedor, con el total en la app, el total en el Excel, la diferencia y su motivo. Los que no coinciden van primero.' },
-      { modulo: 'vendedores', consulta: (c) => ({ vista: 'comparar', ejemplo: '1', comparado: c.vendedor }), en: 'comparar-detalle', titulo: 'Abre el detalle', texto: 'Haz clic en "Ver detalle". Compara la liquidación concepto por concepto y las ventas que pagan distinto. Haz clic en un documento para abrir esa venta y corregirla si hace falta.' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar' }), en: 'comparar-archivo', titulo: 'Elige tu Excel de comisiones', texto: 'En Vendedores, haz clic en "Comparar con un Excel" y elige el archivo que tiene una hoja por vendedor. El archivo se compara con el periodo elegido.', practica: 'Para practicar, haz clic en "Usar un Excel de ejemplo".' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar', ejemplo: '1' }), en: 'comparar-tabla', titulo: 'Mira primero los que difieren', texto: 'Hay una fila por vendedor, con el total en la app, el total en el Excel, la diferencia y su motivo. Primero van los que tienen diferencias por elegir.' },
+      { modulo: 'vendedores', consulta: (c) => ({ vista: 'comparar', ejemplo: '1', comparado: c.vendedor }), en: 'comparar-detalle', titulo: 'Abre el detalle', texto: 'Haz clic en "Ver detalle". Cada motivo muestra el dato de la app y el del Excel. Al pie, "Ver la liquidación completa" compara concepto por concepto.' },
+    ],
+  },
+  {
+    id: 'elegir-con-excel', grupo: 'liquidacion', dice: ['elegir si vale la app o el excel', 'usar el monto de mi excel', 'que valga mi excel', 'quedarme con el dato del excel', 'pagar lo que dice el excel', 'resolver las diferencias con el excel', 'dejar el monto de la app', 'usar mi comisión en vez de la de la app', 'quitar lo que elegí del excel', 'igualar la app con mi excel'],
+    titulo: 'Elegir entre la app y el Excel', resumen: 'En cada diferencia decides qué dato vale y ves cuánto queda el pago.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar' }), en: 'comparar-archivo', titulo: 'Elige tu Excel de comisiones', texto: 'En Vendedores, haz clic en "Comparar con un Excel" y elige el archivo.', practica: 'Para practicar, haz clic en "Usar un Excel de ejemplo".' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar', ejemplo: '1' }), en: 'comparar-tabla', titulo: 'Abre a un vendedor o un motivo', texto: 'Haz clic en una fila. Con "Por motivo" se juntan todos los vendedores que tienen la misma diferencia y eliges una sola vez.' },
+      { modulo: 'vendedores', consulta: (c) => ({ vista: 'comparar', ejemplo: '1', comparado: c.vendedor }), en: 'comparar-detalle', titulo: 'Elige App o Excel', texto: 'Cada opción dice el total a pagar que resulta. Haz clic en la que vale. En "Ver las ventas y elegir una por una" puedes decidir distinto en cada venta. "Quitar lo elegido" devuelve el dato de antes.' },
     ],
   },
   {

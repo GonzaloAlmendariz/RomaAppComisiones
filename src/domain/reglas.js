@@ -29,6 +29,19 @@ export const CONCEPTOS_PREDETERMINADOS = Object.freeze([
   { codigo: 'TOTAL_A_PAGAR', nombre: 'Total a pagar', tipo: 'total', etiquetaExcel: 'TOTAL A PAGAR' },
 ]);
 
+/**
+ * Montos del Excel de comisiones que no salen de sus ventas ni de sus descuentos, como un total escrito a mano. Solo
+ * están en la liquidación si se elige usarlos (eleccionExcel.js). antesDe: tipo del concepto al que preceden.
+ */
+export const AJUSTES = Object.freeze([
+  { codigo: 'AJUSTE_COMISIONES', nombre: 'Ajuste de comisiones según el Excel', tipo: 'monto', signo: 1, conSigno: true, antesDe: 'subtotal' },
+  { codigo: 'AJUSTE_TOTAL', nombre: 'Ajuste del total según el Excel', tipo: 'monto', signo: 1, conSigno: true, antesDe: 'total' },
+]);
+const CODIGOS_DE_AJUSTE = new Set(AJUSTES.map((a) => a.codigo));
+/** Los conceptos con que empieza otro periodo: un ajuste es del periodo en que se eligió. */
+export const sinAjustes = (conceptos = []) => conceptos.filter((c) => !CODIGOS_DE_AJUSTE.has(c.codigo));
+export const esAjuste = (codigo) => CODIGOS_DE_AJUSTE.has(codigo);
+
 /** Concepto que se llena solo con la comisión de las ventas Provis. */
 export const CONCEPTO_PROVIS = 'PROVISION_DEPOSITO';
 

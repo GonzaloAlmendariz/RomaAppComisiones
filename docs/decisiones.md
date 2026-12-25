@@ -438,9 +438,9 @@ Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea u
 ### Comparación con un Excel anterior (2026-12-25)
 
 - En Vendedores, "Comparar con un Excel" lee un Excel de comisiones ya hecho y pone el total de cada vendedor junto
-  al de la app. Es un respaldo: no carga ventas, no cambia montos y no se guarda. El archivo leído queda en la
-  memoria hasta cerrar la app.
-- **Primero el resultado:** cuántos pagos coinciden y cuántos hay que comprobar. Los distintos van arriba, cada uno
+  al de la app. Es un respaldo: no carga ventas. El archivo leído queda en la memoria hasta cerrar la app y no
+  se guarda. Lo que se elige con él, sí (sección siguiente).
+- **Primero el resultado:** cuántos pagos coinciden y en cuántos vendedores falta elegir. Esos van arriba, cada uno
   con el motivo que más mueve su total. El detalle por concepto y por venta se abre aparte.
 - **Una diferencia de hasta S/ 1** sin otra causa se toma como redondeo y se dice "Iguales, salvo céntimos".
 - **Un solo motivo por nivel:** si la app y el Excel pagan niveles distintos, se dice eso y no se cuentan las ventas.
@@ -448,6 +448,26 @@ Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea u
   que está en un solo lado.
 - El Excel se reconoce por sus encabezados y rótulos del pie (`src/domain/excelAnterior.js`), no por el nombre de las
   hojas.
+
+### Elección entre la app y el Excel (2026-12-25)
+
+- **La app no decide:** cada diferencia muestra el dato de la app y el del Excel, con el total a pagar que resulta de
+  cada uno, y la encargada elige. Nada viene elegido. Ninguna regla de cálculo cambia por comparar.
+- **Alcance:** la elección vale para ese vendedor, ese motivo y ese periodo. En los motivos de ventas se puede elegir
+  venta por venta. "Por motivo" aplica la misma elección a todos los vendedores que lo tienen. No pasa a otro periodo.
+- **Cada diferencia aparece una vez.** Se buscan en orden sobre una copia del periodo: ventas que cuentan, Provis,
+  nivel, comisión de cada venta, devoluciones y montos del pie. Cada paso parte de lo que dejó el anterior. Así, con
+  el Excel en todas, el total de la app es el del Excel (`src/domain/comparacionExcel.js`).
+- **Usar el Excel escribe el dato** en el periodo (comisión de la venta, nivel, Provis, exclusión, descuento o
+  retención) y guarda el anterior. "Quitar lo elegido" y "Deshacer" lo devuelven, también lo corregido a mano. Los
+  reportes, la explicación del cálculo y el cierre usan el mismo dato (`src/domain/eleccionExcel.js`).
+- **Dejar la app no escribe nada.** Se recuerdan los dos valores vistos. Si uno cambia, la diferencia vuelve a quedar
+  por elegir.
+- **Lo que no sale de ninguna fila** del Excel, como un total escrito a mano, entra como "Ajuste de comisiones según el
+  Excel" o "Ajuste del total según el Excel", a la vista en la liquidación. No se reparte entre las ventas.
+- **Lo que no se puede tomar del Excel se dice:** una venta que la app no tiene se carga en Carga de ventas, y una venta
+  que en SIEERP es de otro vendedor se comprueba en el documento.
+- **Periodo cerrado:** solo se compara. Para elegir hay que reabrirlo.
 
 ### Lista de precios completada con el Excel de comisiones (2026-12-25)
 

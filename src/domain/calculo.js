@@ -182,7 +182,8 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
 
   // Comisión por unidad: la del nivel de cuota y, si no se corrigió a mano, rebajada según el escalón.
   const copiaComision = original && !corregidaComision;
-  const nivelUsado = original ? original.nivelComision : nivel;
+  // La comisión que se eligió tomar del Excel (eleccionExcel.js) es la que paga la venta, también sin alcanzar la cuota.
+  const nivelUsado = Math.max(original ? original.nivelComision : nivel, corr.fija && corregidaComision ? 1 : 0);
   const segunNivel = provis ? comisionProvis ?? 0 : copiaComision ? original.comisionNivel : sinComision && !corregidaComision ? 0 : comisionSegunNivel(comision1, comision2, nivelUsado);
   const rebaja = copiaComision ? original.rebajaEscalon : corregidaComision || provis ? 0 : rebajaDeEscalon(segunNivel, escalon, precios);
   // Si la venta original se excluyó, no se pagó nada por ella y la devolución tampoco resta.
@@ -273,9 +274,12 @@ function provisDe({ vigentes, conceptos, montos, bajoCuota }) {
  * @param lineas   líneas ya calculadas del vendedor
  * @param cuotas   cuotas que se le exigen (ya proporcionales a sus días trabajados)
  * @param cuota    detalle de cuotaDelVendedor: días, cuotas completas y nivel concedido
- * @param montos   { [codigoConcepto]: céntimos } ingresados para este vendedor
+ * @param montos   { [codigoConcepto]: céntimos } ingresados para este vendedor. En «Sobreprecio sin compensar», lo que
+ *                 se eligió descontar en lugar del saldo de sus ventas: 0 si no se descuenta
+ * @param retencion porcentaje propio de este vendedor, o null si lleva el del periodo
  */
-export function calcularLiquidacion({ lineas, conceptos, cuotas = [], cuota = null, montos = {} }) {
+export function calcularLiquidacion({ lineas, conceptos: delPeriodo, cuotas = [], cuota = null, montos = {}, retencion = null }) {
+  const conceptos = tieneValor(retencion) ? delPeriodo.map((c) => (c.tipo === 'porcentaje' ? { ...c, porcentaje: retencion } : c)) : delPeriodo;
   const vigentes = lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA);
   const ventas = sumar(vigentes.map((l) => l.total));
   const nivelAlcanzado = nivelDeCuota(ventas, cuotas);
@@ -295,7 +299,7 @@ export function calcularLiquidacion({ lineas, conceptos, cuotas = [], cuota = nu
     if (c.tipo === 'comisiones') monto = comisiones;
     else if (c.tipo === 'monto') {
       monto = (tieneValor(c.maximo) ? Math.min(ingresado, c.maximo) : ingresado) * (c.signo ?? 1);
-    } else if (c.tipo === 'sobreprecio') monto = Math.min(0, sobreprecio);
+    } else if (c.tipo === 'sobreprecio') monto = tieneValor(montos[c.codigo]) ? -montos[c.codigo] + 0 : Math.min(0, sobreprecio);
     else if (c.tipo === 'porcentaje') monto = (c.signo ?? 1) * porcentaje(base, c.porcentaje) + 0;
 
     if (c.tipo === 'subtotal') { base = acumulado; monto = acumulado; }
@@ -303,7 +307,7 @@ export function calcularLiquidacion({ lineas, conceptos, cuotas = [], cuota = nu
     else acumulado += monto;
 
     if (c.tipo === 'comisiones') base = acumulado;
-    return { codigo: c.codigo, nombre: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, maximo: c.maximo, monto, ...origen, ...(c.tipo === 'comisiones' && provis.exceso ? { exceso: provis.exceso } : {}), ...(c.tipo === 'comisiones' && provis.agregado ? { agregado: provis.agregado } : {}) };
+    return { codigo: c.codigo, nombre: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, maximo: c.maximo, monto, ...origen, ...(c.tipo === 'sobreprecio' && tieneValor(montos[c.codigo]) ? { elegido: true } : {}), ...(c.tipo === 'comisiones' && provis.exceso ? { exceso: provis.exceso } : {}), ...(c.tipo === 'comisiones' && provis.agregado ? { agregado: provis.agregado } : {}) };
   });
 
   return {
@@ -514,6 +518,7 @@ function calcular(datos, periodo) {
         cuotas: cuota.cuotas,
         cuota,
         montos: periodo.montos?.[codigo] ?? {},
+        retencion: periodo.retenciones?.[codigo] ?? null,
       }),
     };
   });

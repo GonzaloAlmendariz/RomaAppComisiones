@@ -255,7 +255,7 @@ function barraDeAvance(hoja, p, letra, primera, ultima) {
 }
 
 /** Por qué las comisiones no son la suma de la columna: parte de la comisión Provis no se paga o se escribió a mano. */
-const notaDeProvis = (f) => (f.exceso ? `Bajo la cuota, no se pagan ${soles(f.exceso)} de comisión Provis`
+const notaDeProvis = (f) => (f.elegido ? 'Monto elegido según el Excel de comisiones' : f.exceso ? `Bajo la cuota, no se pagan ${soles(f.exceso)} de comisión Provis`
   : f.agregado ? `Incluye ${soles(f.agregado)} de comisión Provis escritos a mano` : null);
 
 /** Estado de la liquidación: raya en el subtotal y doble raya en el total. */
@@ -300,7 +300,7 @@ function formulasDeConceptos(filas, celdas, rango) {
   let base = null; // las comisiones o el último subtotal
   return filas.map((f, i) => {
     if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')})${f.exceso ? `-${f.exceso / 100}` : ''}${f.agregado ? `+${f.agregado / 100}` : ''},2)`; }
-    if (f.tipo === 'sobreprecio') return `MIN(0,ROUND(SUM(${rango('sp')}),2))`;
+    if (f.tipo === 'sobreprecio') return f.elegido ? null : `MIN(0,ROUND(SUM(${rango('sp')}),2))`;
     if (f.tipo === 'monto') return f.maximo && f.ingresado > f.maximo ? `${f.monto < 0 ? '-' : ''}MIN(${f.ingresado / 100},${f.maximo / 100})` : null;
     if (f.tipo === 'porcentaje') {
       if (base === null || filas[base].monto !== f.base) return null;
