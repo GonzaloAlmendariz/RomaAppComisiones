@@ -593,6 +593,7 @@ const vendedorPorVendedor = () => flujo('vendedor por vendedor', '/carga?periodo
   comprobar('avisa de la fila oculta', /1 venta está en una fila u hoja oculta/.test(await texto()));
   await p.getByRole('switch', { name: 'Contar las ventas ocultas' }).click();
   comprobar('una fila oculta se puede dejar fuera', (await boton.innerText()) === 'Cargar 2 ventas', await boton.innerText());
+  await p.getByRole('button', { name: 'Cancelar' }).click(); // sin cancelar, se suman a la lista
   await elegir(porArchivo());
   await p.locator('.zona-archivo').getByText('ana.xlsx y 1 archivo más').waitFor();
   comprobar('varios archivos se cargan juntos', (await boton.innerText()) === 'Cargar 3 ventas', await boton.innerText());
@@ -1056,6 +1057,8 @@ const listaDespues = () => flujo('lista del periodo siguiente', '/productos?peri
   await p.goto(`${origen}/inicio?periodo=2026-09`);
   await p.locator('.selector-periodo').click();
   await p.getByText(/Abrir/).last().click();
+  await p.locator('.selector-periodo', { hasText: 'octubre' }).waitFor(); // en un equipo lento, recargar antes perdería el periodo
+  await guardado();
   await p.goto(`${origen}/inicio?periodo=2026-10`);
   await p.getByRole('button', { name: /^Aplicar / }).click();
   await panel.locator('.resumen-cambios').waitFor();
@@ -1104,6 +1107,57 @@ const listaYCorreccion = () => flujo('lista y precio corregido', '/productos?per
   comprobar('la venta dice con qué promoción coincide', /PROMOCIÓN DEMO/.test(await cita.innerText()) && /Lista 96/.test(await cita.innerText()), await cita.innerText());
 });
 
+// Varios archivos en una lista: uno dañado no detiene a los demás, y una fila ilegible queda pendiente hasta corregirla.
+const archivosYFilas = () => flujo('varios archivos y filas dañadas', '/carga?periodo=2026-09', async (p) => {
+  const guardado = () => p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  const origen = new URL(p.url()).origin;
+  const elegir = (...archivos) => p.setInputFiles('.zona-archivo input', archivos);
+  const cargar = p.locator('.carga__acciones .boton--primario');
+  const lista = p.locator('[data-recorrido="carga-archivos"]');
+  const de = (n, extra) => venta({ NroDoc: `000070${n}`, Fecha: '2026-09-02', ...extra });
+  const mala = { cdVend: '05', NOMBRE_VENDEDOR: 'LUIS PAREDES SOTO', Cantidad: 'dos', Total: 42 };
+  await elegir(archivo('ana.xlsx', [de(1), de(2)]));
+  await cargar.waitFor();
+  await elegir(archivo('luis.xlsx', [de(3, mala), de(4, { cdVend: '05', NOMBRE_VENDEDOR: 'LUIS PAREDES SOTO' })]), { name: 'notas.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('nada') });
+  await lista.waitFor();
+  await cargar.waitFor();
+  comprobar('cada archivo se suma, y el dañado se señala', /2 de 3 archivos/.test(await lista.innerText()) && /notas\.xlsx[^]*No se carga/.test(await lista.innerText()), await lista.innerText());
+  comprobar('la fila dañada queda pendiente y las demás se cargan', /queda pendiente/.test(await p.locator('[data-recorrido="carga-filas"]').innerText()) && /Cargar 3 ventas/.test(await cargar.innerText()), await cargar.innerText());
+  await p.getByRole('button', { name: 'Quitar notas.xlsx' }).click();
+  await lista.getByText('2 archivos se cargan juntos').waitFor();
+  await cargar.click();
+  await guardado();
+  const pendientes = p.locator('[data-recorrido="filas-pendientes"]');
+  await pendientes.waitFor();
+  await p.goto(`${origen}/inicio?periodo=2026-09`);
+  await p.getByText('Corregir 1 venta que no se pudo cargar').first().waitFor();
+  await p.goto(`${origen}/carga?periodo=2026-09`);
+  await elegir(archivo('luis.xlsx', [de(3, { ...mala, Cantidad: 2 })]));
+  await cargar.click();
+  await guardado();
+  comprobar('al llegar corregida deja de estar pendiente', !(await pendientes.count()));
+});
+
+// Una columna con otro nombre se pregunta una vez, con una propuesta, y se recuerda.
+const columnaPropia = () => flujo('columna con otro nombre', '/carga?periodo=2026-09', async (p) => {
+  const cargar = p.locator('.carga__acciones .boton--primario');
+  const con = (nombre, n) => { const { cdVend, ...v } = venta({ NroDoc: `000080${n}`, Fecha: '2026-09-03' }); const f = { ...v, Asesor: cdVend }; return archivo(nombre, [f], Object.keys(f)); };
+  await p.setInputFiles('.zona-archivo input', con('asesor.xlsx', 1));
+  const pregunta = p.locator('[data-recorrido="carga-columnas"]');
+  await pregunta.waitFor();
+  comprobar('propone la columna por su contenido', (await pregunta.locator('select').inputValue()) === 'Asesor', await pregunta.innerText());
+  await pregunta.getByRole('button', { name: 'Usar estas columnas' }).click();
+  await p.getByText('La columna "Asesor" se lee como código de vendedor').waitFor();
+  await cargar.click();
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await p.reload();
+  await p.setInputFiles('.zona-archivo input', con('asesor-2.xlsx', 2));
+  await cargar.waitFor();
+  comprobar('la semana siguiente ya no pregunta', !(await pregunta.count()) && /Cargar 1 venta/.test(await cargar.innerText()));
+  await p.getByRole('button', { name: 'Cambiar columnas' }).click();
+  await pregunta.waitFor();
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
@@ -1111,6 +1165,6 @@ await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCamb
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
-await Promise.all([listaDespues(), listaYCorreccion()]);
+await Promise.all([listaDespues(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

@@ -97,6 +97,12 @@ function PanelCierre({ reabrir, periodo, calculo, s, avisos, onAceptar, onCerrar
             <Link className="enlace" to={rutaDe('vendedores', { periodo: periodo.id, vista: 'montos' })}>Ver cuotas</Link>
           </Banner>
         )}
+        {!reabrir && periodo.filasPendientes?.length > 0 && (
+          <Banner>
+            <strong>{plural(periodo.filasPendientes.length, 'venta no se cargó', 'ventas no se cargaron')} por un dato dañado en el Excel.</strong> Si cierras ahora, no {periodo.filasPendientes.length === 1 ? 'cuenta' : 'cuentan'} en ninguna comisión.{' '}
+            <Link className="enlace" to={rutaDe('carga', { periodo: periodo.id })}>Ver {periodo.filasPendientes.length === 1 ? 'la fila' : 'las filas'}</Link>
+          </Banner>
+        )}
         {!reabrir && avisos.length > 0 && (
           <section aria-label="Pagos por confirmar antes del cierre">
             <h3 className="avisos__titulo">Pagos por confirmar</h3>

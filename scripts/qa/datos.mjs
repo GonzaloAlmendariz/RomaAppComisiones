@@ -23,7 +23,8 @@ pagina.on('pageerror', (e) => comprobar('error en consola', false, e.message));
 const cuerpo = (p = pagina) => p.locator('body').innerText();
 const cuenta = async (rotulo) => Number((await pagina.locator('.resumen-cambios > div', { hasText: rotulo }).locator('strong').innerText()).replace(/\D/g, ''));
 const guardado = (p = pagina) => p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor({ timeout: 5000 });
-const elegir = async (a) => { await pagina.setInputFiles('.zona-archivo input', a); await pagina.locator('.resumen-cambios, .error').first().waitFor(); };
+// Un archivo se suma a los ya elegidos: se cancela antes, para comparar cada uno por separado.
+const elegir = async (a) => { const cancelar = pagina.locator('.carga__acciones').getByRole('button', { name: 'Cancelar' }); if (await cancelar.count()) await cancelar.click(); await pagina.setInputFiles('.zona-archivo input', a); await pagina.locator('.resumen-cambios, .error').first().waitFor(); };
 
 try {
   // Datos propios y primera carga.
@@ -85,14 +86,13 @@ try {
   p = await leerPeriodo();
   comprobar('deshacer la carga', p.lineas.length === 4 && p.cargas.length === 1, p.lineas.length);
 
-  // Archivo con datos ilegibles: no se carga nada sin confirmarlo.
+  // Archivo con un dato ilegible: su venta ya estaba cargada, conserva sus datos y las demás se comparan.
   await elegir(archivo('con-errores.xlsx', [SEMANA_1[0], { ...SEMANA_1[1], Cantidad: 'veinte' }]));
+  await pagina.getByText('1 venta ya cargada tiene un dato que no se entiende').click();
+  await pagina.locator('.tabla-cambios').waitFor();
   comprobar('errores con celda, columna y corrección', /[A-Z]3\s+Cantidad\s+La cantidad no es un número: "veinte"\. Escribe solo la cifra/.test(await cuerpo()), await pagina.locator('.tabla-cambios').innerText());
 
-  comprobar('una fila ilegible no carga el resto por su cuenta', !(await pagina.locator('.resumen-cambios').count()));
-  await pagina.getByRole('switch', { name: 'Cargar la otra venta' }).click();
-  await pagina.locator('.resumen-cambios').waitFor();
-  comprobar('las demás ventas se cargan al confirmarlo', (await cuenta('Ya cargadas')) === 1 && (await cuenta('Ausentes')) === 1, await cuenta('Ausentes')); // la 0000004; la ilegible no se cuenta como ausente
+  comprobar('las demás ventas se comparan', (await cuenta('Ya cargadas')) === 1 && (await cuenta('Ausentes')) === 1, await cuenta('Ausentes')); // la 0000004; la ilegible no se cuenta como ausente
 
   // Encabezados con otro nombre: se leen igual y se dice cuáles.
   const otros = { cdVend: 'Código de vendedor', FPago: 'Forma de pago', NroDoc: 'Número de documento' };

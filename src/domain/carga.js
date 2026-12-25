@@ -2,7 +2,9 @@
 // tiene el periodo, y de la comparación a los datos. Nada se aplica hasta confirmar.
 
 import { conAusentesDecididas } from './decisionesDeCarga.js';
+import { proponerColumnas } from './columnasPropias.js';
 import { sumar } from './dinero.js';
+import { conFilasPendientes } from './filasPendientes.js';
 import { letraDe, reconocerColumnas, simple } from './formatos.js';
 import { columnaDeObservaciones, decididaAntes, esMarcaPR, marcarDesdeExcel, sinMarcaPR } from './marcaProvis.js';
 import { esListaDePrecios, productosDelPeriodo } from './listasPrecios.js';
@@ -19,7 +21,7 @@ const CODIGOS = ['empresa', 'serie', 'numero', 'codigoProducto', 'codigoVendedor
 /** Si el archivo no trae este dato, queda el que ya estaba. */
 const CONSERVA_SI_VACIO = Object.values(COLUMNAS_SIEERP).filter((c) => !CAMPOS_DE_CALCULO.includes(c));
 /** Lo que la persona decidió sobre una venta: ninguna carga lo reemplaza. */
-export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'revision', 'consulta', 'provis', 'noProvis', 'motivoDecision', 'clienteCuenta'];
+export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'revision', 'consulta', 'provis', 'noProvis', 'motivoDecision', 'clienteCuenta', 'precioExcel'];
 /** De qué carga vino la venta y qué le cambió la última que la modificó. */
 export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta', 'version', 'previos', 'marcaExcel'];
 
@@ -126,15 +128,28 @@ export function conVersiones(lineas, distintas, lugares = new Map()) {
 }
 
 /** Lee la tabla de ventas de una hoja. Si no se puede, devuelve { motivo }. */
-function leerTabla({ data, filasOcultas, oculta }, encabezado) {
+function leerTabla({ data, filasOcultas, oculta }, encabezado, { columnas: propias = {}, conocidos } = {}) {
   const { campos, equivalentes, dudosas } = reconocer(data[encabezado]);
+  // Un nombre que la persona ya explicó vale solo si la hoja no trae esa columna con su nombre.
+  const recordadas = [];
+  data[encabezado].forEach((c, i) => {
+    const campo = campos[i] || typeof c !== 'string' ? null : propias[simple(c)];
+    if (!campo || campos.includes(campo)) return;
+    campos[i] = campo;
+    recordadas.push({ nombre: texto(c), campo });
+  });
   if (dudosas.length) return { motivo: dudosas.map((d) => `Hay más de una columna para "${d.campo}" (${DATO_DE_COLUMNA[d.campo] ?? 'dato opcional'}): ${lista(d.nombres.map((n) => `"${n}"`))}. Deja solo la correcta y vuelve a elegir el archivo.`).join(' ') };
   let columnas = campos;
   const presentes = new Set(columnas);
   const sobran = [...new Set(data[encabezado].map(texto).filter((c, i) => /[\p{L}\p{N}]/u.test(c) && !columnas[i]))];
   const faltan = [...OBLIGATORIAS, ...NECESARIAS_PARA_EL_PAGO].filter((c) => !presentes.has(c));
   if (faltan.length) {
-    return { motivo: `${faltan.length === 1 ? 'Falta la columna' : 'Faltan las columnas'} ${lista(faltan.map((c) => `"${c}" (${DATO_DE_COLUMNA[c]})`))}. `
+    const libres = data[encabezado].flatMap((c, i) => (texto(c) && !columnas[i] ? [i] : []));
+    const filas = data.slice(encabezado + 1);
+    const propuesta = proponerColumnas(filas, columnas, libres, faltan, conocidos);
+    const deEjemplo = (i) => [...new Set(filas.map((f) => f?.[i]).filter((v) => texto(v)).map((v) => (v instanceof Date ? v.toLocaleDateString('es-PE', { timeZone: 'UTC' }) : texto(v))))].slice(0, 3);
+    return { faltan: libres.length >= faltan.length ? faltan : [], libres: libres.map((i) => ({ nombre: texto(data[encabezado][i]), ejemplos: deEjemplo(i) })),
+      propuesta: Object.fromEntries(Object.entries(propuesta).map(([campo, i]) => [campo, texto(data[encabezado][i])])), motivo: `${faltan.length === 1 ? 'Falta la columna' : 'Faltan las columnas'} ${lista(faltan.map((c) => `"${c}" (${DATO_DE_COLUMNA[c]})`))}. `
       + `Si le cambiaste el nombre en Excel, vuelve a poner el de SIEERP. Si no, descarga el archivo otra vez.${sobran.length ? ` Columnas que no se reconocen: ${lista(sobran.slice(0, 12))}.` : ''}` };
   }
   const observaciones = (fila) => columnaDeObservaciones(fila.map((c) => simple(texto(c))), columnas.indexOf('Est'));
@@ -158,7 +173,7 @@ function leerTabla({ data, filasOcultas, oculta }, encabezado) {
     const lugar = deFila[e.fila - encabezado - 2]?.indexOf(e.columna) ?? -1;
     return lugar < 0 ? e : { ...e, celda: `${letraDe(lugar)}${e.fila}` };
   });
-  return { lineas: leido.lineas, errores, equivalentes, sobran, ocultas: leido.lineas.filter((l) => oculta || filasOcultas?.has(l.filaOrigen)) };
+  return { lineas: leido.lineas, errores, equivalentes, recordadas, sobran, ocultas: leido.lineas.filter((l) => oculta || filasOcultas?.has(l.filaOrigen)) };
 }
 
 /** Dos tablas pueden traer el mismo documento: la aparición se numera otra vez entre todas. */
@@ -175,6 +190,9 @@ function numerar(lineas) {
  * Lee las ventas de uno o varios archivos. Sirve un archivo de todos los vendedores, uno por vendedor o un
  * libro con una hoja por vendedor. La tabla se busca por sus encabezados, en cualquier orden de columnas.
  * @param {{ archivo?: string, sheet?: string, data: unknown[][], oculta?: boolean, filasOcultas?: Set<number> }[]} hojas
+ * @param {{ columnas?: Record<string, string>, conocidos?: { vendedores: string[], productos: string[] } }} [opciones]
+ *   columnas   nombres de columna que la persona ya explicó: encabezado simple → dato
+ *   conocidos  códigos registrados, para reconocer por su contenido una columna con otro nombre
  * @returns {{ lineas: object[], errores: object[], repetidas?: object[], distintas?: object[], seguidas?: number,
  *   equivalentes?: { nombre, campo }[], sobran?: string[], ocultas?: object[], tablas?: object[], sinLeer?: object[], inicios?: Set<object> }}
  *   equivalentes  columnas reconocidas con un nombre distinto del de SIEERP
@@ -183,27 +201,38 @@ function numerar(lineas) {
  *   inicios       primera venta de cada hoja, para buscarRepetidas
  *   lugares       Map(venta con otra versión → hoja y fila en que está)
  *   tablas        de dónde salieron las ventas: [{ archivo, hoja, ventas }]
+ *   recordadas    columnas reconocidas porque la persona explicó antes su nombre: [{ nombre, campo }]
+ *   fallas        archivos sin ninguna venta legible, si otros sí la tienen: [{ archivo, mensaje }]
+ *   porReconocer  si a un archivo le faltan columnas y trae otras sin reconocer: { faltan, libres: { nombre, ejemplos }[], propuesta }
  *   sinLeer       hojas que parecen de ventas y no se pudieron leer: [{ archivo, hoja, motivo }]
  */
-export function leerHojasSieerp(hojas) {
+export function leerHojasSieerp(hojas, opciones = {}) {
   const archivos = [...new Set(hojas.map((h) => h.archivo))];
   const leidas = [];
   const sinLeer = [];
   const fallas = [];
+  const sinReconocer = [];
   for (const archivo of archivos) {
     const propias = hojas.filter((h) => h.archivo === archivo);
     const conTabla = propias.map((hoja) => ({ hoja, encabezado: hoja.data.findIndex(esEncabezado) })).filter((t) => t.encabezado >= 0)
-      .map(({ hoja, encabezado }) => ({ archivo, hoja: hoja.sheet, ...leerTabla(hoja, encabezado) }));
+      .map(({ hoja, encabezado }) => ({ archivo, hoja: hoja.sheet, ...leerTabla(hoja, encabezado, opciones) }));
     const bien = conTabla.filter((t) => !t.motivo);
     if (bien.length) {
       leidas.push(...bien);
       sinLeer.push(...conTabla.filter((t) => t.motivo && !t.vacia));
     } else {
       const motivo = conTabla.length ? (conTabla.find((t) => !t.vacia) ?? conTabla[0]).motivo : archivoSinVentas(propias).errores[0].mensaje;
-      fallas.push(...falla(archivos.length > 1 ? `${archivo}: ${motivo}` : motivo).errores);
+      sinReconocer.push(...conTabla.filter((t) => t.faltan?.length));
+      fallas.push({ archivo, mensaje: motivo });
     }
   }
-  if (fallas.length) return { lineas: [], errores: fallas };
+  const porReconocer = !sinReconocer.length ? {} : { porReconocer: {
+    faltan: [...new Set(sinReconocer.flatMap((t) => t.faltan))],
+    libres: [...new Map(sinReconocer.flatMap((t) => t.libres).map((c) => [simple(c.nombre), c])).values()],
+    propuesta: Object.assign({}, ...sinReconocer.map((t) => t.propuesta)),
+  } };
+  // Un archivo que no se puede leer no detiene a los demás: se señala y se puede quitar.
+  if (!leidas.length) return { lineas: [], fallas, ...porReconocer, errores: fallas.flatMap((f) => falla(archivos.length > 1 ? `${f.archivo}: ${f.mensaje}` : f.mensaje).errores) };
 
   const varias = leidas.length > 1;
   const lugar = (t) => [archivos.length > 1 && t.archivo, leidas.some((x) => x !== t && x.archivo === t.archivo) && t.hoja && `hoja ${t.hoja}`].filter(Boolean).join(', ');
@@ -222,10 +251,10 @@ export function leerHojasSieerp(hojas) {
       for (const l of t.lineas) if (enDuda.has(l)) lugares.set(l, `${donde ? `${donde}, ` : ''}fila ${l.filaOrigen}${escondidas.has(l) ? ', oculta' : ''}`);
     }
   }
-  const unicos = new Map(leidas.flatMap((t) => t.equivalentes).map((e) => [`${e.nombre}|${e.campo}`, e]));
+  const unicos = (campo) => [...new Map(leidas.flatMap((t) => t[campo]).map((e) => [`${e.nombre}|${e.campo}`, e])).values()];
   return {
-    lineas, errores, equivalentes: [...unicos.values()], sobran: [...new Set(leidas.flatMap((t) => t.sobran))], ocultas,
-    tablas: leidas.map((t) => ({ archivo: t.archivo, hoja: t.hoja, ventas: t.lineas.length })),
+    lineas, errores, fallas, ...porReconocer, equivalentes: unicos('equivalentes'), recordadas: unicos('recordadas'), sobran: [...new Set(leidas.flatMap((t) => t.sobran))], ocultas,
+    tablas: leidas.map((t) => ({ archivo: t.archivo, hoja: t.hoja, ventas: t.lineas.length, vendedores: [...new Map(t.lineas.map((l) => [sinCeros(l.codigoVendedor), l.nombreVendedor || l.codigoVendedor])).values()] })),
     sinLeer: sinLeer.map(({ archivo, hoja, motivo }) => ({ archivo, hoja, motivo })),
     inicios, lugares, ...revision,
   };
@@ -341,11 +370,31 @@ export function reconocerCodigos(datos, periodo, lineas) {
 }
 
 /** La venta del archivo con la identidad de la que ya estaba: conserva sus ceros y no borra un dato con uno vacío. */
+const PRECIO = ['precioVenta', 'total'];
 function sobre(antes, recibida) {
   const l = { ...recibida, id: antes.id };
   for (const c of CODIGOS) if (l[c] !== antes[c] && antes[c] && sinCeros(l[c]) === sinCeros(antes[c])) l[c] = antes[c];
   for (const c of CONSERVA_SI_VACIO) if (!l[c] && antes[c]) l[c] = antes[c];
+  // Se eligió el precio de su Excel sobre este mismo de SIEERP: sigue el elegido.
+  if (antes.precioExcel && PRECIO.every((c) => l[c] === antes.precioExcel[c])) for (const c of PRECIO) l[c] = antes[c];
   return l;
+}
+
+/**
+ * La comparación si se conserva el precio que vino de su Excel de comisiones. SIEERP trae otro, que queda anotado en
+ * precioExcel para no preguntar otra vez mientras no cambie.
+ */
+export function conPrecioDeExcel(c) {
+  const suyas = new Set(c.precioDeExcel);
+  if (!suyas.size) return c;
+  const [cambiadas, informativas] = [[], [...c.informativas]];
+  for (const x of c.cambiadas) {
+    if (!suyas.has(x)) { cambiadas.push(x); continue; }
+    const despues = { ...x.despues, ...Object.fromEntries(PRECIO.map((k) => [k, x.antes[k]])), precioExcel: Object.fromEntries(PRECIO.map((k) => [k, x.despues[k]])), deExcel: true };
+    const campos = x.campos.filter((k) => !PRECIO.includes(k));
+    if (campos.length || x.regresa) cambiadas.push({ ...x, despues, campos }); else informativas.push(despues);
+  }
+  return { ...c, cambiadas, informativas };
 }
 
 /** Los datos de una venta que cuentan para el pago, para saber si ya los había tenido. */
@@ -394,6 +443,7 @@ const DIAS_SIN_VENTAS = 2;
  * - conMarca: ventas del periodo con la marca "PR" en el Excel que se pueden marcar como Provis. soloMarca son las que
  *   ya estaban y no cambian en nada más.
  * - marcaDecidida: ventas ya cargadas con esa marca que no son Provis en la app porque se decidió otra cosa.
+ * - precioDeExcel: las de «cambiadas» cuyo precio vino de su Excel de comisiones y es otro en este archivo.
  * - rango: { desde, hasta } de las ventas del archivo que son de este periodo, o null.
  * - recuperadas: Map(venta nueva → la que se retiró al deshacer su carga, con lo que se había decidido).
  * - vendedores: códigos de los vendedores que trae el archivo.
@@ -505,6 +555,7 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
   r.salto = faltan >= DIAS_SIN_VENTAS ? { desde: sumarDias(cargadoHasta, 1), hasta: sumarDias(r.desde, -1) } : null;
 
   r.vendedores = [...new Set(lineas.map((l) => l.codigoVendedor))].sort();
+  r.precioDeExcel = r.cambiadas.filter((c) => c.antes.deExcel && !c.antes.excluida && c.campos.includes('precioVenta'));
   r.corregidas = r.cambiadas.filter((c) => c.antes.correccion).length;
   r.vendedoresNuevos = vendedoresSinRegistrar([...r.nuevas, ...r.cambiadas.map((c) => c.despues)], datos.vendedores);
   r.productosNuevos = productosSinRegistrar(r.nuevas, productosDelPeriodo(datos, periodo));
@@ -625,6 +676,7 @@ export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.ca
 /** La venta con sus datos nuevos y lo que la persona había decidido. Si cambió el pago, vuelve a revisión. */
 function conservarDecision(antes, { previa, despues, campos, regresa = false }, ahora) {
   const { revisada: marcada, excluida, falta, ...resto } = propios(antes);
+  if (campos.includes('precioVenta')) delete resto.precioExcel;
   // La señal de ausente termina cuando la venta vuelve a figurar, y con ella vuelve la revisión que tenía.
   const revisada = marcada || falta?.revisada;
   return {
@@ -672,15 +724,18 @@ function comoEstaba(antes, despues, detalle) {
  * una venta que cambió en SIEERP deja de figurar como revisada, y si ya se había revisado o corregido
  * vuelve a «Por revisar» con lo que cambió.
  * @param opciones.marcarProvis marcar como Provis las ventas que en el Excel tienen la marca "PR"
+ * @param opciones.deComisiones es su Excel de comisiones: un precio puede venir corregido a mano
+ * @param opciones.filas  filas del archivo que no se pudieron leer y quedan pendientes en este periodo (filasPendientes.js)
+ * @param opciones.leidas las ventas que sí se leyeron: una fila pendiente que llega corregida sale de la lista
  * @param opciones.recordarAusentes la persona eligió dejar como están las ausentes: no se le preguntan otra vez
  */
 export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new Date().toISOString()) => (datos) => {
   if (datos.periodos.find((p) => p.id === idPeriodo)?.estado === 'cerrado') return datos;
-  const { incluirOtrasFechas = false, registrarVendedores = false, nombreVendedor = (n) => n, archivo = '', persona = '', modificado = null, grupo = null } = opciones;
+  const { incluirOtrasFechas = false, registrarVendedores = false, nombreVendedor = (n) => n, archivo = '', persona = '', modificado = null, grupo = null, deComisiones = false, filas = [], leidas = [] } = opciones;
   const actual = datos.periodos.find((p) => p.id === idPeriodo);
   const reemplazos = new Map();
   const detalle = new Map();
-  for (const l of comparacion.informativas) reemplazos.set(l.id, (antes) => ({ ...l, ...propios(antes) }));
+  for (const l of comparacion.informativas) reemplazos.set(l.id, (antes) => ({ ...l, ...propios(antes), ...(antes.deExcel ? { deExcel: true } : {}) }));
   for (const { antes: previa, despues, campos, regresa } of comparacion.cambiadas) {
     detalle.set(despues.id, { campos, regresa });
     reemplazos.set(despues.id, (antes) => conservarDecision(antes, { previa, despues, campos, regresa }, ahora));
@@ -709,9 +764,10 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     reemplazos.set(l.id, (antes) => senalar(antes, ahora));
   }
   const agregadas = [...comparacion.nuevas, ...(incluirOtrasFechas ? comparacion.otrasFechas : [])].map((recibida) => {
-    const l = sinMarcaPR(recibida);
+    const l = { ...sinMarcaPR(recibida) };
     const decidida = comparacion.recuperadas.get(recibida);
     const version = comparacion.versiones.get(l.id) ?? l.version;
+    if (deComisiones) l.deExcel = true;
     if (!decidida) return conVersion({ ...l, carga: ahora }, version, ahora);
     const campos = cambiosDeCalculo(decidida, l, actual.config?.recargos);
     return conVersion({ ...conservarDecision(decidida, { previa: decidida, despues: l, campos }, ahora), carga: ahora }, version, ahora);
@@ -727,9 +783,14 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     const cambiada = reemplazos.get(l.id)?.(l);
     if (!cambiada) return l;
     const nueva = conVersion(sinMarcaPR(cambiada), comparacion.versiones.get(l.id), ahora);
+    if (deComisiones && detalle.get(l.id)?.campos?.length) nueva.deExcel = true;
     if (!nueva.ausente) previas[l.id] = comoEstaba(l, nueva, detalle.get(l.id));
     return nueva;
   });
+
+  const conFilas = conFilasPendientes(actual, { nuevas: filas, leidas }, ahora);
+  const quedan = new Set(conFilas.filasPendientes ?? []);
+  const llegaron = (actual.filasPendientes ?? []).filter((f) => !quedan.has(f));
 
   const carga = {
     id: ahora, fecha: ahora, archivo, persona, ...(modificado ? { modificado } : {}),
@@ -738,13 +799,13 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     ...(incluirOtrasFechas || !comparacion.rango ? { desde: comparacion.desde, hasta: comparacion.hasta } : comparacion.rango),
     nuevas: agregadas.length, cambiadas: comparacion.cambiadas.length, iguales: comparacion.iguales,
     excluidas: excluidas.length, senaladas: senaladas.length, ...(marcadas.size ? { provis: marcadas.size } : {}),
-    deshacer: { previas, ausentes: excluidas.map((l) => l.id), vendedores: vendedoresNuevos },
+    deshacer: { previas, ausentes: excluidas.map((l) => l.id), vendedores: vendedoresNuevos, ...(llegaron.length ? { filas: llegaron } : {}) },
   };
   return marcarDesdeExcel(idPeriodo, marcadas, ahora)({
     ...datos,
     vendedores: vendedoresNuevos.length ? [...datos.vendedores, ...vendedoresNuevos] : datos.vendedores,
     periodos: conCargasRecientes(datos.periodos.map((p) => (p.id !== idPeriodo ? p : conAusentesDecididas({
-      ...p,
+      ...conFilas,
       lineas: [...lineas, ...agregadas],
       cargas: [...(p.cargas ?? []), carga],
       ...(modificado ? { descargas: [...(p.descargas ?? []), { id: ahora, archivo, modificado, vendedores: comparacion.vendedores }] } : {}),

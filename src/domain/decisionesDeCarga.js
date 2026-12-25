@@ -2,7 +2,8 @@
 // ventas ausentes que se dejaron como estaban. Cada semana se carga el mismo archivo con más ventas, y sin esto se
 // preguntaría otra vez lo mismo. Si la venta cambió, la decisión ya no vale.
 //
-// periodo.decidido: { fuera: { [fecha de la carga]: [huella de cada fila] }, ausentes: { [id de venta]: fecha de la carga } }
+// periodo.decidido: { fuera: { [fecha de la carga]: [huella de cada fila] }, ausentes: { [id de venta]: fecha de la carga },
+//   filas: { [fila que no se pudo leer]: fecha en que se descartó } }
 
 import { mismaVenta, textoDeVenta } from './carga.js';
 
@@ -73,5 +74,5 @@ export function sinDecisionesDe(periodo, cuando) {
   if (!periodo.decidido) return periodo;
   const { [cuando]: _, ...fuera } = periodo.decidido.fuera ?? {};
   const ausentes = Object.fromEntries(Object.entries(periodo.decidido.ausentes ?? {}).filter(([, c]) => c !== cuando));
-  return { ...periodo, decidido: { fuera, ausentes } };
+  return { ...periodo, decidido: { ...periodo.decidido, fuera, ausentes } };
 }

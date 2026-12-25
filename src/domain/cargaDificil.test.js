@@ -214,12 +214,14 @@ test('una hoja con todas las ventas y otra por vendedor no las cuenta dos veces'
   assert.equal(leerHojasSieerp([tabla([ANA[0]], { sheet: '1' }), tabla([ANA[0]], { sheet: '2' })]).repetidas.length, 1);
 });
 
-test('un error en varios archivos dice en cuál está, y un archivo equivocado impide cargar los demás', () => {
+test('un error en varios archivos dice en cuál está, y un archivo equivocado se señala sin detener a los demás', () => {
   const malo = leerHojasSieerp([tabla(ANA, { archivo: 'ana.xlsx' }), tabla([{ ...LUZ[0], Cantidad: 'dos' }], { archivo: 'luz.xlsx' })]).errores[0];
   assert.deepEqual([malo.lugar, malo.celda], ['luz.xlsx', 'G2']);
   const otro = leerHojasSieerp([tabla(ANA, { archivo: 'ana.xlsx' }), { archivo: 'notas.xlsx', data: [['Notas']] }]);
-  assert.equal(otro.lineas.length, 0);
-  assert.match(otro.errores[0].mensaje, /^notas\.xlsx: /);
+  assert.equal(otro.lineas.length, ANA.length);
+  assert.deepEqual([otro.errores, otro.fallas.map((f) => f.archivo)], [[], ['notas.xlsx']]);
+  const ninguno = leerHojasSieerp(['notas.xlsx', 'otras.xlsx'].map((archivo) => ({ archivo, data: [['Notas']] })));
+  assert.match(ninguno.errores[0].mensaje, /^notas\.xlsx: /);
 });
 
 test('las columnas propias se ignoran y se nombran, y las hojas incompletas y filas ocultas se señalan', () => {

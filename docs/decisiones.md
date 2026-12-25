@@ -301,8 +301,9 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   plantilla y la lectura, y una prueba comprueba que el ejemplo y la plantilla se leen.
 - El nombre propio de una columna vale sobre un equivalente. Con dos equivalentes para un dato no se
   elige: se pide dejar uno.
-- Lo que no se entiende se señala con su celda, el motivo y la corrección. Las demás ventas se cargan solo
-  si la persona lo confirma, y la fila señalada no se cuenta como venta ausente. A un documento sin tipo se
+- Lo que no se entiende se señala con su celda, el motivo y la corrección. Las demás ventas se cargan, y
+  la fila señalada queda pendiente y no se cuenta como venta ausente (ver "Archivos reunidos, filas pendientes y
+  columnas con otro nombre"). A un documento sin tipo se
   le propone uno por su serie, y no se completa solo.
 
 ### Ventas descargadas vendedor por vendedor (2026-12-24)
@@ -493,6 +494,21 @@ Estado: **tomada**, a partir de las propuestas menores aprobadas por Gonzalo ese
 - **Promociones:** no cambian precios. Se guardan con su fecha y, si una venta por debajo de la lista coincide con una,
   la revisión lo dice. La encargada decide si vale y si lleva comisión. Como el comunicado no dice hasta cuándo valen,
   también se citan en el periodo siguiente.
+
+### Archivos reunidos, filas pendientes y columnas con otro nombre (2026-12-25)
+
+Estado: **tomada**, a partir de las propuestas menores aprobadas por Gonzalo ese día.
+
+- **Archivos reunidos:** cada archivo que se elige se suma a una lista con sus vendedores y sus ventas. Uno con el mismo
+  nombre reemplaza al anterior. El que no se puede leer se señala, se puede quitar y no detiene a los demás.
+- **Filas dañadas:** no detienen la carga. Las del periodo quedan en `periodo.filasPendientes` y se ven en Carga de ventas,
+  en el Inicio y antes del cierre, hasta que llegan corregidas o se descartan. Las de un periodo que no se carga solo se
+  mencionan. Si la venta ya estaba cargada, conserva sus datos. Si son más que las ventas leídas, no se carga nada.
+- **Columnas con otro nombre:** se propone cuál es por su contenido y se pregunta una vez. La respuesta se guarda con la
+  carga (`datos.columnasVentas`), se muestra en cada archivo y se puede cambiar. La columna con el nombre de SIEERP vale más.
+- **Precio de su Excel de comisiones:** si SIEERP trae otro, se avisa y se puede conservar. Sin respuesta vale el de SIEERP.
+  El elegido se mantiene mientras SIEERP no traiga un tercero (`linea.precioExcel`).
+- **Vendedor sin ventas en un archivo conjunto:** tiene su aviso propio. Sus ventas se conservan.
 
 ### Ventas que se resuelven juntas y decisiones anteriores (2026-12-25)
 
