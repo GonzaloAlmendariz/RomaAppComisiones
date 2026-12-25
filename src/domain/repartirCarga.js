@@ -40,7 +40,7 @@ export function repartirCarga(datos, lineas, { nuevos = new Set(), hoy = '9999-1
  * @param partes [{ id, comparacion, opciones }] opciones de aplicarCarga para ese periodo
  */
 export const aplicarReparto = (partes, comunes = {}, ahora = new Date().toISOString()) => (datos) => {
-  const conCambios = partes.filter((p) => ventasQueCambian(p.comparacion, p.opciones) || p.comparacion.informativas.length);
+  const conCambios = partes.filter((p) => ventasQueCambian(p.comparacion, p.opciones) || p.comparacion.informativas.length || p.opciones.filas?.length);
   const varios = conCambios.length > 1 ? { grupo: ahora } : {};
   // La fecha identifica la carga: cada periodo lleva un milisegundo más que el anterior.
   const momento = (i) => (i ? new Date(Date.parse(ahora) + i).toISOString() : ahora);

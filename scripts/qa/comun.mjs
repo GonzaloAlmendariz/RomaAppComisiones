@@ -421,6 +421,21 @@ export function rutas() {
       },
     },
     {
+      id: 'carga-archivos', url: '/carga',
+      preparar: async (p) => {
+        await p.setInputFiles('.zona-archivo input', [archivo('ana.xlsx', [SEMANA_1[0]]), archivo('luis.xlsx', [SEMANA_1[1], { ...SEMANA_1[2], NroDoc: '0000099', Cantidad: 'veinte' }]), { name: 'notas.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('nada') }]);
+        await p.locator('.resumen-cambios').waitFor();
+      },
+    },
+    {
+      id: 'carga-columnas', url: '/carga',
+      preparar: async (p) => {
+        const filas = SEMANA_1.map(({ cdVend, ...v }) => ({ ...v, Tienda: cdVend }));
+        await p.setInputFiles('.zona-archivo input', archivo('propia.xlsx', filas, Object.keys(filas[0])));
+        await p.locator('[data-recorrido="carga-columnas"]').waitFor();
+      },
+    },
+    {
       id: 'carga-errores', url: '/carga',
       preparar: async (p) => {
         await p.setInputFiles('.zona-archivo input', archivo('con-errores.xlsx', [SEMANA_1[0], { ...SEMANA_1[1], Cantidad: 'veinte' }]));

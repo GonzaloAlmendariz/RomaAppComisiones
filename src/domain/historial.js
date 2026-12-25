@@ -65,6 +65,7 @@ const ACCIONES = {
   'quitar-lista-precios': ['productos', 'Lista de precios quitada'],
   'guardar-lista-precios': ['productos', 'Lista de precios guardada para otro periodo'],
   'descartar-lista-precios': ['productos', 'Lista de precios guardada, descartada'],
+  'descartar-fila': ['carga', 'Fila con un dato dañado, descartada'],
   'lista-inicial': ['productos', 'Lista de precios completada con el Excel de comisiones'],
   'cargar-ventas': ['carga', 'Ventas cargadas'],
   'confirmar-carga': ['carga', 'Carga confirmada como completa'],

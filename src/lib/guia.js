@@ -360,7 +360,21 @@ const TAREAS = [
     id: 'filas-con-error', grupo: 'llegada', sinPractica: true, dice: ['una fila del archivo tiene un error', 'el excel no carga', 'error en el archivo', 'hay una fila mala en el excel', 'una celda tiene un dato que no se entiende', 'el archivo tiene errores', 'falta un dato en una fila del excel', 'cargar sin las filas malas', 'no me deja cargar el archivo', 'saltar una fila con error'],
     titulo: 'Resolver los errores de un archivo', resumen: 'La app dice qué celda corregir y permite cargar las demás ventas.', falta: abierto,
     pasos: [
-      { modulo: 'carga', en: 'carga-archivo', titulo: 'Corrige la celda o carga las demás', texto: 'Si una fila tiene un dato que no se entiende, debajo del archivo ves su celda y el motivo. Corrígela en el Excel y vuelve a elegirlo. Si prefieres seguir, activa el interruptor para cargar las otras ventas. Esa fila queda pendiente hasta que la corrijas.' },
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Carga las demás y corrige la celda después', texto: 'Si una fila tiene un dato que no se entiende, ves su celda y el motivo, y las demás ventas se cargan. Esa fila queda pendiente en Carga de ventas y en el Inicio. Corrígela en el Excel y vuelve a cargarlo, o descártala si no es una venta.' },
+    ],
+  },
+  {
+    id: 'varios-archivos', grupo: 'llegada', sinPractica: true, dice: ['cargar varios archivos a la vez', 'un excel por vendedor', 'juntar los archivos de los vendedores', 'subir los siete archivos juntos', 'quitar un archivo de la lista', 'elegí un archivo equivocado', 'uno de los archivos está dañado', 'sumar otro archivo'],
+    titulo: 'Cargar varios archivos juntos', resumen: 'Cada archivo se suma a una lista y se cargan en un solo paso.', falta: abierto,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige los archivos', texto: 'Elige todos a la vez o uno por uno: cada uno se suma a la lista con su vendedor y sus ventas. Si uno no se puede leer, queda señalado y los demás se cargan. "Quitar" saca un archivo de la lista.' },
+    ],
+  },
+  {
+    id: 'columna-otro-nombre', grupo: 'llegada', sinPractica: true, dice: ['cambié el nombre de una columna', 'falta una columna en el excel', 'la columna tiene otro nombre', 'no reconoce una columna', 'mi excel tiene otros encabezados', 'elegí mal la columna'],
+    titulo: 'Usar un Excel con columnas de otro nombre', resumen: 'La app pregunta una vez qué columna trae cada dato y lo recuerda.', falta: abierto,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige la columna de cada dato', texto: 'Si falta una columna con el nombre de SIEERP, la app busca otra que se le parezca y te pregunta. Al cargar, lo recuerda para los archivos siguientes. Si te equivocaste, usa "Cambiar columnas" en la comparación.' },
     ],
   },
   {

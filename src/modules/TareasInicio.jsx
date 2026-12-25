@@ -32,6 +32,12 @@ const TEXTO_TAREA = {
     detalle: (t) => `Faltan los datos de ${plural(t.cantidad, 'producto', 'productos')}. Con la lista se completan a la vez.`,
     listo: 'La lista de precios está cargada',
   },
+  'filas-pendientes': {
+    icono: IconCargar,
+    pendiente: (t) => `Corregir ${plural(t.cantidad, 'venta que no se pudo cargar', 'ventas que no se pudieron cargar')}`,
+    detalle: () => 'Tienen un dato dañado en el Excel y todavía no cuentan en ninguna comisión.',
+    listo: 'No hay ventas sin cargar por un dato dañado',
+  },
   'listas-guardadas': {
     icono: IconProducto,
     pendiente: (t) => (t.cantidad === 1 ? `Aplicar ${t.nombre}` : `Aplicar ${t.cantidad} listas de precios guardadas`),

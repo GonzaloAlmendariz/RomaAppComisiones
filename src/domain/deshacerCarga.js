@@ -125,9 +125,12 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
       lineas.push(despues);
     } else lineas.push(l);
   }
+  // Las filas que dejó pendientes salen, y las que trajo corregidas vuelven a faltar.
+  const { filasPendientes = [], ...sinFilas } = periodo;
+  const filas = [...(carga.deshacer.filas ?? []), ...filasPendientes.filter((f) => f.carga !== idCarga)];
   const guardadas = new Set(r.decididas.map((l) => l.id));
   const retiradas = [...(periodo.retiradas ?? []).filter((l) => !guardadas.has(l.id)), ...r.decididas];
-  r.periodo = { ...sinDecisionesDe(periodo, idCarga), lineas, cargas: periodo.cargas.filter((c) => c !== carga),
+  r.periodo = { ...sinDecisionesDe(sinFilas, idCarga), ...(filas.length ? { filasPendientes: filas } : {}), lineas, cargas: periodo.cargas.filter((c) => c !== carga),
     ...(periodo.descargas ? { descargas: periodo.descargas.filter((d) => d.id !== idCarga) } : {}), ...(retiradas.length ? { retiradas } : {}) };
   r.vendedores = vendedoresQueSalen(datos, carga.deshacer.vendedores, datos.periodos.map((p) => (p === periodo ? r.periodo : p)));
   return r;

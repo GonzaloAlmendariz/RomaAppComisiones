@@ -172,6 +172,7 @@ export function tareasPendientes({ datos, periodo, calculo, hoy = hoyIso() }) {
   ].sort((a, b) => b.ventas - a.ventas);
   return [
     { id: 'carga', modulo: 'carga', cantidad: cerrado || carga?.alDia ? 0 : 1, ventas: 0, ...(carga ? { avance: carga } : {}) },
+    ...(!cerrado && periodo.filasPendientes?.length ? [{ id: 'filas-pendientes', modulo: 'carga', cantidad: periodo.filasPendientes.length, ventas: 0 }] : []),
     ...(guardadas.length ? [{ id: 'listas-guardadas', modulo: 'productos', filtro: { actualizar: '1', guardada: guardadas[0].id }, cantidad: guardadas.length, nombre: guardadas[0].nombre, desde: guardadas[0].desde, ventas: 0 }] : []),
     ...datosQueFaltan,
     { id: 'revisar', modulo: 'revisar', cantidad: porRevisar.length, ventas: 0, ...(pedirLista ? { trasLaLista: true } : {}) },

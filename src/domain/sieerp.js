@@ -179,7 +179,7 @@ export function leerCargaSieerp(filas, { primeraFila = 2 } = {}) {
   filas.forEach((f, i) => {
     const fila = primeraFila + i;
     // Con el documento y el producto se reconoce la venta, aunque no se pueda leer completa.
-    const venta = { serie: texto(f.Serie), numero: texto(f.NroDoc), codigoProducto: texto(f.Codigo) };
+    const venta = { serie: texto(f.Serie), numero: texto(f.NroDoc), codigoProducto: texto(f.Codigo), fecha: aFechaIso(f.Fecha), codigoVendedor: texto(f.cdVend), nombreVendedor: texto(f.NOMBRE_VENDEDOR), descripcion: texto(f['Descripcion del Articulo']) };
     const error = (columna, mensaje) => errores.push({ fila, columna, mensaje, venta });
     const tipoDoc = texto(f.Tdoc).toUpperCase();
     if (!TIPOS_DOC[tipoDoc]) {
