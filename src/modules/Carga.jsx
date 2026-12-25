@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AUSENTES, ausentesDe, buscarRepetidas, cargasPorDia, cargasRecientes, conVersiones, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_DIAS_DE_CARGA, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
+import { AUSENTES, ausentesDe, buscarRepetidas, cargasPorDia, cargasRecientes, conVersiones, diaDeCarga, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_DIAS_DE_CARGA, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
 import { avancePorVendedor } from '../domain/avanceVentas.js';
 import { ARCHIVOS_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
 import { columnasVisibles } from '../domain/formatos.js';
 import { cambiosDentroDelPeriodo, productosDelPeriodo } from '../domain/listasPrecios.js';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
+import { recordarOcultas, separarOcultas } from '../domain/decisionesDeCarga.js';
 import { aplicarReparto, repartirCarga } from '../domain/repartirCarga.js';
 import { hoyIso, nombrePeriodo, periodoDeFecha, periodoPorId } from '../domain/periodo.js';
 import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
@@ -143,6 +144,9 @@ function Reparto({ reparto, vista, incluido, onVer, onCargar, onTodos }) {
   );
 }
 
+/** Una decisión de una carga anterior que se repite, con la salida para tomarla otra vez. */
+const Decidido = ({ onOtraVez, children }) => <Banner tono="info" icono={IconInfo} accion={<Boton onClick={onOtraVez}>Decidir otra vez</Boton>}>{children}</Banner>;
+
 const TRATO_AUSENTES = {
   [AUSENTES.CONSERVAR]: 'Siguen contando y no se señalan. Corresponde cuando el archivo está incompleto.',
   [AUSENTES.REVISAR]: 'Siguen contando y quedan en Por revisar, para decidir una por una si se anularon.',
@@ -150,7 +154,7 @@ const TRATO_AUSENTES = {
 };
 
 function Ausentes({ comparacion, ventas, opciones, onCambio }) {
-  const { sinVendedor, deSinVendedor } = comparacion;
+  const { sinVendedor, deSinVendedor, ausentesDecididas, decididas } = comparacion;
   const parcial = tratoSugerido(comparacion) === AUSENTES.CONSERVAR;
   return (
     <>
@@ -162,8 +166,13 @@ function Ausentes({ comparacion, ventas, opciones, onCambio }) {
           <ListaVentas titulo={`${plural(ventas.length, 'venta cargada antes ya no figura', 'ventas cargadas antes ya no figuran')} en el archivo`} ventas={ventas} />
           <Segmentado etiqueta="Ventas ausentes" valor={opciones.ausentes} onCambio={(v) => onCambio({ ausentes: v })}
             opciones={[[AUSENTES.CONSERVAR, 'Dejar como están'], [AUSENTES.REVISAR, 'Pasar a Por revisar'], [AUSENTES.EXCLUIR, 'Excluir']]} />
-          <p className="nota">{TRATO_AUSENTES[opciones.ausentes]}</p>
+          <p className="nota">{TRATO_AUSENTES[opciones.ausentes]}{opciones.ausentes === AUSENTES.CONSERVAR && opciones.recordarAusentes && ' No se vuelve a preguntar mientras sigan sin figurar.'}</p>
         </div>
+      )}
+      {ausentesDecididas.length > 0 && !opciones.decidirOtraVez && (
+        <Decidido onOtraVez={() => onCambio({ decidirOtraVez: true })}>
+          {plural(ausentesDecididas.length, 'venta ausente sigue como estaba', 'ventas ausentes siguen como estaban')}, como decidiste el {fecha(diaDeCarga(ausentesDecididas.map((l) => decididas[l.id]).sort().at(-1)))}.
+        </Decidido>
       )}
       {deSinVendedor.length > 0 && (
         <Interruptor etiqueta="El archivo es de todos los vendedores" activo={Boolean(opciones.todosLosVendedores)} onCambio={(v) => onCambio({ todosLosVendedores: v })}
@@ -243,6 +252,7 @@ export default function Carga() {
   const [idVista, setIdVista] = useState(null);
   const [unaVez, setUnaVez] = useState(true);
   const [conOcultas, setConOcultas] = useState(true);
+  const [ocultasOtraVez, setOcultasOtraVez] = useState(false); // decidir de nuevo sobre las que se dejaron fuera antes
   const [omitir, setOmitir] = useState(false); // cargar sin las filas que no se entienden
   const lector = useRef(null); // si se elige otro archivo mientras se lee uno, la lectura anterior se detiene
   useEffect(() => () => lector.current?.terminate(), []);
@@ -252,7 +262,7 @@ export default function Carga() {
   const ejemplo = datos.practica && !cerrado ? params.get('ejemplo') : null;
   const verEjemplo = (tipo) => setParams((p) => { const n = new URLSearchParams(p); if (tipo) n.set('ejemplo', tipo); else n.delete('ejemplo'); return n; });
 
-  const vaciar = () => { lector.current?.terminate(); lector.current = null; setLeyendo(false); setUnaVez(true); setConOcultas(true); setOmitir(false); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
+  const vaciar = () => { lector.current?.terminate(); lector.current = null; setLeyendo(false); setUnaVez(true); setConOcultas(true); setOcultasOtraVez(false); setOmitir(false); setModificado(null); setArchivo(''); setLeido(null); setElegido({}); setIdVista(null); setRegistrarVendedores(true); };
   const limpiar = () => { vaciar(); if (ejemplo) verEjemplo(null); };
 
   // Los archivos de ejemplo solo existen en la práctica.
@@ -297,15 +307,21 @@ export default function Carga() {
     w.postMessage(orden);
   };
 
+  // Una fila oculta que se dejó fuera en una carga anterior sigue fuera, sin preguntar otra vez.
+  const ocultas = useMemo(() => {
+    const r = separarOcultas(datos, leido?.ocultas ?? []);
+    return ocultasOtraVez ? { ...r, fuera: [], porDecidir: [...r.fuera, ...r.porDecidir] } : r;
+  }, [datos, leido, ocultasOtraVez]);
+  const sinContar = useMemo(() => [...ocultas.fuera, ...(conOcultas ? [] : ocultas.porDecidir)], [ocultas, conOcultas]);
   const { lineas, distintas } = useMemo(() => {
     if (!leido || !leido.lineas.length || cerrado || leido.errores.some((e) => !omitir || !(e.fila > 0))) return { lineas: null, distintas: [] };
-    const ocultas = new Set(conOcultas ? [] : leido.ocultas);
-    const visibles = ocultas.size ? leido.lineas.filter((l) => !ocultas.has(l)) : leido.lineas;
+    const fuera = new Set(sinContar);
+    const visibles = fuera.size ? leido.lineas.filter((l) => !fuera.has(l)) : leido.lineas;
     // Sin las ocultas, la copia que queda a la vista es la que cuenta.
-    const revision = ocultas.size ? buscarRepetidas(visibles, leido.inicios) : leido;
+    const revision = fuera.size ? buscarRepetidas(visibles, leido.inicios) : leido;
     const copias = new Set(unaVez ? revision.repetidas : []);
     return { lineas: conVersiones(copias.size ? visibles.filter((l) => !copias.has(l)) : visibles, revision.distintas, leido.lugares), distintas: revision.distintas };
-  }, [leido, unaVez, conOcultas, omitir, cerrado]);
+  }, [leido, unaVez, sinContar, omitir, cerrado]);
   const totales = useMemo(() => (lineas ? totalesPorVendedor(reconocerCodigos(datos, periodo, lineas)) : []), [lineas, datos, periodo]);
 
   // El archivo se compara con cada periodo del que trae ventas. Los que faltan se abren aparte para verlos, y se guardan al cargar.
@@ -313,8 +329,8 @@ export default function Carga() {
     if (!lineas) return { abiertos: datos, reparto: [] };
     const nuevos = periodosDeVentas(lineas).map((p) => p.id).filter((id) => !datos.periodos.some((p) => p.id === id)).sort();
     const conNuevos = todos(...nuevos.map((id) => abrirPeriodo(id)))(datos);
-    return { abiertos: conNuevos, reparto: repartirCarga(conNuevos, lineas, { nuevos: new Set(nuevos), hoy: hoyIso(), sinCargar: [...leido.errores.map((e) => e.venta), ...(conOcultas ? [] : leido.ocultas)] }) };
-  }, [datos, lineas, leido, conOcultas]);
+    return { abiertos: conNuevos, reparto: repartirCarga(conNuevos, lineas, { nuevos: new Set(nuevos), hoy: hoyIso(), sinCargar: [...leido.errores.map((e) => e.venta), ...sinContar] }) };
+  }, [datos, lineas, leido, sinContar]);
   const archivosLeidos = new Set(leido?.tablas?.map((t) => t.archivo)).size;
   const varios = reparto.length > 1;
   const incluido = (x) => x.estado !== 'cerrado' && (elegido[x.id]?.cargar ?? (x.propuesto || !varios));
@@ -337,7 +353,7 @@ export default function Carga() {
   const idsIncluidos = new Set(incluidos.map((x) => x.id));
   const deParte = (x) => {
     const comparacion = { ...x.comparacion, otrasFechas: [...porPeriodo.get(x.id)].flatMap(([id, ventas]) => (id !== x.id && idsIncluidos.has(id) ? [] : ventas)) };
-    const opciones = { ausentes: tratoSugerido(comparacion), ...elegido[x.id] };
+    const opciones = { ausentes: tratoSugerido(comparacion), recordarAusentes: Boolean(elegido[x.id]?.ausentes), ...elegido[x.id] };
     return { ...x, comparacion, opciones, cambian: x.estado === 'cerrado' ? 0 : ventasQueCambian(comparacion, opciones) };
   };
   const partes = incluidos.map(deParte);
@@ -348,7 +364,7 @@ export default function Carga() {
   const comunes = { registrarVendedores, nombreVendedor: nombrePropio };
   const porAbrir = (lista) => lista.filter((x) => x.estado === 'nuevo').map((x) => x.id);
   const cambio = parte && incluido(parte) ? todos(...porAbrir([parte]).map((id) => abrirPeriodo(id)), aplicarReparto([parte], comunes)) : null;
-  const efecto = useEfecto(suCalculo, parte?.id, cambio, JSON.stringify([archivo, unaVez, conOcultas, omitir, leido?.lineas.length, parte?.id, parte && incluido(parte), parte?.opciones, comparacion?.otrasFechas.length, registrarVendedores]));
+  const efecto = useEfecto(suCalculo, parte?.id, cambio, JSON.stringify([archivo, unaVez, sinContar.length, omitir, leido?.lineas.length, parte?.id, parte && incluido(parte), parte?.opciones, comparacion?.otrasFechas.length, registrarVendedores]));
   const cambian = partes.reduce((n, p) => n + p.cambian, 0);
   const informativas = partes.reduce((n, p) => n + p.comparacion.informativas.length, 0);
   const ausentes = parte ? ausentesDe(comparacion, parte.opciones) : [];
@@ -391,9 +407,11 @@ export default function Carga() {
       senaladas: suma((p) => (p.opciones.ausentes === AUSENTES.REVISAR ? ausentesDe(p.comparacion, p.opciones).filter((l) => !l.falta).length : 0)),
     });
     const donde = conCambios.length > 1 ? ` en ${conCambios.length} periodos` : conCambios[0].id !== periodo.id ? ` en el periodo ${nombreDe(conCambios[0].id)}` : '';
+    const ahora = new Date().toISOString();
     mutate(todos(
       ...nuevos.flatMap((id) => [abrirPeriodo(id), registrar({ accion: 'abrir-periodo', periodo: id })]),
-      aplicarReparto(conCambios, { ...comunes, archivo, modificado, persona: perfil.nombre }),
+      aplicarReparto(conCambios, { ...comunes, archivo, modificado, persona: perfil.nombre }, ahora),
+      recordarOcultas(conCambios[0].id, conOcultas ? { fuera: [], contadas: ocultas.porDecidir } : { fuera: ocultas.porDecidir, contadas: [] }, ahora),
     ), {
       mensaje: `Cargaste ${archivo}${donde}: ${texto || plural(suma((p) => p.comparacion.informativas.length), 'venta actualizada', 'ventas actualizadas')}.`,
       // El efecto en el pago se registra cuando hay un solo periodo: con varios, no sería el de ninguno.
@@ -552,11 +570,16 @@ export default function Carga() {
             {leido.sinLeer.length > 0 && (
               <Banner><strong>{leido.sinLeer.length === 1 ? 'No se leyó una hoja' : `No se leyeron ${leido.sinLeer.length} hojas`}.</strong> {leido.sinLeer.map((h) => `${h.hoja}: ${h.motivo}`).join(' ')}</Banner>
             )}
-            {leido.ocultas.length > 0 && (
+            {ocultas.fuera.length > 0 && (
+              <Decidido onOtraVez={() => setOcultasOtraVez(true)}>
+                {plural(ocultas.fuera.length, 'venta oculta sigue', 'ventas ocultas siguen')} fuera, como decidiste el {fecha(diaDeCarga(ocultas.cuando))}.
+              </Decidido>
+            )}
+            {ocultas.porDecidir.length > 0 && (
               <>
-                <ListaVentas titulo={`${plural(leido.ocultas.length, 'venta está en una fila u hoja oculta', 'ventas están en filas u hojas ocultas')} del Excel`} ventas={leido.ocultas}
+                <ListaVentas titulo={`${plural(ocultas.porDecidir.length, 'venta está en una fila u hoja oculta', 'ventas están en filas u hojas ocultas')} del Excel`} ventas={ocultas.porDecidir}
                   detalle="Una fila queda oculta al filtrar la hoja o al ocultarla a mano, y sigue en el archivo." />
-                <Interruptor etiqueta="Contar las ventas ocultas" detalle="Si lo desactivas, no se cargan." activo={conOcultas} onCambio={setConOcultas} />
+                <Interruptor etiqueta="Contar las ventas ocultas" detalle="Si lo desactivas, no se cargan y no se vuelve a preguntar mientras sigan iguales." activo={conOcultas} onCambio={setConOcultas} />
               </>
             )}
             {futuras.length > 0 && (

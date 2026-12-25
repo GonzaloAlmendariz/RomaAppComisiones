@@ -5,7 +5,7 @@ import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
 import { abrir, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -579,6 +579,28 @@ const vendedorPorVendedor = () => flujo('vendedor por vendedor', '/carga?periodo
   comprobar('el archivo de un vendedor no deja ausentes a los demás', /0\s+Ausentes/.test(await texto()) && !/El archivo es de todos los vendedores/.test(await texto()), await texto());
 });
 
+// Una fila oculta que se dejó fuera y una ausente que se dejó como estaba no se preguntan cada semana.
+const decisionesDeLaCarga = () => flujo('decisiones de la carga anterior', '/carga?periodo=2026-09', async (p) => {
+  const boton = p.locator('.carga__acciones .boton--primario');
+  const texto = () => p.locator('[data-recorrido="carga-comparacion"]').innerText();
+  const elegir = async (n) => { await p.setInputFiles('.zona-archivo input', await semanaConOculta(n)); await boton.waitFor(); };
+  const cargar = async () => { await boton.click(); await p.locator('.informacion').waitFor(); };
+  await elegir(1);
+  await p.getByRole('switch', { name: 'Contar las ventas ocultas' }).click();
+  await cargar();
+  await elegir(2);
+  comprobar('la fila oculta sigue fuera y dice desde cuándo', /1 venta oculta sigue fuera, como decidiste el/.test(await texto()) && !(await p.getByRole('switch', { name: 'Contar las ventas ocultas' }).count()), await texto());
+  await p.getByText('Dejar como están', { exact: true }).click();
+  await cargar();
+  await p.reload();
+  await elegir(3);
+  comprobar('la ausente que se dejó como estaba no se pregunta', /ventas? ausentes? siguen? como estaban?, como decidiste el/.test(await texto()) && !(await p.locator('[data-recorrido="carga-ausentes"]').count()), await texto());
+  await p.getByRole('button', { name: 'Decidir otra vez' }).last().click();
+  await p.locator('[data-recorrido="carga-ausentes"]').waitFor();
+  await p.getByRole('button', { name: 'Decidir otra vez' }).click();
+  comprobar('las dos decisiones se pueden tomar otra vez', await p.getByRole('switch', { name: 'Contar las ventas ocultas' }).waitFor().then(() => true, () => false));
+});
+
 const listaConPromociones = () => flujo('lista con promociones', '/productos?periodo=2026-09&actualizar=1', async (p) => {
   const panel = p.locator('.panel');
   await p.setInputFiles('.panel .zona-archivo input', await comunicadoConPromociones());
@@ -937,7 +959,7 @@ await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), histor
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
-await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), listaConPromociones(), locales()]);
+await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

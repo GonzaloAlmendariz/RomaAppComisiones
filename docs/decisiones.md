@@ -249,6 +249,18 @@ cada aviso dice primero qué pasa, hace una sola pregunta y se responde con un c
 - Las ventas de un vendedor que el archivo no menciona solo cuentan como ausentes al activar "El archivo
   es de todos los vendedores".
 
+### Decisiones de una carga que valen para la siguiente (2026-12-25)
+
+- Cada semana se carga el mismo archivo con más ventas. Una fila oculta que se dejó fuera sigue fuera y una venta
+  ausente que se dejó como estaba no se propone otra vez (`src/domain/decisionesDeCarga.js`). La app lo dice con la
+  fecha de la decisión, y "Decidir otra vez" la vuelve a pedir.
+- La decisión vale mientras la venta no cambie. Una fila oculta con otros datos se pregunta de nuevo, y también una
+  ausente que volvió a figurar y falta otra vez.
+- "Dejar como están" se recuerda solo si la persona la eligió. Cuando la app la propone porque el archivo parece
+  incompleto, no se recuerda: ocultaría una anulación posterior.
+- Una fila oculta que ya está cargada con los mismos datos no se pregunta.
+- Se guardan en `periodo.decidido` y salen al deshacer su carga.
+
 ### Deshacer una carga (2026-12-24)
 
 "Deshacer", en el historial de cargas, abre una vista previa. Nada cambia hasta "Deshacer carga", y el
