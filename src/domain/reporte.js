@@ -3,7 +3,7 @@
 
 import { ESTADO_LINEA, nombreTotal } from './calculo.js';
 import { productosDelPeriodo } from './listasPrecios.js';
-import { explicarLiquidacion, explicarNivel, liquidacionAgregada } from './analisis.js';
+import { explicarNivel, liquidacionAgregada } from './analisis.js';
 import { explicarCalculo } from './explicacion.js';
 import { OBS, TEXTO_OBS } from './observaciones.js';
 import { diasSegunFechas, textoSinCuota } from './cuotas.js';
@@ -54,12 +54,14 @@ export function avisosDelReporte({ demo, periodo, porRevisar, porConfirmar }) {
   ].filter(Boolean);
 }
 
+export const BAJO_LA_CUOTA = 'Bajo el nivel 1 de la cuota';
+
 /** Por qué una venta no lleva comisión, o null si la lleva o si está excluida. */
 export function motivoSinComision(l) {
   if (l.comision !== 0 || l.estado === ESTADO_LINEA.EXCLUIDA) return null;
   if (l.sinLista && l.sinComision) return 'No es un producto';
   if (l.sinComision) return 'Producto que no paga comisión';
-  if (l.nivelComision === 0) return 'Bajo el nivel 1 de la cuota';
+  if (l.nivelComision === 0) return BAJO_LA_CUOTA;
   if (l.paquete?.lleva === false) return 'Comisión en otra venta del paquete';
   const sinDato = (c) => c === null || c === undefined;
   if (sinDato(l.comision1) && sinDato(l.comision2)) return TEXTO_OBS[OBS.SIN_COMISION_CONFIGURADA].nombre;
@@ -99,6 +101,11 @@ function venta(l, productoPorConfirmar, recargos) {
     precioReal: l.precioReal,
     lista: l.listaPrecio?.lista ?? null,
     comisionUnidad: l.comisionUnidad ?? 0,
+    // Las dos comisiones del producto por unidad, el nivel con que se paga y lo que bajó por el precio de tienda.
+    comision1: l.comision1 ?? null,
+    comision2: l.comision2 ?? null,
+    nivelComision: l.nivelComision ?? 0,
+    rebaja: l.rebajaEscalon ?? 0,
     provis: Boolean(l.provis),
     comision: l.comision,
     sobreprecio: l.sobreprecio,
@@ -109,10 +116,12 @@ function venta(l, productoPorConfirmar, recargos) {
     sinComision,
     estado: NOMBRE_ESTADO_VENTA[l.estado],
     excluida: l.estado === ESTADO_LINEA.EXCLUIDA,
+    porRevisar: l.estado === ESTADO_LINEA.POR_REVISAR,
     // Una misma causa puede venir como observación y como motivo de la comisión en cero.
     observaciones: [...new Set([
       l.provis && 'Venta Provis',
       sinComision,
+      !sinComision && l.rebajaEscalon > 0 && 'Rebaja por precio de tienda',
       ...l.observaciones.map((o) => TEXTO_OBS[o]?.nombre ?? o),
       productoPorConfirmar && 'Producto por confirmar',
       recargo && `Recargo de ${String(l.recargo).replace('.', ',')} % por ${recargo.nombre}`,
@@ -238,15 +247,6 @@ export function cuentasDelVendedor(v) {
     cuentas: cuentas.map((c) => ({ ...c, terminos: c.terminos.map(deVentas) })),
     topes: v.pasos.flatMap((p) => p.avisos.filter((a) => typeof a === 'object')),
   };
-}
-
-/** El cálculo de un vendedor en frases, con lo que explica las ventas que no suman comisión. */
-export function pasosDelVendedor(v, formato) {
-  const pasos = explicarLiquidacion(v.liquidacion, formato);
-  if (!v.cuotas.length) pasos.unshift(textoSinCuota(v.cuota));
-  const sinComision = fraseSinComision(v);
-  if (sinComision) pasos[pasos.findIndex((p) => p.startsWith('Se suma la comisión'))] += ` ${sinComision}`;
-  return pasos;
 }
 
 const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1);

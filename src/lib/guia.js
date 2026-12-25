@@ -165,6 +165,15 @@ const TAREAS = [
     ],
   },
   {
+    id: 'comparar-excel', grupo: 'liquidacion', dice: ['comparar con mi excel', 'ver si cuadra con mi excel', 'el excel me da otro total', 'comprobar que la app paga lo mismo que el excel', 'por qué no coincide con mi excel', 'comparar los pagos con los de antes', 'cotejar con mi hoja de comisiones', 'mi excel dice otro monto', 'la app paga igual que el excel', 'contrastar los totales con el excel anterior'],
+    titulo: 'Comparar los pagos con un Excel anterior', resumen: 'Ves qué vendedores tienen el mismo total y por qué difieren los demás.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar' }), en: 'comparar-archivo', titulo: 'Elige tu Excel de comisiones', texto: 'En Vendedores, haz clic en "Comparar con un Excel" y elige el archivo que tiene una hoja por vendedor. Comparar no cambia ningún monto.', practica: 'Para practicar, haz clic en "Usar un Excel de ejemplo".' },
+      { modulo: 'vendedores', consulta: () => ({ vista: 'comparar', ejemplo: '1' }), en: 'comparar-tabla', titulo: 'Mira primero los que difieren', texto: 'Hay una fila por vendedor, con el total en la app, el total en el Excel, la diferencia y su motivo. Los que no coinciden van primero.' },
+      { modulo: 'vendedores', consulta: (c) => ({ vista: 'comparar', ejemplo: '1', comparado: c.vendedor }), en: 'comparar-detalle', titulo: 'Abre el detalle', texto: 'Haz clic en "Ver detalle". Compara la liquidación concepto por concepto y las ventas que pagan distinto. Haz clic en un documento para abrir esa venta y corregirla si hace falta.' },
+    ],
+  },
+  {
     id: 'otro-vendedor', grupo: 'liquidacion', dice: ['pasar al siguiente vendedor', 'ir de un vendedor a otro', 'cambiar de vendedor sin volver a la lista', 'como las hojas del excel', 'ver las liquidaciones una por una', 'vendedor anterior'],
     titulo: 'Pasar de un vendedor a otro', resumen: 'Como al cambiar de hoja en el Excel.', falta: conVentas,
     pasos: [
@@ -177,7 +186,7 @@ const TAREAS = [
     titulo: 'Exportar las liquidaciones', resumen: 'PDF para firmar el visto bueno o Excel con fórmulas.', falta: conVentas,
     pasos: [
       { modulo: 'reportes', en: 'reporte-opciones', titulo: 'Elige de quién', texto: 'En Reportes, deja "Todos los vendedores" o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
-      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
+      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel como la hoja que antes armabas a mano: las ventas de cada vendedor con su Comisión 1 y 2, y la liquidación al pie, con fórmulas. Si quedan ventas por revisar, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
     ],
   },
   {

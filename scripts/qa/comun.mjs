@@ -213,6 +213,12 @@ export function rutas() {
       preparar: async (p) => { await p.locator('[data-celda="0-3"]').fill('cuarenta'); await p.locator('[data-celda="1-3"]').focus(); },
     },
     { id: 'montos-cerrado', url: '/vendedores?vista=montos', periodo: '2026-08' },
+    { id: 'comparar-excel', url: '/vendedores?vista=comparar' },
+    { id: 'practica-comparar', url: '/vendedores?vista=comparar&ejemplo=1', antes: practicando },
+    {
+      id: 'practica-comparar-detalle', url: '/vendedores?vista=comparar&ejemplo=1', dialogo: true, antes: practicando,
+      preparar: async (p) => { await p.locator('[data-recorrido="comparar-tabla"] tbody tr').first().click(); await p.locator('.panel').waitFor(); },
+    },
     { id: 'periodo-cerrado', url: '/resumen', periodo: '2026-08' },
     { id: 'inicio-cerrado', url: '/inicio', periodo: '2026-08' },
     { id: 'inicio-sin-nombre', url: '/inicio', antes: () => localStorage.setItem('romaapp:perfil', JSON.stringify({ nombre: '', presentacion: false })) },

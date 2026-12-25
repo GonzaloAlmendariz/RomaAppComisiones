@@ -131,8 +131,8 @@ export default function Reportes() {
           <IconExcel className="reporte-formato__icono" aria-hidden="true" />
           <h2 id="formato-excel" className="reporte-formato__titulo">Excel con fórmulas</h2>
           <p className="reporte-formato__texto">
-            {elegido ? 'Una hoja con la liquidación y las ventas del vendedor. Cada monto calculado lleva su fórmula.'
-              : 'Un resumen, una hoja por vendedor y una con todas las ventas. Cada monto calculado lleva su fórmula.'}
+            {elegido ? 'Una hoja con las ventas del vendedor, su cálculo y la liquidación al pie. Cada monto calculado lleva su fórmula.'
+              : 'Un resumen y una hoja por vendedor, con sus ventas, su cálculo y la liquidación al pie. Cada monto calculado lleva su fórmula.'}
           </p>
           <Boton icono={IconExcel} onClick={() => exportar('excel')} disabled={Boolean(preparando)}
             motivo="Espera a que termine el otro documento">

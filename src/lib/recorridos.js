@@ -48,6 +48,8 @@ export const RECORRIDOS = {
     { en: 'lista-vendedores', titulo: 'Abre una liquidación', texto: 'Haz clic en "Ver detalle" para ver de dónde sale el total de ese vendedor.' },
     { en: 'pestanas-lista', titulo: 'Llena cuotas y descuentos', texto: 'Haz clic en esta pestaña para llenar los montos de todos los vendedores en una sola tabla.' },
     { en: 'montos', titulo: 'Escribe o pega desde Excel', texto: 'Escribe en la celda y pasa a la siguiente con Enter o con las flechas. También puedes pegar un bloque copiado. El total a pagar se actualiza al salir de la celda.' },
+    { en: 'comparar-archivo', titulo: 'Elige un Excel ya hecho', texto: 'Elige el Excel de comisiones que tiene una hoja por vendedor. La app compara sus totales con los del periodo y no cambia ningún monto.' },
+    { en: 'comparar-tabla', titulo: 'Revisa los que no coinciden', texto: 'Van primero, con la diferencia y su motivo. Haz clic en "Ver detalle" para comparar cada concepto y cada venta.' },
     { en: 'pestanas-vendedor', titulo: 'Cambia de vista', texto: 'Usa "Liquidación" para el total, "Ventas" para ver cada venta y "Cálculo paso a paso" para todas las operaciones.' },
     { en: 'paso-vendedor', titulo: 'Pasa al vendedor siguiente', texto: 'Con las flechas abres el anterior o el siguiente en la misma vista, como al cambiar de hoja en Excel.' },
     { en: 'franja-vendedor', titulo: 'Comprueba el nivel que alcanzó', texto: 'Aquí ves el total a pagar, el avance de cuota y lo que falta revisar. El nivel alcanzado define qué comisión se usa.', visual: 'niveles' },

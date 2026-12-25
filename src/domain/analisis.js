@@ -5,7 +5,6 @@ import { ESTADO_LINEA, nivelDeCuota } from './calculo.js';
 import { LISTA_OBS } from './observaciones.js';
 import { productosDelPeriodo } from './listasPrecios.js';
 import { UMBRAL_CERCA } from './cuotas.js';
-import { CONCEPTO_PROVIS } from './reglas.js';
 import { esProducto } from './sieerp.js';
 
 /** Cuántas líneas hay en cada estado. */
@@ -231,38 +230,6 @@ export function explicarNivel(liq) {
       : liq.nivelCuota === 1
         ? 'Le corresponde el nivel 1 de la cuota. Cada venta lleva la Comisión 1.'
         : 'Le corresponde el nivel 2 de la cuota. Cada venta lleva la Comisión 2, o la Comisión 1 si el producto no tiene Comisión 2.');
-  }
-  return pasos;
-}
-
-/**
- * La liquidación contada paso a paso, con los números del vendedor.
- * Devuelve frases; los conceptos en cero se omiten.
- */
-export function explicarLiquidacion(liq, formato) {
-  const pasos = [];
-  const ventas = liq.vigentes ?? liq.lineas;
-  const cuota = liq.cuota;
-  if (cuota?.proporcional) {
-    const niveles = cuota.cuotas.map((c, i) => `${formato(c)} para el nivel ${i + 1}`).join(' y ');
-    pasos.push(`Trabajó ${cuota.dias} de ${cuota.diasPeriodo} días${cuota.motivoDias ? ` (${minuscula(cuota.motivoDias)})` : ''}. Su cuota baja en la misma proporción, a ${niveles}.`);
-  }
-  pasos.push(...explicarNivel(liq));
-  for (const f of liq.filas) {
-    if (f.tipo === 'comisiones') {
-      pasos.push(`Se suma la comisión de ${ventas === 1 ? 'su venta' : `sus ${ventas} ventas`}: ${formato(f.monto)}.`);
-      if (liq.provis?.exceso) pasos.push(`No alcanzó la cuota, así que de su comisión Provis de ${formato(liq.provis.ventas)} no se pagan ${formato(liq.provis.exceso)}.`);
-    } else if (f.codigo === CONCEPTO_PROVIS && f.monto !== 0) pasos.push(`Se resta ${formato(Math.abs(f.monto))} de comisión Provis, que se deposita en su tarjeta y no lleva retención.`);
-    else if (f.tipo === 'monto' && f.monto !== 0) pasos.push(`${f.monto < 0 ? 'Se resta' : 'Se suma'} ${formato(Math.abs(f.monto))} por el concepto "${f.nombre}".`);
-    else if (f.tipo === 'sobreprecio' && f.monto !== 0) pasos.push(`Se resta ${formato(Math.abs(f.monto))} por ventas bajo el precio real que su sobreprecio no compensó.`);
-    else if (f.tipo === 'subtotal') pasos.push(`El subtotal es ${formato(f.monto)}.`);
-    else if (f.tipo === 'porcentaje' && f.monto !== 0) {
-      pasos.push(f.monto < 0
-        ? `Se retiene el ${f.porcentaje} % del subtotal: ${formato(Math.abs(f.monto))}.`
-        : `El subtotal es negativo, así que la retención del ${f.porcentaje} % reduce los descuentos en ${formato(f.monto)}.`);
-    } else if (f.tipo === 'total') {
-      pasos.push(`${f.monto < 0 ? 'Los descuentos superan a las comisiones, así que el total es negativo. ' : ''}${f.nombre ?? 'Total a pagar'}: ${formato(f.monto)}.`);
-    }
   }
   return pasos;
 }

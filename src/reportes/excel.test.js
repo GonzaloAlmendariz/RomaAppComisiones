@@ -175,7 +175,7 @@ test('las fórmulas dan lo mismo con días de menos, topes, notas de crédito, m
   comprobarFormulas(libro);
   const hoja = libro.worksheets.find((h) => h.name.startsWith(`${uno} `));
   assert.match(formulas(hoja), /MIN\(99999\.99,500\)/, 'el tope se ve en la fórmula');
-  assert.match(formulas(hoja), /ROUND\(N\d+\*N\d+\/N\d+,2\)/, 'la cuota proporcional se calcula');
+  assert.match(formulas(hoja), /ROUND\(D\d+\*D\d+\/D\d+,2\)/, 'la cuota proporcional se calcula');
 });
 
 test('cambiar una venta en el Excel llega hasta el total del periodo', async () => {
@@ -184,8 +184,43 @@ test('cambiar una venta en el Excel llega hasta el total del periodo', async () 
   const total = (() => { let c; resumen.eachRow((r) => r.eachCell((x) => { c ??= x.formula?.startsWith('SUM(') ? x : undefined; })); return c; })();
   const hoja = libro.getWorksheet('21 Rosa Medina Paz');
   let venta = null;
-  hoja.eachRow((r) => { if (!venta && /^ROUND\(J/.test(r.getCell(11).formula ?? '')) venta = r; });
+  hoja.eachRow((r) => { if (!venta && /^ROUND\([IJ]\d+\*E/.test(r.getCell(11).formula ?? '')) venta = r; });
+  const unidad = venta.getCell(venta.getCell(11).formula[6] === 'I' ? 9 : 10);
   const antes = recalcular(libro, resumen, total.formula);
-  venta.getCell(10).value = numeroDe(venta.getCell(10)) + 100;
+  unidad.value = numeroDe(unidad) + 100;
   assert.ok(Math.abs(recalcular(libro, resumen, total.formula) - antes - venta.getCell(5).value * 50) < 0.02, 'sube la comisión menos la retención de 50 %');
+});
+
+/** La hoja de un vendedor como tabla: el texto o la cifra de cada celda, por fila. */
+const filasDe = (hoja) => { const t = []; hoja.eachRow({ includeEmpty: true }, (r) => t.push(Array.from({ length: 13 }, (_, i) => { const c = r.getCell(i + 1); return c.isMerged && c.master !== c ? null : c.formula ? c.result ?? 0 : c.value; }))); return t; };
+
+test('la hoja del vendedor va en el orden de su Excel: ventas, cálculo y liquidación al pie', async () => {
+  const filas = filasDe((await leer(reporte)).getWorksheet('21 Rosa Medina Paz'));
+  const encabezado = filas.findIndex((f) => f[0] === 'Fecha');
+  assert.deepEqual(filas[encabezado], ['Fecha', 'Documento', 'Código', 'Producto', 'Cantidad', 'Precio de venta', 'Total de la venta', 'Precio real', 'Comisión 1', 'Comisión 2', 'Comisión', 'Sobreprecio', 'Observaciones']);
+  const rosa = reporte.vendedores.find((v) => v.codigo === '21');
+  const total = filas.findIndex((f) => f[0] === 'Total');
+  assert.equal(total, encabezado + rosa.detalle.length + 1, 'las ventas van seguidas, sin filas en medio');
+  const pie = filas.slice(total + 1);
+  assert.deepEqual(pie.filter((f) => f[7] && f[10] !== null).map((f) => Math.round(f[10] * 100) + 0), rosa.filas.map((x) => x.monto + 0), 'los conceptos van debajo de la columna Comisión');
+  assert.ok(pie.some((f) => f[0] === 'Nivel' && f[3] === rosa.nivel));
+});
+
+test('una venta Provis lleva PR y su comisión en la Comisión 1, y una rebajada muestra la cuenta', async () => {
+  const conPrecio = calcularPeriodo(datos, periodo).lineas.find((l) => l.codigoVendedor === '21' && l.estado === 'calculada' && l.comision > 0);
+  const productos = periodo.productos.map((x) => (x.codigo === conPrecio.codigoProducto ? { ...x, precioTienda: x.precioBase - 50, precioMinimo: x.precioBase - 300, comision1: 200, comision2: 250 } : x));
+  const lineas = [
+    { ...conPrecio, id: 'pr', provis: true, precioVenta: 0, total: 0, cantidad: 3, revisada: true },
+    { ...conPrecio, id: 'tienda', precioVenta: conPrecio.precioReal - 50, total: Math.round((conPrecio.precioReal - 50) * 2), cantidad: 2 },
+  ].map(({ correccion: _, ...l }) => l);
+  const p = { ...periodo, productos, lineas, config: { ...periodo.config, recargos: [], cuotas: { 21: [100, 1e9] } } };
+  const libro = await leer(armarReporte({ datos, periodo: p, calculo: calcularPeriodo(datos, p), codigos: ['21'] }));
+  comprobarFormulas(libro);
+  const hoja = libro.worksheets[0];
+  const venta = (obs) => { let r; hoja.eachRow((x) => { if (new RegExp(obs).test(x.getCell(13).value)) r = x; }); return r; };
+  const pr = venta('^PR');
+  assert.deepEqual([9, 10, 11].map((c) => numeroDe(pr.getCell(c))), [2, 0, 6]);
+  const tienda = venta('Rebaja por precio de tienda');
+  assert.match(tienda.getCell(11).formula, /^ROUND\(\(I\d+-0\.5\)\*E\d+,2\)$/);
+  assert.equal(numeroDe(tienda.getCell(11)), 3);
 });
