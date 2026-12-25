@@ -41,9 +41,10 @@ export const RECORRIDOS = {
   ],
   carga: [
     { en: 'carga-informacion', titulo: 'Comprueba si falta información', texto: 'Mira hasta qué fecha llegan las ventas y qué lista de precios rige. Si tienes una más reciente, cárgala. Con "Ver formato" ves qué columnas lleva cada archivo.' },
+    { en: 'carga-vendedores', titulo: 'Mira si falta algún vendedor', texto: 'Aquí figura quien no tiene ventas recientes. Carga su archivo o indica que no vendió.' },
     { en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'Elige el archivo descargado o arrástralo aquí. También puedes elegir varios, uno por vendedor. Si incluye ventas que ya cargaste, no se repiten.' },
     { en: 'carga-comparacion', titulo: 'Comprueba antes de guardar', texto: 'Mira cuántas ventas son nuevas, cuáles cambiaron y cuáles ya no están en el archivo. Si trae varios periodos, cada venta va al suyo. Se guardan al hacer clic en el botón de cargar.' },
-    { en: 'carga-anteriores', titulo: 'Vuelve a una carga anterior', texto: 'Haz clic en una carga para ver sus ventas. Con "Deshacer" ves qué ventas salen o vuelven a sus datos anteriores antes de aplicarlo. Se conservan las cinco más recientes.' },
+    { en: 'carga-anteriores', titulo: 'Vuelve a una carga anterior', texto: 'Haz clic en una carga para ver sus ventas. Con "Deshacer" ves qué ventas salen o vuelven a sus datos anteriores antes de aplicarlo. Se conservan los cinco días más recientes.' },
   ],
   vendedores: [
     { en: 'lista-vendedores', titulo: 'Abre una liquidación', texto: 'Haz clic en "Ver detalle" para ver de dónde sale el total de ese vendedor.' },

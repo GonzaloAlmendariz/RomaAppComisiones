@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { esDeCarga } from '../domain/carga.js';
+import { cargasDelFiltro, cargasPorDia, diaDeCarga, esDeCarga } from '../domain/carga.js';
 import { textoConsultas } from '../domain/consultas.js';
 import { useNavigate } from 'react-router-dom';
 import { nombrePeriodo } from '../domain/periodo.js';
@@ -31,11 +31,11 @@ export default function PorRevisar() {
   const [params, cambiar] = useConsulta(['linea', 'vista']);
   if (params.get('vista') !== 'completa') return <ListaPorRevisar periodo={periodo} calculo={calculo} params={params} cambiar={cambiar} />;
   const obs = params.get('obs') ?? '';
-  const carga = periodo.cargas?.some((c) => c.id === params.get('carga')) ? params.get('carga') : '';
+  const cargas = cargasDelFiltro(periodo, params.get('carga'));
   return (
     <RevisionCompleta periodo={periodo} calculo={calculo} params={params} cambiar={cambiar}
-      incluye={(l) => cumpleMotivo(l, obs, borradores) && (!carga || esDeCarga(l, carga))}
-      filtro={[obs && nombreMotivo(obs), carga && 'una carga'].filter(Boolean).join(' y ')}
+      incluye={(l) => cumpleMotivo(l, obs, borradores) && (!cargas.length || cargas.some((c) => esDeCarga(l, c)))}
+      filtro={[obs && nombreMotivo(obs), cargas.length > 0 && 'una carga'].filter(Boolean).join(' y ')}
       onQuitarFiltro={() => cambiar({ obs: '', carga: '' })} />
   );
 }
@@ -47,7 +47,8 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   const obs = params.get('obs') ?? '';
   const vendedor = params.get('vendedor') ?? '';
   // Una carga que ya salió del historial no filtra.
-  const carga = periodo.cargas?.some((c) => c.id === params.get('carga')) ? params.get('carga') : '';
+  const elegidas = cargasDelFiltro(periodo, params.get('carga'));
+  const carga = elegidas.length ? params.get('carga') : '';
   const idLinea = params.get('linea');
 
   const pendientes = useMemo(() => calculo.lineas.filter((l) => l.estado === 'por-revisar'), [calculo]);
@@ -68,9 +69,14 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
     ...[...new Set([...pendientes.map((l) => l.codigoVendedor), ...(vendedor ? [vendedor] : [])])]
       .map((c) => ({ id: c, nombre: nombreDe(c), cantidad: pendientes.filter((l) => l.codigoVendedor === c).length }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))];
-  const cargas = [...(periodo.cargas ?? [])].reverse();
+  // Los archivos de un mismo día son una sola carga: con uno por vendedor, la lista sería muy larga.
+  const dias = cargasPorDia([...(periodo.cargas ?? [])].reverse());
+  const deAlguna = (l, ids) => ids.some((id) => esDeCarga(l, id));
+  const nombreDia = (g) => (g.cargas.length > 1 ? `${fechaCorta(g.dia)}, ${g.cargas.length} archivos` : fechaHora(g.cargas[0].fecha));
   const opcionesCarga = [{ id: '', nombre: 'Todas', cantidad: pendientes.length },
-    ...cargas.map((c, i) => ({ id: c.id, nombre: `${i ? '' : 'La última, '}${fechaHora(c.fecha)}`, cantidad: pendientes.filter((l) => esDeCarga(l, c.id)).length }))];
+    ...dias.map((g, i) => ({ id: g.cargas.length > 1 ? g.dia : g.cargas[0].id, nombre: `${i ? '' : 'La última, '}${nombreDia(g)}`, cantidad: pendientes.filter((l) => deAlguna(l, g.cargas.map((c) => c.id))).length })),
+    // Se puede llegar desde el historial con uno solo de los archivos de un día.
+    ...(carga && elegidas.length === 1 && !dias.some((g) => g.cargas.length === 1 && g.cargas[0].id === carga) ? [{ id: carga, nombre: `Un archivo del ${fechaCorta(diaDeCarga(carga))}`, cantidad: pendientes.filter((l) => esDeCarga(l, carga)).length }] : [])];
   const sinRespuesta = pendientes.filter((l) => l.observaciones.includes('EN_CONSULTA') && !l.consulta.respuesta);
   const ampliar = () => cambiar({ vista: 'completa', linea: idLinea ?? '' });
   const quitarFiltros = () => cambiar({ obs: '', vendedor: '', carga: '' });
@@ -95,7 +101,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   ];
 
   // El orden se conoce aquí para que «siguiente» sea la venta que se ve debajo.
-  const filas = ordenarFilas(pendientes.filter((l) => cumpleMotivo(l, obs, borradores) && (!vendedor || l.codigoVendedor === vendedor) && (!carga || esDeCarga(l, carga))), columnas, orden);
+  const filas = ordenarFilas(pendientes.filter((l) => cumpleMotivo(l, obs, borradores) && (!vendedor || l.codigoVendedor === vendedor) && (!carga || deAlguna(l, elegidas))), columnas, orden);
   // La línea elegida puede haber salido de la lista (ya revisada): se sigue mostrando en el panel.
   const elegida = calculo.lineas.find((l) => l.id === idLinea) ?? null;
   const cola = colaDeVentas({ filas, idLinea, continuar: true, ir: (id) => cambiar({ linea: id }) });
@@ -131,7 +137,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
         accion={sinRespuesta.length > 0 && <BotonCopiar texto={() => textoConsultas(sinRespuesta, datosParaConsulta)}>{`Copiar ${plural(sinRespuesta.length, 'consulta', 'consultas')}`}</BotonCopiar>}>
         <FiltroLista etiqueta="Motivo" valor={obs} onCambio={(id) => cambiar({ obs: id })} data-recorrido="motivos" opciones={opcionesMotivo} />
         <FiltroLista etiqueta="Vendedor" valor={vendedor} onCambio={(id) => cambiar({ vendedor: id })} opciones={opcionesVendedor} />
-        {cargas.length > 0 && <FiltroLista etiqueta="Carga" valor={carga} onCambio={(id) => cambiar({ carga: id })} opciones={opcionesCarga} />}
+        {dias.length > 0 && <FiltroLista etiqueta="Carga" valor={carga} onCambio={(id) => cambiar({ carga: id })} opciones={opcionesCarga} />}
       </BarraLista>
       <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
         <Region desplazable data-recorrido="tabla-revisar">

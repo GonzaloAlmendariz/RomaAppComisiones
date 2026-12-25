@@ -408,6 +408,16 @@
 .franja-practica__texto { flex: 1 1 auto; margin: 0; }
 .franja-practica__acciones { display: flex; gap: var(--espacio-2); }
 
+/* ───────── Carga por vendedor y lista de precios ───────── */
+.acciones-fila { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--espacio-2); }
+.dia-de-carga { display: inline-flex; align-items: center; gap: var(--espacio-2); min-block-size: var(--alto-control); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.dia-de-carga > .icono { transition: transform var(--duracion-rapida) var(--curva-salida); transform: rotate(-90deg); }
+.dia-de-carga[aria-expanded='true'] > .icono { transform: none; }
+.celda-doble--hija { padding-inline-start: var(--espacio-6); }
+.por-comprobar { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-advertencia-fondo); color: var(--color-advertencia-texto); }
+.por-comprobar .campo__etiqueta { color: inherit; }
+.por-comprobar p { margin: 0; }
+
 /* ───────── Historial de cambios ───────── */
 /* Aquí la primera columna es la fecha: el ancho es para lo que cambió. */
 .historial .tabla:not(.tabla--montos) :is(td, th):first-child:has(~ .fin) { inline-size: auto; }

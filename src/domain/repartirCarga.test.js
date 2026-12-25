@@ -60,16 +60,16 @@ test('un periodo cerrado no cambia y uno sin abrir se propone si no es una fecha
   assert.equal(repartirCarga(d, leer(SETIEMBRE, OCTUBRE), { nuevos, hoy: '2026-10-01' })[1].propuesto, true);
 });
 
-test('el archivo repartido cuenta una vez en el historial y cada periodo se deshace aparte', () => {
+test('el archivo repartido cuenta como un día en el historial y cada periodo se deshace aparte', () => {
   let d = base(abierto('2026-08'), abierto('2026-09'), abierto('2026-10'));
   d = aplicarReparto(repartirCarga(d, leer(AGOSTO, SETIEMBRE, OCTUBRE)), {}, A)(d);
   assert.equal(new Set(cargasRecientes(d.periodos).map((c) => c.id)).size, 3);
   for (let i = 1; i <= 4; i += 1) d = cargar(d, [{ NroDoc: `${10 + i}` }], `2026-10-${10 + i}T12:00:00.000Z`);
-  assert.equal(cargasRecientes(d.periodos).length, 7, 'cinco archivos: uno de tres periodos y cuatro de uno');
+  assert.equal(cargasRecientes(d.periodos).length, 7, 'cinco días: uno con tres periodos y cuatro con uno');
   const id = de(d, '2026-10').cargas[0].id;
   const sin = deshacerCarga('2026-10', id, D)(d);
   assert.deepEqual([numeros(sin, '2026-10').length, numeros(sin, '2026-08').length], [0, 1]);
-  d = cargar(d, [{ NroDoc: '20' }], D);
+  d = cargar(d, [{ NroDoc: '20' }], '2026-10-20T12:00:00.000Z');
   assert.ok(cargasRecientes(d.periodos).every((c) => c.periodo === '2026-09'), 'el archivo repartido sale completo');
 });
 

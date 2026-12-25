@@ -134,6 +134,13 @@ export const fijarMonto = (idPeriodo, codigoVendedor, codigoConcepto, centimos) 
     montos: { ...p.montos, [codigoVendedor]: { ...(p.montos?.[codigoVendedor] ?? {}), [codigoConcepto]: centimos } },
   }));
 
+/** Un vendedor no vendió hasta esa fecha: { ultima: su última venta o null, hasta }. Sin datos, quita la marca. */
+export const marcarSinVentas = (idPeriodo, codigo, marca = null) => (datos) =>
+  conPeriodo(datos, idPeriodo, (p) => {
+    const { [codigo]: _, ...resto } = p.sinVentas ?? {};
+    return { ...p, sinVentas: marca ? { ...resto, [codigo]: marca } : resto };
+  });
+
 /** Nota de un descuento o de un monto a favor. Vacía la quita. */
 export const fijarNota = (idPeriodo, codigoVendedor, codigoConcepto, texto) => (datos) =>
   conPeriodo(datos, idPeriodo, (p) => {
