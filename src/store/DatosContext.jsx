@@ -5,13 +5,14 @@ import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
 import { datosDemoPorPartes } from '../domain/demo.js';
 import { avisoDeCopia } from '../domain/copia.js';
 import { migrarDatos } from '../domain/listasPrecios.js';
-import { hoyIso } from '../domain/periodo.js';
+import { hoyIso, periodoDeFecha } from '../domain/periodo.js';
 import { completarRegistros } from '../domain/historial.js';
 import { compararEfecto, efectoEnPagos } from '../domain/registro.js';
 import { crearAlmacenNavegador, DatosIlegibles } from './almacen.js';
 import { borradores } from './borradoresEquipo.js';
 import { crearCopias, crearMemoriaCopias } from './copias.js';
 import { crearGuardado } from './guardado.js';
+import { empezarConDatosPropios } from './mutators.js';
 import { usePerfil } from './PerfilContext.jsx';
 
 // Los datos se guardan en este navegador con cada cambio (almacen.js). Mientras no haya nada
@@ -43,8 +44,13 @@ export async function abrirDatos({ almacen: deLaCuenta = null, enLinea = null } 
       return { falla, restaurar: almacen.restaurar };
     }
   }
+  // En la web no hay datos de demostración: se empieza vacío y lo inventado queda en la práctica de la guía.
+  const deMuestra = Boolean(enLinea && datos?.demo);
+  if (enLinea && volumen === 'normal' && (!datos || deMuestra)) datos = empezarConDatosPropios(periodoDeFecha(hoyIso()).id)();
   const oyentes = new Set();
   const guardado = crearGuardado(almacen, leido ?? {}, () => oyentes.forEach((f) => f()));
+  // Los que hubiera dejado una versión anterior se reemplazan también en línea.
+  if (deMuestra && !enLinea.soloLectura) guardado.guardar(datos);
   // Sin memoria para las copias la app funciona igual: queda la copia descargada.
   const memoria = almacen ? await crearMemoriaCopias().catch(() => null) : null;
   return {
@@ -172,6 +178,12 @@ export function useGuardado() {
 }
 
 const SIN_LINEA = Object.freeze({ estado: () => null, suscribir: () => () => {} });
+/** En la web, anota una falla que la app sí explicó en pantalla, como un Excel que no se pudo leer. Sin nombres ni montos. */
+export function useAnotarFalla(mensaje) {
+  const anotar = useDatos().enLinea?.anotarFalla;
+  useEffect(() => { if (mensaje) anotar?.(mensaje); }, [mensaje, anotar]);
+}
+
 /** Versión web: { estado, enviado, sinConexion, ...acciones }. En la app instalada devuelve null. */
 export function useEnLinea() {
   const { enLinea } = useDatos();
