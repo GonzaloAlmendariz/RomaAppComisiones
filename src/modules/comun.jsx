@@ -328,7 +328,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         const ids = [linea.id, ...equivalentes.map((l) => l.id)];
         lista.push({ id: 'equivalentes', boton: (
           <Boton icono={IconMarcarRevisada} onClick={() => {
-            mutate(conRespuesta(todos(...ids.map((id) => marcarRevisada(idPeriodo, id)), registrar({ accion: 'marcar-revisadas', lineas: ids }))),
+            mutate(conRespuesta(todos(marcarRevisada(idPeriodo, ids), registrar({ accion: 'marcar-revisadas', lineas: ids }))),
               { mensaje: `Marcaste como revisadas ${ids.length} ventas de ${linea.descripcion}.`, volver });
             onResuelta?.(new Set(ids));
           }}>
@@ -345,11 +345,23 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
             todos(marcarProvis(idPeriodo, linea.id, false), registrar({ accion: 'quitar-provis', linea: linea.id })),
             { mensaje: `Quitaste la marca de venta Provis de ${desc}.`, volver, pagos })}>Quitar Provis</Boton>
         ) : (
-          <Boton icono={IconComision} onClick={() => hecho(
+          <Boton variante={variante('provis')} icono={IconComision} onClick={() => hecho(
             todos(marcarProvis(idPeriodo, linea.id), registrar({ accion: 'marcar-provis', linea: linea.id })), `Marcaste como venta Provis ${desc}.`)}>
             Marcar Provis
           </Boton>
         ) });
+      if (recomendada === 'provis' && equivalentes.length) {
+        const ids = [linea.id, ...equivalentes.map((l) => l.id)];
+        lista.push({ id: 'equivalentes', boton: (
+          <Boton icono={IconComision} onClick={() => {
+            mutate(conRespuesta(todos(marcarProvis(idPeriodo, ids), registrar({ accion: 'marcar-provis', lineas: ids }))),
+              { mensaje: `Marcaste como Provis ${ids.length} ventas de ${linea.descripcion}.`, volver, pagos });
+            onResuelta?.(new Set(ids));
+          }}>
+            Marcar Provis las {ids.length} iguales
+          </Boton>
+        ) });
+      }
     }
     if (linea.estado !== ESTADO_LINEA.EXCLUIDA) {
       lista.push({ id: 'corregir', boton: <Boton variante={variante('corregir')} icono={IconCorregir} onClick={empezarCorreccion}>Corregir montos</Boton> });
@@ -382,7 +394,8 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
           todos(excluirLinea(idPeriodo, linea.id), registrar({ accion: 'excluir-linea', linea: linea.id })),
           `Excluiste ${desc}. Ya no suma comisión.`)}>Excluir venta</Boton>
       ) });
-    const orden = (x) => (x.id === recomendada ? 0 : 1);
+    // A precio cero se decide entre Provis y corregir el precio: dar por buena la venta queda al final.
+    const orden = (x) => (x.id === recomendada ? 0 : recomendada !== 'provis' ? 1 : x.id === 'corregir' ? 1 : x.id === 'revisada' ? 3 : 2);
     return lista.sort((a, b) => orden(a) - orden(b));
   };
 

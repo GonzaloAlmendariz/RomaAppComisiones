@@ -32,7 +32,7 @@ function comprobarPeriodo(datos, periodo) {
     const pasos = explicarCalculo(liq, suyas, { porConfirmar: true });
     for (const p of pasos) for (const op of p.operaciones) { comprobar(op, `${liq.codigoVendedor} ${p.id}`); operaciones += 1; }
     const comisiones = pasos.find((p) => p.id === 'comisiones');
-    assert.equal(comisiones.ventas.reduce((a, l) => a + l.comision, 0), comisiones.resultado.valor);
+    assert.equal(comisiones.ventas.reduce((a, l) => a + l.comision, 0) + (liq.provis?.agregado ?? 0) - (liq.provis?.exceso ?? 0), comisiones.resultado.valor);
     assert.equal(pasos.at(-1).resultado.valor, liq.totalAPagar);
     // Un valor que viene de otro paso es el mismo que ese paso mostró.
     for (const p of pasos) for (const x of p.operaciones.flatMap((o) => o.terminos).filter((y) => y.de)) {

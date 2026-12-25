@@ -56,6 +56,16 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
       if (l.paquete?.faltan) return `Este producto se vende en un paquete y en el documento no está ${l.paquete.faltan.join(' ni ')}. Mientras tanto, la venta se calcula como un producto suelto.`;
       if (l.paquete) return `Se vendió en un paquete con ${l.paquete.otras.join(' y ')}, pero las cantidades no coinciden. Se paga la comisión de ${plural(l.paquete.cantidad, 'paquete completo', 'paquetes completos')}.`;
       break;
+    case 'DEVOLUCION_EXCEDIDA':
+      if (!l.devolucion) break;
+      return `Se vendieron ${cantidad(l.devolucion.vendida, l.unidad)} y las notas de crédito suman ${cantidad(l.devolucion.devuelta, l.unidad)}. Puede haber una nota repetida.`;
+    case 'CAMBIO_TRAS_REVISION': {
+      if (!l.revision) break;
+      const cambios = [['El precio real', 'precioReal'], ['La Comisión 1', 'comision1'], ['La Comisión 2', 'comision2']]
+        .filter(([, c]) => (l.revision[c] ?? null) !== (l[c] ?? null))
+        .map(([nombre, c]) => `${nombre} pasó de ${l.revision[c] === null ? 'no tener dato' : soles(l.revision[c])} a ${l[c] === null ? 'no tener dato' : soles(l[c])}.`);
+      return `La venta ya estaba revisada o corregida y su cálculo cambió. ${cambios.join(' ') || 'Tiene un motivo que antes no tenía.'}`;
+    }
     case 'NOTA_DE_CREDITO':
       return `Es una devolución de ${cantidad(Math.abs(l.cantidad), l.unidad)}. ${l.comision < 0 ? `Resta ${soles(Math.abs(l.comision))} de comisión.` : 'No resta comisión.'} ${devuelta?.venta
         ? `Corresponde a la venta ${devuelta.documento}, del ${fecha(devuelta.venta.fecha)}.` : 'La venta original no está entre los datos cargados.'}`;

@@ -176,6 +176,7 @@ const POR_ACCION = {
   vendedor: ['registrar-vendedor', 'revisar-venta'],
   producto: ['registrar-producto', 'revisar-venta'],
   excluir: ['excluir-venta', 'revisar-venta', 'dejar-consulta'],
+  provis: ['venta-provis', 'corregir-montos', 'dejar-consulta'],
   corregir: ['corregir-montos', 'dejar-consulta', 'excluir-venta'],
   revisada: ['revisar-venta', 'dejar-consulta', 'corregir-montos'],
 };
