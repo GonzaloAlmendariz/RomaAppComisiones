@@ -31,7 +31,7 @@ function Pasos({ tarea, id, falta, desde }) {
         {!enPractica && (falta
           ? <Boton onClick={() => navegar(rutaDe(pantalla.id, { periodo: idPeriodo }))}>Ir a {pantalla.nombre}</Boton>
           : <Boton variante="primario" onClick={() => mostrar(tarea.id, desde)}>Mostrar en la app</Boton>)}
-        {!tarea.sinPractica && <Boton variante={enPractica ? 'primario' : 'fantasma'} onClick={() => practicar(tarea.id)}>Practicar con datos inventados</Boton>}
+        {!tarea.sinPractica && <Boton variante={enPractica ? 'primario' : 'fantasma'} onClick={() => practicar(tarea.id)}>Practicar con datos de ejemplo</Boton>}
       </div>
     </div>
   );

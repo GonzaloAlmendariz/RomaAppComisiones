@@ -80,11 +80,11 @@ movimiento se limitaba a diálogos, avisos y lo que cambia al guardar.
 | Filtrar, ordenar o resolver | Cada fila se desliza desde su lugar anterior |
 | Pasar a otra venta o a otro paso del cálculo | El contenido entra desde el lado hacia el que se avanza |
 | Guardar | Se ilumina la fila que cambió, después el subtotal y el total. El aviso traza su marca |
-| Pasar de los datos propios a los inventados, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos inventados" y al retirarse ya están los otros datos |
+| Pasar de los datos propios a los de ejemplo, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos de ejemplo" y al retirarse ya están los otros datos |
 | Señalar un gráfico o su leyenda | Lo señalado queda en color y lo demás se atenúa |
 
 - Las respuestas duran entre 120 y 520 ms y ninguna impide seguir. La luz de una fila
-  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los inventados,
+  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los de ejemplo,
   de unos 2 segundos: Gonzalo pidió que sea una transición elegante, y hay que alcanzar a leer cuáles se ven.
 - Las cifras no cuentan desde cero: al abrir una pantalla ya están completas.
 - Al guardar, primero se mueve la causa y después su consecuencia, en menos de 1 segundo
@@ -119,6 +119,9 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Celda sin dato | Una raya con su texto para lectores de pantalla | `SinDato` |
 | Bordes | Título de la página, pestañas, tarjetas y tablas empiezan en la misma vertical. El contenido de una tarjeta empieza donde su título | `src/styles/orden.css` |
 | Tarjetas en fila | Cifra, gráfico y botón a la misma altura | `Heroe` y `subgrid` |
+| Periodo en el menú | Siempre dos líneas. Si lleva el año, el mes va abreviado: "Del 22 dic 2026" y "al 21 ene 2027" | `NombrePeriodo` |
+| Columnas del Inicio | Terminan a la misma altura: los accesos directos se reparten el alto que sobra | `src/styles/orden.css` |
+| Pantalla sin ventas | Un mensaje y la acción que la llena, en lugar de gráficos en cero o una tabla sin filas | `EmptyState` |
 | Monitor grande | Las tarjetas llegan al mismo borde derecho que el encabezado, a cualquier ancho. Desde unos 1 750 px de ventana, Configuración pasa a dos columnas. Los formularios, los resultados y los párrafos no se estiran | `src/styles/ancho.css` |
 | Tarjetas de una página | La misma junta de 8 px entre ellas y el título sin raya debajo | `src/styles/orden.css` |
 | Cifra protagonista | Una por pantalla, en azul: el total a pagar. Las demás van en tinta | `src/styles/orden.css` |
@@ -152,8 +155,8 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
 - **Pasos que se entienden al leerlos.** Cada uno nombra el botón y la pantalla, sin "aquí" ni "este botón".
 - **Dos formas de verlos en la app.** "Mostrar en la app" los señala sobre los datos propios y nunca pulsa nada
   que los cambie (`cambia`). Sigue con la venta, el vendedor o el producto que la persona abra. Si no abrió
-  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos inventados" los hace sobre el mes de práctica.
-- **Sobre un mes inventado.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
+  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos de ejemplo" los hace sobre el mes de práctica.
+- **Sobre un mes de ejemplo.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
   pantallas reales con un mes de práctica completo (`src/domain/practica.js`): unas 250 ventas, 9 por
   revisar, cada una con su motivo, y cuotas con niveles alcanzados y uno por poco.
 - **Separado de los datos propios.** `PracticaProvider` pone esos datos en lugar de los de la persona,
@@ -393,7 +396,7 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   nombre de "Soporte". La encargada ve en Configuración, Acceso, que ese acceso existe y qué permite.
 - **Perfil:** nombre, cargo y bienvenida son de cada DNI. Soporte no tiene perfil: no aparece como responsable ni en
   "Elaborado por" de los reportes. El tipo de acceso se elige en `npm run web:accesos`.
-- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. Lo inventado queda solo en la
+- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. El mes de ejemplo queda solo en la
   práctica de la guía. Los datos de demostración que hubiera en la cuenta se retiran al abrir.
 - **Excel elegidos:** se conservan como vinieron, cifrados, también los que no se pudieron leer. Quedan los 60 más
   recientes, hasta 1 GB. Se descargan en Configuración, Datos.

@@ -1,12 +1,12 @@
 // Guía de uso: cómo se hace en la app cada tarea que la encargada ya conoce. Se consulta en su pantalla y,
-// si hace falta, se practica sobre el mes inventado (src/domain/practica.js), donde se puede cambiar todo.
+// si hace falta, se practica sobre el mes de ejemplo (src/domain/practica.js), donde se puede cambiar todo.
 // Para sumar una tarea, basta con agregarla aquí:
 //   dice       cómo la pediría ella, con sus palabras. Con esto y el título se la encuentra (buscarGuia.js)
 //   corrige    qué se arregla con esta tarea, para cuando escribe que se equivocó en algo
 //   falta(c)   por qué no se puede hacer ahora en el periodo, o null
 //   sirve(c)   condición que solo importa al practicar
 //   momento    si el mes de práctica no la permite, en qué momento empieza el que se prepara (MOMENTO)
-//   sinPractica  solo se lee y se muestra en la app: en el mes inventado no se puede hacer
+//   sinPractica  solo se lee y se muestra en la app: en el mes de ejemplo no se puede hacer
 // Un paso tiene:
 //   titulo y texto        se leen en la guía sin ver la pantalla: el texto nombra el botón
 //   practica              lo que solo hace falta decir al practicar
@@ -579,7 +579,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'datos-propios', grupo: 'app', sinPractica: true, dice: ['quitar los datos de ejemplo', 'empezar de verdad', 'usar mis propios datos', 'borrar la demostración', 'estos no son mis vendedores', 'quitar los datos falsos', 'borrar los datos inventados'],
+    id: 'datos-propios', grupo: 'app', sinPractica: true, dice: ['quitar los datos de ejemplo', 'empezar de verdad', 'usar mis propios datos', 'borrar la demostración', 'estos no son mis vendedores', 'quitar los datos falsos', 'borrar los datos de ejemplo'],
     titulo: 'Empezar con tus datos', resumen: 'Quitas la demostración y queda abierto el periodo actual.', falta: (c) => (c.demo ? null : 'La app ya trabaja con tus datos.'),
     pasos: [
       { modulo: 'carga', titulo: 'Quita la demostración', texto: 'En Carga de ventas, haz clic en "Empezar con datos propios". Se van los vendedores, precios y ventas de ejemplo.' },

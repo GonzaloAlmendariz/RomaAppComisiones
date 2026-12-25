@@ -20,7 +20,7 @@ export function FranjaPractica() {
   return (
     <aside className="franja-practica" aria-label="Práctica">
       <IconGuia className="icono" aria-hidden="true" />
-      <p className="franja-practica__texto"><strong>Práctica con un mes inventado.</strong> Lo que hagas aquí no cambia tus datos ni se guarda.</p>
+      <p className="franja-practica__texto"><strong>Práctica con un mes de ejemplo.</strong> Lo que hagas aquí no cambia tus datos ni se guarda.</p>
       <div className="franja-practica__acciones">
         <Boton variante="fantasma" onClick={empezarDeNuevo}>Volver a empezar</Boton>
         <Boton onClick={salir}>Salir de la práctica</Boton>

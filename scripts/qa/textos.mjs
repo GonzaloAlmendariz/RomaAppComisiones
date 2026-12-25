@@ -4,7 +4,7 @@
 //                  inglesas) y valores rotos (undefined, NaN, null)
 // Revisa texto visible, aria-label, title, placeholder y los nombres de los botones de icono.
 
-import { abrir, iniciar, opciones, rutas, terminar } from './comun.mjs';
+import { abrir, enParalelo, iniciar, opciones, rutas, terminar } from './comun.mjs';
 
 // Límites de palabra que entienden tildes y eñes (\b de JavaScript no las considera letras).
 const palabra = (fuente) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${fuente})(?![\\p{L}\\p{N}])`, 'iu');
@@ -21,6 +21,7 @@ const VETADAS = [
   [palabra('asesor(?:es)?|ejecutivos?'), 'vendedor'],
   [palabra('comprobantes?'), 'documento, boleta o factura'],
   [palabra('deducci[oó]n(?:es)?'), 'descuento'],
+  [palabra('inventad[oa]s?|fictici[oa]s?'), 'de ejemplo'],
   [palabra('trazabilidad'), 'historial de cambios'],
   [/^(Aceptar|OK|Submit|Enviar)$/i, 'verbo y objeto, por ejemplo «Guardar cambios»'],
 ];
@@ -68,7 +69,7 @@ const modo = process.argv.includes('--modo') ? process.argv[process.argv.indexOf
 const navegador = await iniciar();
 const hallazgos = [];
 let total = 0;
-for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
+await enParalelo(rutas().filter((r) => !o.ruta || r.id === o.ruta), async (ruta) => {
   const { pagina, contexto, errores } = await abrir(navegador, ruta, { ancho: o.ancho ?? 1440, alto: o.alto ?? 900 });
   const textos = await pagina.evaluate(recoger);
   total += textos.length;
@@ -89,6 +90,6 @@ for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
   }
   for (const e of errores) hallazgos.push({ tipo: 'error de página', ruta: ruta.id, detalle: e.slice(0, 160) });
   await contexto.close();
-}
+});
 await navegador.close();
 terminar(`qa:${modo}`, hallazgos, { json: o.json, medidas: { textos: total } });

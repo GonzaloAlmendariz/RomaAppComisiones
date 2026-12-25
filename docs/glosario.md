@@ -96,7 +96,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Bajar un Excel con las columnas listas | Descargar plantilla | Template, Modelo |
 | Abrir el recorrido guiado de una pantalla | Ver recorrido | Ver cómo funciona |
 | Pantalla que explica cómo se hace cada tarea en la app | Guía de uso | Tutorial, Tutoría, Capacitación, Onboarding, Curso, Manual |
-| Hacer una tarea de la guía con el mes inventado | Práctica, Practicar | Simulación, Modo demo |
+| Hacer una tarea de la guía con el mes de ejemplo | Práctica, Practicar | Simulación, Modo demo |
+| Mes, ventas y datos que trae la app para practicar | Mes de ejemplo, Datos de ejemplo | inventado, ficticio, falso |
 | Revertir una corrección | Quitar corrección | Resetear, Revertir |
 | Enviar a vendedores | Enviar a visto bueno | Publicar, Compartir, Submit |
 | Aprobar (vendedor) | Dar visto bueno | Aprobar, Aceptar, OK |
@@ -137,6 +138,8 @@ Quien usa la app domina las ventas y Excel, no necesariamente una plataforma com
 - Si falta un dato, el texto dice qué pasa hasta completarlo: «Hasta completarla, la
   venta suma S/ 0».
 - Un subtítulo o una nota va solo si agrega un dato, una consecuencia o una decisión.
+- Lo que trae la app para practicar es "de ejemplo": "mes de ejemplo", "datos de ejemplo". No se escribe
+  "inventado" ni "ficticio" (pedido de Gonzalo, 2026-12-25). Lo comprueba `qa:jerga`.
 - El código va entre paréntesis después del nombre: «Precio público (P3)».
 
 ## Jerga técnica vetada en la interfaz

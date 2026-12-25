@@ -1,6 +1,6 @@
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { desplazarPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
+import { desplazarPeriodo, lineasPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
 import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo } from './lib/icons.js';
 import { modulosDeSeccion, pantallaDe, REDIRECCIONES, rutaDe, SECCIONES } from './navigation.js';
 import { useDatos, usePeriodo, useEnLinea } from './store/DatosContext.jsx';
@@ -65,6 +65,12 @@ function Esqueleto() {
 /** «del 22 de agosto al 21 de setiembre», para usar dentro de una oración. */
 const enFrase = (p) => nombrePeriodo(p).replace(/^Del/, 'del');
 
+/** El nombre siempre ocupa dos líneas, así el menú no cambia de alto al cambiar de periodo. */
+function NombrePeriodo({ de, className = '' }) {
+  const [desde, hasta] = lineasPeriodo(de);
+  return <span className={`periodo-lineas ${className}`}><span>{desde}</span>{' '}<span>{hasta}</span></span>;
+}
+
 function SelectorPeriodo() {
   const { datos, mutate } = useDatos();
   const { periodo } = usePeriodo();
@@ -102,7 +108,7 @@ function SelectorPeriodo() {
       <p className="campo__etiqueta">Periodo</p>
       <button type="button" className="selector-periodo__boton" aria-haspopup="listbox" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>
         <Insignia icono={IconPeriodo} />
-        <span className="selector-periodo__nombre">{nombrePeriodo(periodo)}</span>
+        <NombrePeriodo de={periodo} className="selector-periodo__nombre" />
         <IconDesplegar className="icono selector-periodo__flecha" aria-hidden="true" />
       </button>
       <EstadoPeriodo estado={periodo.estado} />
@@ -114,7 +120,7 @@ function SelectorPeriodo() {
             {[...datos.periodos].reverse().map((p) => (
               <li key={p.id} role="option" aria-selected={p.id === periodo.id}>
                 <button type="button" onClick={() => ir(p.id)} autoFocus={p.id === periodo.id}>
-                  <span>{nombrePeriodo(p)}</span>
+                  <NombrePeriodo de={p} />
                   <EstadoPeriodo estado={p.estado} />
                 </button>
               </li>
@@ -122,7 +128,7 @@ function SelectorPeriodo() {
             <li role="presentation" className="selector-periodo__abrir" data-recorrido="abrir-periodo">
               <button type="button" onClick={abrir}>
                 <span className="selector-periodo__accion"><IconAgregar className="icono" aria-hidden="true" />Abrir periodo</span>
-                <span className="nota">{nombrePeriodo(siguiente)}</span>
+                <NombrePeriodo de={siguiente} className="nota" />
               </button>
             </li>
           </motion.ul>

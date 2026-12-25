@@ -22,6 +22,9 @@ Rutas medidas (`scripts/qa/comun.mjs`): todas las del contrato de navegación
 más escenarios que solo existen al interactuar: detalle de una venta abierto,
 ficha de vendedor (liquidación, ventas, retirado), periodo cerrado y los cinco
 paneles de edición. Los gates de choques y diálogos miden en 1440×900 y 1180×720.
+Cada pantalla del menú se mide además sin ventas (`sin-ventas-*`) y con un periodo entre dos años (`entre-anios-*`),
+que tiene el nombre más largo. Con esos escenarios, `qa:choques` busca texto que se sale por arriba o por abajo de su caja y
+rótulos cortados en un gráfico, y `qa:orden`, columnas que terminan a distinta altura y tablas vacías que no lo dicen.
 
 ## Gates
 

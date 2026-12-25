@@ -1,4 +1,4 @@
-// Mes de práctica de la guía de uso: inventado, completo y más corto que uno real. Quedan por revisar pocas ventas,
+// Mes de práctica de la guía de uso: datos de ejemplo, completo y más corto que uno real. Quedan por revisar pocas ventas,
 // una de cada motivo, para que se pueda terminar. Vive solo en la memoria: nunca se guarda ni va en las copias.
 
 import { AVANCE, avancePorVendedor } from './avanceVentas.js';
