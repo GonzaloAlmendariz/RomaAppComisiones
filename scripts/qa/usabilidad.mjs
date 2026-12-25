@@ -2,7 +2,7 @@
 // Exigidas: tablas de 5 o más filas ordenables, deshabilitados con motivo,
 // destructivos con variante de peligro, marcas de color con nombre cercano, un título por pantalla.
 
-import { abrir, iniciar, opciones, rutas, terminar } from './comun.mjs';
+import { abrir, enParalelo, iniciar, opciones, rutas, terminar } from './comun.mjs';
 
 function revisar() {
   const hallazgos = [];
@@ -68,7 +68,7 @@ const o = opciones();
 const navegador = await iniciar();
 const hallazgos = [];
 const censo = { listasLargasSinFiltro: 0 };
-for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
+await enParalelo(rutas().filter((r) => !o.ruta || r.id === o.ruta), async (ruta) => {
   const { pagina, contexto, errores } = await abrir(navegador, ruta, { ancho: o.ancho ?? 1440, alto: o.alto ?? 900 });
   const r = await pagina.evaluate(revisar);
   censo.listasLargasSinFiltro += r.censo.listasLargasSinFiltro;
@@ -81,7 +81,7 @@ for (const ruta of rutas().filter((r) => !o.ruta || r.id === o.ruta)) {
   }
   for (const e of errores) hallazgos.push({ tipo: 'error de página', ruta: ruta.id, detalle: e.slice(0, 160) });
   await contexto.close();
-}
+});
 await navegador.close();
 console.log(`Censo (informa, no falla): listas largas sin filtro ${censo.listasLargasSinFiltro}; paleta de comandos y atajos de teclado: no existen todavía.`);
 terminar('qa:usabilidad', hallazgos, { json: o.json, medidas: { rutas: rutas().length } });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diasEntre, fechaObjetivoCierre, hoyIso, desplazarPeriodo, fechaEnPeriodo, nombrePeriodo, periodoDeFecha, periodoPorId } from './periodo.js';
+import { diasEntre, fechaObjetivoCierre, hoyIso, desplazarPeriodo, fechaEnPeriodo, lineasPeriodo, nombrePeriodo, periodoDeFecha, periodoPorId } from './periodo.js';
 
 test('periodoPorId cruza el cambio de año', () => {
   assert.deepEqual(periodoPorId('2026-01'), { id: '2026-01', desde: '2025-12-22', hasta: '2026-01-21' });
@@ -24,6 +24,12 @@ test('fechaEnPeriodo incluye ambos extremos', () => {
 test('nombrePeriodo muestra el año solo cuando hace falta', () => {
   assert.equal(nombrePeriodo(periodoPorId('2026-09'), 2026), 'Del 22 de agosto al 21 de setiembre');
   assert.equal(nombrePeriodo(periodoPorId('2026-01'), 2026), 'Del 22 de diciembre de 2025 al 21 de enero de 2026');
+});
+
+test('lineasPeriodo abrevia el mes cuando lleva el año', () => {
+  assert.deepEqual(lineasPeriodo(periodoPorId('2026-09'), 2026), ['Del 22 de agosto', 'al 21 de setiembre']);
+  assert.deepEqual(lineasPeriodo(periodoPorId('2027-01'), 2026), ['Del 22 dic 2026', 'al 21 ene 2027']);
+  assert.deepEqual(lineasPeriodo(periodoPorId('2025-09'), 2026), ['Del 22 ago 2025', 'al 21 set 2025']);
 });
 
 test('desplazarPeriodo', () => {

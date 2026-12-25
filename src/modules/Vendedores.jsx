@@ -91,7 +91,12 @@ export function ListaVendedores() {
           </button>
         ))}
       </div>
-      {vista === 'montos' ? <MontosVendedores key={periodo.id} periodo={periodo} calculo={calculo} /> : (<>
+      {vista === 'montos' ? <MontosVendedores key={periodo.id} periodo={periodo} calculo={calculo} /> : !calculo.liquidaciones.length ? (
+        <section className="tarjeta tarjeta--vacia">
+          <EmptyState icono={IconVendedor} titulo="El periodo no tiene ventas"
+            accion={<Boton variante="primario" onClick={() => navegar(rutaDe('carga', { periodo: periodo.id }))}>Ir a Carga de ventas</Boton>} />
+        </section>
+      ) : (<>
       <BarraLista etiqueta="Leyenda" visibles={calculo.liquidaciones.length} total={calculo.liquidaciones.length} unidad={['vendedor', 'vendedores']}>
         <BarraSegmentada etiqueta="Leyenda del estado de las ventas" segmentos={segmentosEstado(calculo.lineas)} leyenda compacta />
       </BarraLista>

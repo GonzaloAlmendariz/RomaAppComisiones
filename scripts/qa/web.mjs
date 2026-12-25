@@ -54,7 +54,7 @@ try {
     return true;
   });
   await paso('la bienvenida aparece una vez', () => recordarNombre(a));
-  await paso('empieza vacía, dice qué cargar primero y no muestra datos inventados', async () => {
+  await paso('empieza vacía, dice qué cargar primero y no muestra datos de ejemplo', async () => {
     await a.getByRole('heading', { name: 'Primeros pasos' }).waitFor();
     await foto(a, '3-primeros-pasos');
     return await a.getByText(/demostración/i).count() === 0;
