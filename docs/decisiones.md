@@ -144,6 +144,9 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
   cercano y la persona puede anotar lo que falta (`romaapp:guia-anotadas`, solo en su equipo).
 - **Dar por entendido algo equivocado es peor que preguntar.** Una prueba lo exige con unas 170 preguntas
   inventadas. No hay preguntas reales de la encargada: al tenerlas, se agregan ahí y a `dice`.
+- **Equivocarse no dice qué tarea es.** Ante "me equivoqué", "por error", "corregir" o "cambiar", cuenta aquello
+  que se nombra. Cada tarea declara en `corrige` qué se arregla con ella. Se proponen las que coinciden y, si fue
+  un error, también "Deshacer lo último que hiciste". Una tarea nueva que corrige algo lo declara ahí.
 - **Según lo que se está haciendo.** Al abrir la guía van primero las tareas de la venta que estaba abierta, de lo
   pendiente y de la pantalla de la que se viene. Si algo todavía no se puede hacer, dice por qué.
 - **Pasos que se entienden al leerlos.** Cada uno nombra el botón y la pantalla, sin "aquí" ni "este botón".

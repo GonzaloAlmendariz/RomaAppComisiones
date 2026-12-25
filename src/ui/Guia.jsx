@@ -17,7 +17,8 @@ export const useGuiar = () => useContext(GuiarCtx);
 const PLAZO = 3000;
 const CADA = 200;
 const espera = (ms) => new Promise((listo) => { setTimeout(listo, ms); });
-const enPantalla = (paso) => moduloDeRuta(window.location.pathname)?.id === paso.modulo && !document.querySelector('.principal [aria-busy="true"]');
+const cargando = () => Boolean(document.querySelector('.principal [aria-busy="true"]'));
+const enPantalla = (paso) => moduloDeRuta(window.location.pathname)?.id === paso.modulo && !cargando();
 /** Un formulario se señala con su panel completo: solo lo señalado se puede usar, y sus botones están en el pie. */
 const conMarco = (e) => e?.closest('.panel') ?? (e?.matches('form') ? e.closest('.inspector') : null) ?? e;
 
@@ -109,7 +110,8 @@ async function guiarTarea({ tarea, c, navegar, onSalir, propios = false, desde }
   };
 
   const vigilar = () => {
-    if (ocupado || actual < 0 || actual >= pasos.length) return;
+    // Mientras la pantalla carga no se ve nada del paso, y eso no dice que la persona lo haya hecho.
+    if (ocupado || actual < 0 || actual >= pasos.length || cargando()) return;
     const proximo = pasos[actual + 1];
     const seVe = Boolean(proximo && buscar(proximo));
     if (seVe && !yaEstaba) { mostrar(actual + 1); return; }
