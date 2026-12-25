@@ -62,3 +62,15 @@ test('solo conserva los campos que se escribieron', () => {
   assert.deepEqual(cambiosDe({ precio: '12', motivo: '' }, { precio: '10', motivo: '' }), { precio: '12' });
   assert.equal(cambiosDe({ precio: '10', otro: 1 }, { precio: '10' }), null);
 });
+
+test('los de una copia se agregan y, en un mismo lugar, queda el más reciente', () => {
+  const b = crearBorradores(null, () => new Date('2026-10-05T10:00:00Z'));
+  const [k1, k2, k3] = ['v1', 'v2', 'v3'].map((id) => claveBorrador({ demo: false, tipo: 'pregunta', periodo: '2026-09', id }));
+  const demo = claveBorrador({ demo: true, tipo: 'pregunta', periodo: '2026-09', id: 'v1' });
+  b.guardar(k1, { pregunta: 'actual' });
+  b.guardar(k3, { pregunta: 'por reemplazar' });
+  b.guardar(demo, { pregunta: 'ejemplo' });
+  b.reponer({ [k1]: { valor: { pregunta: 'vieja' }, fecha: '2026-10-01T10:00:00.000Z' }, [k2]: { valor: { pregunta: 'de la copia' }, fecha: '2026-10-01T10:00:00.000Z' }, [k3]: { valor: { pregunta: 'nueva' }, fecha: '2026-10-06T10:00:00.000Z' } });
+  assert.deepEqual(Object.values(b.propios()).map((e) => e.valor.pregunta).sort(), ['actual', 'de la copia', 'nueva']);
+  b.reponer(undefined);
+});

@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { cambiosDe, CLAVE_BORRADORES, claveBorrador, crearBorradores } from './borradores.js';
+import { cambiosDe, claveBorrador, crearBorradores } from './borradores.js';
+import { borradores as guardados } from './borradoresEquipo.js';
 import { useDatos } from './DatosContext.jsx';
 
-const memoria = () => { try { return window.localStorage; } catch { return null; } };
-const guardados = crearBorradores(memoria());
-// Los de la práctica no se escriben en el equipo.
+// Los de la práctica no se escriben en el equipo ni van en las copias.
 let dePractica = crearBorradores(null);
 export const vaciarBorradoresDePractica = () => { dePractica = crearBorradores(null); };
 const borradoresDe = (datos) => (datos.practica ? dePractica : guardados);
-window.addEventListener('storage', (e) => { if (e.key === CLAVE_BORRADORES) guardados.recargar(); });
 
 /** Lo que se puede dejar escrito en una venta. */
 export const TIPOS_DE_VENTA = ['pregunta', 'respuesta', 'correccion'];
@@ -62,6 +60,21 @@ export function useBorrador(lugar, inicial, { recuperado, activo = true, secunda
       return true;
     },
   };
+}
+
+/**
+ * Textos sin guardar de una tabla: { celda: texto }. Se guardan celda por celda, así que solo queda aquí
+ * lo que no se entendió o lo que se escribía al cerrar la app.
+ */
+export function useTextosSinGuardar(lugar) {
+  const { datos } = useDatos();
+  const borradores = borradoresDe(datos);
+  const clave = claveBorrador({ demo: datos.demo, ...lugar });
+  const [textos, setTextos] = useState(() => borradores.leer(clave)?.valor ?? {});
+  useEffect(() => {
+    if (Object.keys(textos).length) borradores.guardar(clave, textos); else borradores.quitar(clave);
+  }, [borradores, clave, textos]);
+  return [textos, setTextos];
 }
 
 /** Ventas del periodo con algo escrito y sin guardar: Map de id a { pregunta?, respuesta?, correccion? }. */

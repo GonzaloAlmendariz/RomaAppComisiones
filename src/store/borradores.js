@@ -1,6 +1,6 @@
 // Borradores: lo que se está escribiendo y todavía no se guarda. Se escriben en este equipo con cada
 // tecla, así que cerrar un panel, retroceder o cerrar la app no los borra. No forman parte de los datos:
-// no cambian el cálculo ni van en las copias. Solo se quitan al guardar o al descartarlos.
+// no cambian el cálculo, aunque van en las copias. Solo se quitan al guardar o al descartarlos.
 
 const CLAVE = 'romaapp:borradores';
 
@@ -52,6 +52,14 @@ export function crearBorradores(memoria, ahora = () => new Date()) {
         r.set(id, { ...r.get(id), [tipo]: entrada });
       }
       return r;
+    },
+    /** Los de los datos propios, para la copia. */
+    propios: () => Object.fromEntries(Object.entries(todos).filter(([clave]) => JSON.parse(clave)[0] === 'propio')),
+    /** Agrega los de una copia. Si hay dos del mismo lugar queda el más reciente, para no perder lo último que se escribió. */
+    reponer(entradas) {
+      for (const [clave, entrada] of Object.entries(entradas ?? {})) {
+        if (!(todos[clave]?.fecha >= entrada.fecha)) cambiar(clave, entrada);
+      }
     },
     /** Lo que cambió en otra ventana. */
     recargar() { todos = leer(); oyentes.forEach((f) => f()); },

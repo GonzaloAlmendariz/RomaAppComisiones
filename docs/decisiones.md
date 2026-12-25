@@ -144,6 +144,9 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
   cercano y la persona puede anotar lo que falta (`romaapp:guia-anotadas`, solo en su equipo).
 - **Dar por entendido algo equivocado es peor que preguntar.** Una prueba lo exige con unas 170 preguntas
   inventadas. No hay preguntas reales de la encargada: al tenerlas, se agregan ahí y a `dice`.
+- **Equivocarse no dice qué tarea es.** Ante "me equivoqué", "por error", "corregir" o "cambiar", cuenta aquello
+  que se nombra. Cada tarea declara en `corrige` qué se arregla con ella. Se proponen las que coinciden y, si fue
+  un error, también "Deshacer lo último que hiciste". Una tarea nueva que corrige algo lo declara ahí.
 - **Según lo que se está haciendo.** Al abrir la guía van primero las tareas de la venta que estaba abierta, de lo
   pendiente y de la pantalla de la que se viene. Si algo todavía no se puede hacer, dice por qué.
 - **Pasos que se entienden al leerlos.** Cada uno nombra el botón y la pantalla, sin "aquí" ni "este botón".
@@ -260,17 +263,46 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
 
 - **Dónde:** la pregunta, la respuesta y la corrección de una venta, y los paneles de producto,
-  vendedor, descuentos y cuota (`useBorrador`). Las reglas, la carga de archivos y la tabla de cuotas y
-  descuentos no lo usan: la tabla guarda cada celda al salir de ella.
+  vendedor, descuentos y cuota (`useBorrador`). También las reglas y la respuesta de un vendedor en el
+  cierre. La tabla de cuotas y descuentos guarda cada celda al salir de ella: solo quedan como borrador
+  los montos que no se entienden y el que se escribía al cerrar la app. La carga de archivos no lo usa.
 - **Cuándo:** se escribe con cada tecla en este equipo (`borradores.js`, localStorage).
 - **Salida:** solo se quita al guardar o con "Descartar borrador", la única acción que pide
   confirmación. Estos formularios dicen "Cerrar" y no "Cancelar", porque cerrar no descarta.
 - **A la vista:** bloque en la venta con lo escrito, su fecha y "Continuar"; "Con borrador" en la
   lista y como filtro de motivo; un punto en la pieza del caso a pantalla completa.
-- **Sin efecto en los datos:** no cambia montos ni estados y no va en las copias de seguridad.
+- **Sin efecto en los datos:** no cambia montos ni estados. Va en las copias de seguridad.
 - Solo guarda los campos que cambiaron. Si una carga cambia los demás, el formulario usa los vigentes.
 - Una respuesta a medias se guarda con la venta al marcarla como revisada o excluirla.
 - Los borradores de los datos de demostración van aparte de los propios.
+
+### Archivos en la computadora (2026-12-24)
+
+Pedido de Gonzalo: que todo se guarde con detalle y que los archivos queden ordenados. En la carpeta que
+la persona elige una sola vez (Configuración, Datos):
+
+```
+Copias de seguridad/
+  Copia de comisiones 2026-10-05.json.gz
+2026-09 del 22 de agosto al 21 de setiembre/
+  Archivos cargados/2026-10-05 ventas.xlsx
+  Reportes/Liquidación 2026-09.pdf
+```
+
+- **Nombres:** salen de `src/domain/archivos.js`. La carpeta de un periodo empieza con su año y su mes,
+  para que el explorador de archivos las muestre en orden.
+- **Archivos cargados:** el Excel original de cada carga de ventas y de cada lista de precios, con la fecha
+  en que se cargó. Un archivo con ventas de varios periodos queda en cada uno. No se guarda dos veces en la misma carpeta.
+- **Reportes:** el PDF y el Excel van a su periodo. Uno con el mismo nombre recibe un número: un reporte ya
+  entregado no se reemplaza. Sin carpeta, o si no se puede escribir en ella, se descargan.
+- **Copias:** una por cada día con cambios. Se conservan las 30 más recientes y la última de cada mes.
+  Incluyen los datos, el historial, los borradores y el perfil.
+- **Compatibilidad:** las copias sueltas de versiones anteriores pasan a su carpeta. Se escriben completas
+  antes de quitar la suelta. Las que no traen borradores ni perfil se restauran igual.
+- **Restaurar:** antes se conserva lo actual, en la carpeta o como descarga. Los borradores de la copia se
+  suman a los actuales y, en un mismo lugar, queda el más reciente. El perfil solo se completa si no tiene
+  nombre. La restauración queda en el historial.
+- Los datos de demostración y la práctica de la guía no dejan archivos en la carpeta.
 
 ## 10. Temas
 

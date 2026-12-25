@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { completarLista } from '../../domain/listaInicial.js';
 import { fecha, numero, plural, soles } from '../../lib/formato.js';
-import { useDatos } from '../../store/DatosContext.jsx';
+import { useConservarExcel, useDatos } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
 import { ACEPTA_EXCEL, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
@@ -25,11 +25,14 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
   const [leido, setLeido] = useState(null);
   const [leyendo, setLeyendo] = useState(false);
   const cancelar = useRef(null);
+  const original = useRef(null);
+  const conservarExcel = useConservarExcel();
   useEffect(() => () => cancelar.current?.(), []);
 
   const leer = (file) => {
     if (!file) return;
     cancelar.current?.();
+    original.current = file;
     setArchivo(file.name);
     setLeido(null);
     setLeyendo(true);
@@ -43,6 +46,7 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
   const aplicar = () => {
     mutate(todos(reemplazarProductos(periodo.id, resultado.productos), registrar({ accion: 'lista-inicial', periodo: periodo.id, archivo, nuevos: resultado.nuevos.length })),
       { mensaje: `Completaste la lista de precios: ${plural(cambian, 'producto', 'productos')}.` });
+    conservarExcel([periodo], original.current);
     onCerrar();
   };
 

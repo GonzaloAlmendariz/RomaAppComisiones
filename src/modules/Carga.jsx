@@ -11,7 +11,7 @@ import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } fro
 import { IconCargar, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
 import { useConsulta } from '../lib/consulta.js';
 import { rutaDe } from '../navigation.js';
-import { useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
+import { useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
@@ -178,6 +178,8 @@ export default function Carga() {
   const [, setParams] = useSearchParams();
   const [params, cambiar] = useConsulta(['deshacer']);
   const pagina = useRef(null);
+  const original = useRef(null); // el Excel elegido, para conservarlo al cargarlo
+  const conservarExcel = useConservarExcel();
   const [archivo, setArchivo] = useState('');
   const [modificado, setModificado] = useState(null);
   const [leido, setLeido] = useState(null);
@@ -208,6 +210,7 @@ export default function Carga() {
   const leer = async (file) => {
     if (!file) return;
     limpiar();
+    original.current = file;
     setArchivo(file.name);
     if (!/\.xlsx$/i.test(file.name)) {
       setLeido({ lineas: [], errores: [{ fila: 0, mensaje: 'El archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.' }] });
@@ -307,6 +310,7 @@ export default function Carga() {
       // El efecto en el pago se registra cuando hay un solo periodo: con varios, no sería el de ninguno.
       ...(conCambios.length === 1 && !nuevos.length ? { pagos: pagosDe(conCambios[0].id) } : {}),
     });
+    conservarExcel(conCambios.map((p) => periodoPorId(p.id)), original.current);
     if (!conCambios.some((p) => p.id === periodo.id)) irAPeriodo(conCambios.at(-1).id);
     limpiar();
     // El botón está al final de la comparación y lo que llegó se resume al inicio.

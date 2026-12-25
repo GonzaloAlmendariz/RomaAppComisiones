@@ -95,7 +95,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Devolver un periodo cerrado a revisión | Reabrir periodo | Desbloquear, Restaurar |
 | Guardar todos los datos en un archivo | Descargar copia | Exportar, Backup, Respaldar |
 | Volver a una copia | Restaurar copia | Importar, Recuperar |
-| Elegir dónde se guarda la copia automática | Elegir carpeta | Vincular, Sincronizar |
+| Elegir dónde quedan las copias, los Excel cargados y los reportes | Elegir carpeta | Vincular, Sincronizar |
 | Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
 | Descargar reporte | Exportar a Excel, Exportar a PDF | Descargar, Download, Generar |
 
