@@ -22,6 +22,7 @@ const SUGERIDAS = {
   ANULADA: ['Vendedor', '¿Por qué se anuló el documento y cuál lo reemplaza?'],
   FUERA_DE_PERIODO: ['Vendedor', '¿Por qué la venta tiene una fecha de otro periodo?'],
   AUSENTE_EN_ARCHIVO: ['Vendedor', '¿Se anuló este documento? Si se reemplazó, indícame cuál es el nuevo.'],
+  VERSIONES: ['Vendedor', '¿Cuál de estas versiones de la venta es la correcta?'],
   CAMBIO_EN_SIEERP: ['Vendedor', '¿Por qué cambió esta venta en SIEERP?'],
 };
 

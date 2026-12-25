@@ -422,5 +422,8 @@
 .tabla-cambios.comparar-excel__tabla :is(th, td):first-child { padding-inline-start: var(--espacio-2); }
 .tabla-cambios.comparar-excel__tabla :is(th, td):last-child { padding-inline-end: var(--espacio-2); }
 .comparar-excel__precios, .comparar-excel__codigo { display: block; }
+/* Los títulos de los montos en dos líneas dejan lugar al motivo. */
+.comparar-excel__region .tabla th.fin { min-inline-size: 0; }
+.comparar-excel__region .tabla th.fin .tabla__orden { white-space: normal; text-align: end; text-wrap: balance; }
 .comparar-excel__motivo { display: block; min-inline-size: 19ch; white-space: normal; color: var(--color-advertencia-texto); font-weight: var(--peso-medio); }
 .tabla-cambios__producto a { color: var(--color-primario); }

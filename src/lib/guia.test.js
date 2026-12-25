@@ -234,6 +234,8 @@ bajé tres meses en un solo archivo|varios-periodos
 una factura que cargué ya no sale en sieerp|ventas-ausentes
 me faltan ventas en el archivo nuevo|ventas-ausentes
 qué significa ausente en el archivo|ventas-ausentes
+la misma venta está con dos precios distintos en el excel|elegir-version
+qué hago si hay dos versiones de una boleta|elegir-version
 quiero cargar solo uno de los dos meses del excel|varios-periodos
 anularon una factura en sieerp después de cargarla|ventas-ausentes,excluir-venta
 dónde quedó guardado el pdf de agosto|encontrar-archivos,exportar-reportes

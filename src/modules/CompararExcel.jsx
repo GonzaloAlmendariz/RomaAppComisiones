@@ -104,7 +104,7 @@ export function CompararExcel({ periodo, calculo }) {
       {excel.sinLeer.length > 0 && (
         <Banner><strong>Falta el "TOTAL A PAGAR" de algún periodo en {excel.sinLeer.length === 1 ? 'la hoja' : 'las hojas'} {enLista(excel.sinLeer.map((h) => `"${h}"`))}.</strong> Esas ventas no se compararon.</Banner>
       )}
-      <Region desplazable data-recorrido="comparar-tabla">
+      <Region desplazable className="comparar-excel__region" data-recorrido="comparar-tabla">
         <DataTable etiqueta="Total de cada vendedor en la app y en el Excel" columnas={COLUMNAS} filas={filas} idFila={(f) => f.codigo}
           onSeleccionar={(codigo) => cambiar({ comparado: codigo })} accion="Ver detalle" />
       </Region>

@@ -75,7 +75,7 @@ Las pruebas mutantes encontraron dos gates que daban verde sin medir bien:
 ## Registro de datos (2026-12-24)
 
 `qa:registro` recorre la corrección de una venta, una consulta con su
-respuesta, dos cargas seguidas en las que cambia una venta ya revisada, seis cargas de las que quedan cinco, dos cargas que se deshacen y una que recupera lo ya revisado, un archivo repartido entre dos periodos, una venta que deja de figurar, el nombre del saludo, la bienvenida con su paso a la guía de uso, el registro de un vendedor desde la
+respuesta, dos cargas seguidas en las que cambia una venta ya revisada, seis cargas de las que quedan cinco, una venta con dos versiones que espera la elección, una lista de precios sin fecha clara y con dos columnas para el mismo monto, dos cargas que se deshacen y una que recupera lo ya revisado, un archivo repartido entre dos periodos, una venta que deja de figurar, el nombre del saludo, la bienvenida con su paso a la guía de uso, el registro de un vendedor desde la
 revisión, la tabla de cuotas y descuentos con pegado, lo que devuelve "Deshacer", el paso a la venta siguiente, la cuota
 del vendedor, la búsqueda y la ficha de un producto, la confirmación de un producto, la devolución de una venta revisada, la búsqueda de una venta por su documento, el primer día sin datos, la comparación con un Excel de comisiones, el uso con teclado y el orden de las tareas del Inicio.
 

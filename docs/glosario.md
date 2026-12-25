@@ -63,6 +63,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Venta calculada sin problemas | Calculada | ok, procesada, válida |
 | Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
 | Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
+| El mismo producto de un documento, que el Excel trae más de una vez con datos distintos | Versiones de una misma venta | duplicado, conflicto | Si los datos son iguales, es una fila repetida |
 | Venta ya cargada que un archivo posterior no trae | Ausente | perdida, faltante, anulada (no se sabe si lo está) |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
 | Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
@@ -92,6 +93,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Quitar una venta del cálculo | Excluir venta | Eliminar, Borrar |
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
 | Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
+| Elegir cuál de las versiones de una venta vale | Usar esta versión | Resolver, Descartar duplicado |
+| Confirmar que las versiones son ventas distintas | Contar las dos | Ignorar, Mantener ambas |
 | Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
 | Mostrar qué columnas lleva un archivo | Ver formato | Especificación, Estructura |
 | Bajar un Excel con las columnas listas | Descargar plantilla | Template, Modelo |

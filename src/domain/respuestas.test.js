@@ -11,7 +11,7 @@ import { periodoPorId } from './periodo.js';
 import { conArrastre, configPredeterminada } from './reglas.js';
 import { propios } from './carga.js';
 import { seguimientoDelSobreprecio } from './sobreprecio.js';
-import { corregirLinea, marcarProvis, marcarRevisada } from '../store/mutators.js';
+import { consultarLinea, contarVersiones, corregirLinea, marcarProvis, marcarRevisada } from '../store/mutators.js';
 
 const producto = (extra = {}) => ({ codigo: '9000100', precioBase: 5000, precioTienda: 4900, precioMinimo: null, comision1: 400, comision2: 600, ...extra });
 const venta = (extra = {}) => ({
@@ -254,6 +254,16 @@ test('una venta revisada o corregida vuelve a Por revisar si después cambia su 
   // Subir de nivel de cuota no obliga a revisar otra vez.
   const conCuota = { ...conMotivo, periodos: conMotivo.periodos.map((p) => ({ ...p, config: { ...p.config, cuotas: { '01': [1, 2] } } })) };
   assert.equal(lineasDe(conCuota).get('v1').estado, 'calculada');
+});
+
+test('una consulta u otra versión reabren una venta revisada con su propio motivo, sin decir que cambió el cálculo', () => {
+  const revisada = marcarRevisada('2026-01', 'v1')(datos(mes('2026-01', [venta({ precioVenta: 4000 })])));
+  const consultada = lineasDe(consultarLinea('2026-01', 'v1', { pregunta: '¿Qué precio?' })(revisada)).get('v1');
+  assert.deepEqual([consultada.estado, consultada.observaciones.includes(OBS.CAMBIO_TRAS_REVISION)], ['por-revisar', false]);
+  const conVersion = { ...revisada, periodos: revisada.periodos.map((p) => ({ ...p, lineas: p.lineas.map((l) => ({ ...l, version: { grupo: 'g', n: 0, porConfirmar: true } })) })) };
+  const l = lineasDe(conVersion).get('v1');
+  assert.deepEqual([l.estado, l.observaciones[0], l.observaciones.includes(OBS.CAMBIO_TRAS_REVISION)], ['por-revisar', OBS.VERSIONES, false]);
+  assert.equal(lineasDe(contarVersiones('2026-01', 'v1')(conVersion)).get('v1').estado, 'calculada');
 });
 
 test('la tarjeta Provis escrita a mano se deposita bajo la cuota y no se suma dos veces', () => {

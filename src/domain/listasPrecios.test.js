@@ -344,3 +344,57 @@ test('un archivo solo con promociones lo dice', () => {
   assert.equal(l.items.length, 0);
   assert.match(l.errores[0].mensaje, /solo tiene promociones/);
 });
+
+test('la fecha de vigencia se reconoce como se escriba, y si no está clara queda sin fecha', async () => {
+  const { datosDelComunicado } = await import('./listasPrecios.js');
+  const once = (anio) => ({ dia: 11, mes: 9, anio });
+  const casos = {
+    'VIGENTE DESDE EL 11 SETIEMBRE': once(null), 'A partir del 11 de setiembre': once(null), 'Precios vigentes a partir del día 11 de septiembre del 2026': once(2026),
+    'Rige desde el 11/09/2026': once(2026), 'VIGENCIA: 11 de setiembre': once(null), 'Vigencia: 11-09-26': once(2026), 'Desde 2026-09-11': once(2026),
+    'Válido desde el viernes 11 de set. de 2026': once(2026), 'Vigente del 11 al 30 de setiembre': once(null), 'vigencia 11-set-26': once(2026),
+    'A partir del 1° de octubre': { dia: 1, mes: 10, anio: null }, 'Rige desde el 1ro de octubre': { dia: 1, mes: 10, anio: null }, 'Vigente desde el primero de octubre': { dia: 1, mes: 10, anio: null },
+    // No dicen desde cuándo rige, o dicen algo imposible.
+    'Vigente hasta el 30 de setiembre': null, 'Vigencia: hasta 30/09/2026': null, 'Lista del 11/09/2026': null, 'Vigente desde el 31/02/2026': null,
+    'Vigente desde el 09/25/2026': null, 'Descuento desde 10 cajas': null, 'Vigente desde la próxima semana': null,
+  };
+  for (const [texto, esperado] of Object.entries(casos)) assert.deepEqual(datosDelComunicado([texto]).vigente, esperado, texto);
+  assert.equal(datosDelComunicado(['Vigente desde el 11 de setiembre', 'Las promociones rigen desde el 15 de setiembre']).vigente, null, 'dos fechas');
+  assert.deepEqual(datosDelComunicado(['Vigente desde el 11 de setiembre'], 'lista vigente 11-09-2026.xlsx').vigente, once(2026), 'la misma dos veces');
+});
+
+test('dos columnas con montos distintos para un dato no se eligen solas', () => {
+  const con = (enc, ...filas) => leerListaPrecios([['Código', 'Producto', ...enc], ...filas.map((f, i) => [`${i + 1}`, 'DEMO', ...f])]);
+  const nuevos = con(['P1', 'P2', 'P3', 'P1 NUEVO', 'P2 NUEVO', 'P3 NUEVO'], [10, 11, 12, 20, 21, 22]);
+  assert.equal(nuevos.items.length, 0);
+  assert.match(nuevos.errores[0].mensaje, /"P3" \(columna E\) y "P3 NUEVO" \(columna H\)/);
+  for (const enc of [['P1', 'P2', 'P3', 'P3'], ['P1', 'P2', 'P3', 'PRECIO PÚBLICO'], ['P1', 'P2', 'P3', 'Nuevo P3']]) assert.match(con(enc, [10, 11, 12, 13]).errores[0]?.mensaje ?? '', /Hay más de una columna con montos para "P3"/, enc.join());
+  assert.match(con(['P1', 'P2', 'P3', 'COMI', 'COMI NUEVA'], [10, 11, 12, 1, 2]).errores[0].mensaje, /"COMI" \(columna F\) y "COMI NUEVA"/);
+  // Con los mismos montos, o sin ninguno, da igual cuál se lea.
+  assert.equal(con(['P1', 'P2', 'P3', 'P3 NUEVO'], [10, 11, 12, 12]).items.length, 1);
+  assert.equal(con(['P1', 'P2', 'P3', 'P3 NUEVO'], [10, 11, 12, null]).items.length, 1);
+  // El precio anterior y las diferencias no compiten con el vigente: se dice que no se usan.
+  const otros = con(['P1', 'P2', 'P3', 'P3 ANTERIOR', 'VAR % P3', 'PRECIO OFERTA', 'PIEZAS'], [10, 11, 12, 9, 5, 8, 4]);
+  assert.deepEqual([otros.items.length, otros.sinUsar], [1, ['P3 ANTERIOR', 'VAR % P3', 'PRECIO OFERTA']]);
+});
+
+test('COMI 1 y COMI 2 son las dos comisiones, y COMI con C2 no pierde la segunda', () => {
+  for (const enc of [['COMI 1', 'COMI 2'], ['COMI', 'C2']]) {
+    const [it] = leerListaPrecios([['Código', 'Producto', 'P1', 'P2', 'P3', ...enc], ['1', 'DEMO', 10, 11, 12, 1, 2]]).items;
+    assert.deepEqual([it.comision1, it.comision2], [100, 200], enc.join());
+  }
+});
+
+test('una lista sin P2 conserva el registrado si queda entre los precios nuevos, y si no, lo dice', () => {
+  const productos = [{ codigo: '1', descripcion: 'UNO', precioBase: 1200, precioTienda: 1100, precioMinimo: 1000, comision1: 200 }];
+  const lista = (p1, p3) => leerListaPrecios([['Código', 'Producto', 'P1', 'P3'], ['1', 'UNO', p1, p3]]);
+  const opciones = { origen: 'L', desde: '2026-09-10', inicioPeriodo: '2026-08-22' };
+  for (const o of [{}, opciones]) {
+    const r = aplicarListaPrecios(productos, lista(10.5, 12.5), o);
+    assert.equal((r.productos[0].vigencias?.[0] ?? r.productos[0]).precioTienda, 1100);
+    assert.deepEqual([r.tiendaConservada, r.tiendaRetirada], [[{ codigo: '1', descripcion: 'UNO', monto: 1100 }], []]);
+    // Un P2 por debajo del nuevo mínimo daría sobreprecio donde no lo hay.
+    const lejos = aplicarListaPrecios(productos, lista(20, 22), o);
+    assert.equal((lejos.productos[0].vigencias?.[0] ?? lejos.productos[0]).precioTienda, null);
+    assert.equal(lejos.tiendaRetirada.length, 1);
+  }
+});
