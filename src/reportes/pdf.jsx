@@ -165,7 +165,10 @@ function Conceptos({ s, filas }) {
         const cero = f.monto === 0;
         return (
           <View key={f.codigo} style={s.concepto} wrap={false}>
-            <Text style={[f.monto < 0 && s.conceptoResta, cero && s.conceptoCero]}>{nombre}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[f.monto < 0 && s.conceptoResta, cero && s.conceptoCero]}>{nombre}</Text>
+              {f.nota && <Text style={[s.nota, f.monto < 0 && s.conceptoResta]}>{f.nota}</Text>}
+            </View>
             <Text style={cero ? s.conceptoCero : f.monto < 0 ? s.negativo : undefined}>{soles(f.monto)}</Text>
           </View>
         );

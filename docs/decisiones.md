@@ -80,11 +80,11 @@ movimiento se limitaba a diálogos, avisos y lo que cambia al guardar.
 | Filtrar, ordenar o resolver | Cada fila se desliza desde su lugar anterior |
 | Pasar a otra venta o a otro paso del cálculo | El contenido entra desde el lado hacia el que se avanza |
 | Guardar | Se ilumina la fila que cambió, después el subtotal y el total. El aviso traza su marca |
-| Pasar de los datos propios a los inventados, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos inventados" y al retirarse ya están los otros datos |
+| Pasar de los datos propios a los de ejemplo, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos de ejemplo" y al retirarse ya están los otros datos |
 | Señalar un gráfico o su leyenda | Lo señalado queda en color y lo demás se atenúa |
 
 - Las respuestas duran entre 120 y 520 ms y ninguna impide seguir. La luz de una fila
-  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los inventados,
+  que cambió dura cerca de 1 segundo. La excepción es el paso entre los datos propios y los de ejemplo,
   de unos 2 segundos: Gonzalo pidió que sea una transición elegante, y hay que alcanzar a leer cuáles se ven.
 - Las cifras no cuentan desde cero: al abrir una pantalla ya están completas.
 - Al guardar, primero se mueve la causa y después su consecuencia, en menos de 1 segundo
@@ -119,6 +119,9 @@ Pedido de Gonzalo: filtros, columnas y datos ordenados igual en toda la app. Lo 
 | Celda sin dato | Una raya con su texto para lectores de pantalla | `SinDato` |
 | Bordes | Título de la página, pestañas, tarjetas y tablas empiezan en la misma vertical. El contenido de una tarjeta empieza donde su título | `src/styles/orden.css` |
 | Tarjetas en fila | Cifra, gráfico y botón a la misma altura | `Heroe` y `subgrid` |
+| Periodo en el menú | Siempre dos líneas. Si lleva el año, el mes va abreviado: "Del 22 dic 2026" y "al 21 ene 2027" | `NombrePeriodo` |
+| Columnas del Inicio | Terminan a la misma altura: los accesos directos se reparten el alto que sobra | `src/styles/orden.css` |
+| Pantalla sin ventas | Un mensaje y la acción que la llena, en lugar de gráficos en cero o una tabla sin filas | `EmptyState` |
 | Monitor grande | Las tarjetas llegan al mismo borde derecho que el encabezado, a cualquier ancho. Desde unos 1 750 px de ventana, Configuración pasa a dos columnas. Los formularios, los resultados y los párrafos no se estiran | `src/styles/ancho.css` |
 | Tarjetas de una página | La misma junta de 8 px entre ellas y el título sin raya debajo | `src/styles/orden.css` |
 | Cifra protagonista | Una por pantalla, en azul: el total a pagar. Las demás van en tinta | `src/styles/orden.css` |
@@ -152,8 +155,8 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
 - **Pasos que se entienden al leerlos.** Cada uno nombra el botón y la pantalla, sin "aquí" ni "este botón".
 - **Dos formas de verlos en la app.** "Mostrar en la app" los señala sobre los datos propios y nunca pulsa nada
   que los cambie (`cambia`). Sigue con la venta, el vendedor o el producto que la persona abra. Si no abrió
-  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos inventados" los hace sobre el mes de práctica.
-- **Sobre un mes inventado.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
+  ninguno, muestra uno y dice que es un ejemplo. "Practicar con datos de ejemplo" los hace sobre el mes de práctica.
+- **Sobre un mes de ejemplo.** Gonzalo pidió hacerlo con datos ficticios. La práctica ocurre en las
   pantallas reales con un mes de práctica completo (`src/domain/practica.js`): unas 250 ventas, 9 por
   revisar, cada una con su motivo, y cuotas con niveles alcanzados y uno por poco.
 - **Separado de los datos propios.** `PracticaProvider` pone esos datos en lugar de los de la persona,
@@ -181,6 +184,37 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
 - Reemplaza la invitación que aparecía en el Inicio. La presentación breve de cada
   sesión se mantiene.
 
+### Avisos antes del cierre (2026-12-25)
+
+La app señala lo que conviene comprobar antes de pagar. Gonzalo pidió que se entienda sin esfuerzo, así que
+cada aviso dice primero qué pasa, hace una sola pregunta y se responde con un clic.
+
+- **Ningún aviso cambia un monto por su cuenta** ni impide cerrar. Lo confirmado no vuelve a aparecer, salvo que cambie
+  el dato que se confirmó (`src/domain/confirmados.js`).
+- **Cuotas por confirmar**, sobre la tabla de cuotas: cuotas copiadas del periodo anterior, un vendedor que vendía sin
+  cuota y otro que pudo ingresar a mitad del periodo. Antes de guardar la fecha se muestra la cuota que resulta.
+- **Saldos por descontar**, sobre la tabla de descuentos: un total en contra del periodo anterior se descuenta o no.
+- **Pagos por confirmar**, en Reportes: ventas, comisión o descuentos lejos de lo habitual, un total en contra o un
+  vendedor que solía tener ventas Provis y no tiene ninguna. Los límites están en `src/domain/avisosPago.js`. Son un criterio propio, sin medir
+  con datos de la empresa. La comisión no se compara con un periodo que quedó bajo la cuota.
+- Se ven tres casos y el resto se abre, para que la lista no tape la tabla.
+- **El visto bueno se registra por vendedor.** Cuando el periodo terminó, quien ya tiene todo revisado puede darlo
+  aunque a otro le falten ventas. El periodo se cierra cuando están todos.
+- **Ventas que llegan después del cierre**: Carga de ventas calcula cuánto le correspondía a cada vendedor con ellas y propone pagarlo en el
+  periodo abierto, con retención. El periodo cerrado no cambia. Si el resultado es menor, solo se informa.
+- **Nota junto a un monto**: se escribe en los descuentos y sale en la liquidación, el PDF y el Excel.
+- **Comisión con nivel 1 y con nivel 2**: las ventas de un vendedor muestran las dos, y cuál se paga según su cuota.
+
+### Tareas del Inicio (2026-12-25)
+
+- Con dos periodos sin cerrar, el Inicio muestra las tareas de ambos, uno junto al otro. Los periodos se cruzan porque
+  el anterior se cierra cuando el siguiente ya tiene ventas.
+- Cargar ventas sigue pendiente mientras falten vendedores o los últimos días. Se termina al cargar esos días
+  o con "No hubo más ventas".
+- "Más adelante" reúne lo que espera a que estén todas las ventas. No se cuenta entre las pendientes.
+- "Trabajo sin terminar" reúne lo escrito sin guardar en cualquier pantalla.
+- La guía responde "¿y ahora qué?" con la primera tarea pendiente.
+
 ### Historial de cambios (2026-12-24)
 
 - Muestra el periodo abierto, del cambio más reciente al más antiguo. Un registro sin periodo se
@@ -201,8 +235,8 @@ necesita es ver cómo se hace en la app. Al ver la primera versión precisó: "M
   archivo" muestra cada uno, permite dejarlo fuera y, al elegir su fila, muestra su comparación.
 - Un periodo cerrado se muestra y no cambia. Uno sin abrir se abre al cargar. Si es futuro o tiene menos
   del 5 % del archivo, aparece desactivado, porque suele ser una fecha mal escrita.
-- Cada periodo guarda su propia carga y se deshace por separado. En el historial, el archivo cuenta una
-  sola vez para el tope de cinco (`carga.grupo`).
+- Cada periodo guarda su propia carga y se deshace por separado. En el historial, las partes de un archivo
+  quedan en el mismo día (`carga.grupo`).
 - **Ausentes:** una venta ya cargada que el archivo no trae puede ser un documento anulado o un archivo
   incompleto. La app nunca la excluye por su cuenta. Las opciones son "Dejar como están", "Pasar a Por
   revisar" y "Excluir".
@@ -253,12 +287,38 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
   ventas y el de archivo anterior al último cargado.
 - Una venta que está en dos hojas o archivos se cuenta una vez, como las copias de una misma hoja.
 - Para saber si un archivo es anterior a lo cargado se recuerdan todos los del periodo (`periodo.descargas`), y
-  no solo los cinco del historial. Si el archivo se volvió a guardar, su fecha no sirve: se avisa de las ventas
+  no solo los del historial. Si el archivo se volvió a guardar, su fecha no sirve: se avisa de las ventas
   que vuelven a un dato que otra carga ya había reemplazado (`linea.previos`).
 - Las columnas que no se usan se nombran. Las ventas de filas u hojas ocultas se cuentan, se avisa y se
   pueden dejar fuera (`src/lib/libro.js`).
 - Un archivo con más de tres periodos es un histórico: no se propone abrir los anteriores al primero que
   se usa en la app.
+
+### Avance por vendedor e historial por día (2026-12-25)
+
+- "Ventas por vendedor", en Carga de ventas, muestra la última venta y la última carga de cada uno
+  (`src/domain/avanceVentas.js`). Quien queda más de tres días por detrás de la fecha más reciente se muestra
+  "Por confirmar", salvo que su archivo llegara el mismo día que el último: entonces se sabe que no vendió. Los
+  demás van plegados.
+- La app no supone que el archivo falta: la persona carga su archivo o indica "No vendió". La marca
+  (`periodo.sinVentas`) vale hasta la fecha confirmada y deja de valer si después el vendedor vuelve a quedar atrás
+  o llegan ventas suyas. No cambia ningún monto.
+- El historial agrupa los archivos por día de carga, en la hora de la computadora, y conserva cinco días. Antes
+  conservaba cinco archivos, y una sola descarga de seis vendedores ya borraba el primero.
+- Un día se deshace completo o archivo por archivo, con las reglas de "Deshacer una carga".
+
+### Efecto de una lista en las ventas cargadas (2026-12-25)
+
+- Antes de aplicar una lista se lee en una oración cuántas ventas cambian de comisión, el producto que más
+  cambia y a cuántos vendedores les cambia el total (`src/domain/efectoLista.js`). El detalle se abre aparte.
+- Una venta ya revisada que cambia vuelve a Por revisar, con la observación "Cálculo distinto del revisado". La
+  vista previa dice cuántas son y muestra su comisión de antes y la de ahora.
+- **Precio por comprobar:** un precio en cero, un orden equivocado entre mínimo, tienda y público, o uno
+  muy lejos del actual, de los precios a los que se vendió o del cambio habitual de la misma lista. Se pregunta
+  por cada producto si se aplica o se deja fuera. Sin respuesta, se aplica el de la lista.
+- El cambio habitual se usa desde ocho productos con precio anterior, y señala lo que se aparta más de 15 %. Si se
+  aparta más de la quinta parte de la lista, no hay un cambio habitual y esta referencia no se usa.
+- Un producto que se deja fuera conserva su precio y no cuenta como aplicado.
 
 ### Versiones de una misma venta (2026-12-25)
 
@@ -363,6 +423,30 @@ Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea u
 - El Excel se reconoce por sus encabezados y rótulos del pie (`src/domain/excelAnterior.js`), no por el nombre de las
   hojas.
 
+### Ventas que se resuelven juntas y decisiones anteriores (2026-12-25)
+
+Estado: **tomada**, a partir de las propuestas aprobadas por Gonzalo ese día. La app propone con su motivo y la
+persona confirma. Ninguna propuesta cambia un pago por sí sola.
+
+- **Orden de lectura:** primero una frase con el resultado, después una sola pregunta o acción, y el detalle solo si
+  se abre. Pedido de Gonzalo: que cada pantalla sea fácil de comprender.
+- **Posibles Provis:** una venta se propone si al menos un tercio de las ventas anteriores de su producto fueron
+  Provis, o si su vendedor ya tiene marcada otra del mismo producto en el periodo. La casilla viene marcada solo con 5
+  ventas anteriores o más y 80 % de ellas Provis. SIEERP no las distingue y un mismo producto se vende de las dos
+  formas, así que nunca se marcan solas. "Ninguna es Provis" deja de proponerlas.
+- **Bajo el precio real, por vendedor:** se aceptan juntas las que solo tienen ese motivo. Antes se dice si el
+  sobreprecio del vendedor alcanza o cuánto se le descontaría. Una diferencia mayor de 20 % queda aparte, porque
+  puede ser un error de digitación. Si casi todas las ventas de un producto están por debajo, se propone comprobar su
+  precio en la lista.
+- **Devoluciones que coinciden:** mismo vendedor, producto y precio que su venta, sin devolver más de lo vendido entre
+  todas las notas de crédito. Las demás se revisan una por una.
+- **Clientes con ventas excluidas:** la venta siguiente del cliente pasa a Por revisar y sigue sumando hasta que se
+  decida. Basta una exclusión con motivo de trabajador o transferencia, o dos sin motivo. "Sí cuenta" deja de
+  preguntar por ese cliente. Una venta ya revisada no se reabre por esto.
+- **Decisiones anteriores:** mismo producto y mismo motivo. Informan y no cambian la recomendación. No se muestran
+  bajo el precio mínimo ni en devoluciones: ahí cada venta necesita su aprobación o su propia venta.
+- **Motivo de una decisión:** opcional, se guarda con ella y se quita con ella. Una carga nueva no lo borra.
+
 ### Borradores (2026-12-24)
 
 Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la app: queda como borrador.
@@ -445,12 +529,18 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   nombre de "Soporte". La encargada ve en Configuración, Acceso, que ese acceso existe y qué permite.
 - **Perfil:** nombre, cargo y bienvenida son de cada DNI. Soporte no tiene perfil: no aparece como responsable ni en
   "Elaborado por" de los reportes. El tipo de acceso se elige en `npm run web:accesos`.
-- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. Lo inventado queda solo en la
+- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. El mes de ejemplo queda solo en la
   práctica de la guía. Los datos de demostración que hubiera en la cuenta se retiran al abrir.
 - **Excel elegidos:** se conservan como vinieron, cifrados, también los que no se pudieron leer. Quedan los 60 más
   recientes, hasta 1 GB. Se descargan en Configuración, Datos.
 - **Registro de errores:** fecha, pantalla, versión, laptop, mensaje y lugar del código, cifrado. Del mensaje se
   quitan los textos entre comillas, los correos y los números largos. Solo lo ve soporte. Quedan los 300 más recientes.
+- **Problemas reportados:** Gonzalo pidió un formulario sencillo para avisar de un error. "Reportar un problema" está al pie de
+  la barra lateral y en la pantalla que no se pudo mostrar. Pide solo qué pasó y si impide trabajar. La app agrega la
+  pantalla, la fecha, la laptop, la versión y las fallas de los últimos 30 minutos. Sin internet queda pendiente y se envía
+  después. Va cifrado y con el texto completo. En la app instalada y en la práctica no aparece, porque no hay a quién enviarlo.
+  Soporte ve cuántos hay por resolver en su franja y la lista en Configuración, Acceso. Puede marcarlos como resueltos sin
+  permitir cambios, porque no toca los datos, y quien reportó lo ve en el mismo formulario. Quedan los 500 más recientes.
 - **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
   vuelve la anterior.
 - **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.

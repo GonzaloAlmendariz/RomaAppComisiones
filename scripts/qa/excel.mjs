@@ -75,6 +75,10 @@ export const conDosVersiones = () => libro('con-versiones.xlsx', [
 
 /** Listas inventadas: sin fecha ni P2, y con dos columnas para cada precio. */
 export const listaSinFecha = () => archivo('lista-demo.xlsx', [{ Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 19, P3: 30, 'P3 ANTERIOR': 29 }, { Código: '9100008', Producto: 'PEGAMENTO 25KG DEMO BLANCO FLEXIBLE', P1: 26, P3: 28, 'P3 ANTERIOR': 27.2 }], ['Código', 'Producto', 'P1', 'P3', 'P3 ANTERIOR']);
+/** Una lista con un precio diez veces mayor y otra comisión para un producto ya vendido. */
+export const listaConPrecioErrado = () => archivo('comunicado-demo.xlsx', [
+  { Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 16, P2: 17, P3: 19, COMI: 0.5 }, { Código: '9100008', Producto: 'PEGAMENTO 25KG DEMO BLANCO FLEXIBLE', P1: 260, P2: 270, P3: 275, COMI: 1 },
+], ['Código', 'Producto', 'P1', 'P2', 'P3', 'COMI']);
 export const listaConDosPrecios = () => archivo('lista-doble.xlsx', [{ Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 19, P2: 20, P3: 22, 'P3 NUEVO': 25 }], ['Código', 'Producto', 'P1', 'P2', 'P3', 'P3 NUEVO']);
 
 /** Un comunicado con promociones antes de la lista, la primera columna vacía y una comisión combinada. */

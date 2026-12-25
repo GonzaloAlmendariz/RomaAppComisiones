@@ -129,6 +129,9 @@ function venta(l, productoPorConfirmar, recargos) {
   };
 }
 
+/** La nota de cada monto va en su fila. Si el monto es cero, no se imprime. */
+const conNotas = (filas, notas = {}) => filas.map((f) => (f.monto && notas[f.codigo] ? { ...f, nota: notas[f.codigo] } : f));
+
 /**
  * @param opciones { datos, periodo, calculo, codigos?: string[] (vendedores a incluir; todos si falta),
  *                   elaboradoPor?: string, ahora?: Date }
@@ -192,7 +195,7 @@ export function armarReporte({ datos, periodo, calculo, codigos = null, elaborad
         nivelCuota: l.nivelCuota,
         cuotas: l.cuotas,
         cuota: l.cuota,
-        filas: l.filas,
+        filas: conNotas(l.filas, periodo.notas?.[l.codigoVendedor]),
         provis: l.provis ?? null,
         porRevisar: l.porRevisar,
         cantidadVentas: l.vigentes,

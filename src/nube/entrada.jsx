@@ -55,6 +55,9 @@ async function abrirApp(raiz, { servicio, deposito, cuenta, llave }) {
     archivos: soporte.archivos,
     abrirArchivo: soporte.abrirArchivo,
     errores: soporte.errores,
+    reportar: soporte.reportar,
+    problemas: soporte.problemas,
+    resolver: soporte.resolver,
     async permitirCambios(activa) {
       await alDia();
       await cuenta.permitirCambios(activa);

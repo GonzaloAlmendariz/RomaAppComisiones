@@ -88,6 +88,14 @@ export function useBorradoresDeVentas(periodo) {
   return useMemo(() => (periodo.estado === 'cerrado' ? new Map() : borradores.porVenta({ demo: datos.demo, periodo: periodo.id, tipos: TIPOS_DE_VENTA })), [borradores, todos, datos.demo, periodo.id, periodo.estado]);
 }
 
+/** Todo lo escrito y sin guardar, en cualquier pantalla: [{ tipo, periodo, id, fecha }]. */
+export function useBorradoresEscritos() {
+  const { datos } = useDatos();
+  const borradores = borradoresDe(datos);
+  const todos = useSyncExternalStore(borradores.suscribir, borradores.todos);
+  return useMemo(() => borradores.lista({ demo: datos.demo }), [borradores, todos, datos.demo]);
+}
+
 export function useQuitarBorrador() {
   const { datos } = useDatos();
   const borradores = borradoresDe(datos);

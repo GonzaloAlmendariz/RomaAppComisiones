@@ -5,7 +5,7 @@ import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
 import { abrir, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -131,19 +131,26 @@ const historialCargas = () => flujo('historial', '/carga', async (p) => {
   const antes = Number(await p.locator('.riel__contador').innerText());
   for (let i = 1; i <= 6; i += 1) await cargar(i);
   const textos = await filas.allInnerTexts();
-  comprobar('quedan las cinco cargas más recientes, la última primero', textos.length === 5 && /ventas-6/.test(textos[0]) && /ventas-2/.test(textos[4]), textos.join(' | '));
+  comprobar('los archivos de un día van juntos, el último primero', textos.length === 7 && /6 archivos/.test(textos[0]) && /ventas-6/.test(textos[1]) && /ventas-1/.test(textos[6]), textos.join(' | '));
+  await filas.first().getByRole('button', { name: /6 archivos/ }).first().click();
+  comprobar('los archivos del día se pliegan', (await filas.count()) === 1, String(await filas.count()));
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.locator('tbody tr[data-index="0"]').waitFor();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').waitFor();
   comprobar('la venta de la carga que salió sigue por revisar', (await p.evaluate(() => document.querySelector('.riel__contador').textContent)) === String(antes + 6), await p.locator('.riel__contador').innerText());
   await p.goBack();
   await deshacer(p);
-  await filas.getByText('ventas-1.xlsx').waitFor();
+  await filas.getByText('5 archivos').waitFor();
+  await p.getByRole('button', { name: /Deshacer la carga de 5 archivos/ }).click();
+  const panel = p.getByRole('dialog', { name: 'Deshacer carga' });
+  comprobar('el día completo se deshace junto', /5 ventas que trajo esta carga salen/.test(await panel.innerText()), await panel.innerText());
+  await p.keyboard.press('Escape');
+  await panel.waitFor({ state: 'detached' });
   // Desde un periodo cerrado, una fila abre las ventas del periodo en que entraron.
   await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-08`);
   await filas.first().click();
   await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
-  await p.locator('tbody tr[data-index="0"]').waitFor();
-  comprobar('una carga abre su propio periodo', (await p.locator('tbody tr[data-index]').count()) === 1 && !p.url().includes('2026-08'), p.url());
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').waitFor();
+  comprobar('una carga abre su propio periodo', (await p.locator('tbody tr[data-index]').count()) === 5 && !p.url().includes('2026-08'), p.url());
 });
 
 // La vista previa de deshacer una carga, lo que pasa con lo ya trabajado y su vuelta con otra carga.
@@ -161,7 +168,7 @@ const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
   const baja = venta({ NroDoc: '0000009', Precio: 17 });
   await cargar('semana-1.xlsx', [venta(), baja]);
   await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
-  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
   await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
@@ -175,7 +182,7 @@ const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
   comprobar('la vista previa muestra lo que sale y lo que vuelve', /1\s+Salen\s+1\s+Con datos anteriores/.test(previa) && /Precio de venta\s+S\/\s16,00\s+S\/\s17,00/.test(previa) && /Vuelve a estar revisada/.test(previa), previa);
   await p.goBack();
   await panel.waitFor({ state: 'hidden' });
-  comprobar('Atrás cierra la vista previa sin deshacer', (await historial.locator('tr').count()) === 2 && p.url().includes('/carga'));
+  comprobar('Atrás cierra la vista previa sin deshacer', (await historial.locator('tr').count()) === 3 && p.url().includes('/carga'));
 
   await boton('semana-2.xlsx').click();
   await panel.getByRole('button', { name: 'Deshacer carga' }).click();
@@ -223,7 +230,7 @@ const repartoYAusentes = () => flujo('reparto', '/carga', async (p) => {
   comprobar('propone señalar la ausente', await p.getByRole('radio', { name: 'Pasar a Por revisar' }).isChecked());
   await boton.click();
   await p.getByRole('button', { name: /de esta carga/ }).click();
-  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
   const detalle = await p.locator('.inspector').innerText();
   comprobar('la ausente espera una decisión', /Ausente en el archivo/.test(detalle) && /0000102/.test(detalle), detalle);
   await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
@@ -300,12 +307,12 @@ const montos = () => flujo('montos', '/vendedores?vista=montos', async (p) => {
 });
 
 const descuentos = () => flujo('descuentos', '/vendedores/02?editar=descuentos', async (p) => {
-  await p.getByLabel('Descuento por celular').fill('77');
+  await p.getByLabel('Descuento por celular', { exact: true }).fill('77');
   await p.getByRole('button', { name: 'Guardar cambios' }).click();
   await p.locator('.panel').waitFor({ state: 'detached' });
   await deshacer(p);
   await p.locator('.panel').waitFor();
-  comprobar('deshacer devuelve los descuentos escritos', (await p.getByLabel('Descuento por celular').inputValue()).startsWith('77'));
+  comprobar('deshacer devuelve los descuentos escritos', (await p.getByLabel('Descuento por celular', { exact: true }).inputValue()).startsWith('77'));
 });
 
 const continuidad = () => flujo('continuidad', '/vendedores/02?vista=lineas&estado=por-revisar', async (p) => {
@@ -362,8 +369,8 @@ const teclado = () => flujo('gráficos con teclado', '/resumen', async (p) => {
 const inicio = () => flujo('inicio', '/inicio', async (p) => {
   await p.locator('.tarea__boton').first().waitFor();
   const tareas = await p.locator('.tarea__texto strong').allInnerTexts();
-  comprobar('primero el dato que afecta a más ventas', /comisión/.test(tareas[0]) && /^Revisar/.test(tareas.at(-1)), tareas.join(' | '));
-  await p.locator('.tarea__boton').first().click();
+  comprobar('primero las ventas que faltan y el dato que afecta a más ventas', /^Cargar las ventas que faltan/.test(tareas[0]) && /comisión/.test(tareas[1]) && /^Revisar/.test(tareas.at(-2)), tareas.join(' | '));
+  await p.locator('.tarea__boton').nth(1).click();
   await p.locator('tbody tr').first().click();
   await p.getByRole('button', { name: 'Completar producto' }).click();
   await p.locator('.panel').waitFor();
@@ -878,12 +885,59 @@ const listaDudosa = () => flujo('lista sin fecha', '/productos?periodo=2026-09&a
   comprobar('el periodo completo se elige a propósito', /Rige para todo el periodo/.test(await panel.innerText()) && await aplicar.isEnabled());
 });
 
+// Quien no tiene ventas recientes se confirma, y la marca se puede quitar.
+const vendedorAtrasado = () => flujo('vendedor atrasado', '/carga?periodo=2026-09', async (p) => {
+  const zona = p.locator('[data-recorrido="carga-vendedores"]');
+  comprobar('dice quién no tiene ventas recientes', /2 vendedores no tienen ventas recientes\. Los demás llegan al 21 de setiembre/.test(await zona.innerText()), await zona.innerText());
+  const elegido = p.waitForEvent('filechooser');
+  await zona.getByRole('button', { name: 'Cargar el archivo de Ana Torres Ruiz' }).click();
+  comprobar('"Cargar su archivo" abre la elección del Excel', Boolean(await elegido));
+  await zona.getByRole('button', { name: 'Ana Torres Ruiz no vendió' }).click();
+  await zona.getByText('1 vendedor no tiene ventas recientes').waitFor();
+  await p.reload();
+  await zona.locator('summary').click();
+  await zona.getByRole('button', { name: 'Quitar "No vendió" de Ana Torres Ruiz' }).waitFor();
+  comprobar('la marca se conserva al recargar', /Ana Torres Ruiz[\s\S]*No vendió/.test(await zona.innerText()), await zona.innerText());
+  await zona.getByRole('button', { name: 'Quitar "No vendió" de Ana Torres Ruiz' }).click();
+  await zona.getByText('2 vendedores no tienen ventas recientes').waitFor();
+});
+
+// Antes de aplicar una lista se ve qué ventas cambian y qué precio conviene comprobar.
+const efectoDeLista = () => flujo('efecto de la lista', '/productos?periodo=2026-09&actualizar=1', async (p) => {
+  const panel = p.locator('.panel');
+  // Una venta ya revisada, de un producto que la lista cambia.
+  await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-09`);
+  await p.setInputFiles('.zona-archivo input', archivo('una-venta.xlsx', [venta({ NroDoc: '0000401', Fecha: '2026-08-24', Precio: 17, cdVend: '05', NOMBRE_VENDEDOR: 'LUIS PAREDES SOTO' })]));
+  await p.locator('.carga__acciones .boton--primario').click();
+  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await p.goto(`${new URL(p.url()).origin}/productos?periodo=2026-09&actualizar=1`);
+  await p.setInputFiles('.panel .zona-archivo input', listaConPrecioErrado());
+  await panel.getByLabel('Rige desde').fill('2026-08-22');
+  const efecto = panel.locator('[data-recorrido="lista-efecto"]');
+  const dudas = panel.locator('[data-recorrido="lista-comprobar"]');
+  await efecto.waitFor();
+  comprobar('señala el precio que se aleja del actual y de lo vendido', /1 precio por comprobar[\s\S]*BLANCO FLEXIBLE[\s\S]*veces el actual[\s\S]*se vendió entre/.test(await dudas.innerText()), await dudas.innerText());
+  const con = await efecto.innerText();
+  comprobar('dice cuántas ventas cambian, de quién y cómo queda el total', /Cambia la comisión de \d+ ventas\.[\s\S]*Cambia el total de \d+ vendedor/.test(con) && /Resultado al aplicar/.test(con), con);
+  await dudas.getByText('No, dejarlo fuera').click();
+  await p.waitForFunction((t) => document.querySelector('[data-recorrido="lista-efecto"]')?.innerText !== t, con);
+  comprobar('el producto que se deja fuera no cambia', (await panel.locator('.resumen-cambios strong').first().innerText()) === '1', await panel.locator('.resumen-cambios').innerText());
+  comprobar('avisa la venta ya revisada que vuelve a Por revisar', /1 venta ya revisada vuelve a Por revisar/.test(await efecto.innerText()), await efecto.innerText());
+  await panel.locator('.panel__pie .boton--primario').click();
+  await panel.waitFor({ state: 'detached' });
+  await p.goto(`${new URL(p.url()).origin}/revisar?periodo=2026-09&obs=CAMBIO_TRAS_REVISION`);
+  await p.getByRole('table', { name: 'Ventas por revisar' }).getByText('0000401').first().waitFor();
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), listaConPromociones(), locales()]);
-await Promise.all([versiones(), listaDudosa(), compararExcel()]);
+await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

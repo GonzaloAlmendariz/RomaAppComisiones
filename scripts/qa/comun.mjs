@@ -12,6 +12,7 @@ import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones,
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
 const PERIODO = '2026-09';
+const ENTRE_ANIOS = '2027-01';
 
 /** Opciones de línea de comandos comunes. */
 export function opciones(argv = process.argv.slice(2)) {
@@ -25,22 +26,8 @@ export function opciones(argv = process.argv.slice(2)) {
   return o;
 }
 
-/**
- * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Los datos se preparan aquí y se
- * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
- * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
- */
-export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
-  const inicial = datosDemo(PERIODO);
-  const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
-  let datos = m.todos(
-    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
-    ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
-  )(inicial);
-  for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
-    const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
-    if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
-  }
+/** Reemplaza los datos guardados en el navegador y vuelve a abrir la pantalla. */
+export async function escribirDatos(p, datos) {
   const { general, periodos } = separar(datos);
   await p.evaluate(([generales, lista]) => new Promise((ok, no) => {
     const r = indexedDB.open('romaapp', 1);
@@ -61,6 +48,53 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
     };
   }), [general, [...periodos.values()]]);
   await p.reload({ waitUntil: 'networkidle' });
+}
+
+/**
+ * Deja el periodo de ejemplo sin ventas por revisar y vuelve a abrir la pantalla. Los datos se preparan aquí y se
+ * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
+ * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
+ */
+export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
+  const inicial = datosDemo(PERIODO);
+  const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
+  let datos = m.todos(
+    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
+    ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
+  )(inicial);
+  for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
+    const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
+    if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
+  }
+  await escribirDatos(p, datos);
+}
+
+/**
+ * Periodo de ejemplo con todos los avisos previos al cierre: cuotas copiadas, un vendedor que vendía sin cuota, otro
+ * que ingresó a mitad del periodo, saldos en contra y montos fuera de lo habitual. listos: solo a uno le falta revisar.
+ * siguiente: el periodo que sigue ya está abierto y tiene ventas de un solo vendedor.
+ */
+export async function conAvisos(p, { listos = false, siguiente = false, enviado = false } = {}) {
+  const inicial = datosDemo(PERIODO);
+  const actual = inicial.periodos.at(-1);
+  const pendiente = listos ? calcularPeriodo(inicial, actual).lineas.find((l) => l.codigoVendedor === '14' && l.estado === 'por-revisar').id : null;
+  let datos = m.todos(
+    ...(listos || enviado ? actual.lineas.filter((l) => l.id !== pendiente).map((l) => m.marcarRevisada(PERIODO, l.id)) : []),
+    m.fijarMonto(PERIODO, '05', 'CELULAR', 420000), m.confirmarReglas(PERIODO),
+    m.fijarNota(PERIODO, '05', 'CELULAR', 'Equipo nuevo, según contrato'),
+    ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
+  )(inicial);
+  const cambiar = (id, cambio) => { datos = { ...datos, periodos: datos.periodos.map((x) => (x.id === id ? cambio(x) : x)) }; };
+  const sinCuotaDe = (x, codigo) => ({ ...x.config, cuotas: Object.fromEntries(Object.entries(x.config.cuotas).filter(([c]) => c !== codigo)) });
+  cambiar('2026-08', (x) => ({ ...x, config: sinCuotaDe(x, '14'), ajustesCuota: { 14: { sinCuota: true } }, lineas: x.lineas.filter((l) => l.codigoVendedor !== '09') }));
+  cambiar(PERIODO, (x) => ({ ...x, config: sinCuotaDe(x, '14'), cuotasDe: '2026-08', lineas: x.lineas.filter((l) => l.codigoVendedor !== '09' || l.fecha >= '2026-09-07') }));
+  datos = { ...datos, vendedores: datos.vendedores.map((v) => (v.codigo === '09' ? { ...v, fechaIngreso: null } : v)) };
+  if (siguiente) {
+    datos = m.abrirPeriodo('2026-10')(datos);
+    const ventas = datosDemo('2026-10').periodos.at(-1).lineas.filter((l) => l.codigoVendedor === '05' && l.fecha <= '2026-10-05');
+    cambiar('2026-10', (x) => ({ ...x, estado: 'en-revision', lineas: ventas }));
+  }
+  await escribirDatos(p, datos);
 }
 
 /** Abre la app en la práctica. */
@@ -137,6 +171,33 @@ export function rutas() {
         await p.getByRole('dialog').waitFor();
       },
     },
+    { id: 'inicio-avisos', url: '/inicio', preparar: (p) => conAvisos(p) },
+    { id: 'inicio-dos-periodos', url: '/inicio', periodo: '2026-10', preparar: (p) => conAvisos(p, { listos: true, siguiente: true }) },
+    {
+      id: 'inicio-sin-terminar', url: '/vendedores/05?editar=descuentos',
+      preparar: async (p) => {
+        await p.getByLabel('Descuento por celular', { exact: true }).fill('77');
+        await p.keyboard.press('Escape');
+        await p.locator('.panel').waitFor({ state: 'detached' });
+        await p.locator('.riel').getByRole('link', { name: 'Inicio' }).click();
+        await p.getByRole('region', { name: 'Trabajo sin terminar' }).waitFor();
+      },
+    },
+    {
+      id: 'carga-periodo-cerrado', url: '/carga',
+      preparar: async (p) => {
+        await p.setInputFiles('.zona-archivo input', archivo('agosto.xlsx', [{ ...SEMANA_1[0], NroDoc: '0009001', Fecha: '10/08/2026', cdVend: '21', NOMBRE_VENDEDOR: 'ROSA MEDINA PAZ' }]));
+        await p.locator('.diferencias').waitFor();
+      },
+    },
+    { id: 'montos-avisos', url: '/vendedores?vista=montos', preparar: (p) => conAvisos(p) },
+    {
+      id: 'montos-fecha-ingreso', url: '/vendedores?vista=montos',
+      preparar: async (p) => { await conAvisos(p); await p.getByRole('button', { name: 'Sí, poner la fecha' }).click(); },
+    },
+    { id: 'reportes-avisos', url: '/reportes', preparar: (p) => conAvisos(p, { listos: true }) },
+    { id: 'vendedor-nota', url: '/vendedores/05', preparar: (p) => conAvisos(p) },
+    { id: 'panel-descuentos-nota', url: '/vendedores/05?editar=descuentos', dialogo: true, preparar: (p) => conAvisos(p) },
     {
       id: 'panel-cierre', url: '/reportes', dialogo: true,
       preparar: async (p) => {
@@ -230,6 +291,14 @@ export function rutas() {
     { id: 'guia-no-se-puede', url: '/guia?tarea=cerrar-periodo&desde=/reportes' },
     { id: 'practica-inicio', url: '/inicio', antes: practicando },
     { id: 'practica-revisar', url: '/revisar', antes: practicando },
+    { id: 'practica-bajo-precio', url: '/revisar?obs=SOBREPRECIO_NEGATIVO&vendedor=02', antes: practicando },
+    { id: 'practica-devoluciones', url: '/revisar?obs=NOTA_DE_CREDITO', antes: practicando },
+    { id: 'practica-posibles-provis', url: '/vendedores/09?vista=lineas&estado=posibles-provis', antes: practicando },
+    {
+      id: 'practica-cliente-excluido', url: '/revisar?obs=CLIENTE_EXCLUIDO', antes: practicando,
+      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.getByRole('button', { name: 'Anotar motivo' }).click(); },
+    },
+    { id: 'practica-completa-cliente', url: '/revisar?vista=completa&obs=CLIENTE_EXCLUIDO', antes: practicando },
     { id: 'practica-completa', url: '/revisar?vista=completa', antes: practicando },
     { id: 'practica-carga', url: '/carga?ejemplo=1', antes: practicando },
     { id: 'practica-datos', url: '/configuracion/datos', antes: practicando },
@@ -238,6 +307,11 @@ export function rutas() {
       id: 'bienvenida-guia', url: '/inicio', dialogo: true, antes: () => localStorage.removeItem('romaapp:bienvenida'),
       preparar: async (p) => { await p.getByRole('button', { name: 'Continuar' }).click(); await p.getByRole('button', { name: 'Ver la guía de uso' }).waitFor(); },
     },
+    // Un periodo entre dos años tiene el nombre más largo. Sin ventas y con ellas.
+    ...[...base, { id: 'montos', url: '/vendedores?vista=montos' }].flatMap(({ id, url }) => [
+      { id: `sin-ventas-${id}`, url, periodo: ENTRE_ANIOS, preparar: (p) => escribirDatos(p, m.empezarConDatosPropios(ENTRE_ANIOS)()) },
+      { id: `entre-anios-${id}`, url, periodo: ENTRE_ANIOS, preparar: (p) => escribirDatos(p, datosDemo(ENTRE_ANIOS)) },
+    ]),
     { id: 'panel-descuentos', url: '/vendedores/02?editar=descuentos', dialogo: true },
     {
       id: 'panel-borrador', url: '/vendedores/02?editar=descuentos', dialogo: true,
@@ -298,7 +372,7 @@ export function rutas() {
           await p.locator('[data-recorrido="carga-anteriores"] tbody').getByText(nombre).waitFor();
         }
         await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.locator('.inspector').waitFor();
       },
     },
@@ -317,7 +391,7 @@ export function rutas() {
         await cargar('semana-1.xlsx', SEMANA_1);
         await cargar('semana-2.xlsx', [...SEMANA_2, { ...SEMANA_1[0], NroDoc: '0000019', Precio: 17, Total: 170 }]);
         await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).or(p.getByRole('button', { name: /ventas de esta carga/ })).click();
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Marcar como revisada' }).click();
         await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
         await p.getByRole('button', { name: 'Deshacer la carga de semana-2.xlsx' }).click();
@@ -329,7 +403,7 @@ export function rutas() {
     {
       id: 'revisar-consulta', url: '/revisar?obs=BAJO_PRECIO_MINIMO',
       preparar: async (p) => {
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Dejar en consulta' }).click();
         await p.getByLabel('Pregunta', { exact: true }).waitFor();
       },
@@ -337,7 +411,7 @@ export function rutas() {
     {
       id: 'revisar-en-consulta', url: '/revisar?obs=SOBREPRECIO_NEGATIVO',
       preparar: async (p) => {
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Dejar en consulta' }).click();
         await p.getByRole('button', { name: 'Guardar consulta' }).click();
         await p.getByRole('button', { name: 'Venta anterior' }).click();
@@ -405,6 +479,14 @@ export function rutas() {
     },
   ];
   return [...base, ...escenarios];
+}
+
+/** Mide varias vistas a la vez: casi todo el tiempo de un gate es esperar a que la página quede quieta. */
+export async function enParalelo(lista, medir, aLaVez = 4) {
+  const pendientes = [...lista];
+  await Promise.all(Array.from({ length: aLaVez }, async () => {
+    while (pendientes.length) await medir(pendientes.shift());
+  }));
 }
 
 export async function hayServidor() {

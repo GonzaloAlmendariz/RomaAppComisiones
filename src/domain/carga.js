@@ -4,7 +4,7 @@
 import { sumar } from './dinero.js';
 import { letraDe, reconocerColumnas, simple } from './formatos.js';
 import { esListaDePrecios, productosDelPeriodo } from './listasPrecios.js';
-import { diasEntre, fechaEnPeriodo, periodoDeFecha, sumarDias } from './periodo.js';
+import { diasEntre, fechaEnPeriodo, hoyIso, periodoDeFecha, sumarDias } from './periodo.js';
 import { recargoDe } from './reglas.js';
 import { COLUMNAS_SIEERP, DATO_DE_COLUMNA, leerCargaSieerp, NECESARIAS_PARA_EL_PAGO, OBLIGATORIAS, sinCeros } from './sieerp.js';
 import { productosSinRegistrar, vendedoresSinRegistrar } from './analisis.js';
@@ -17,7 +17,7 @@ const CODIGOS = ['empresa', 'serie', 'numero', 'codigoProducto', 'codigoVendedor
 /** Si el archivo no trae este dato, queda el que ya estaba. */
 const CONSERVA_SI_VACIO = Object.values(COLUMNAS_SIEERP).filter((c) => !CAMPOS_DE_CALCULO.includes(c));
 /** Lo que la persona decidió sobre una venta: ninguna carga lo reemplaza. */
-export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'revision', 'consulta', 'provis'];
+export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'revision', 'consulta', 'provis', 'noProvis', 'motivoDecision', 'clienteCuenta'];
 /** De qué carga vino la venta y qué le cambió la última que la modificó. */
 export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta', 'version', 'previos'];
 
@@ -50,6 +50,9 @@ const claveDe = (l) => {
 };
 /** Una venta no cambia después de leída: su clave se calcula una vez aunque se compare con muchos periodos. */
 const CLAVES = new WeakMap();
+
+/** Día de una carga en la hora de esta computadora: la carga guarda su instante. */
+export const diaDeCarga = (cuando) => hoyIso(new Date(cuando));
 
 /**
  * Ventas que figuran dos veces porque el archivo une descargas con fechas en común. El mismo producto anotado
@@ -522,17 +525,30 @@ function cambiosSinConfirmar(cambio, campos, previa, despues) {
 
 export const propios = (l) => Object.fromEntries([...CAMPOS_PROPIOS, ...CAMPOS_DE_CARGA].filter((k) => l[k] !== undefined).map((k) => [k, l[k]]));
 
-/** Archivos que se conservan en el historial, sumando todos los periodos. */
-export const TOPE_CARGAS = 5;
+/** Días de carga que se conservan en el historial, sumando todos los periodos. */
+export const TOPE_DIAS_DE_CARGA = 5;
 
 /**
  * Las cargas más recientes de todos los periodos, de la última a la más antigua, con el periodo al que se
- * aplicaron. Un archivo repartido entre varios periodos cuenta una vez, aunque tenga una carga en cada uno.
+ * aplicaron. Los archivos de un mismo día cuentan como una sola carga: con uno por vendedor, cinco archivos no
+ * llegan a una semana.
  */
 export function cargasRecientes(periodos) {
   const todas = periodos.flatMap((p) => (p.cargas ?? []).map((c) => ({ ...c, periodo: p.id }))).sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const archivos = new Set([...new Set(todas.map((c) => c.grupo ?? c.id))].slice(0, TOPE_CARGAS));
-  return todas.filter((c) => archivos.has(c.grupo ?? c.id));
+  const dias = new Set([...new Set(todas.map((c) => diaDeCarga(c.fecha)))].slice(0, TOPE_DIAS_DE_CARGA));
+  return todas.filter((c) => dias.has(diaDeCarga(c.fecha)));
+}
+
+/** Las cargas agrupadas por día y periodo, en el mismo orden: [{ id, dia, periodo, cargas }]. */
+export function cargasPorDia(cargas) {
+  const m = new Map();
+  for (const c of cargas) {
+    const dia = diaDeCarga(c.fecha);
+    const id = `${dia}|${c.periodo}`;
+    if (!m.has(id)) m.set(id, { id, dia, periodo: c.periodo, cargas: [] });
+    m.get(id).cargas.push(c);
+  }
+  return [...m.values()];
 }
 
 /** Retira los registros de carga más antiguos. Las ventas que trajeron y lo que se decidió sobre ellas no se tocan. */
@@ -544,7 +560,7 @@ function conCargasRecientes(periodos) {
 
 /**
  * El archivo más reciente que se cargó en el periodo con ventas de alguno de esos vendedores. Se recuerdan todos,
- * aunque la carga ya no esté en el historial: con un archivo por vendedor, cinco cargas no llegan a una semana.
+ * aunque la carga ya no esté en el historial.
  */
 export function ultimaDescarga(periodo, vendedores) {
   const conocidas = new Set((periodo.descargas ?? []).map((d) => d.id));
@@ -552,6 +568,9 @@ export function ultimaDescarga(periodo, vendedores) {
     .filter((d) => !d.vendedores || d.vendedores.some((v) => vendedores.includes(v)))
     .reduce((m, d) => (!m || d.modificado > m.modificado ? d : m), null);
 }
+
+/** Las cargas de un filtro: la que tiene ese identificador o todas las de ese día. */
+export const cargasDelFiltro = (periodo, filtro) => (filtro ? (periodo.cargas ?? []).filter((c) => c.id === filtro || diaDeCarga(c.fecha) === filtro).map((c) => c.id) : []);
 
 /** Una venta llegó, cambió o dejó de figurar con esa carga. */
 export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga || linea.falta?.carga === idCarga || linea.version?.carga === idCarga;

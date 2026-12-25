@@ -15,8 +15,8 @@ test('el mes de práctica tiene pocas ventas por revisar, con motivos distintos'
   const { datos, calculo } = abrir();
   const pendientes = calculo.lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR);
   assert.ok(datos.practica && datos.demo);
-  assert.equal(pendientes.length, 9);
-  assert.equal(new Set(pendientes.map((l) => l.observaciones[0])).size, 8);
+  assert.equal(pendientes.length, 10);
+  assert.equal(new Set(pendientes.map((l) => l.observaciones[0])).size, 9);
   assert.ok(calculo.lineas.length > 200);
 });
 

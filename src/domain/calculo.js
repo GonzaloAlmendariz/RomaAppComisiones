@@ -9,6 +9,7 @@ import { calculoCongelado } from './cierre.js';
 import { enConsulta } from './consultas.js';
 import { cuotaDelVendedor, NIVEL_SIN_CUOTA } from './cuotas.js';
 import { ventasEnPaquete } from './paquetes.js';
+import { clientesPorConfirmar, esClientePropio } from './clientes.js';
 import { comisionSegunNivel, CONCEPTO_PROVIS, recargoDe } from './reglas.js';
 import { esProducto } from './sieerp.js';
 
@@ -80,8 +81,11 @@ export function rebajaDeEscalon(comision, escalon, { p2, p3 }) {
   return escalon === 'P1' || escalon === 'BAJO_P1' ? comision : 0;
 }
 
-/** Motivos que ya reabren la venta por sí mismos, hasta que se decide sobre ellos. */
-const SE_DECIDEN_APARTE = [OBS.CAMBIO_TRAS_REVISION, OBS.EN_CONSULTA, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO, OBS.VERSIONES];
+/**
+ * Motivos que ya reabren la venta por sí mismos, hasta que se decide sobre ellos. Excluir después otra venta del
+ * mismo cliente tampoco cambia una ya revisada.
+ */
+const SE_DECIDEN_APARTE = [OBS.CLIENTE_EXCLUIDO, OBS.CAMBIO_TRAS_REVISION, OBS.EN_CONSULTA, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO, OBS.VERSIONES];
 
 /** Lo que se tuvo a la vista al decidir sobre una venta. La comisión Provis se compara aparte: no sale de la 1 ni la 2. */
 export const loRevisado = (l) => ({
@@ -101,10 +105,11 @@ function cambioTrasRevision({ revision, revisada, correccion }, ahora) {
  * @param contexto { periodo, config, productos: Map, vendedores: Map, nivel }
  *                 nivel: nivel de cuota con que se paga la comisión de esta venta (0, 1 o 2)
  *                 paquetes: ventas que forman parte de un paquete (paquetes.js)
+ *                 clientes: clientes con ventas excluidas por los que hay que preguntar (clientes.js)
  *                 original: en una nota de crédito, la venta que se devuelve, ya calculada
  *                 devolucion: { vendida, devuelta } si con ella se devolvió más de lo que se vendió
  */
-export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2, original = null, paquetes = null, devolucion = null }) {
+export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2, original = null, paquetes = null, devolucion = null, clientes = null }) {
   // Una pregunta abierta, un cambio posterior a la revisión o faltar en el último archivo o tener otra versión piden mirar la venta otra vez, aunque ya estuviera resuelta.
   const reabierta = [enConsulta(linea) && OBS.EN_CONSULTA, linea.cambio?.porConfirmar && OBS.CAMBIO_EN_SIEERP, linea.falta?.porConfirmar && OBS.AUSENTE_EN_ARCHIVO, linea.version?.porConfirmar && OBS.VERSIONES].filter(Boolean);
   const obs = [...reabierta];
@@ -125,10 +130,14 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   const vendedor = vendedores.get(linea.codigoVendedor);
   if (!vendedor) obs.push(OBS.VENDEDOR_DESCONOCIDO);
   else if (vendedor.fechaSalida && linea.fecha > vendedor.fechaSalida) obs.push(OBS.POSTERIOR_A_SALIDA);
+  else if (vendedor.fechaIngreso && linea.fecha < vendedor.fechaIngreso) obs.push(OBS.ANTERIOR_A_INGRESO);
   if (!producto && !sinLista && !original) obs.push(OBS.PRODUCTO_DESCONOCIDO);
   if (linea.tipoDoc === 'NC') obs.push(OBS.NOTA_DE_CREDITO);
   if (devolucion) obs.push(OBS.DEVOLUCION_EXCEDIDA);
   if (estaAnulada(linea)) obs.push(OBS.ANULADA);
+  // La venta sigue contando hasta que la persona responda si las de este cliente cuentan.
+  const clienteExcluido = linea.tipoDoc !== 'NC' && !estaExcluida(linea) && esClientePropio(linea) ? clientes?.get(linea.codigoCliente) ?? null : null;
+  if (clienteExcluido) obs.push(OBS.CLIENTE_EXCLUIDO);
   if (linea.precioVenta === 0 && !sinLista && !provis && paquete?.precioBase !== 0) obs.push(OBS.PRECIO_CERO);
   if (enPaquete?.faltan || paquete?.sobra) obs.push(OBS.PAQUETE_INCOMPLETO);
 
@@ -221,6 +230,7 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
     ...(original ? { copiaDe: { documento: `${original.serie}-${original.numero}`, fecha: original.fecha, excluida: sinPago } } : {}),
     ...(cambioDePrecio && !paquete ? { cambioDePrecio } : {}),
     ...(enPaquete ? { paquete: enPaquete } : {}),
+    ...(clienteExcluido ? { clienteExcluido } : {}),
     ...(devolucion ? { devolucion } : {}),
     observaciones,
     estado,
@@ -461,7 +471,7 @@ export function saldoAnterior(datos, periodo, codigo) {
 
 function calcular(datos, periodo) {
   const vendedores = new Map(datos.vendedores.map((v) => [v.codigo, v]));
-  const ctx = contextoDe(datos, periodo, vendedores);
+  const ctx = { ...contextoDe(datos, periodo, vendedores), clientes: clientesPorConfirmar(datos, periodo) };
 
   // La comisión de cada venta depende del nivel de cuota del vendedor, que sale del total de sus ventas.
   const ventas = ventasPorVendedor(periodo.lineas);

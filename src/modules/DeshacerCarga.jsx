@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
-import { compararDeshacer, deshacerCarga, IMPEDIMENTO } from '../domain/deshacerCarga.js';
+import { compararDeshacerVarias, deshacerCargas, IMPEDIMENTO } from '../domain/deshacerCarga.js';
 import { nombrePeriodo } from '../domain/periodo.js';
-import { fechaHora, nombrePropio, numero, plural } from '../lib/formato.js';
+import { fecha, fechaHora, nombrePropio, numero, plural } from '../lib/formato.js';
 import { IconDeshacer } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
@@ -111,12 +111,13 @@ export function DeshacerCarga({ carga, onElegir }) {
   const { datos, mutate } = useDatos();
   const idPeriodo = carga?.periodo;
   const idCarga = carga?.id;
-  const r = useMemo(() => (idCarga ? compararDeshacer(datos, idPeriodo, idCarga) : null), [datos, idPeriodo, idCarga]);
+  const ids = carga?.ids ?? [idCarga]; // todos los archivos de un día, o uno
+  const r = useMemo(() => (idCarga ? compararDeshacerVarias(datos, idPeriodo, ids) : null), [datos, idPeriodo, idCarga, ids.length]);
   // La carga puede ser de un periodo distinto del elegido en la barra lateral.
   const periodo = datos.periodos.find((p) => p.id === idPeriodo);
   const calculo = useMemo(() => (periodo ? calcularPeriodo(datos, periodo) : null), [datos, periodo]);
   const posible = Boolean(r && !r.impedimento);
-  const efecto = useEfecto(calculo, idPeriodo, posible ? deshacerCarga(idPeriodo, idCarga) : null, idCarga);
+  const efecto = useEfecto(calculo, idPeriodo, posible ? deshacerCargas(idPeriodo, ids) : null, idCarga);
 
   const aplicar = () => {
     const partes = [
@@ -124,11 +125,11 @@ export function DeshacerCarga({ carga, onElegir }) {
       r.vuelven.length && `${numero(r.vuelven.length, 0)} con sus datos anteriores`,
       r.incluidas.length && plural(r.incluidas.length, 'incluida otra vez', 'incluidas otra vez'),
     ].filter(Boolean).join(', ');
-    mutate(deshacerCarga(idPeriodo, idCarga), { mensaje: `Deshiciste la carga de ${carga.archivo}${partes ? `: ${partes}` : ''}.`, pagos: { periodo, calculo } });
+    mutate(deshacerCargas(idPeriodo, ids), { mensaje: `Deshiciste la carga de ${carga.archivo}${partes ? `: ${partes}` : ''}.`, pagos: { periodo, calculo } });
     onElegir('');
   };
 
-  const origen = carga && <p className="nota">{carga.archivo}, cargado el {fechaHora(carga.fecha)}{carga.persona && ` por ${carga.persona}`}</p>;
+  const origen = carga && <p className="nota">{carga.cargas ? `${carga.archivo} cargados el ${fecha(carga.dia)}: ${carga.cargas.map((c) => c.archivo).join(', ')}` : `${carga.archivo}, cargado el ${fechaHora(carga.fecha)}${carga.persona ? ` por ${carga.persona}` : ''}`}</p>;
 
   return (
     <PanelLateral abierto={Boolean(r)} ancho="amplio" antetitulo={periodo && nombrePeriodo(periodo)} titulo="Deshacer carga" onCerrar={() => onElegir('')}

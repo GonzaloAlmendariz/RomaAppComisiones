@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AUSENTES, ausentesDe, buscarRepetidas, cargasRecientes, conVersiones, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_CARGAS, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
+import { AUSENTES, ausentesDe, buscarRepetidas, cargasPorDia, cargasRecientes, conVersiones, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, reconocerCodigos, totalesPorVendedor, TOPE_DIAS_DE_CARGA, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
+import { avancePorVendedor } from '../domain/avanceVentas.js';
 import { ARCHIVOS_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
 import { columnasVisibles } from '../domain/formatos.js';
@@ -9,7 +10,7 @@ import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
 import { aplicarReparto, repartirCarga } from '../domain/repartirCarga.js';
 import { hoyIso, nombrePeriodo, periodoDeFecha, periodoPorId } from '../domain/periodo.js';
 import { fecha, fechaCorta, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
-import { IconCargar, IconCuota, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
+import { IconCargar, IconCuota, IconDesplegar, IconDeshacer, IconInfo, IconRevisar } from '../lib/icons.js';
 import { useConsulta } from '../lib/consulta.js';
 import { rutaDe } from '../navigation.js';
 import { useAnotarFalla, useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
@@ -17,8 +18,11 @@ import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, 
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
 import { Boton, DataTable, Monto, PageHeader, Region, SinDato } from '../ui/ui.jsx';
+import { CargaCompleta } from './CargaCompleta.jsx';
+import { DiferenciasDelCierre } from './DiferenciasDelCierre.jsx';
 import { Cambios, ListaVentas } from './apoyoCarga.jsx';
 import { camposDistintos } from './apoyoRevision.jsx';
+import { AvanceVendedores } from './AvanceVendedores.jsx';
 import { BotonFormato, PanelFormato } from './FormatoArchivo.jsx';
 import { DeshacerCarga } from './DeshacerCarga.jsx';
 
@@ -78,11 +82,11 @@ const COLUMNAS_VENDEDOR = [
   { id: 'total', titulo: 'Total', valor: (f) => f.total, celda: (f) => <Monto centimos={f.total} />, alinear: 'fin' },
 ];
 
+// Sin orden por columna: los archivos de un día van debajo de su fila.
 const COLUMNAS_CARGAS = [
-  { id: 'archivo', titulo: 'Archivo', valor: (c) => c.archivo, celda: (c) => <span className="celda-doble"><strong className="celda-archivo">{c.archivo}</strong>{c.persona && <span className="nota">{c.persona}</span>}</span> },
-  { id: 'fecha', titulo: 'Fecha de carga', valor: (c) => c.fecha, celda: (c) => fechaHora(c.fecha) },
+  { id: 'fecha', titulo: 'Fecha de carga', celda: (c) => (c.cargas ? fechaCorta(c.dia) : fechaHora(c.fecha)) },
   {
-    id: 'rango', titulo: 'Fechas de las ventas', valor: (c) => c.desde,
+    id: 'rango', titulo: 'Fechas de las ventas',
     celda: (c) => {
       const p = periodoPorId(c.periodo);
       return (
@@ -93,9 +97,9 @@ const COLUMNAS_CARGAS = [
       );
     },
   },
-  { id: 'nuevas', titulo: 'Nuevas', valor: (c) => c.nuevas, celda: (c) => numero(c.nuevas, 0), alinear: 'fin', prioridad: 2 },
-  { id: 'cambiadas', titulo: 'Con cambios', valor: (c) => c.cambiadas, celda: (c) => numero(c.cambiadas, 0), alinear: 'fin', prioridad: 2 },
-  { id: 'pendientes', titulo: 'Por revisar', valor: (c) => c.pendientes, celda: (c) => numero(c.pendientes, 0), alinear: 'fin' },
+  { id: 'nuevas', titulo: 'Nuevas', celda: (c) => numero(c.nuevas, 0), alinear: 'fin', prioridad: 2 },
+  { id: 'cambiadas', titulo: 'Con cambios', celda: (c) => numero(c.cambiadas, 0), alinear: 'fin', prioridad: 2 },
+  { id: 'pendientes', titulo: 'Por revisar', celda: (c) => numero(c.pendientes, 0), alinear: 'fin' },
 ];
 
 /** Un control dentro de una fila que ya se abre con el teclado: Enter y Espacio no llegan a la fila. */
@@ -170,15 +174,13 @@ function Ausentes({ comparacion, ventas, opciones, onCambio }) {
 }
 
 /** Los tres datos que necesita el cálculo, hasta dónde llegan y el formato del archivo de cada uno. */
-function Informacion({ periodo, productos, vendedores, cargas, onRevisar, onLista, onCuotas, onFormato }) {
-  const ultima = cargas[0];
+function Informacion({ periodo, productos, vendedores, ultima, onRevisar, onLista, onCuotas, onFormato }) {
   const hasta = periodo.lineas.reduce((m, l) => (l.fecha > m ? l.fecha : m), '');
   const listas = cambiosDentroDelPeriodo(productos);
   const reciente = listas.at(-1);
   const cerrado = periodo.estado === 'cerrado';
   const conVentas = new Set(periodo.lineas.map((l) => l.codigoVendedor));
   const delPeriodo = [...new Set([...vendedores.filter((v) => v.estado !== 'retirado').map((v) => v.codigo), ...conVentas])];
-  const sinVentas = conVentas.size ? vendedores.filter((v) => v.estado !== 'retirado' && !conVentas.has(v.codigo)) : [];
   const conCuota = delPeriodo.filter((c) => periodo.config.cuotas?.[c]?.length).length;
   return (
     <section aria-label="Información para el cálculo">
@@ -188,10 +190,9 @@ function Informacion({ periodo, productos, vendedores, cargas, onRevisar, onList
           <p className="heroe__etiqueta">Ventas de SIEERP</p>
           <p className="informacion__dato">{hasta ? `Hasta el ${fecha(hasta)}` : 'Sin ventas cargadas'}</p>
           <p className="nota">{hasta ? `${plural(periodo.lineas.length, 'venta cargada', 'ventas cargadas')}.` : 'Elige el archivo aquí abajo.'}
-            {ultima && ` Última carga: ${fechaHora(ultima.fecha)}, ${plural(ultima.nuevas, 'venta nueva', 'ventas nuevas')} y ${numero(ultima.cambiadas, 0)} con cambios.`}
-            {sinVentas.length > 0 && ` Sin ventas en el periodo: ${sinVentas.slice(0, 4).map((v) => v.nombre).join(', ')}${sinVentas.length > 4 ? ` y ${sinVentas.length - 4} más` : ''}.`}</p>
+            {ultima && ` Última carga: ${ultima.cargas ? `${fechaCorta(ultima.dia)}, ${ultima.cargas.length} archivos` : fechaHora(ultima.fecha)}, ${plural(ultima.nuevas, 'venta nueva', 'ventas nuevas')} y ${numero(ultima.cambiadas, 0)} con cambios.`}</p>
           <div className="informacion__acciones">
-            {!cerrado && ultima?.pendientes > 0 && <Boton icono={IconRevisar} onClick={() => onRevisar(ultima.id)}>Revisar {plural(ultima.pendientes, 'venta', 'ventas')} de esta carga</Boton>}
+            {!cerrado && ultima?.pendientes > 0 && <Boton icono={IconRevisar} onClick={() => onRevisar(ultima.filtro)}>Revisar {plural(ultima.pendientes, 'venta', 'ventas')} de esta carga</Boton>}
             <BotonFormato de="ventas de SIEERP" onClick={() => onFormato('ventas')} />
           </div>
         </section>
@@ -211,7 +212,7 @@ function Informacion({ periodo, productos, vendedores, cargas, onRevisar, onList
           <p className="informacion__dato">{!delPeriodo.length ? 'Sin vendedores' : conCuota === delPeriodo.length ? 'Cuotas completas' : conCuota ? `${delPeriodo.length - conCuota === 1 ? 'Falta' : 'Faltan'} ${numero(delPeriodo.length - conCuota, 0)} de ${numero(delPeriodo.length, 0)}` : 'Sin cuotas'}</p>
           <p className="nota">{!delPeriodo.length ? 'Los vendedores se agregan al cargar las ventas.' : conCuota === delPeriodo.length
             ? `${plural(conCuota, 'vendedor tiene', 'vendedores tienen')} su cuota registrada.`
-            : 'Sin cuota no se sabe qué comisión corresponde a sus ventas.'}</p>
+            : 'Sin cuota registrada, sus ventas se pagan con la Comisión 1.'}</p>
           <div className="informacion__acciones">
             {!cerrado && delPeriodo.length > 0 && <Boton icono={IconCuota} onClick={onCuotas}>{conCuota === delPeriodo.length ? 'Ver cuotas' : 'Registrar cuotas'}</Boton>}
             <BotonFormato de="cuotas por vendedor" onClick={() => onFormato('cuotas')} />
@@ -410,19 +411,41 @@ export default function Carga() {
     navegar(rutaDe('revisar', { periodo: periodo.id }));
   };
 
+  const avance = useMemo(() => avancePorVendedor(datos, periodo), [datos, periodo]);
+  const [elegidas, setElegidas] = useState({}); // días del historial abiertos o plegados a mano: { [id]: abierto }
+  const calculoDe = (id) => (id === periodo.id ? calculo : calcularPeriodo(datos, datos.periodos.find((p) => p.id === id)));
   const historial = useMemo(() => {
-    const calculos = new Map([[periodo.id, calculo]]);
-    const lineasDe = (id) => {
-      if (!calculos.has(id)) calculos.set(id, calcularPeriodo(datos, datos.periodos.find((p) => p.id === id)));
-      return calculos.get(id).lineas;
-    };
     return cargasRecientes(datos.periodos)
-      .map((c) => ({ ...c, pendientes: lineasDe(c.periodo).filter((l) => l.estado === 'por-revisar' && esDeCarga(l, c.id)).length }));
+      .map((c) => ({ ...c, pendientes: calculoDe(c.periodo).lineas.filter((l) => l.estado === 'por-revisar' && esDeCarga(l, c.id)).length }));
   }, [datos, periodo, calculo]);
-  const cargas = historial.filter((c) => c.periodo === periodo.id);
-  const columnasCargas = [...COLUMNAS_CARGAS, {
+  // Los archivos de un mismo día son una sola carga, que se deshace completa o por archivo.
+  const dias = cargasPorDia(historial).map(({ cargas, ...g }) => {
+    if (cargas.length === 1) return { ...cargas[0], filtro: cargas[0].id };
+    const suma = (campo) => cargas.reduce((n, c) => n + c[campo], 0);
+    const extremo = (campo, mayor) => cargas.map((c) => c[campo]).reduce((m, x) => ((x > m) === mayor ? x : m));
+    return {
+      ...g, cargas, filtro: g.dia, ids: cargas.map((c) => c.id), archivo: `${cargas.length} archivos`, vendedores: new Set(cargas.flatMap((c) => c.vendedores ?? [])).size,
+      desde: extremo('desde', false), hasta: extremo('hasta', true), nuevas: suma('nuevas'), cambiadas: suma('cambiadas'),
+      pendientes: calculoDe(g.periodo).lineas.filter((l) => l.estado === 'por-revisar' && cargas.some((c) => esDeCarga(l, c.id))).length,
+    };
+  });
+  const delDia = dias.filter((c) => c.periodo === periodo.id);
+  // El último día se ve con sus archivos: ahí está lo que se acaba de cargar.
+  const abierto = (g) => elegidas[g.id] ?? g.id === dias[0].id;
+  const filasHistorial = dias.flatMap((g) => (g.cargas && abierto(g) ? [g, ...g.cargas.map((c) => ({ ...c, filtro: c.id, hija: true }))] : [g]));
+  const columnasCargas = [{
+    id: 'archivo', titulo: 'Archivo',
+    celda: (c) => (c.cargas ? (
+      <EnFila>
+        <button type="button" className="dia-de-carga" aria-expanded={abierto(c)} onClick={(e) => { e.stopPropagation(); setElegidas((x) => ({ ...x, [c.id]: !abierto(c) })); }}>
+          <IconDesplegar className="icono" aria-hidden="true" />
+          <span className="celda-doble"><strong>{c.archivo}</strong>{c.vendedores > 0 && <span className="nota">{plural(c.vendedores, 'vendedor', 'vendedores')}</span>}</span>
+        </button>
+      </EnFila>
+    ) : <span className={`celda-doble${c.hija ? ' celda-doble--hija' : ''}`}><strong className="celda-archivo">{c.archivo}</strong>{c.persona && <span className="nota">{c.persona}</span>}</span>),
+  }, ...COLUMNAS_CARGAS, {
     id: 'deshacer', titulo: <span className="solo-lectores">Deshacer carga</span>, alinear: 'fin',
-    celda: (c) => <EnFila><Boton icono={IconDeshacer} aria-label={`Deshacer la carga de ${c.archivo}${c.grupo ? ` en el periodo ${enFrase(periodoPorId(c.periodo))}` : ''}`} onClick={(e) => { e.stopPropagation(); cambiar({ deshacer: c.id }); }}>Deshacer</Boton></EnFila>,
+    celda: (c) => <EnFila><Boton icono={IconDeshacer} aria-label={`Deshacer la carga de ${c.archivo}${c.cargas ? ` del ${fechaCorta(c.dia)}` : ''}${c.grupo ? ` en el periodo ${enFrase(periodoPorId(c.periodo))}` : ''}`} onClick={(e) => { e.stopPropagation(); cambiar({ deshacer: c.id }); }}>Deshacer</Boton></EnFila>,
   }];
 
   return (
@@ -438,12 +461,15 @@ export default function Carga() {
         </Banner>
       )}
 
+      {!comparacion && <CargaCompleta periodo={periodo} />}
       {!comparacion && (
-        <Informacion periodo={periodo} productos={productosDelPeriodo(datos, periodo)} vendedores={datos.vendedores} cargas={cargas}
+        <Informacion periodo={periodo} productos={productosDelPeriodo(datos, periodo)} vendedores={datos.vendedores} ultima={delDia[0]}
           onRevisar={(carga) => navegar(rutaDe('revisar', { periodo: periodo.id, carga }))}
           onLista={() => navegar(rutaDe('productos', { periodo: periodo.id, actualizar: '1' }))}
           onCuotas={() => navegar(rutaDe('vendedores', { periodo: periodo.id, vista: 'montos' }))} onFormato={(formato) => cambiar({ formato })} />
       )}
+
+      {!comparacion && <AvanceVendedores periodo={periodo} avance={avance} onCargar={() => pagina.current?.querySelector('.zona-archivo input')?.click()} />}
 
       <Region titulo="Archivo de SIEERP" data-recorrido="carga-archivo">
         {cerrado ? (
@@ -461,7 +487,7 @@ export default function Carga() {
             {leido?.errores.length > 0 && <Errores errores={leido.errores} leidas={leido.lineas.length} omitir={omitir} onOmitir={setOmitir} />}
             {!lineas && <p className="nota">Columnas obligatorias: {columnasVisibles('ventas').filter((c) => c.obligatoria).map((c) => c.columna).join(', ')}.</p>}
             {!lineas && (
-              <details className="detalle-plegable" open={!cargas.length}>
+              <details className="detalle-plegable" open={!delDia.length}>
                 <summary>Pasos para actualizar las ventas</summary>
                 <ol>
                   <li>En SIEERP, descarga las ventas desde el {fecha(periodo.desde)} hasta {periodo.hasta < hoyIso() ? `el ${fecha(periodo.hasta)}` : 'hoy'}. Así también se detecta lo que cambió o se anuló. Si descargas solo las nuevas, se suman a las que ya están.</li>
@@ -494,9 +520,10 @@ export default function Carga() {
               <div><strong>{numero(comparacion.nuevas.length, 0)}</strong><span>Nuevas</span></div>
               <div><strong>{numero(comparacion.cambiadas.length, 0)}</strong><span>Con cambios</span></div>
               <div><strong>{numero(comparacion.iguales, 0)}</strong><span>Ya cargadas</span></div>
-              <div className={ausentes.length ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
+              <div className={ausentes.length && parte.estado !== 'cerrado' ? 'resumen-cambios--alerta' : ''}><strong>{numero(ausentes.length, 0)}</strong><span>Ausentes</span></div>
             </div>
 
+            {parte.estado === 'cerrado' && comparacion.nuevas.length > 0 && <DiferenciasDelCierre cerrado={suPeriodo} ventas={comparacion.nuevas} />}
             {anterior && (
               <Banner><strong>Este archivo es anterior al último que cargaste ({masReciente.archivo}).</strong> Si lo cargas, {comparacion.cambiadas.length === 1 ? '1 venta vuelve a sus datos anteriores' : `${numero(comparacion.cambiadas.length, 0)} ventas vuelven a sus datos anteriores`}. Revisa los cambios o elige la descarga más reciente.</Banner>
             )}
@@ -561,7 +588,7 @@ export default function Carga() {
               <p className="nota">{comparacion.corregidas === 1 ? '1 venta con cambios tiene una corrección manual, que se conserva.' : `${numero(comparacion.corregidas, 0)} ventas con cambios tienen correcciones manuales, que se conservan.`}</p>
             )}
 
-            <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />
+            {parte.estado !== 'cerrado' && <Ausentes comparacion={comparacion} ventas={ausentes} opciones={parte.opciones} onCambio={(c) => elegir(parte.id, c)} />}
             {comparacion.reaparecen.length > 0 && (
               <p className="nota">{plural(comparacion.reaparecen.length, 'venta señalada como ausente vuelve', 'ventas señaladas como ausentes vuelven')} a figurar en el archivo. Se quita la señal.</p>
             )}
@@ -613,19 +640,19 @@ export default function Carga() {
       )}
 
       {!comparacion && (
-        <Region titulo="Historial de cargas" subtitulo={`Quedan las ${TOPE_CARGAS} más recientes. Al salir una, sus ventas y correcciones se conservan. El Excel no se guarda en la app.`} data-recorrido="carga-anteriores"
+        <Region titulo="Historial de cargas" subtitulo={`Los archivos de un mismo día van juntos y se deshacen completos o uno por uno. Quedan los ${TOPE_DIAS_DE_CARGA} días más recientes. Al salir uno, sus ventas y correcciones se conservan.`} data-recorrido="carga-anteriores"
           acciones={periodo.estado === 'en-revision' && porRevisar > 0 && (
             <Boton icono={IconRevisar} onClick={() => navegar(rutaDe('revisar', { periodo: periodo.id }))}>Revisar {plural(porRevisar, 'venta', 'ventas')}</Boton>
           )}>
           {historial.length
-            ? <DataTable etiqueta="Historial de cargas" columnas={columnasCargas} filas={historial} virtual={false} accion="Revisar"
-                onSeleccionar={(id) => navegar(rutaDe('revisar', { periodo: historial.find((c) => c.id === id).periodo, carga: id }))} />
+            ? <DataTable etiqueta="Historial de cargas" columnas={columnasCargas} filas={filasHistorial} virtual={false} accion="Revisar"
+                onSeleccionar={(_, c) => navegar(rutaDe('revisar', { periodo: c.periodo, carga: c.filtro }))} />
             : <p className="nota">{datos.demo && periodo.lineas.length ? `Las ventas ${datos.practica ? 'de la práctica' : 'de demostración'} no vienen de un archivo.` : 'No hay archivos cargados.'}</p>}
         </Region>
       )}
 
       <PanelFormato id={params.get('formato')} onCerrar={() => cambiar({ formato: '' })} />
-      <DeshacerCarga carga={historial.find((c) => c.id === params.get('deshacer'))} onElegir={(id) => cambiar({ deshacer: id })} />
+      <DeshacerCarga carga={[...dias, ...historial].find((c) => c.id === params.get('deshacer'))} onElegir={(id) => cambiar({ deshacer: id })} />
     </div>
   );
 }

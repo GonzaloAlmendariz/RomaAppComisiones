@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { CONCEPTO_PROVIS } from '../domain/reglas.js';
+import { useNavigate } from 'react-router-dom';
 import { leerPegado, revisarFila } from '../domain/registro.js';
 import { nombreTotal } from '../domain/calculo.js';
 import { ESPERA_CAUSA } from '../lib/movimiento.js';
@@ -8,7 +9,10 @@ import { useDatos } from '../store/DatosContext.jsx';
 import { fijarCuotas, fijarMonto, registrar, todos } from '../store/mutators.js';
 import { useTextosSinGuardar } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
-import { CifraAnimada, Region } from '../ui/ui.jsx';
+import { IconVendedor } from '../lib/icons.js';
+import { rutaDe } from '../navigation.js';
+import { CuotasPorConfirmar, SaldosPorDescontar } from './porConfirmar.jsx';
+import { Boton, CifraAnimada, EmptyState, Region } from '../ui/ui.jsx';
 import { BotonFormato, BotonPlantilla, PanelFormato } from './FormatoArchivo.jsx';
 
 const clave = (codigo, columna) => `${codigo}|${columna}`;
@@ -24,6 +28,7 @@ const enColumna = (nombre) => { const t = nombre.replace(/^Descuento por /, '').
 export function MontosVendedores({ periodo, calculo }) {
   const { datos, mutate } = useDatos();
   const { perfil } = usePerfil();
+  const navegar = useNavigate();
   const [borrador, setBorrador] = useTextosSinGuardar({ tipo: 'montos', periodo: periodo.id, id: 'tabla' }); // { «código|columna»: texto }
   const [activa, setActiva] = useState(null);
   const [aviso, setAviso] = useState('');
@@ -103,6 +108,7 @@ export function MontosVendedores({ periodo, calculo }) {
     setAviso(desconocidos.length ? `No se pegaron los montos de ${desconocidos.length === 1 ? 'un código que no está' : 'los códigos que no están'} en la tabla: ${desconocidos.join(', ')}.` : sobran ? `${plural(sobran, 'dato pegado quedó', 'datos pegados quedaron')} fuera de la tabla y no se ${sobran === 1 ? 'guardó' : 'guardaron'}.` : ignoradas.length ? `Columnas que no son de esta tabla y no se pegaron: ${ignoradas.join(', ')}.` : '');
   };
 
+  const irACuota = (codigo) => ir(filas.findIndex((f) => f.codigo === codigo), 0);
   const ir = (fila, columna) => {
     const campo = tabla.current?.querySelector(`[data-celda="${fila}-${columna}"]`);
     campo?.focus();
@@ -127,12 +133,25 @@ export function MontosVendedores({ periodo, calculo }) {
     .filter((p) => p.id !== activa);
   const error = (id) => pendientes.find((p) => p.id === id);
 
+  if (!filas.length) {
+    return (
+      <section className="tarjeta tarjeta--vacia">
+        <EmptyState icono={IconVendedor} titulo="Sin vendedores registrados"
+          accion={!cerrado && <Boton variante="primario" onClick={() => navegar(rutaDe('carga', { periodo: periodo.id }))}>Ir a Carga de ventas</Boton>}>
+          Los vendedores se agregan al cargar las ventas.
+        </EmptyState>
+      </section>
+    );
+  }
+
   return (
     <>
       <div className="montos__cabecera">
         <p className="nota">{cerrado ? 'El periodo está cerrado. Los montos no se pueden cambiar.' : 'Cada monto se guarda al salir de su celda. También se puede pegar una tabla copiada de Excel. Con sus encabezados y la columna de códigos, cada monto va a su vendedor y a su columna. La tarjeta Provis se llena sola con la comisión de las ventas Provis.'}</p>
         {!cerrado && <div className="informacion__acciones"><BotonFormato de="cuotas por vendedor" onClick={() => setFormato('cuotas')} /><BotonPlantilla id="cuotas" /></div>}
       </div>
+      <CuotasPorConfirmar periodo={periodo} calculo={calculo} onIrACuota={irACuota} />
+      <SaldosPorDescontar periodo={periodo} calculo={calculo} />
       {pendientes.length > 0 && (
         <div className="error" role="alert" id="montos-errores">
           {pendientes.slice(0, 3).map((p) => <p key={p.id}><strong>{p.nombre}, {p.columna}:</strong> sin guardar. {p.mensaje}</p>)}

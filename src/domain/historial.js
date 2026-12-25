@@ -20,12 +20,18 @@ const ACCIONES = {
   'quitar-correccion': ['ventas', 'Corrección quitada'],
   'marcar-revisada': ['ventas', 'Venta marcada como revisada'],
   'marcar-revisadas': ['ventas', 'Ventas marcadas como revisadas'],
+  'aceptar-bajo-precio': ['ventas', 'Ventas bajo el precio real marcadas como revisadas'],
+  'aceptar-devoluciones': ['ventas', 'Devoluciones marcadas como revisadas'],
+  'cliente-cuenta': ['ventas', 'Cliente confirmado: sus ventas cuentan'],
+  'anotar-motivo': ['ventas', 'Motivo anotado'],
   'quitar-revision': ['ventas', 'Revisión quitada'],
   'excluir-linea': ['ventas', 'Venta excluida'],
   'elegir-version': ['ventas', 'Versión de la venta elegida'],
   'contar-versiones': ['ventas', 'Versiones contadas como ventas distintas'],
   'incluir-linea': ['ventas', 'Venta incluida de nuevo'],
   'marcar-provis': ['ventas', 'Venta marcada como Provis'],
+  'marcar-varias-provis': ['ventas', 'Ventas marcadas como Provis'],
+  'descartar-provis': ['ventas', 'Posibles Provis descartadas'],
   'quitar-provis': ['ventas', 'Marca de venta Provis quitada'],
   'consultar-linea': ['ventas', 'Venta en consulta'],
   'responder-consulta': ['ventas', 'Respuesta registrada'],
@@ -33,6 +39,11 @@ const ACCIONES = {
   'editar-montos': ['vendedores', 'Cuotas y descuentos cambiados'],
   'editar-descuentos': ['vendedores', 'Descuentos cambiados'],
   'sin-cuota': ['vendedores', 'Vendedor sin cuota'],
+  'confirmar-cuotas': ['vendedores', 'Cuotas confirmadas'],
+  'confirmar-dias': ['vendedores', 'Periodo completo confirmado'],
+  'confirmar-pago': ['vendedores', 'Pago confirmado'],
+  'saldo-sin-descontar': ['vendedores', 'Saldo anterior sin descontar'],
+  'diferencia-de-cierre': ['vendedores', 'Diferencia de un periodo cerrado'],
   'cuota-pendiente': ['vendedores', 'Cuota por registrar'],
   'ajustar-cuota': ['vendedores', 'Cuota ajustada'],
   'registrar-vendedor': ['vendedores', 'Vendedor registrado'],
@@ -50,7 +61,10 @@ const ACCIONES = {
   'aplicar-lista-precios': ['productos', 'Lista de precios aplicada'],
   'lista-inicial': ['productos', 'Lista de precios completada con el Excel de comisiones'],
   'cargar-ventas': ['carga', 'Ventas cargadas'],
+  'confirmar-carga': ['carga', 'Carga confirmada como completa'],
   'deshacer-carga': ['carga', 'Carga de ventas deshecha'],
+  'sin-ventas': ['carga', 'Vendedor sin ventas confirmado'],
+  'quitar-sin-ventas': ['carga', 'Confirmación de vendedor sin ventas quitada'],
   'abrir-periodo': ['carga', 'Periodo abierto'],
   'pasar-a-revision': ['carga', 'Periodo pasado a revisión'],
   'enviar-a-visto-bueno': ['carga', 'Periodo enviado a visto bueno'],
@@ -243,11 +257,12 @@ function notasDe(e) {
   if (e.accion === 'cambiar-precio') return [e.lista && `Comunicado o lista: ${e.lista}`];
   if (e.accion === 'registrar-visto-bueno') return [{ recibido: 'Dio su visto bueno.', consulta: 'Tiene una consulta.', 'sin-respuesta': 'No respondió.' }[e.respuesta], e.nota];
   if (e.accion === 'quitar-local') return [e.loTenian && `Lo tenían: ${e.loTenian.join(', ')}.`];
-  if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos.'];
+  if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos. Lo pagado en el cierre se conserva.'];
   if (e.accion === 'restaurar-copia') return [e.copia && `Copia del ${fechaHora(e.copia)}. Lo registrado después de esa fecha está en la copia que se guardó antes de restaurar.`];
   if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
   if (e.accion === 'responder-consulta') return [e.nota && `Respuesta: ${e.nota}`];
   return [
+    e.detalle,
     e.motivo && `Motivo: ${e.motivo}`,
     e.motivoDias && `Motivo de los días: ${e.motivoDias}`,
     e.motivoNivel && `Motivo del nivel: ${e.motivoNivel}`,

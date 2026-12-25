@@ -45,6 +45,9 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
     case 'POSTERIOR_A_SALIDA':
       if (!vendedor?.fechaSalida) break;
       return `La venta es del ${fecha(l.fecha)} y la salida del vendedor fue el ${fecha(vendedor.fechaSalida)}. Solo cuentan las ventas hasta ese día.`;
+    case 'ANTERIOR_A_INGRESO':
+      if (!vendedor?.fechaIngreso) break;
+      return `La venta es del ${fecha(l.fecha)} y el ingreso del vendedor fue el ${fecha(vendedor.fechaIngreso)}. Con esa fecha se calcula su cuota proporcional.`;
     case 'FUERA_DE_PERIODO':
       return `La venta es del ${fecha(l.fecha)} y el periodo va ${nombrePeriodo(periodo).replace(/^Del/, 'del')}.`;
     case 'CAMBIO_DE_PRECIO':
@@ -71,6 +74,9 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
         ? `Corresponde a la venta ${devuelta.documento}, del ${fecha(devuelta.venta.fecha)}.` : 'La venta original no está entre los datos cargados.'}`;
     case 'AUSENTE_EN_ARCHIVO':
       return `La carga del ${fechaHora(l.falta.carga)} trae ventas de esas fechas y no incluye este documento. ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
+    case 'CLIENTE_EXCLUIDO':
+      if (!l.clienteExcluido) break;
+      return `Excluiste ${plural(l.clienteExcluido.cantidad, 'venta', 'ventas')} de este cliente, ${l.clienteExcluido.cantidad === 1 ? 'del' : 'la última del'} ${fecha(l.clienteExcluido.ultima)}. ${l.comision ? `Esta suma ${soles(l.comision)} de comisión hasta que decidas.` : 'Esta sigue contando para la cuota hasta que decidas.'}`;
     case 'VERSIONES':
       return `El Excel trae este producto del documento más de una vez, con datos distintos. ${l.comision ? `Todas cuentan hasta que decidas, y esta suma ${soles(l.comision)} de comisión.` : 'Esta no suma comisión.'}`;
     case 'ANULADA':
@@ -87,6 +93,7 @@ export function datoDelCaso({ id, estado }, l, { vendedor }) {
   const comisiones = [l.comision1 !== null && `Comisión 1 de ${soles(l.comision1)}`, l.comision2 !== null && `Comisión 2 de ${soles(l.comision2)}`].filter(Boolean).join(' y ');
   switch (id) {
     case 'vendedor': return ['Vendedor', vendedor ? vendedor.nombre : `Código ${l.codigoVendedor}, sin registrar`];
+    case 'cliente': return ['Cliente', nombrePropio(l.cliente) || 'Sin dato'];
     case 'fecha': return ['Fecha', fecha(l.fecha)];
     case 'documento': return ['Documento', `${TIPOS_DOC[l.tipoDoc]} ${l.serie}-${l.numero}`];
     case 'producto': return ['Producto', estado === 'falta' ? `Código ${l.codigoProducto}, sin registrar` : `Código ${l.codigoProducto}`];

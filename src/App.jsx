@@ -1,7 +1,7 @@
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { desplazarPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
-import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo } from './lib/icons.js';
+import { desplazarPeriodo, lineasPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
+import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo, IconProblema } from './lib/icons.js';
 import { modulosDeSeccion, pantallaDe, REDIRECCIONES, rutaDe, SECCIONES } from './navigation.js';
 import { useDatos, usePeriodo, useEnLinea } from './store/DatosContext.jsx';
 import { abrirPeriodo, registrar, todos } from './store/mutators.js';
@@ -41,6 +41,7 @@ const Reportes = lazy(() => import('./modules/Reportes.jsx'));
 // Solo existe en la versión web: en la app instalada no se incluye.
 const Acceso = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/Acceso.jsx')) : null;
 const FranjaSoporte = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/FranjaSoporte.jsx')) : null;
+const ReportarProblema = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/ReportarProblema.jsx')) : null;
 const Historial = lazy(() => import('./modules/Historial.jsx'));
 
 /** Redirección que conserva la consulta (?periodo, ?filtro...). */
@@ -64,6 +65,12 @@ function Esqueleto() {
 
 /** «del 22 de agosto al 21 de setiembre», para usar dentro de una oración. */
 const enFrase = (p) => nombrePeriodo(p).replace(/^Del/, 'del');
+
+/** El nombre siempre ocupa dos líneas, así el menú no cambia de alto al cambiar de periodo. */
+function NombrePeriodo({ de, className = '' }) {
+  const [desde, hasta] = lineasPeriodo(de);
+  return <span className={`periodo-lineas ${className}`}><span>{desde}</span>{' '}<span>{hasta}</span></span>;
+}
 
 function SelectorPeriodo() {
   const { datos, mutate } = useDatos();
@@ -102,7 +109,7 @@ function SelectorPeriodo() {
       <p className="campo__etiqueta">Periodo</p>
       <button type="button" className="selector-periodo__boton" aria-haspopup="listbox" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>
         <Insignia icono={IconPeriodo} />
-        <span className="selector-periodo__nombre">{nombrePeriodo(periodo)}</span>
+        <NombrePeriodo de={periodo} className="selector-periodo__nombre" />
         <IconDesplegar className="icono selector-periodo__flecha" aria-hidden="true" />
       </button>
       <EstadoPeriodo estado={periodo.estado} />
@@ -114,7 +121,7 @@ function SelectorPeriodo() {
             {[...datos.periodos].reverse().map((p) => (
               <li key={p.id} role="option" aria-selected={p.id === periodo.id}>
                 <button type="button" onClick={() => ir(p.id)} autoFocus={p.id === periodo.id}>
-                  <span>{nombrePeriodo(p)}</span>
+                  <NombrePeriodo de={p} />
                   <EstadoPeriodo estado={p.estado} />
                 </button>
               </li>
@@ -122,7 +129,7 @@ function SelectorPeriodo() {
             <li role="presentation" className="selector-periodo__abrir" data-recorrido="abrir-periodo">
               <button type="button" onClick={abrir}>
                 <span className="selector-periodo__accion"><IconAgregar className="icono" aria-hidden="true" />Abrir periodo</span>
-                <span className="nota">{nombrePeriodo(siguiente)}</span>
+                <NombrePeriodo de={siguiente} className="nota" />
               </button>
             </li>
           </motion.ul>
@@ -141,7 +148,11 @@ function Shell() {
   const contador = useRef(null);
   const { idPeriodo, periodo, calculo } = usePeriodo();
   const { activa: practica } = usePractica();
-  const deSoporte = Boolean(useEnLinea()?.soporte);
+  const enLinea = useEnLinea();
+  const deSoporte = Boolean(enLinea?.soporte);
+  // Solo en la versión web hay a quién enviarlo. Soporte los recibe.
+  const [reportando, setReportando] = useState(null);
+  const alReportar = ReportarProblema && enLinea && !deSoporte ? () => setReportando(true) : null;
   const guiar = useGuiaDeTareas();
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
   useOnda();
@@ -212,6 +223,11 @@ function Shell() {
         <div className="riel__pie">
           {datos.demo && !practica && <p className="riel__demo"><IconInfo className="icono" aria-hidden="true" /><span>Datos de demostración. Ningún nombre ni monto es real.</span></p>}
           <EstadoGuardado />
+          {alReportar && (
+            <button type="button" className="riel__problema" data-recorrido="reportar-problema" onClick={alReportar}>
+              <IconProblema className="icono" aria-hidden="true" /><span>Reportar un problema</span>
+            </button>
+          )}
           <div className="riel__persona" data-recorrido="persona">
             <NavLink className="riel__persona-enlace" to={`/configuracion/${deSoporte ? 'acceso' : 'perfil'}?periodo=${idPeriodo}`}>
               <Avatar nombre={perfil.nombre || '?'} />
@@ -227,12 +243,13 @@ function Shell() {
         </div>
       </nav>
       <main className="principal" ref={contenido}>
-        <LimiteDeError key={pantallaDe(pathname)} respaldo={<ErrorDePantalla />}>
+        <LimiteDeError key={pantallaDe(pathname)} respaldo={<ErrorDePantalla onReportar={alReportar} />}>
           <Suspense fallback={<Esqueleto />}>
             <Outlet />
           </Suspense>
         </LimiteDeError>
       </main>
+      {alReportar && reportando !== null && <Suspense fallback={null}><ReportarProblema abierto={reportando} onCerrar={() => setReportando(false)} /></Suspense>}
       {bienvenidaAbierta && <Bienvenida onCerrar={(conGuia) => { cerrarBienvenida(); if (conGuia) navegar(rutaDe('guia', { periodo: idPeriodo })); }} />}
       <Presentacion nombre={perfil.nombre} activa={perfil.presentacion && !bienvenidaAbierta} />
       <AnimatePresence>

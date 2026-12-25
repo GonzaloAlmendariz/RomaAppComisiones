@@ -6,6 +6,8 @@ const SESION = '__Host-sesion';
 const HEX = /^[0-9a-f]{64}$/;
 const SOBRE = /^[A-Za-z0-9_-]{40,400}$/;
 const CIFRADO = /^[A-Za-z0-9_-]{40,4000}$/;
+/** Un problema lleva hasta 2 000 caracteres escritos, más la pantalla y las fallas recientes. */
+const PROBLEMA = /^[A-Za-z0-9_-]{40,18000}$/;
 const ID = /^[0-9a-f-]{36}$/;
 const PIEZA = /^(general|extras|periodo:\d{4}-\d{2})$/;
 const CANALES = ['datos', 'extras'];
@@ -17,7 +19,7 @@ const json = (cuerpo, estado = 200, cookies = []) => {
   return r;
 };
 const piezaEn = (trozos) => new Response(new Blob(trozos), { headers: { ...CABECERAS, 'content-type': 'application/octet-stream' } });
-const ESTADO_DE = { espera: 429, conflicto: 409, cambio: 409, incompleto: 409, envio: 409, laptop: 404, dni: 404 };
+const ESTADO_DE = { espera: 429, conflicto: 409, cambio: 409, incompleto: 409, envio: 409, laptop: 404, dni: 404, problema: 404 };
 const fallo = (r) => json({ error: r.error, ...(r.espera ? { espera: Math.ceil(r.espera / 1000) } : {}) }, ESTADO_DE[r.error] ?? 403);
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -109,10 +111,22 @@ export async function atender(request, nucleo, env) {
     const c = await campos(request, { lista: (v) => Array.isArray(v) && v.length > 0 && v.length <= 10 && v.every((t) => typeof t === 'string' && CIFRADO.test(t)) });
     return c ? json(nucleo.anotarErrores(c.lista)) : mal();
   }
+  // Marcar un problema como resuelto no toca los datos de la encargada: soporte puede hacerlo sin permitir cambios.
+  if (ruta === 'POST /problemas/estado') {
+    const c = await campos(request, { id: ID, resuelto: (v) => typeof v === 'boolean' });
+    if (!c) return mal();
+    const r = nucleo.resolverProblema(sesion, c);
+    return r.error ? fallo(r) : json(r);
+  }
   // El acceso de soporte no modifica nada hasta pedirlo: lo decide el servidor, no la pantalla.
   if (sesion.soloLectura && request.method !== 'GET') return json({ error: 'solo-lectura' }, 403);
 
   if (ruta === 'GET /errores') return json(nucleo.errores());
+  if (ruta === 'GET /problemas') return json(nucleo.problemas());
+  if (ruta === 'POST /problemas') {
+    const c = await campos(request, { id: ID, contenido: PROBLEMA });
+    return c ? json(nucleo.guardarProblema(c)) : mal();
+  }
   if (ruta === 'GET /archivos') return json(nucleo.archivos());
   const [, archivo] = url.pathname.match(/^\/api\/archivos\/([0-9a-f-]{36})$/) ?? [];
   if (archivo && request.method === 'GET') {

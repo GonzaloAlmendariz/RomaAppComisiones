@@ -39,7 +39,7 @@ const abrirTarea = async (p, tarea) => {
   const boton = p.locator('.guia__boton', { hasText: tarea.titulo });
   if (await boton.getAttribute('aria-expanded') === 'false') await boton.click();
 };
-const empezar = async (p, tarea) => { await abrirTarea(p, tarea); await p.getByRole('button', { name: 'Practicar con datos inventados' }).click(); };
+const empezar = async (p, tarea) => { await abrirTarea(p, tarea); await p.getByRole('button', { name: 'Practicar con datos de ejemplo' }).click(); };
 
 /** Todo lo que la app tiene escrito en el equipo. */
 const guardadoEnElEquipo = (p) => p.evaluate(async () => {
@@ -237,8 +237,8 @@ const cambioDeDatos = () => flujo('cambio de datos', '/guia?tarea=revisar-venta'
     mirar();
   });
   const telon = p.locator('.telon');
-  await p.getByRole('button', { name: 'Practicar con datos inventados' }).click();
-  await telon.getByText('Datos inventados', { exact: true }).waitFor();
+  await p.getByRole('button', { name: 'Practicar con datos de ejemplo' }).click();
+  await telon.getByText('Datos de ejemplo', { exact: true }).waitFor();
   await telon.waitFor({ state: 'detached' });
   await globo(p).waitFor();
   await globo(p).locator('.driver-popover-close-btn').click();
@@ -273,16 +273,16 @@ const mesCompleto = () => flujo('un mes completo', '/revisar?obs=BAJO_PRECIO_MIN
   await p.locator('.driver-popover-close-btn').click();
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Dejar en consulta' }).click();
   await p.getByLabel('Pregunta', { exact: true }).fill('Borrador de práctica');
   await p.reload();
   await franja(p).waitFor();
-  comprobar('al recargar sigue en la práctica', (await p.locator('.riel__contador').getAttribute('aria-label')) === '9 pendientes');
+  comprobar('al recargar sigue en la práctica', (await p.locator('.riel__contador').getAttribute('aria-label')) === '10 pendientes');
   comprobar('un borrador de la práctica no se escribe en el equipo', !(await guardadoEnElEquipo(p)).includes('Borrador de práctica'));
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
   await decidirTodo(p);
   await p.locator('.riel').getByRole('link', { name: 'Reportes' }).click();
   await p.getByRole('button', { name: 'Enviar a visto bueno' }).click();

@@ -605,7 +605,7 @@ button, input, select { font: inherit; color: inherit; }
 .al-dia ul { list-style: none; margin: var(--espacio-2) 0 0; padding: 0; display: grid; gap: var(--espacio-2); }
 .al-dia li { display: flex; align-items: center; gap: var(--espacio-2); }
 .al-dia .icono { color: var(--color-exito); }
-.todo-listo { display: grid; justify-items: center; gap: var(--espacio-2); padding: var(--espacio-7); text-align: center; }
+.todo-listo { display: grid; justify-items: center; align-content: center; gap: var(--espacio-2); padding: var(--espacio-7); text-align: center; }
 .todo-listo__icono { inline-size: var(--espacio-8); block-size: var(--espacio-8); color: var(--color-exito); }
 
 .columna { display: flex; flex-direction: column; gap: var(--espacio-4); }

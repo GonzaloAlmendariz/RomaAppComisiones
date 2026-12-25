@@ -149,7 +149,7 @@ test('una venta revisada o corregida que cambia en SIEERP vuelve a revisión con
   assert.equal(estadoDe(cargar(excluida, leer({ Precio: 15 }))).estado, 'excluida');
 });
 
-test('el historial conserva las cinco cargas más recientes de todos los periodos y no toca las ventas', () => {
+test('el historial conserva los cinco días de carga más recientes de todos los periodos y no toca las ventas', () => {
   const agosto = { ...periodoPorId('2026-08'), estado: 'cerrado', config: configPredeterminada(), montos: {}, productos: [], lineas: leer({ NroDoc: '90', Fecha: '2026-08-01' }), cargas: [{ id: 'vieja', fecha: '2026-08-02T10:00:00Z' }] };
   let d = datosCon();
   d = { ...d, periodos: [agosto, ...d.periodos] };

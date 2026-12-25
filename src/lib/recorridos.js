@@ -7,6 +7,7 @@ export const RECORRIDOS = {
   inicio: [
     { en: 'saludo', titulo: 'Empieza por aquí', texto: 'Aquí ves cuántas tareas quedan en el periodo.' },
     { en: 'tareas', titulo: 'Abre una tarea', texto: 'Haz clic en una tarea para ir a la pantalla donde se resuelve. La primera es la que conviene resolver antes.' },
+    { en: 'sin-terminar', titulo: 'Termina lo que dejaste a medias', texto: 'Haz clic en "Continuar" para volver a lo que escribiste y no guardaste. Con "Descartar" se borra.' },
     { en: 'pregunta', titulo: 'Pregunta cómo se hace algo', texto: 'Escribe con tus palabras qué quieres hacer. La guía de uso te muestra los pasos.' },
     { en: 'acciones', titulo: 'Ve directo a lo que necesitas', texto: 'Usa estos botones para revisar, cargar ventas, consultar precios o exportar sin pasar por las tareas.' },
     { en: 'cifras', titulo: 'Mira cómo va el periodo', texto: 'El total a pagar, las ventas y el avance se actualizan con cada cambio que guardas.' },
@@ -40,13 +41,16 @@ export const RECORRIDOS = {
   ],
   carga: [
     { en: 'carga-informacion', titulo: 'Comprueba si falta información', texto: 'Mira hasta qué fecha llegan las ventas y qué lista de precios rige. Si tienes una más reciente, cárgala. Con "Ver formato" ves qué columnas lleva cada archivo.' },
+    { en: 'carga-vendedores', titulo: 'Mira si falta algún vendedor', texto: 'Aquí figura quien no tiene ventas recientes. Carga su archivo o indica que no vendió.' },
     { en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'Elige el archivo descargado o arrástralo aquí. También puedes elegir varios, uno por vendedor. Si incluye ventas que ya cargaste, no se repiten.' },
     { en: 'carga-comparacion', titulo: 'Comprueba antes de guardar', texto: 'Mira cuántas ventas son nuevas, cuáles cambiaron y cuáles ya no están en el archivo. Si trae varios periodos, cada venta va al suyo. Se guardan al hacer clic en el botón de cargar.' },
-    { en: 'carga-anteriores', titulo: 'Vuelve a una carga anterior', texto: 'Haz clic en una carga para ver sus ventas. Con "Deshacer" ves qué ventas salen o vuelven a sus datos anteriores antes de aplicarlo. Se conservan las cinco más recientes.' },
+    { en: 'carga-anteriores', titulo: 'Vuelve a una carga anterior', texto: 'Haz clic en una carga para ver sus ventas. Con "Deshacer" ves qué ventas salen o vuelven a sus datos anteriores antes de aplicarlo. Se conservan los cinco días más recientes.' },
   ],
   vendedores: [
     { en: 'lista-vendedores', titulo: 'Abre una liquidación', texto: 'Haz clic en "Ver detalle" para ver de dónde sale el total de ese vendedor.' },
     { en: 'pestanas-lista', titulo: 'Llena cuotas y descuentos', texto: 'Haz clic en esta pestaña para llenar los montos de todos los vendedores en una sola tabla.' },
+    { en: 'cuotas-por-confirmar', titulo: 'Confirma las cuotas', texto: 'Cada caso hace una pregunta. Haz clic en la respuesta que corresponda. Ninguna cuota cambia hasta que respondas.' },
+    { en: 'saldos-por-descontar', titulo: 'Decide los saldos en contra', texto: 'Haz clic en "Descontar" para restar el saldo en este periodo o en "No descontar" para dejarlo sin efecto.' },
     { en: 'montos', titulo: 'Escribe o pega desde Excel', texto: 'Escribe en la celda y pasa a la siguiente con Enter o con las flechas. También puedes pegar un bloque copiado. El total a pagar se actualiza al salir de la celda.' },
     { en: 'comparar-archivo', titulo: 'Elige un Excel ya hecho', texto: 'Elige el Excel de comisiones que tiene una hoja por vendedor. La app compara sus totales con los del periodo y no cambia ningún monto.' },
     { en: 'comparar-tabla', titulo: 'Revisa los que no coinciden', texto: 'Van primero, con la diferencia y su motivo. Haz clic en "Ver detalle" para comparar cada concepto y cada venta.' },
@@ -62,6 +66,7 @@ export const RECORRIDOS = {
     { en: 'uno-por-uno', titulo: 'Muéstralo al vendedor', texto: 'Activa esta vista para avanzar paso por paso y revisar el cálculo juntos.' },
   ],
   reportes: [
+    { en: 'pagos-por-confirmar', titulo: 'Comprueba los pagos distintos de lo habitual', texto: 'Lee qué cambió en el pago de cada vendedor. Si es correcto, haz clic en "Está bien". Si no, corrígelo desde ahí.' },
     { en: 'vistos-buenos', titulo: 'Registra la respuesta de cada vendedor', texto: 'Haz clic en "Registrar visto bueno" o anota su consulta. Si después cambia su total, vuelve a quedar pendiente.' },
     { en: 'cerrar-periodo', titulo: 'Cierra el periodo', texto: 'Haz clic aquí cuando todos hayan respondido. Los montos quedan fijos. Se puede reabrir si hace falta corregir algo.' },
     { en: 'reporte-opciones', titulo: 'Elige de quién y con qué detalle', texto: 'Deja todos los vendedores o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
