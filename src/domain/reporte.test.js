@@ -37,7 +37,8 @@ test('un periodo cerrado no es borrador', () => {
 });
 
 test('textoNivel y notas del reporte', () => {
-  assert.equal(textoNivel({ cuotas: [], nivelCuota: 0 }), 'Sin cuota');
+  assert.equal(textoNivel({ cuotas: [], nivelCuota: 0 }), 'Cuota pendiente');
+  assert.equal(textoNivel({ cuotas: [], nivelCuota: 0, cuota: { sinCuota: true } }), 'Sin cuota');
   assert.equal(textoNivel({ cuotas: [1], nivelCuota: 0, nivelAlcanzado: 0 }), 'Bajo el nivel 1');
   assert.equal(textoNivel({ cuotas: [1, 2], nivelCuota: 2, nivelAlcanzado: 1 }), 'Nivel 2, concedido');
   const r = armarReporte({ periodo, calculo });

@@ -255,10 +255,35 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 - Un archivo se compara solo con las ventas de sus vendedores y sus fechas. También el aviso de días sin
   ventas y el de archivo anterior al último cargado.
 - Una venta que está en dos hojas o archivos se cuenta una vez, como las copias de una misma hoja.
+- Para saber si un archivo es anterior a lo cargado se recuerdan todos los del periodo (`periodo.descargas`), y
+  no solo los cinco del historial. Si el archivo se volvió a guardar, su fecha no sirve: se avisa de las ventas
+  que vuelven a un dato que otra carga ya había reemplazado (`linea.previos`).
 - Las columnas que no se usan se nombran. Las ventas de filas u hojas ocultas se cuentan, se avisa y se
   pueden dejar fuera (`src/lib/libro.js`).
 - Un archivo con más de tres periodos es un histórico: no se propone abrir los anteriores al primero que
   se usa en la app.
+
+### Versiones de una misma venta (2026-12-25)
+
+- El Excel puede traer un producto de un documento más de una vez con otro precio, total o estado: una descarga
+  antigua unida a una reciente, o una hoja o fila oculta. Antes se contaban las dos y solo lo decía una línea
+  plegada. Ahora se siguen contando y pasan a Por revisar con las versiones lado a lado (`linea.version`).
+- La app no excluye ninguna. La encargada elige una con "Usar esta versión", que excluye las demás, o las
+  acepta todas con "Contar las dos". No se puede marcar como revisada sin decidirlo.
+- Elegir una versión no resuelve sus otras observaciones. Volver a cargar el archivo respeta la decisión.
+- Dos filas seguidas y a la vista de un mismo documento son dos anotaciones y no versiones.
+- Si una carga posterior trae solo la versión descartada, esa vuelve a contar y pide confirmación. Al deshacer
+  la carga que trajo la otra versión, también vuelve a contar.
+
+### Lectura segura de una lista de precios (2026-12-25)
+
+- **Fecha:** se reconoce después de un anuncio ("vigente", "rige", "vigencia", "a partir", "desde"), con el mes
+  en letras o en números. Si no hay ninguna, o hay dos distintas, se pregunta. Antes se proponía todo el
+  periodo, y se recalculaban ventas anteriores a la lista.
+- **Columnas:** si dos traen montos distintos para un dato ("P3" y "P3 NUEVO"), la lista no se aplica hasta
+  dejar una. Una columna de precio anterior o de variación no compite, y se nombra entre las que no se usan.
+- **P2:** si la lista no lo trae, se conserva el registrado. Si ya no queda entre el P1 y el P3 nuevos, se quita
+  y se avisa: con un P2 menor que el mínimo, la venta sumaría un sobreprecio que no hubo.
 
 ### Listas de precios con promociones (2026-12-24)
 
@@ -270,6 +295,11 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 - Las filas que comparten una celda de comisión combinada son un paquete: se venden juntas y la comisión es una
   sola. El paquete se guarda en el periodo con sus productos y precios, y rige hasta que otra lista trae uno de
   esos productos. Si el producto figura también solo, su precio es el de esa fila.
+- Un paquete se vendió completo si todos sus productos están en el mismo documento. Su comisión se suma una vez
+  por paquete, en una de esas ventas, y cada producto se compara con el precio que tiene en el paquete. Si cada
+  uno se vendió a su propio precio, no hubo paquete y cada uno paga su comisión.
+- Si falta un producto o las cantidades no coinciden, sus ventas quedan por revisar. Se paga la comisión de los
+  paquetes que se completan.
 - En las demás columnas, una celda combinada hacia abajo vale para todas sus filas, salvo un código SAP, que
   no se asigna a ninguna. En la columna SAP solo se aceptan valores con
   cifras y sin espacios.

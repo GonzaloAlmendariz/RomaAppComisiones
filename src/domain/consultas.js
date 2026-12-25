@@ -13,11 +13,16 @@ const SUGERIDAS = {
   SIN_COMISION_1: ['Logística', '¿Este producto tiene Comisión 1?'],
   BAJO_PRECIO_MINIMO: ['Gerencia', '¿Se aprobó vender por debajo del precio mínimo?'],
   SOBREPRECIO_NEGATIVO: ['Vendedor', '¿Con qué venta se compensa el precio? Envíame la boleta.'],
+  CAMBIO_DE_PRECIO: ['Logística', '¿Desde qué hora rige el precio nuevo?'],
+  PAQUETE_INCOMPLETO: ['Vendedor', '¿El paquete se vendió completo?'],
   PRECIO_CERO: ['Vendedor', '¿Fue un producto Provis, un obsequio o un error?'],
+  DEVOLUCION_EXCEDIDA: ['Vendedor', '¿Las notas de crédito de esta venta son distintas o una está repetida?'],
+  CAMBIO_TRAS_REVISION: ['Logística', '¿El precio y la comisión nuevos valen para esta venta?'],
   NOTA_DE_CREDITO: ['Vendedor', '¿A qué venta corresponde esta devolución?'],
   ANULADA: ['Vendedor', '¿Por qué se anuló el documento y cuál lo reemplaza?'],
   FUERA_DE_PERIODO: ['Vendedor', '¿Por qué la venta tiene una fecha de otro periodo?'],
   AUSENTE_EN_ARCHIVO: ['Vendedor', '¿Se anuló este documento? Si se reemplazó, indícame cuál es el nuevo.'],
+  VERSIONES: ['Vendedor', '¿Cuál de estas versiones de la venta es la correcta?'],
   CAMBIO_EN_SIEERP: ['Vendedor', '¿Por qué cambió esta venta en SIEERP?'],
 };
 

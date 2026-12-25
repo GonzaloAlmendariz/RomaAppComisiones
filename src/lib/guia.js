@@ -91,7 +91,7 @@ const TAREAS = [
     titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
-      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
       { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba un precio', texto: 'Busca el producto y haz clic en él. Su ficha muestra el precio actual y las fechas en que cambió.' },
     ],
   },
@@ -147,12 +147,12 @@ const TAREAS = [
     ],
   },
   {
-    id: 'dias-trabajados', grupo: 'liquidacion', corrige: ['días', 'vacaciones'], dice: ['salió de vacaciones', 'faltó varios días', 'tuvo permiso', 'descanso médico', 'entró a mitad de mes', 'trabajó menos días', 'cuota proporcional', 'estuvo enfermo', 'entró a medio mes', 'se le baja la cuota por los días', 'licencia', 'proporcional a los días', 'entró el día 10', 'solo trabajó dos semanas'],
+    id: 'dias-trabajados', grupo: 'liquidacion', corrige: ['días', 'vacaciones'], dice: ['salió de vacaciones', 'faltó varios días', 'tuvo permiso', 'descanso médico', 'entró a mitad de mes', 'trabajó menos días', 'cuota proporcional', 'estuvo enfermo', 'entró a medio mes', 'se le baja la cuota por los días', 'licencia', 'proporcional a los días', 'entró el día 10', 'solo trabajó dos semanas', 'contar solo días laborables', 'sin contar los domingos'],
     titulo: 'Ajustar la cuota por días trabajados', resumen: 'Escribes los días y la app hace la regla de tres.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en el que tuvo vacaciones o permisos.' },
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'ajustar-cuota', titulo: 'Abre su cuota', texto: 'Haz clic en "Ajustar cuota".' },
-      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'cuota' }), en: 'form-cuota', titulo: 'Escribe los días', texto: 'Anota los días que trabajó y el motivo. La cuota baja en la misma proporción. También puedes concederle un nivel si quedó muy cerca.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'cuota' }), en: 'form-cuota', titulo: 'Escribe los días', texto: 'Elige si se cuentan los días de calendario o los laborables. Anota los días que trabajó y el motivo. La cuota baja en la misma proporción. También puedes concederle un nivel si quedó muy cerca.' },
     ],
   },
   {
@@ -232,6 +232,14 @@ const TAREAS = [
     ],
   },
   {
+    id: 'elegir-version', grupo: 'llegada', sinPractica: true, dice: ['dos versiones de una misma venta', 'la misma boleta sale con dos precios', 'una venta figura con datos distintos', 'cuál de las dos versiones vale', 'el excel tiene la venta vieja y la nueva', 'una hoja oculta tenía ventas antiguas', 'dice versiones de una misma venta', 'la misma factura con otro total', 'elegir la versión correcta de una venta'],
+    titulo: 'Elegir entre dos versiones de una venta', resumen: 'Las comparas lado a lado y eliges cuál vale, o cuentas las dos.', falta: abierto,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Mira el aviso al elegir el archivo', texto: 'Si el Excel trae una venta más de una vez con otro precio, total o estado, la comparación muestra los datos en que difieren. Al cargar, todas pasan a "Por revisar" y cuentan hasta que decidas.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Elige la que vale', texto: 'Tienen el motivo "Versiones de una misma venta". Compáralas con SIEERP. En la correcta, haz clic en "Usar esta versión" y las demás se excluyen. Si son ventas distintas, "Contar las dos".' },
+    ],
+  },
+  {
     id: 'cargar-por-vendedor', grupo: 'llegada', dice: ['descargo las ventas vendedor por vendedor', 'tengo un excel por vendedor', 'subir varios archivos a la vez', 'un archivo para cada vendedor', 'mi excel tiene una hoja por vendedor', 'cargar las ventas de un solo vendedor', 'bajé las ventas por separado', 'juntar los archivos de los vendedores', 'elegir varios excel juntos', 'el excel tiene varias hojas'],
     titulo: 'Cargar las ventas vendedor por vendedor', resumen: 'Eliges varios archivos juntos o uno por uno. Los demás vendedores no cambian.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
     pasos: [
@@ -298,7 +306,15 @@ const TAREAS = [
   },
   // Mientras se revisan las ventas
   {
-    id: 'excluir-venta', grupo: 'revision', corrige: ['excluir'], dice: ['quitar una venta', 'borrar una venta', 'eliminar una boleta', 'esta venta no comisiona', 'factura anulada', 'el cliente devolvió la mercadería', 'nota de crédito', 'volver a incluir una venta', 'no debería estar esta boleta', 'no contar una venta', 'anular una venta', 'la venta no es de este vendedor', 'devolución', 'esta venta no tiene que pagar comisión', 'la venta es de otro vendedor', 'pasar una venta a otro vendedor', 'borré una venta por error', 'borré una venta sin querer'],
+    id: 'devolucion', grupo: 'revision', dice: ['el cliente devolvió la mercadería', 'nota de crédito', 'devolución', 'me devolvieron un producto', 'dos notas de crédito de la misma venta', 'la devolución resta comisión'],
+    titulo: 'Revisar una devolución', resumen: 'La nota de crédito resta la comisión que pagó la venta. No se excluye.', falta: conVenta,
+    pasos: [
+      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la nota de crédito', texto: 'En "Por revisar", elige el motivo "Nota de crédito" y haz clic en "Revisar". Verás la venta que devuelve y cuánta comisión resta.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Confírmala', texto: 'Si corresponde a esa venta, haz clic en "Marcar como revisada". Excluye una nota solo si está repetida, porque excluida deja de restar.' },
+    ],
+  },
+  {
+    id: 'excluir-venta', grupo: 'revision', corrige: ['excluir'], dice: ['quitar una venta', 'borrar una venta', 'eliminar una boleta', 'esta venta no comisiona', 'factura anulada', 'volver a incluir una venta', 'no debería estar esta boleta', 'no contar una venta', 'anular una venta', 'la venta no es de este vendedor', 'esta venta no tiene que pagar comisión', 'la venta es de otro vendedor', 'pasar una venta a otro vendedor', 'borré una venta por error', 'borré una venta sin querer'],
     titulo: 'Excluir una venta', resumen: 'Deja de sumar comisión, pero no se borra.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Excluye la venta', texto: 'Con la venta abierta, haz clic en "Excluir venta". Sirve para una venta anulada o que no corresponde.' },
@@ -427,6 +443,54 @@ const TAREAS = [
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos".' },
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe los montos', texto: 'Cada concepto tiene su casilla. Escribe los montos sin signo. Abajo ves cómo cambia el total a pagar.' },
+    ],
+  },
+  {
+    id: 'venta-provis', grupo: 'revision', corrige: ['provis'], dice: ['venta provis', 'marcar como provis', 'producto con comisión provis', 'poner PR en una venta', 'la comisión provis', 'es de provis y salió a cero', 'pagar el provis', 'depósito en la tarjeta provis', 'provis aunque no llegue a la cuota'],
+    titulo: 'Marcar una venta Provis', resumen: 'Lleva su comisión completa, sin depender de la cuota y sin retención.', falta: conVenta,
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Marca la venta', texto: 'Abre la venta y haz clic en "Marcar Provis". Es lo que en el Excel anotabas como PR.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'liquidacion', titulo: 'Comprueba el depósito', texto: 'La app suma las ventas Provis del vendedor, hasta S/ 500, y muestra cuánto va a su tarjeta. Ese monto sale del total antes de la retención.' },
+    ],
+  },
+  {
+    id: 'comision-paquete', grupo: 'liquidacion', dice: ['comisión de un paquete', 'cómo se paga un combo', 'vendió la promoción completa', 'paquete incompleto', 'una sola comisión por varios productos', 'productos que se venden juntos'],
+    titulo: 'Comprobar la comisión de un paquete', resumen: 'Un paquete completo lleva una sola comisión.', falta: conVenta,
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Abre una venta del paquete', texto: 'Si sus productos están en el mismo documento, la app suma la comisión del paquete en una sola de esas ventas. Al abrir cualquiera se ve en cuál.' },
+      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Revisa los incompletos', texto: 'Si falta un producto o las cantidades no coinciden, la venta queda en "Por revisar" con el motivo "Paquete incompleto".' },
+    ],
+  },
+  {
+    id: 'vendedor-sin-cuota', grupo: 'liquidacion', dice: ['vendedor sin cuota', 'no tiene cuota', 'cuota x', 'no tiene meta', 'no le ponemos cuota', 'vende lo que quiera'],
+    titulo: 'Liquidar a un vendedor sin cuota', resumen: 'Gana la Comisión 1 por cada venta.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', en: 'lista-vendedores', titulo: 'Abre al vendedor', texto: 'En Vendedores, haz clic en el que vende sin cuota.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'franja-vendedor', titulo: 'Indica que no tiene cuota', texto: 'Si no tiene montos en su cuota, en "Avance de cuota" aparece el botón "Vende sin cuota". Si los tiene, bórralos primero en "Cuotas y descuentos".' },
+    ],
+  },
+  {
+    id: 'compensar-sobreprecio', grupo: 'liquidacion', dice: ['vendió más barato', 'con qué se compensó', 'recuperar la diferencia con otros productos', 'vendió bajo el precio', 'por qué le descuentan', 'lo vendió más barato en un paquete', 'a quién se le descuenta el sobreprecio'],
+    titulo: 'Ver cómo se compensó un precio más bajo', resumen: 'Qué ventas recuperaron la diferencia y cuánto se descuenta.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'sobreprecio', titulo: 'Mira el sobreprecio', texto: 'En Vendedores, abre al vendedor. En "Sobreprecio del periodo" ves cuánto vendió por debajo del precio real, cuánto recuperó y cuánto se le descuenta.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'calculo' }), en: 'mapa-calculo', titulo: 'Abre el paso Sobreprecio', texto: 'En la tabla de ese paso, cada venta más barata figura junto a las ventas que cubrieron su diferencia.' },
+    ],
+  },
+  {
+    id: 'pagar-lo-pendiente', grupo: 'liquidacion', dice: ['se le pagó de menos el mes pasado', 'faltó pagarle una comisión', 'pagar una diferencia de un mes cerrado', 'me equivoqué en un mes que ya cerré', 'reintegro de comisión', 'regularizar un pago anterior'],
+    titulo: 'Pagar una comisión pendiente de otro periodo', resumen: 'Se suma antes de la retención del 50 %.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos".' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe la comisión que faltó', texto: 'En "Comisión pendiente de otro periodo" escribe el monto completo. La app le aplica la retención y abajo ves el total a pagar.' },
+    ],
+  },
+  {
+    id: 'descontar-saldo', grupo: 'liquidacion', dice: ['quedó en negativo', 'quedó debiendo el mes pasado', 'cobrarle lo que quedó debiendo', 'saldo negativo del periodo anterior', 'terminó en contra', 'arrastrar la deuda al mes siguiente'],
+    titulo: 'Descontar el saldo en contra del periodo anterior', resumen: 'Cuando su total del periodo anterior quedó negativo.', falta: conVentas,
+    pasos: [
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'descuentos', titulo: 'Abre los descuentos', texto: 'En Vendedores, abre al vendedor y haz clic en "Editar descuentos". Si quedó con saldo en contra, ahí figura cuánto debe.' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, editar: 'descuentos' }), en: 'form-descuentos', titulo: 'Escribe el saldo', texto: 'En "Saldo en contra del periodo anterior" escribe el monto sin signo. Se resta después de la retención.' },
     ],
   },
   {

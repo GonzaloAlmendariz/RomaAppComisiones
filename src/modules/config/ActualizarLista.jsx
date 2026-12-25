@@ -76,7 +76,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
         setLista(l);
         setComunicado({ ...c, fecha: vigente });
         setNombre(c.numero ? `Lista ${c.numero}` : l.titulo);
-        setDesde(vigente && vigente > periodo.desde ? vigente : periodo.desde);
+        // Sin una fecha clara se pregunta: aplicarla a todo el periodo cambiaría ventas anteriores a la lista.
+        setDesde(!vigente ? '' : vigente > periodo.desde ? vigente : periodo.desde);
       }
     } catch {
       if (turno === lectura.current) setError('No se pudo leer el archivo. Revisa que sea el Excel de la lista de precios.');
@@ -124,7 +125,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
         <>
           <Boton onClick={onCerrar}>Cancelar</Boton>
           <Boton variante="primario" onClick={aplicar} disabled={!hayCambios}
-            motivo={!lista ? 'Primero elige el archivo' : !fechaValida ? 'La fecha debe estar dentro del periodo' : 'El archivo no tiene cambios'}>
+            motivo={!lista ? 'Primero elige el archivo' : !desde ? 'Falta la fecha desde la que rige' : !fechaValida ? 'La fecha debe estar dentro del periodo' : 'El archivo no tiene cambios'}>
             {conFecha ? `Aplicar desde el ${fecha(vigente)}` : 'Aplicar a este periodo'}
           </Boton>
         </>
@@ -153,17 +154,20 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
             <div className="seccion-form__campos seccion-form__campos--dos">
               <CampoTexto etiqueta="Nombre de la lista" valor={nombre} onCambio={setNombre} placeholder="Lista 53" maxLength={60} />
               <CampoFecha etiqueta="Rige desde" valor={desde} onCambio={setDesde} min={periodo.desde} max={periodo.hasta}
-                error={fechaValida ? undefined : desde > periodo.hasta
+                error={fechaValida || !desde ? undefined : desde > periodo.hasta
                   ? `Rige después de este periodo. Aplícala en el periodo siguiente o elige una fecha hasta el ${fecha(periodo.hasta)}.`
                   : `Elige una fecha del ${fecha(periodo.desde)} al ${fecha(periodo.hasta)}.`} />
             </div>
-            <p className="nota">
+            {!desde && (
+              <Banner accion={<Boton onClick={() => setDesde(periodo.desde)}>Usar el inicio del periodo</Boton>}><strong>Falta la fecha desde la que rige.</strong> El archivo no la dice con claridad. Las ventas anteriores a esa fecha conservan sus precios.</Banner>
+            )}
+            {fechaValida && <p className="nota">
               {comunicado?.fecha && comunicado.fecha < periodo.desde && !conFecha
                 ? `El archivo dice que rige desde el ${fecha(comunicado.fecha)}, antes de este periodo. Se aplica a todo el periodo.`
                 : conFecha
                 ? `Las ventas desde el ${fecha(vigente)} usarán estos precios. Las anteriores conservan los que tenían.`
                 : 'Rige para todo el periodo.'}
-            </p>
+            </p>}
 
             <div className="resumen-cambios">
               <div><strong>{diferencias.cambios.length}</strong><span>Con cambios</span></div>
@@ -186,6 +190,15 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
                 )}
               </section>
             )}
+            {lista.sinUsar.length > 0 && <Banner><strong>{plural(lista.sinUsar.length, 'columna no se usa', 'columnas no se usan')}:</strong> {lista.sinUsar.map((n) => `"${n}"`).join(', ')}. Si trae los montos que rigen, cámbiale el nombre en Excel por P1, P2, P3, C1 o C2 y vuelve a elegir el archivo.</Banner>}
+            {resultado.tiendaConservada.length > 0 && <p className="nota">El archivo no trae el precio de tienda (P2) de {plural(resultado.tiendaConservada.length, 'producto, que conserva', 'productos, que conservan')} el registrado.</p>}
+            {resultado.tiendaRetirada.length > 0 && (
+              <details className="detalle-plegable detalle-plegable--alerta" open>
+                <summary>{plural(resultado.tiendaRetirada.length, 'producto queda sin precio de tienda (P2)', 'productos quedan sin precio de tienda (P2)')}</summary>
+                <p className="nota">El archivo no lo trae y el registrado no está entre los nuevos P1 y P3. Sin P2, una venta por debajo del precio público no paga comisión. Complétalo en la ficha del producto.</p>
+                <ul>{resultado.tiendaRetirada.map((p) => <li key={p.codigo}><strong>{p.descripcion}</strong> <span className="nota">Código {p.codigo}, P2 registrado de {soles(p.monto)}</span></li>)}</ul>
+              </details>
+            )}
             {!lista.conComision && resultado.comisionConservada.length > 0 && <p className="nota">El archivo no trae comisiones. Los productos conservan la registrada.</p>}
             {resultado.comisionParcial.length > 0 && (
               <p className="nota">El archivo cambia una sola comisión en {plural(resultado.comisionParcial.length, 'producto que tiene', 'productos que tienen')} dos. La otra se conserva: {resultado.comisionParcial.slice(0, 6).map((c) => `${c.descripcion}, ${NOMBRE_CAMPO[c.conservada]} de ${soles(c.monto)}`).join('. ')}{resultado.comisionParcial.length > 6 ? `. Y ${resultado.comisionParcial.length - 6} más` : ''}.</p>
@@ -193,7 +206,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
             {lista.paquetes.length > 0 && (
               <details className="detalle-plegable" open>
                 <summary>{plural(lista.paquetes.length, 'paquete con una sola comisión', 'paquetes con una sola comisión')}</summary>
-                <p className="nota">Sus filas comparten la celda de comisión. La comisión corresponde al paquete completo, y no a cada producto. Un producto que solo figura en un paquete toma ese precio y conserva su comisión. El paquete queda guardado, pero el cálculo todavía no suma su comisión.</p>
+                <p className="nota">Sus filas comparten la celda de comisión. La comisión corresponde al paquete completo, y no a cada producto. Un producto que solo figura en un paquete toma ese precio y conserva su comisión. Cuando un documento trae el paquete completo, la app paga esa comisión una sola vez.</p>
                 <ul>{lista.paquetes.map((p) => (
                   <li key={p.filas[0].fila}><strong>Comisión de {soles(p.comision1)}</strong>{resultado.paquetesSinCodigo.some((x) => x.filas === p.filas) && <span className="nota"> No se aplica: un producto no tiene código interno y su código SAP no está registrado.</span>}
                     <ul>{p.filas.map((f) => <li key={f.fila}>{f.descripcion} <span className="nota">Precio público {soles(f.p3)}, fila {f.fila}</span></li>)}</ul>
@@ -271,7 +284,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
               </details>
             )}
 
-            {!hayCambios && <p className="estado-ok">La lista del periodo ya tiene los precios de este archivo.</p>}
+            {fechaValida && !hayCambios && <p className="estado-ok">La lista del periodo ya tiene los precios de este archivo.</p>}
           </>
         )}
       </div>

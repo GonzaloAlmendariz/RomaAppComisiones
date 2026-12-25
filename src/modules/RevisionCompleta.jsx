@@ -28,7 +28,7 @@ import { CuentaVenta } from '../ui/cuenta.jsx';
 import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, Chip, EmptyState, Ficha, IconButton, Monto, PageHeader } from '../ui/ui.jsx';
 import { Avatar, BarraSegmentada, EscalaPrecios, Medidor } from '../ui/viz.jsx';
-import { CambioVenta, CompararVenta } from './apoyoRevision.jsx';
+import { CambioVenta, CompararVenta, VersionesVenta } from './apoyoRevision.jsx';
 import { DetalleCorreccion, NotaRevisada, documento, EstadoLinea, ESTADOS_LINEA, ReglasPorConfirmar, useRevision } from './comun.jsx';
 import { datoDelCaso, ESTADO_DATO, explicarMotivo, resumenDatos } from './textosCaso.js';
 
@@ -243,6 +243,7 @@ function Caso({ linea, periodo, calculo, editable, nombre, onResuelta, arrastre 
             ))}
           </section>
         )}
+        {linea.version && <div className="caso-bloque"><VersionesVenta linea={linea} /></div>}
         <DatosDelCaso linea={linea} vendedor={vendedor} />
         <PreciosDelCaso linea={linea} otras={contexto.producto.ventas} />
         <div className="caso__columnas">

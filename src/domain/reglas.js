@@ -12,8 +12,11 @@
  */
 export const CONCEPTOS_PREDETERMINADOS = Object.freeze([
   { codigo: 'COMISIONES', nombre: 'Comisiones', tipo: 'comisiones', etiquetaExcel: 'TOTAL' },
-  // Tarjeta de consumo Provis: se descuenta antes de la retención, hasta S/ 500.
+  // Comisión de las ventas Provis: se deposita en una tarjeta de consumo, hasta S/ 500, y por eso sale de lo que
+  // se paga antes de la retención. Sin un monto escrito, es la suma de las ventas Provis (calcularLiquidacion).
   { codigo: 'PROVISION_DEPOSITO', nombre: 'Tarjeta Provis', tipo: 'monto', signo: -1, maximo: 50000, etiquetaExcel: 'PROVIS-DPST' },
+  // Lo que se pagó de menos en un periodo ya cerrado. Lleva la retención, como cualquier comisión.
+  { codigo: 'CORRECCION_ANTERIOR', nombre: 'Comisión pendiente de otro periodo', tipo: 'monto', signo: 1 },
   { codigo: 'SUBTOTAL', nombre: 'Subtotal', tipo: 'subtotal', etiquetaExcel: 'SUB TOTAL' },
   { codigo: 'RETENCION', nombre: 'Retención', tipo: 'porcentaje', porcentaje: 50, signo: -1, etiquetaExcel: 'RET 50 %' },
   // El sobreprecio negativo de unas ventas se compensa con el positivo de otras; si al final queda negativo, se descuenta.
@@ -21,8 +24,13 @@ export const CONCEPTOS_PREDETERMINADOS = Object.freeze([
   { codigo: 'CELULAR', nombre: 'Descuento por celular', tipo: 'monto', signo: -1, etiquetaExcel: 'CELULAR' },
   { codigo: 'ANULADOS', nombre: 'Facturas anuladas', tipo: 'monto', signo: -1, etiquetaExcel: 'ANULADO' },
   { codigo: 'PRESTAMO', nombre: 'Préstamo u otros gastos', tipo: 'monto', signo: -1, etiquetaExcel: 'PRESTAMO' },
+  // Un total en contra se descuenta en el periodo siguiente. Va después de la retención porque ya la llevó.
+  { codigo: 'SALDO_ANTERIOR', nombre: 'Saldo en contra del periodo anterior', tipo: 'monto', signo: -1 },
   { codigo: 'TOTAL_A_PAGAR', nombre: 'Total a pagar', tipo: 'total', etiquetaExcel: 'TOTAL A PAGAR' },
 ]);
+
+/** Concepto que se llena solo con la comisión de las ventas Provis. */
+export const CONCEPTO_PROVIS = 'PROVISION_DEPOSITO';
 
 /** El código es el inicio de la columna FPago de SIEERP: «T TARJETA», «CC CALIDDA». */
 export const RECARGOS_PREDETERMINADOS = Object.freeze([
@@ -50,6 +58,16 @@ export function comisionSegunNivel(comision1, comision2, nivel) {
   if (nivel >= 2) return comision2 ?? comision1 ?? 0;
   if (nivel === 1) return comision1 ?? 0;
   return 0;
+}
+
+/** Agrega a unos conceptos los de arrastre entre periodos que les falten, cada uno en su lugar. */
+export function conArrastre(conceptos = []) {
+  const agregar = (lista, codigo, tipoSiguiente) => {
+    const i = lista.findIndex((c) => c.tipo === tipoSiguiente);
+    if (i < 0 || lista.some((c) => c.codigo === codigo)) return lista;
+    return lista.toSpliced(i, 0, { ...CONCEPTOS_PREDETERMINADOS.find((c) => c.codigo === codigo) });
+  };
+  return agregar(agregar(conceptos, 'CORRECCION_ANTERIOR', 'subtotal'), 'SALDO_ANTERIOR', 'total');
 }
 
 export function configPredeterminada() {

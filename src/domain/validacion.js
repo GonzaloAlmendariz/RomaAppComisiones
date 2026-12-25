@@ -48,7 +48,7 @@ export function validarProducto(p, existentes, codigoOriginal = null) {
   else if (!/^[0-9A-Za-z-]{1,20}$/.test(codigo)) e.codigo = 'Usa solo letras, números o guiones.';
   else if (codigo !== codigoOriginal && existentes.some((x) => x.codigo === codigo)) e.codigo = `Ya existe un producto con el código ${codigo}.`;
   if (vacio(p.descripcion)) e.descripcion = 'Escribe la descripción.';
-  for (const campo of ['precioBase', 'precioTienda', 'precioMinimo', 'comision1', 'comision2']) {
+  for (const campo of ['precioBase', 'precioTienda', 'precioMinimo', 'comision1', 'comision2', 'comisionProvis']) {
     if (invalido(p[campo])) e[campo] = 'Escribe un monto, por ejemplo 40,95.';
     else if (p[campo] !== null && p[campo] !== undefined && p[campo] < 0) e[campo] = 'No puede ser negativo.';
   }

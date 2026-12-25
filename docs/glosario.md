@@ -34,10 +34,17 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Montos mínimos de venta del periodo | Cuota (nivel 1, nivel 2) | meta, objetivo, target, «cuota 1», «cuota 2» | El nivel se alcanza; la cuota es una sola |
 | Porcentaje de la cuota alcanzado | Avance de cuota | cumplimiento, performance | |
 | Días del periodo en que el vendedor trabajó | Días trabajados | días laborados, asistencia | La cuota baja en la misma proporción |
+| Días de lunes a sábado con los que se puede contar la cuota | Días laborables | días hábiles, días útiles | |
 | Cuota ajustada a los días trabajados | Cuota proporcional | cuota prorrateada, prorrata | |
 | Nivel que se reconoce sin haberlo alcanzado | Nivel concedido (por consideración) | excepción, override, nivel forzado | Pide motivo y quién lo confirmó |
 | Fecha desde la que rige una lista de precios | Rige desde | vigencia, fecha efectiva | «Vigencia» solo en el código |
 | Monto extra por volumen | (no existe) | bono, incentivo, premio | La empresa no paga bonos |
+| Venta con comisión propia, que no depende de la cuota | Venta Provis | PR, producto Provis | Se marca en cada venta |
+| Lo que paga una venta Provis, hasta el máximo de la tarjeta | Comisión Provis | bono Provis | No lleva retención |
+| Productos que se venden juntos con una sola comisión | Paquete | combo, promoción | La lista los trae con una celda de comisión compartida |
+| Pago de la comisión Provis | Depósito en tarjeta Provis | PROVIS-DPST | Va aparte del total a pagar |
+| Vendedor que no tiene una meta de ventas en el periodo | Sin cuota | CUOTA X | Gana la Comisión 1 por cada venta |
+| Vendedor al que falta registrarle la cuota | Cuota pendiente | sin cuota | No es lo mismo que vender sin cuota |
 | Resta al total del vendedor | Descuento | deducción, cargo | Celular, préstamo y similares |
 | Resta por una falta | Penalidad | multa, sanción | |
 | Porcentaje que se guarda del subtotal | Retención | RET, retenido | |
@@ -55,6 +62,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Venta calculada sin problemas | Calculada | ok, procesada, válida |
 | Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
 | Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
+| El mismo producto de un documento, que el Excel trae más de una vez con datos distintos | Versiones de una misma venta | duplicado, conflicto | Si los datos son iguales, es una fila repetida |
 | Venta ya cargada que un archivo posterior no trae | Ausente | perdida, faltante, anulada (no se sabe si lo está) |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
 | Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
@@ -84,6 +92,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Quitar una venta del cálculo | Excluir venta | Eliminar, Borrar |
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
 | Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
+| Elegir cuál de las versiones de una venta vale | Usar esta versión | Resolver, Descartar duplicado |
+| Confirmar que las versiones son ventas distintas | Contar las dos | Ignorar, Mantener ambas |
 | Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
 | Mostrar qué columnas lleva un archivo | Ver formato | Especificación, Estructura |
 | Bajar un Excel con las columnas listas | Descargar plantilla | Template, Modelo |

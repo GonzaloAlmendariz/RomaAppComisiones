@@ -44,8 +44,8 @@ const PRECIOS = [
   { campo: 'p1', columna: 'P1', dato: 'Precio mínimo', uso: 'Al vender a este precio o por debajo, no se paga comisión', formato: MONTO, ejemplo: [19, 42], otros: ['Precio P1', 'Precio Mínimo', 'Precio Mínimo P1', 'P Mínimo'], ...OBLIGATORIA },
   { campo: 'p2', columna: 'P2', dato: 'Precio de tienda', uso: 'Al vender a este precio, la comisión baja en P3 menos P2', formato: MONTO, ejemplo: [20, 44], otros: ['Precio P2', 'Precio Tienda', 'Precio de tienda', 'Precio Tienda P2', 'Precio de tienda P2'] },
   { campo: 'p3', columna: 'P3', dato: 'Precio público', uso: 'Al vender a este precio se paga la comisión completa', formato: MONTO, ejemplo: [21, 45.5], otros: ['Precio P3', 'Precio Público', 'Precio Público P3', 'P Público'], ...OBLIGATORIA },
-  { campo: 'c1', columna: 'C1', dato: 'Comisión 1', uso: 'Se paga por unidad con el nivel 1 de cuota', formato: MONTO, ejemplo: [0.5, 1], otros: ['Comisión 1', 'Com 1'] },
-  { campo: 'c2', columna: 'C2', dato: 'Comisión 2', uso: 'Se paga por unidad con el nivel 2 de cuota', formato: MONTO, ejemplo: [0.8, 1.5], otros: ['Comisión 2', 'Com 2'] },
+  { campo: 'c1', columna: 'C1', dato: 'Comisión 1', uso: 'Se paga por unidad con el nivel 1 de cuota', formato: MONTO, ejemplo: [0.5, 1], otros: ['Comisión 1', 'Com 1', 'COMI 1'] },
+  { campo: 'c2', columna: 'C2', dato: 'Comisión 2', uso: 'Se paga por unidad con el nivel 2 de cuota', formato: MONTO, ejemplo: [0.8, 1.5], otros: ['Comisión 2', 'Com 2', 'COMI 2'] },
   { campo: 'comi', columna: 'COMI', oculta: true, otros: ['Comisión'] },
 ];
 
@@ -66,7 +66,8 @@ export const FORMATOS = Object.freeze({
     origen: 'Es el Excel que envía logística, en formato .xlsx, con un producto por fila. Puede ser de una sola marca: los demás productos conservan su precio.',
     notas: ['Si la lista no tiene columnas de comisión, se conserva la registrada. Si las tiene y la celda está vacía, el producto no paga comisión. "COMI" es la Comisión 1.',
       'Puede traer promociones antes o después de la lista. Se muestran y no se aplican, porque sus precios valen dentro del paquete.',
-      'Si el título dice "Vigente desde el 11 de setiembre", esa fecha se propone al aplicar la lista.'],
+      'Si el título anuncia desde cuándo rige, por ejemplo "Vigente desde el 11 de setiembre" o "A partir del 11/09/2026", esa fecha se propone. Si no la dice, se pide al aplicar la lista.',
+      'Si no trae P2, se conserva el registrado.'],
   },
   cuotas: {
     nombre: 'Cuotas por vendedor', columnas: CUOTAS, plantilla: 'Plantilla cuotas.xlsx',
