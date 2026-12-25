@@ -428,3 +428,9 @@
 /* En un panel lateral no caben una al lado de la otra. */
 .panel .avisos__caso { grid-template-columns: minmax(0, 1fr); }
 .panel .avisos__acciones { justify-content: flex-start; }
+.avisos__demas { padding-block: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
+.diferencias { display: grid; gap: var(--espacio-1); }
+@media (max-width: 720px) {
+  .avisos__caso, .avisos__formulario { grid-template-columns: minmax(0, 1fr); }
+  .avisos__acciones { justify-content: flex-start; }
+}

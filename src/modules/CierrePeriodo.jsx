@@ -132,6 +132,7 @@ export function CierreDelPeriodo({ periodo, calculo }) {
   const pagos = avisos.length > 0 && (
     <Region titulo="Pagos por confirmar" subtitulo={resumenDeAvisos(avisos.length)} className="region--avisos" data-recorrido="pagos-por-confirmar">
       <PagosPorConfirmar avisos={avisos} periodo={periodo} calculo={calculo} />
+      {avisos.length < s.listos && <p className="nota avisos__demas">Los demás pagos se parecen a los de sus periodos anteriores.</p>}
     </Region>
   );
   const enviar = <Boton data-recorrido="enviar-visto-bueno" variante="primario" onClick={() => mutate(todos(cambiarEstadoPeriodo(periodo.id, 'en-visto-bueno'), anotar('enviar-a-visto-bueno')), { mensaje: 'El periodo pasó a visto bueno.' })}>Enviar a visto bueno</Boton>;
@@ -225,7 +226,7 @@ export function CierreDelPeriodo({ periodo, calculo }) {
           <span className="cierre__acciones" data-recorrido="cerrar-periodo">
             {cerrado
               ? <Boton onClick={() => setPanel('reabrir')}>Reabrir periodo</Boton>
-              : s.revisado && !enviado ? enviar
+              : s.revisado && !enviado && !s.listo ? enviar
               : <Boton variante="primario" disabled={!s.listo} motivo={motivo} onClick={() => setPanel('cerrar')}>Cerrar periodo</Boton>}
           </span>
         )}>

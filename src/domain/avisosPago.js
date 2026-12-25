@@ -21,6 +21,8 @@ const OCASIONALES = new Set([CONCEPTO_PROVIS, 'CORRECCION_ANTERIOR', 'SALDO_ANTE
 
 const cerradosAntes = (datos, periodo) => datos.periodos.filter((p) => p.desde < periodo.desde).sort((a, b) => b.desde.localeCompare(a.desde));
 const montoDe = (liq, codigo) => Math.abs(liq.filas.find((f) => f.codigo === codigo)?.monto ?? 0);
+/** Bajo la cuota solo cobra sus ventas Provis: su comisión no se compara con la de un periodo en que sí la alcanzó. */
+const bajoLaCuota = (liq) => liq.cuotas?.length > 0 && liq.nivelCuota === 0;
 const huboProvis = (liq) => liq.provis?.cantidad > 0 || montoDe(liq, CONCEPTO_PROVIS) > 0;
 
 /** Lo que cambió tanto que conviene mirarlo, del mismo vendedor: { tipo, valor, antes, ...}. */
@@ -43,8 +45,8 @@ function senalesDe(liq, previas, conceptos) {
   const bajo = ventas.length && !liq.cuota?.proporcional && liq.ventas * 5 <= menor;
   if (subio) senales.push({ tipo: AVISO_PAGO.VENTAS_DE_MAS, valor: liq.ventas, antes: ventas[0], peso: liq.ventas - mayor });
   else if (bajo) senales.push({ tipo: AVISO_PAGO.VENTAS_DE_MENOS, valor: liq.ventas, antes: ventas[0], peso: menor - liq.ventas });
-  else if (liq.ventas > 0 && liq.comisiones > 0) {
-    const porSol = previas.filter((l) => l.ventas > 0 && l.comisiones > 0).map((l) => l.comisiones / l.ventas);
+  else if (liq.ventas > 0 && liq.comisiones > 0 && !bajoLaCuota(liq)) {
+    const porSol = previas.filter((l) => l.ventas > 0 && l.comisiones > 0 && !bajoLaCuota(l)).map((l) => l.comisiones / l.ventas);
     const referencia = Math.max(...porSol) * liq.ventas;
     if (porSol.length && liq.comisiones >= referencia * VECES_COMISION && liq.comisiones - referencia >= DIFERENCIA_MINIMA) {
       senales.push({ tipo: AVISO_PAGO.COMISION, valor: liq.comisiones, antes: Math.round(porSol[0] * liq.ventas), peso: liq.comisiones - referencia });

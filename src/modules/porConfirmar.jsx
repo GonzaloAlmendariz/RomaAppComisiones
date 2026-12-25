@@ -70,7 +70,7 @@ export function CuotasPorConfirmar({ periodo, calculo, onIrACuota }) {
     if (c.tipo === CASO_CUOTA.COPIADAS) {
       return {
         id: c.tipo,
-        texto: <>{c.cantidad === 1 ? 'La cuota de 1 vendedor es la misma' : `Las cuotas de ${c.cantidad} vendedores son las mismas`} del periodo {enFrase(c.de)}. <strong>¿Siguen iguales?</strong></>,
+        texto: <>{c.cantidad === 1 ? 'La cuota de 1 vendedor se copió' : `Las cuotas de ${c.cantidad} vendedores se copiaron`} del periodo {enFrase(c.de)}. <strong>¿Son las de este?</strong></>,
         nota: 'Si alguna cambió, corrígela en la tabla y después confirma.',
         acciones: <Boton onClick={() => mutate(todos(confirmarAviso(periodo.id, c.clave, c.valor), registrar({ accion: 'confirmar-cuotas', periodo: periodo.id })), { mensaje: 'Confirmaste las cuotas del periodo.' })}>Confirmar cuotas</Boton>,
       };

@@ -16,12 +16,13 @@ import { CampoMonto, CampoTexto, Efecto, PanelLateral, Seccion, Segmentado } fro
 import { calcularLiquidacion, nivelDeCuota, nombreTotal, saldoAnterior } from '../domain/calculo.js';
 import { cuotaProporcional, diasDelPeriodo, diasLaborables, diasSegunFechas, laborablesSegunFechas, textoSinCuota } from '../domain/cuotas.js';
 import { CONCEPTO_PROVIS } from '../domain/reglas.js';
+import { comisionPorNivel } from '../domain/comisionPorNivel.js';
 import { explicarCalculo } from '../domain/explicacion.js';
 import { seguimientoDelSobreprecio } from '../domain/sobreprecio.js';
 import { buscarVentas } from '../domain/catalogo.js';
 import { leerMonto } from '../domain/dinero.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
-import { fijarAjusteCuota, fijarMonto, registrar, todos } from '../store/mutators.js';
+import { fijarAjusteCuota, fijarMonto, fijarNota, registrar, todos } from '../store/mutators.js';
 import { GraficoBarras } from '../ui/charts.jsx';
 import { motion } from 'motion/react';
 import { comisionPorLineaProducto, conteoPorEstado, principalesYResto, situacionCuota } from '../domain/analisis.js';
@@ -121,16 +122,18 @@ function reparto(liq) {
 }
 
 /** De dónde sale cada monto de la liquidación, en una línea bajo su nombre. */
-function detallesLiquidacion(liq) {
+function detallesLiquidacion(liq, notas = {}) {
   const { provis } = liq;
   const deProvis = provis?.manual ? 'Monto escrito a mano' : provis?.cantidad ? `Comisión de ${plural(provis.cantidad, 'venta Provis', 'ventas Provis')}` : null;
-  return Object.fromEntries(liq.filas.map((f) => [f.codigo,
-    f.codigo === CONCEPTO_PROVIS ? deProvis
+  const deLaFila = (f) => (f.codigo === CONCEPTO_PROVIS ? deProvis
       : f.tipo === 'comisiones' ? `Suma de ${plural(liq.vigentes, 'venta', 'ventas')}`
       : f.tipo === 'porcentaje' ? `${soles(f.base)} × ${numero(f.porcentaje, Number.isInteger(f.porcentaje) ? 0 : 2)} %`
-        : f.tipo === 'sobreprecio' ? `Saldo del periodo: ${soles(liq.sobreprecio)}` : null]));
+        : f.tipo === 'sobreprecio' ? `Saldo del periodo: ${soles(liq.sobreprecio)}` : null);
+  return Object.fromEntries(liq.filas.map((f) => [f.codigo, [deLaFila(f), notas[f.codigo]].filter(Boolean).join('. ') || null]));
 }
 
+/** La nota de un monto se escribe junto a él y va en el mismo borrador. */
+const claveNota = (concepto) => `nota:${concepto}`;
 const aTexto = (c) => (c === null || c === undefined ? '' : numero(c / 100));
 
 /** Panel para indicar los descuentos y montos del vendedor en el periodo, con el total que resulta. */
@@ -139,11 +142,14 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
   const conceptos = periodo.config.conceptos.filter((c) => c.tipo === 'monto');
   const enContra = saldoAnterior(datos, periodo, liq.codigoVendedor);
   const actuales = periodo.montos?.[liq.codigoVendedor] ?? {};
-  const inicial = Object.fromEntries(conceptos.map((c) => [c.codigo, aTexto(actuales[c.codigo] ?? (c.codigo === CONCEPTO_PROVIS ? null : 0))]));
+  const notas = periodo.notas?.[liq.codigoVendedor] ?? {};
+  const inicial = Object.fromEntries(conceptos.flatMap((c) => [
+    [c.codigo, aTexto(actuales[c.codigo] ?? (c.codigo === CONCEPTO_PROVIS ? null : 0))], [claveNota(c.codigo), notas[c.codigo] ?? ''],
+  ]));
   const borrador = useBorrador({ tipo: 'descuentos', periodo: periodo.id, id: liq.codigoVendedor }, inicial, { recuperado, activo: abierto });
   const { b, setB } = borrador;
   // Sin un monto escrito, la tarjeta Provis se llena con la comisión de sus ventas Provis.
-  const valores = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, leerMonto(v) ?? (k === CONCEPTO_PROVIS ? null : 0)]));
+  const valores = Object.fromEntries(conceptos.map(({ codigo: k }) => [k, leerMonto(b[k]) ?? (k === CONCEPTO_PROVIS ? null : 0)]));
   const tope = Object.fromEntries(conceptos.filter((c) => c.maximo).map((c) => [c.codigo, c.maximo]));
   const errores = Object.fromEntries(Object.entries(valores)
     .filter(([k, v]) => Number.isNaN(v) || v < 0 || (tope[k] && v > tope[k]))
@@ -157,9 +163,14 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
     e.preventDefault();
     if (!valido) return;
     const cambios = conceptos.filter((c) => valores[c.codigo] !== (actuales[c.codigo] ?? (c.codigo === CONCEPTO_PROVIS ? null : 0)));
+    // Sin monto no hay nada que anotar.
+    const notaDe = (c) => (valores[c.codigo] ? b[claveNota(c.codigo)].trim() : '');
+    const anotados = conceptos.filter((c) => notaDe(c) !== (notas[c.codigo] ?? ''));
     borrador.terminar();
     mutate(todos(...cambios.map((c) => fijarMonto(periodo.id, liq.codigoVendedor, c.codigo, valores[c.codigo])),
-      registrar({ accion: 'editar-descuentos', vendedor: liq.codigoVendedor, montos: valores })),
+      ...anotados.map((c) => fijarNota(periodo.id, liq.codigoVendedor, c.codigo, notaDe(c))),
+      registrar({ accion: 'editar-descuentos', periodo: periodo.id, vendedor: liq.codigoVendedor, montos: valores,
+        ...(anotados.length ? { detalle: anotados.map((c) => (notaDe(c) ? `Nota de "${c.nombre}": ${notaDe(c)}` : `Sin nota en "${c.nombre}"`)).join(' ') } : {}) })),
     { mensaje: `Guardaste los descuentos de ${nombrePropio(liq.vendedor.nombre)}.`, volver: { url: urlPanel, borrador: b }, pagos: { periodo, calculo, vendedor: { codigo: liq.codigoVendedor, nombre: liq.vendedor.nombre } } });
     onCerrar();
   };
@@ -173,6 +184,10 @@ function PanelDescuentos({ abierto, onCerrar, liq, lineas, periodo, calculo, rec
           <CampoMonto key={c.codigo} etiqueta={c.maximo ? `${c.nombre}, hasta ${soles(c.maximo)}` : c.nombre} valor={b[c.codigo]} error={errores[c.codigo]} mostrar={false}
             {...(c.codigo === CONCEPTO_PROVIS ? { placeholder: aTexto(Math.min(liq.provis?.ventas ?? 0, c.maximo ?? Infinity)) } : {})}
             onCambio={(v) => setB((x) => ({ ...x, [c.codigo]: v }))} />
+        ))}
+        {lista.filter((c) => valores[c.codigo] > 0).map((c) => (
+          <CampoTexto key={claveNota(c.codigo)} ancho etiqueta={`Nota de "${c.nombre}" (opcional)`} valor={b[claveNota(c.codigo)]} maxLength={120}
+            onCambio={(v) => setB((x) => ({ ...x, [claveNota(c.codigo)]: v }))} />
         ))}
         {signo === -1 && lista.some((c) => c.codigo === CONCEPTO_PROVIS) && (
           <p className="nota campo--completo">La tarjeta Provis se llena con la comisión de sus ventas Provis. Escribe un monto solo si es otro.</p>
@@ -408,7 +423,8 @@ export function DetalleVendedor() {
   const liq = calculo.liquidaciones.find((l) => l.codigoVendedor === codigo);
   const lineas = useMemo(() => calculo.lineas.filter((l) => l.codigoVendedor === codigo), [calculo, codigo]);
   const seguimiento = useMemo(() => seguimientoDelSobreprecio(lineas), [lineas]);
-  const { mutate } = useDatos();
+  const { datos, mutate } = useDatos();
+  const porNivel = useMemo(() => (liq && vista === 'lineas' ? comisionPorNivel(datos, periodo, liq) : null), [datos, periodo, liq, vista]);
 
   const volver = (
     <Link className="enlace-volver" to={rutaDe('vendedores', { periodo: periodo.id })}>
@@ -449,6 +465,9 @@ export function DetalleVendedor() {
     { id: 'pv', titulo: 'Precio de venta', alinear: 'fin', valor: (l) => l.precioVenta, celda: (l) => <Monto centimos={l.precioVenta} /> },
     { id: 'total', prioridad: 2, titulo: 'Total', alinear: 'fin', valor: (l) => l.total, celda: (l) => <Monto centimos={l.total} /> },
     { id: 'com', titulo: 'Comisión', alinear: 'fin', valor: (l) => l.comision, celda: (l) => <Monto centimos={l.comision} fuerte /> },
+    ...(porNivel ? [1, 2].map((n) => ({
+      id: `com${n}`, prioridad: 2, titulo: `Con nivel ${n}`, alinear: 'fin', valor: (l) => porNivel[n].porVenta.get(l.id), celda: (l) => <Monto centimos={porNivel[n].porVenta.get(l.id)} />,
+    })) : []),
     { id: 'sp', prioridad: 3, titulo: 'Sobreprecio', alinear: 'fin', valor: (l) => l.sobreprecio, celda: (l) => <Monto centimos={l.sobreprecio} /> },
     { id: 'estado', titulo: 'Estado', valor: (l) => l.estado, celda: (l) => <EstadoLinea estado={l.estado} /> },
   ];
@@ -540,7 +559,7 @@ export function DetalleVendedor() {
           <div key={`detalle-${codigo}`} className="tablero tablero--siete-cinco">
             <Region data-recorrido="liquidacion" titulo="Liquidación del periodo"
               acciones={!cerrado && <Boton icono={IconCorregir} data-recorrido="descuentos" onClick={() => cambiar({ editar: 'descuentos' })}>Editar descuentos</Boton>}>
-              <EstadoLiquidacion filas={liq.filas} detalles={detallesLiquidacion(liq)} />
+              <EstadoLiquidacion filas={liq.filas} detalles={detallesLiquidacion(liq, periodo.notas?.[codigo])} />
               {liq.provis?.deposito > 0 && (
                 <div className="dato-aparte" data-recorrido="deposito-provis">
                   <span>Depósito en su tarjeta Provis</span>
@@ -592,6 +611,11 @@ export function DetalleVendedor() {
             <FiltroSegmentos etiqueta="Filtrar por estado" valor={estado} onCambio={(id) => cambiar({ estado: id, linea: '' })}
               opciones={FILTROS.filter(([id, , n]) => !id || n > 0 || id === estado).map(([id, nombre, cantidadVentas]) => ({ id, nombre, cantidad: cantidadVentas }))} />
           </BarraLista>
+          {porNivel && (
+            <p className="nota" data-recorrido="comision-por-nivel">
+              Todavía no alcanza el nivel 1 de la cuota. Con el nivel 1, sus ventas sumarían {soles(porNivel[1].total)} de comisión. Con el nivel 2, {soles(porNivel[2].total)}.
+            </p>
+          )}
           <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
             <Region key={codigo} desplazable data-recorrido="ventas-vendedor">
               <DataTable etiqueta={`Ventas de ${nombrePropio(liq.vendedor.nombre)}`} columnas={columnas} filas={filas} seleccion={idLinea}
@@ -604,6 +628,7 @@ export function DetalleVendedor() {
                   producto: `Total de ${plural(filas.length, 'venta', 'ventas')}`,
                   total: <Monto centimos={suma('total')} fuerte />,
                   com: <Monto centimos={suma('comision')} fuerte />,
+                  ...(porNivel ? Object.fromEntries([1, 2].map((n) => [`com${n}`, <Monto key={n} centimos={vigentes.reduce((x, l) => x + porNivel[n].porVenta.get(l.id), 0)} fuerte />])) : {}),
                   sp: <Monto centimos={suma('sobreprecio')} fuerte />,
                 }} />
             </Region>

@@ -19,6 +19,9 @@ const SIN_MONTO = [OBS.SIN_PRECIO_REAL, OBS.SIN_COMISION_CONFIGURADA, OBS.VENDED
 
 /** Cuotas acordes con las ventas inventadas: hay niveles 1 y 2, y un vendedor que quedó cerca del primero. */
 const CUOTAS = { '02': [6500000, 8000000], '05': [7500000, 9500000], '09': [4500000, 6500000], 14: [6800000, 8500000] };
+/** Las del periodo cerrado: casi todos alcanzaron el nivel 1. Luis no, y dejó un saldo por descontar. */
+const CUOTAS_ANTERIORES = { '02': [9000000, 12000000], '09': [10000000, 13000000] };
+const CON_SALDO = '05';
 const RETIRADO = '30';
 
 const porRevisar = (l) => l.estado === ESTADO_LINEA.POR_REVISAR;
@@ -54,11 +57,15 @@ export function datosPractica(momento = MOMENTO.REVISION) {
   const datos = datosDemo();
   const actual = datos.periodos.at(-1);
   const persona = 'Práctica';
+  const [cerrado] = datos.periodos;
+  const anterior = {
+    ...cerrado, config: { ...cerrado.config, cuotas: { ...cerrado.config.cuotas, ...CUOTAS_ANTERIORES } }, montos: { ...cerrado.montos, [RETIRADO]: {} },
+  };
   const conPeriodo = (cambios) => ({
     ...datos,
     practica: true,
-    periodos: [...datos.periodos.slice(0, -1), {
-      ...actual, config: { ...actual.config, porConfirmar: false, cuotas: { ...actual.config.cuotas, ...CUOTAS } }, montos: { ...actual.montos, [RETIRADO]: {} }, ...cambios,
+    periodos: [anterior, {
+      ...actual, config: { ...actual.config, porConfirmar: false, cuotas: { ...actual.config.cuotas, ...CUOTAS } }, montos: { ...actual.montos, [RETIRADO]: {} }, cuotasDe: cerrado.id, ...cambios,
     }],
     historial: [
       { fecha: instante(actual.desde), accion: 'confirmar-reglas', periodo: actual.id, persona },
@@ -79,11 +86,14 @@ export function datosPractica(momento = MOMENTO.REVISION) {
   // Al terminar el mes ya se comprobó que quienes dejaron de vender antes no tienen ventas por cargar.
   const { hasta, vendedores } = avancePorVendedor(datos, { ...actual, lineas: revisadas });
   const sinVentas = Object.fromEntries(vendedores.filter((v) => v.situacion === AVANCE.POR_CONFIRMAR).map((v) => [v.codigo, { ultima: v.ultima, hasta }]));
-  const revisado = conPeriodo({ lineas: revisadas, sinVentas });
+  // Y ya se decidió no descontar el saldo del periodo anterior.
+  const saldo = calcularPeriodo(datos, anterior).liquidaciones.find((l) => l.codigoVendedor === CON_SALDO).totalAPagar;
+  const comprobado = { lineas: revisadas, sinVentas, confirmados: { cuotas: cerrado.id, [`saldo|${CON_SALDO}`]: -saldo } };
+  const revisado = conPeriodo(comprobado);
   if (momento === MOMENTO.REVISADO) return revisado;
 
   const periodo = revisado.periodos.at(-1);
   const { respuestas } = situacionDelCierre(periodo, calcularPeriodo(revisado, periodo));
   const vistosBuenos = Object.fromEntries(respuestas.map((r) => [r.codigo, { estado: RESPUESTA.RECIBIDO, fecha: periodo.hasta, persona, total: r.total }]));
-  return conPeriodo({ lineas: revisadas, sinVentas, estado: 'en-visto-bueno', vistosBuenos });
+  return conPeriodo({ ...comprobado, estado: 'en-visto-bueno', vistosBuenos });
 }
