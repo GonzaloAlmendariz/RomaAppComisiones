@@ -54,11 +54,15 @@ try {
     return true;
   });
   await paso('la bienvenida aparece una vez', () => recordarNombre(a));
+  await paso('empieza vacía, dice qué cargar primero y no muestra datos inventados', async () => {
+    await a.getByRole('heading', { name: 'Primeros pasos' }).waitFor();
+    await foto(a, '3-primeros-pasos');
+    return await a.getByText(/demostración/i).count() === 0;
+  });
   await paso('una carga queda en línea', async () => {
     await a.goto(`${BASE}/carga?periodo=2026-09`);
     await a.setInputFiles('.zona-archivo input', EXCEL);
     await a.locator('.resumen-cambios').first().waitFor();
-    await a.getByRole('button', { name: 'Empezar con datos propios' }).click();
     await a.getByRole('button', { name: 'Cargar 4 ventas' }).click();
     await estado(a, 'Guardado en línea');
     await foto(a, '3-guardado-en-linea');
@@ -79,7 +83,7 @@ try {
     await b.getByText('Marta Rojas').first().waitFor();
     if (await b.getByRole('dialog').count()) return false;
     await b.goto(`${BASE}/configuracion/datos?periodo=2026-09`);
-    await b.getByText('1 periodo, 4 ventas').waitFor();
+    await b.getByText('2 periodos, 4 ventas').waitFor();
     await foto(b, '4-datos');
     return true;
   });
@@ -176,7 +180,7 @@ try {
     await titulo(s, 'Ingreso');
     await ingresar(s, OTRA, SOPORTE);
     await s.getByText('Acceso de soporte, solo para ver.').waitFor();
-    if (await s.getByRole('dialog').count()) return false;
+    if (await s.getByRole('dialog').count() || /Marta|Responsable/.test(await s.locator('.riel__persona').innerText())) return false;
     await s.goto(`${BASE}/revisar?periodo=2026-09`);
     const pendientes = () => s.locator('.riel').getByRole('link', { name: /Por revisar/ }).innerText();
     const antes = await pendientes();

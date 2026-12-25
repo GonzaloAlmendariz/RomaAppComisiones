@@ -323,6 +323,10 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   se marca como soporte: ve todo y puede probar en su ventana, pero nada se guarda. Lo impide el servidor, no solo la
   pantalla. Para modificar hay que permitirlo en esa sesión, y queda en el registro de accesos y en el historial a
   nombre de "Soporte". La encargada ve en Configuración, Acceso, que ese acceso existe y qué permite.
+- **Perfil:** nombre, cargo y bienvenida son de cada DNI. Soporte no tiene perfil: no aparece como responsable ni en
+  "Elaborado por" de los reportes. El tipo de acceso se elige en `npm run web:accesos`.
+- **Sin demostración:** la web empieza vacía y el Inicio dice qué cargar primero. Lo inventado queda solo en la
+  práctica de la guía. Los datos de demostración que hubiera en la cuenta se retiran al abrir.
 - **Excel elegidos:** se conservan como vinieron, cifrados, también los que no se pudieron leer. Quedan los 60 más
   recientes, hasta 1 GB. Se descargan en Configuración, Datos.
 - **Registro de errores:** fecha, pantalla, versión, laptop, mensaje y lugar del código, cifrado. Del mensaje se

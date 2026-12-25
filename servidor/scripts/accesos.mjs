@@ -83,9 +83,15 @@ export async function administrarAccesos({ direccion, codigo, soloSiFaltan = fal
     await admin.poner({ dni, clave, soporte });
     console.log(`Listo. ${dni} ya puede ingresar con esa clave.`);
   };
+  /** Enter conserva el que tenía, o el de trabajo si es nuevo. */
+  const pedirRol = async (soporte = false) => {
+    console.log('\nTipo de acceso:\n  T. Trabajo: ve y modifica, con su nombre y su cargo\n  S. Soporte: ve todo para corregir fallas y no modifica. No aparece como responsable');
+    const r = await pedir(`Escribe T o S (Enter para ${soporte ? 'soporte' : 'trabajo'}): `, (v) => (/^[ts]$/i.test(v) ? null : 'Escribe T o S'));
+    return r ? /^s$/i.test(r) : soporte;
+  };
   const agregar = async () => {
     const dni = normalizarDni(await pedir('\nDNI permitido: ', errorDeDni));
-    if (dni) await ponerClave(dni, /^s/i.test(await preguntar('¿Es un acceso de soporte, que ve todo y no modifica? (S o N): ')));
+    if (dni) await ponerClave(dni, await pedirRol());
   };
   if (!lista.length) await agregar();
   for (;;) {
@@ -93,12 +99,12 @@ export async function administrarAccesos({ direccion, codigo, soloSiFaltan = fal
     console.log(`\nDNI permitidos en ${direccion}`);
     lista.forEach(({ dni, soporte }, i) => console.log(`  ${i + 1}. ${dni}${soporte ? ' (soporte)' : ''}`));
     if (!lista.length) console.log('  Ninguno');
-    const r = (await preguntar('\nEscribe A para agregar un DNI, un número para cambiar su clave, Q y el número para quitarlo (Q1), o Enter para terminar: ')).toUpperCase();
+    const r = (await preguntar('\nEscribe A para agregar un DNI, un número para cambiar su clave o su acceso, Q y el número para quitarlo (Q1), o Enter para terminar: ')).toUpperCase();
     if (!r) return;
     const elegido = lista[Number(r.replace(/^Q\s*/, '')) - 1];
     if (r === 'A') await agregar();
     else if (!elegido) console.log('Esa opción no está en la lista.');
-    else if (!r.startsWith('Q')) await ponerClave(elegido.dni, elegido.soporte);
+    else if (!r.startsWith('Q')) await ponerClave(elegido.dni, await pedirRol(elegido.soporte));
     else if (/^s[ií]$/i.test(await preguntar(`Escribe SI para quitar ${elegido.dni}. Los datos no se borran: `))) await admin.quitar(elegido.dni);
   }
 }

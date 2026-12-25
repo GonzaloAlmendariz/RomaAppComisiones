@@ -75,7 +75,7 @@ export function crearCuenta({ servicio, deposito, nombre = 'Laptop', ahora = () 
     async permisos() {
       const [laptop, sesion] = [await deposito.leer(LAPTOP), await deposito.leer(SESION)];
       const soporte = Boolean(laptop?.soporte);
-      return { soporte, soloLectura: soporte && !sesion?.edicion };
+      return { persona: laptop?.cuenta, soporte, soloLectura: soporte && !sesion?.edicion };
     },
     async permitirCambios(activa) {
       await servicio.enviar('/edicion', { activa });

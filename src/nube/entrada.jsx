@@ -24,21 +24,22 @@ export async function entrar(raiz) {
   else raiz.render(<Ingreso {...situacion} cuenta={cuenta} onEntrar={abrir} />);
 }
 
-/** Los borradores son los de la cuenta, pero lo que haga soporte no debe quedar con el nombre de otra persona. */
-const conNombreDeSoporte = (memoria) => {
-  const propios = { 'romaapp:perfil': JSON.stringify({ nombre: 'Soporte', presentacion: false }), 'romaapp:bienvenida': 'vista' };
-  return { ...memoria, getItem: (k) => propios[k] ?? memoria.getItem(k), setItem: (k, v) => { if (!propios[k]) memoria.setItem(k, v); } };
+/** Los borradores son de la cuenta y el perfil es de cada DNI. Soporte no tiene perfil: firma como "Soporte". */
+const conPerfilDe = (memoria, persona, esSoporte) => {
+  const fijos = esSoporte ? { 'romaapp:perfil': JSON.stringify({ nombre: 'Soporte', presentacion: false }), 'romaapp:bienvenida': 'vista' } : {};
+  const propia = (k) => (['romaapp:perfil', 'romaapp:bienvenida'].includes(k) ? `${k}:${persona.slice(0, 16)}` : k);
+  return { ...memoria, getItem: (k) => fijos[k] ?? memoria.getItem(propia(k)), setItem: (k, v) => { if (!fijos[k]) memoria.setItem(propia(k), v); } };
 };
 
 async function abrirApp(raiz, { servicio, deposito, cuenta, llave }) {
   raiz.render(<Ingreso paso="abriendo" />);
-  const { soporte: esSoporte, soloLectura } = await cuenta.permisos();
+  const { persona, soporte: esSoporte, soloLectura } = await cuenta.permisos();
   const almacen = crearAlmacenNube({ soloLectura, llave, deposito, canal: servicio.canal('datos'), copias: servicio.copias });
   const memoria = await crearMemoriaNube({ soloLectura, llave, deposito, canal: servicio.canal('extras') });
   // Con una conexión lenta se abre con lo que hay en la laptop, y lo demás llega después.
   const primera = Promise.all([almacen.enLinea.sincronizar(), memoria.sincronizar()]);
   await esperar(primera, await deposito.leer('datos:estado') ? 6000 : 60000);
-  usarMemoria(esSoporte ? conNombreDeSoporte(memoria) : memoria);
+  usarMemoria(conPerfilDe(memoria, persona, esSoporte));
   const soporte = crearSoporte({ llave, deposito, servicio, soloLectura, version: __VERSION_APP__, laptop: nombreDeLaptop(navigator.userAgent), pantalla: () => window.location.pathname });
   escucharErrores(soporte);
 

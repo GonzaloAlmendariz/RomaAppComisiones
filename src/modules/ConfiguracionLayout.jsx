@@ -14,7 +14,7 @@ export default function ConfiguracionLayout() {
     <div className="pagina pagina--workbench">
       <PageHeader titulo="Configuración" antetitulo="Ajustes de la app y del cálculo" />
       <nav className="pestanas" aria-label="Secciones de configuración" data-recorrido="pestanas-config">
-        {pestanasDe('configuracion', { web: Boolean(enLinea) }).map((m) => (
+        {pestanasDe('configuracion', { web: Boolean(enLinea) }).filter((m) => m.id !== 'perfil' || !enLinea?.soporte).map((m) => (
             <NavLink key={m.id} to={periodo ? `${m.ruta}?periodo=${periodo}` : m.ruta} className="pestana pestana--enlace">
               {({ isActive }) => (
                 <>

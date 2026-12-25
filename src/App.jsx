@@ -212,11 +212,11 @@ function Shell() {
           {datos.demo && !practica && <p className="riel__demo"><IconInfo className="icono" aria-hidden="true" /><span>Datos de demostración. Ningún nombre ni monto es real.</span></p>}
           <EstadoGuardado />
           <div className="riel__persona" data-recorrido="persona">
-            <NavLink className="riel__persona-enlace" to={`/configuracion/perfil?periodo=${idPeriodo}`}>
+            <NavLink className="riel__persona-enlace" to={`/configuracion/${deSoporte ? 'acceso' : 'perfil'}?periodo=${idPeriodo}`}>
               <Avatar nombre={perfil.nombre || '?'} />
               <span className="riel__persona-texto">
                 <strong>{perfil.nombre || 'Agregar nombre'}</strong>
-                <span>{perfil.nombre ? CARGOS[perfil.cargo] : 'Perfil'}</span>
+                <span>{deSoporte ? 'Acceso para corregir fallas' : perfil.nombre ? CARGOS[perfil.cargo] : 'Perfil'}</span>
               </span>
             </NavLink>
             <NavLink className="riel__tuerca" to={`/configuracion?periodo=${idPeriodo}`} aria-label="Configuración" data-tip="Configuración" data-tip-pos="arriba">

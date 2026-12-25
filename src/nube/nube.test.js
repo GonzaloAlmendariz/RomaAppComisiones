@@ -420,10 +420,13 @@ describe('soporte', () => {
   const de = (l, llave, mas = {}) => crearSoporte({ llave, deposito: l.deposito, servicio: l.servicio, version: 'abc1234', laptop: 'Windows, Edge', pantalla: () => '/vendedores/V0123', ...mas });
 
   it('ve los datos y el servidor rechaza que los modifique hasta pedirlo', async () => {
-    const { servidor, a, mio, llaveMia } = await conSoporte();
+    const { servidor, trabajo, a, mio, llaveMia } = await conSoporte();
     await a.guardar(demo());
     await a.enLinea.sincronizar();
-    assert.deepEqual(await mio.cuenta.permisos(), { soporte: true, soloLectura: true });
+    const { soporte, soloLectura, persona } = await mio.cuenta.permisos();
+    assert.deepEqual([soporte, soloLectura], [true, true]);
+    // El perfil se guarda por persona: cada DNI tiene la suya.
+    assert.notEqual(persona, (await trabajo.cuenta.permisos()).persona);
     const c = mio.almacen(llaveMia);
     await c.enLinea.sincronizar();
     const leido = await c.leer();

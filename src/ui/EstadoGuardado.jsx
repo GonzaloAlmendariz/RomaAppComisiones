@@ -47,8 +47,8 @@ export function EstadoGuardado() {
   if (enLinea?.estado === 'sin-sesion') {
     return <Falla texto="La sesión venció. Los cambios están guardados en esta laptop y se envían al ingresar." accion={() => window.location.reload()} nombre="Ingresar" />;
   }
-  // Datos de demostración sin cambios: no hay nada que guardar.
-  if (datos.demo && estado === 'guardado' && !guardado) return null;
+  // Sin cambios propios todavía no hay nada que guardar.
+  if ((datos.demo || enLinea) && estado === 'guardado' && !guardado) return null;
   if (enLinea?.estado === 'pendiente' && enLinea.sinConexion) return <Linea icono={IconSinGuardar}>Sin conexión. Guardado en esta laptop, pendiente de envío</Linea>;
   if (estado === 'guardando' || (enLinea && enLinea.estado !== 'enviado')) return <Linea icono={IconGuardando}>Guardando</Linea>;
   return <Linea icono={IconAlDia}>{enLinea ? `Guardado en línea, ${fechaHora(guardado)}` : `Guardado, ${fechaHora(guardado)}`}</Linea>;

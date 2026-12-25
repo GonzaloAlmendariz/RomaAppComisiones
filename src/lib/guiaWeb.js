@@ -4,6 +4,8 @@
 const DESCARGA = 'Se descarga en la computadora, en la carpeta de descargas del navegador.';
 
 const CAMBIOS = {
+  // La web empieza vacía: no hay demostración que quitar.
+  'datos-propios': (t) => ({ dice: ['empezar de verdad', 'usar mis propios datos', 'qué cargo primero', 'por dónde empiezo'], resumen: 'Primero la lista de precios y después las ventas.', falta: undefined, pasos: t.pasos.slice(1) }),
   'exportar-reportes': (t) => ({
     pasos: t.pasos.map((p) => (p.en === 'reporte-formatos' ? { ...p, texto: `Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador. ${DESCARGA}` } : p)),
   }),
