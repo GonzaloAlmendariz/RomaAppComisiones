@@ -70,9 +70,14 @@ export const RECORRIDOS = {
     { en: 'historial-tabla', titulo: 'Cambios del periodo', texto: 'Primero va el más reciente. Cada fila dice quién hizo el cambio, el valor anterior, el nuevo y cuánto movió el pago. Haz clic en una para abrir lo que se cambió.' },
   ],
   equipo: [
-    { en: 'pestanas-config', titulo: 'Elige qué configurar', texto: 'Cambia de pestaña para ver los vendedores, las reglas de cálculo, las copias de los datos o tu perfil.' },
+    { en: 'pestanas-config', titulo: 'Elige qué configurar', texto: 'Cambia de pestaña para ver los vendedores, los locales, las reglas de cálculo, las copias de los datos o tu perfil.' },
     { en: 'agregar', titulo: 'Registra un vendedor', texto: 'Haz clic aquí y escribe su código de SIEERP y su cuota.' },
-    { en: 'tabla-config', titulo: 'Cambia los datos de un vendedor', texto: 'Haz clic en "Editar" para cambiar su nombre o su cuota, o para marcarlo como retirado. Su historial se conserva.' },
+    { en: 'tabla-config', titulo: 'Cambia los datos de un vendedor', texto: 'Haz clic en "Editar" para cambiar su nombre, sus locales o su cuota, o para marcarlo como retirado. Su historial se conserva.' },
+  ],
+  locales: [
+    { en: 'propuesta-locales', titulo: 'Registra los que ya están en tus ventas', texto: 'Haz clic en "Revisar propuesta" para ver los locales y vendedores según el punto de venta de SIEERP. Desmarca lo que no corresponda y guarda.' },
+    { en: 'agregar-local', titulo: 'Agrega un local', texto: 'Haz clic aquí, escribe su nombre y marca su punto de venta en SIEERP.' },
+    { en: 'tabla-locales', titulo: 'Cambia un local', texto: 'Haz clic en "Editar" para cambiar su nombre o quitarlo. Sus vendedores se eligen en la ficha de cada uno.' },
   ],
   productos: [
     { en: 'filtros', titulo: 'Busca un producto', texto: 'Escribe parte del código, del SAP o de la descripción. Con los filtros ves una línea de producto o los que tienen datos por completar.' },

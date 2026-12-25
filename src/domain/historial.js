@@ -4,6 +4,7 @@
 
 import { buscar } from './catalogo.js';
 import { fechaHora } from '../lib/formato.js';
+import { localesDe, localesDelVendedor, vendedoresDelLocal } from './locales.js';
 import { CAMPOS_VIGENCIA, preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 
 export const GRUPOS = Object.freeze([
@@ -30,6 +31,9 @@ const ACCIONES = {
   'ajustar-cuota': ['vendedores', 'Cuota ajustada'],
   'registrar-vendedor': ['vendedores', 'Vendedor registrado'],
   'editar-vendedor': ['vendedores', 'Vendedor editado'],
+  'registrar-local': ['vendedores', 'Local registrado'],
+  'editar-local': ['vendedores', 'Local editado'],
+  'quitar-local': ['vendedores', 'Local quitado'],
   'completar-producto': ['productos', 'Producto completado'],
   'registrar-producto': ['productos', 'Producto registrado'],
   'editar-producto': ['productos', 'Producto editado'],
@@ -72,6 +76,8 @@ const DATOS = {
   estado: ['Estado', 'texto'],
   fechaIngreso: ['Fecha de ingreso', 'fecha'],
   fechaSalida: ['Fecha de salida', 'fecha'],
+  locales: ['Locales', 'texto'],
+  puntos: ['Puntos de venta en SIEERP', 'texto'],
   cuota1: ['Cuota nivel 1', 'monto'],
   cuota2: ['Cuota nivel 2', 'monto'],
   dias: ['Días trabajados', 'numero'],
@@ -81,7 +87,7 @@ const DATOS = {
 };
 const CORRECCION = ['precioReal', 'comision1', 'comision2'];
 const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', ...CAMPOS_VIGENCIA];
-const VENDEDOR = ['codigo', 'nombre', 'estado', 'fechaIngreso', 'fechaSalida', 'cuota1', 'cuota2'];
+const VENDEDOR = ['codigo', 'nombre', 'estado', 'fechaIngreso', 'fechaSalida', 'locales', 'cuota1', 'cuota2'];
 
 const valor = (x) => (x === undefined || x === '' ? null : x);
 
@@ -118,10 +124,17 @@ function cambiosDeProducto(anterior, nuevos, idPeriodo, codigo) {
 function cambiosDeVendedor(anterior, nuevos, idPeriodo, codigo) {
   const con = (datos, v) => {
     const [cuota1, cuota2] = periodoCon(datos, idPeriodo)?.config.cuotas?.[v?.codigo] ?? [];
-    return v && { ...v, cuota1, cuota2 };
+    return v && { ...v, locales: localesDelVendedor(v, localesDe(datos)).map((l) => l.nombre).join(', '), cuota1, cuota2 };
   };
   return diferencias(con(anterior, previo(anterior.vendedores, nuevos.vendedores, codigo)),
     con(nuevos, nuevos.vendedores.find((v) => v.codigo === codigo)), VENDEDOR);
+}
+
+const localCon = (datos, id) => localesDe(datos).find((l) => l.id === id);
+
+function cambiosDeLocal(anterior, nuevos, id) {
+  const [a, b] = [anterior, nuevos].map((d) => { const l = localCon(d, id); return l && { nombre: l.nombre, puntos: l.puntos.join(', ') }; });
+  return diferencias(a, b, ['nombre', 'puntos']);
 }
 
 function cambiosDeReglas(antes, ahora) {
@@ -160,6 +173,7 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
     if (e.accion === 'corregir-linea' || e.accion === 'quitar-correccion') cambios = lineasAhora ? diferencias(lineasAntes?.get(venta), lineasAhora.get(venta), CORRECCION) : [];
     else if (e.producto && pa && pn) cambios = cambiosDeProducto(anterior, nuevos, id, e.producto);
     else if (e.accion === 'editar-vendedor' || e.accion === 'registrar-vendedor') cambios = cambiosDeVendedor(anterior, nuevos, id, e.vendedor);
+    else if (e.accion === 'editar-local' || e.accion === 'registrar-local') cambios = cambiosDeLocal(anterior, nuevos, e.local);
     else if (e.accion === 'editar-descuentos' && pn) cambios = diferencias(pa?.montos?.[e.vendedor], pn.montos?.[e.vendedor], Object.keys(e.montos)).filter((c) => (c.antes ?? 0) !== (c.ahora ?? 0));
     else if (e.accion === 'ajustar-cuota' && pn) cambios = diferencias(pa?.ajustesCuota?.[e.vendedor], pn.ajustesCuota?.[e.vendedor], ['dias', 'nivel']);
     else if (e.accion === 'editar-reglas' && pa && pn) cambios = cambiosDeReglas(pa, pn);
@@ -167,6 +181,9 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
     const consulta = ['consultar-linea', 'responder-consulta'].includes(e.accion) && pn?.lineas.find((l) => l.id === venta)?.consulta;
     const nota = e.accion === 'registrar-visto-bueno' ? pn?.vistosBuenos?.[e.vendedor]?.nota
       : consulta && (e.accion === 'consultar-linea' ? consulta.pregunta : consulta.respuesta);
+    // El nombre queda en el registro: el local puede quitarse después.
+    const local = e.local && (localCon(nuevos, e.local) ?? localCon(anterior, e.local));
+    const loTenian = e.accion === 'quitar-local' ? vendedoresDelLocal(e.local, anterior.vendedores).map((v) => v.nombre) : [];
     // En un cambio de varios vendedores, el total de cada uno va por separado.
     const deCada = e.accion === 'editar-montos' && vendedores
       ? Object.fromEntries([...new Set(cambios.map((c) => c.vendedor))].map((v) => [v, vendedores.get(v)]).filter(([, t]) => t && t.antes !== t.despues))
@@ -177,6 +194,8 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
       ...(e.persona || !persona ? {} : { persona }),
       ...(cambios.length ? { cambios } : {}),
       ...(nota ? { nota } : {}),
+      ...(local ? { nombreLocal: local.nombre } : {}),
+      ...(loTenian.length ? { loTenian } : {}),
       ...(efecto ? { efecto: { ...(vendedor ? { vendedor } : {}), antes: efecto.antes, despues: efecto.despues } } : {}),
       ...(deCada && Object.keys(deCada).length ? { efectos: deCada } : {}),
     };
@@ -215,6 +234,7 @@ function notasDe(e) {
   if (e.accion === 'quitar-vigencia') return [e.lista && `Lista quitada: ${e.lista}`];
   if (e.accion === 'cambiar-precio') return [e.lista && `Comunicado o lista: ${e.lista}`];
   if (e.accion === 'registrar-visto-bueno') return [{ recibido: 'Dio su visto bueno.', consulta: 'Tiene una consulta.', 'sin-respuesta': 'No respondió.' }[e.respuesta], e.nota];
+  if (e.accion === 'quitar-local') return [e.loTenian && `Lo tenían: ${e.loTenian.join(', ')}.`];
   if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos.'];
   if (e.accion === 'restaurar-copia') return [e.copia && `Copia del ${fechaHora(e.copia)}. Lo registrado después de esa fecha está en la copia que se guardó antes de restaurar.`];
   if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
@@ -283,6 +303,7 @@ export function leerHistorial(datos) {
       return [{ ...fila, vendedor: e.vendedor, sobre: { nombre: nombreVendedor(e.vendedor), detalle: `Código ${e.vendedor}` },
         destino: e.accion === 'registrar-visto-bueno' ? { modulo: 'reportes', periodo } : ficha ? { modulo: 'equipo', periodo, q: e.vendedor } : { modulo: 'vendedores', codigo: e.vendedor, periodo } }];
     }
+    if (e.local) return [{ ...fila, sobre: { nombre: e.nombreLocal ?? 'Local', detalle: 'Local' }, destino: { modulo: 'locales', periodo } }];
     if (e.accion === 'aplicar-lista-precios') return [{ ...fila, sobre: { nombre: e.lista || 'Lista de precios', desde: e.desde ?? null }, destino: { modulo: 'productos', periodo } }];
     if (['enviar-a-visto-bueno', 'cerrar-periodo', 'reabrir-periodo'].includes(e.accion)) return [{ ...fila, destino: { modulo: 'reportes', periodo } }];
     return [{ ...fila, destino: { modulo: { productos: 'productos', reglas: 'reglas' }[grupo] ?? 'carga', periodo } }];

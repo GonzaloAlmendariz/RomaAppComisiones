@@ -765,11 +765,52 @@ const pasoEntreVendedores = () => flujo('paso entre vendedores', '/vendedores/02
   }
 });
 
+const locales = () => flujo('locales de los vendedores', '/configuracion/locales', async (p) => {
+  const fila = (texto) => p.locator('tbody tr', { hasText: texto });
+  await p.getByRole('button', { name: 'Revisar propuesta' }).click();
+  comprobar('la propuesta marca a quien vende ahí y deja sin marcar una venta suelta',
+    await p.getByRole('checkbox', { name: /Jorge Salas/ }).isChecked() && !(await p.getByRole('checkbox', { name: /Ana Torres/ }).isChecked()));
+  await p.getByLabel('Nombre del local').fill('Tienda Norte');
+  await p.getByRole('button', { name: 'Guardar locales' }).click();
+  comprobar('un nombre repetido no se guarda', await p.getByText('Ya existe un local con ese nombre.', { exact: false }).isVisible());
+  await p.getByLabel('Nombre del local').fill('Tienda del Sur');
+  await p.getByRole('button', { name: 'Guardar locales' }).click();
+  await fila('Tienda del Sur').waitFor();
+  comprobar('el local propuesto queda con sus vendedores', (await fila('Tienda del Sur').innerText()).includes('2 vendedores'));
+  comprobar('sin nada por asignar, la propuesta desaparece', !(await p.getByRole('button', { name: 'Revisar propuesta' }).count()));
+
+  await p.getByRole('link', { name: 'Vendedores y cuotas' }).click();
+  await p.getByRole('table', { name: 'Vendedores registrados' }).waitFor();
+  await fila('Ana Torres').click();
+  await p.getByRole('checkbox', { name: /Tienda del Sur/ }).check();
+  await p.getByRole('button', { name: 'Guardar cambios' }).click();
+  await p.getByRole('dialog').waitFor({ state: 'detached' });
+  comprobar('un vendedor puede tener más de un local', (await fila('Ana Torres').innerText()).includes('Tienda Centro, Tienda del Sur'));
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await p.reload();
+  await fila('Ana Torres').waitFor();
+  comprobar('los locales siguen al recargar', (await fila('Ana Torres').innerText()).includes('Tienda Centro, Tienda del Sur'));
+
+  await p.getByRole('link', { name: 'Locales', exact: true }).click();
+  await p.getByRole('table', { name: 'Locales registrados' }).waitFor();
+  await fila('Tienda del Sur').click();
+  await p.getByRole('button', { name: 'Quitar local' }).click();
+  await fila('Tienda del Sur').waitFor({ state: 'detached' });
+  await deshacer(p);
+  await fila('Tienda del Sur').waitFor();
+  comprobar('deshacer devuelve el local a sus vendedores', (await fila('Tienda del Sur').innerText()).includes('3 vendedores'));
+
+  await p.locator('.riel').getByRole('link', { name: 'Historial de cambios' }).click();
+  await p.getByRole('table', { name: 'Cambios del periodo' }).waitFor();
+  const historial = await p.locator('tbody').innerText();
+  comprobar('el historial registra el local y los locales del vendedor', historial.includes('Local registrado') && historial.includes('Locales: de Tienda Centro a Tienda Centro, Tienda del Sur'), historial);
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
-await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), listaConPromociones()]);
+await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), listaConPromociones(), locales()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

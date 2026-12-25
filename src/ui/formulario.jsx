@@ -78,9 +78,9 @@ export function PanelLateral({ abierto, antetitulo, titulo, onCerrar, hayCambios
 }
 
 /** Grupo de campos con título. */
-export function Seccion({ titulo, children, columnas = 1 }) {
+export function Seccion({ titulo, children, columnas = 1, ...resto }) {
   return (
-    <fieldset className="seccion-form">
+    <fieldset className="seccion-form" {...resto}>
       <legend className="seccion-form__titulo">{titulo}</legend>
       <div className={cx('seccion-form__campos', columnas === 2 && 'seccion-form__campos--dos')}>{children}</div>
     </fieldset>
@@ -265,6 +265,22 @@ export function Interruptor({ etiqueta, detalle, activo, onCambio, disabled }) {
   );
 }
 
+/** Varias opciones a la vez, cada una con su dato al lado. opciones: [{ id, nombre, detalle? }] */
+export function Casillas({ etiqueta, opciones, elegidas, onCambio }) {
+  const id = useId();
+  return (
+    <div className="casillas" role="group" aria-labelledby={etiqueta ? id : undefined}>
+      {etiqueta && <span className="campo__etiqueta" id={id}>{etiqueta}</span>}
+      {opciones.map((o) => (
+        <label key={o.id} className="casilla">
+          <input type="checkbox" checked={elegidas.includes(o.id)} onChange={(e) => onCambio(o.id, e.target.checked)} />
+          <span>{o.nombre}{o.detalle && <span className="nota">{o.detalle}</span>}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 /** Control segmentado (radio). opciones: [[valor, texto]] */
 export function Segmentado({ etiqueta, valor, onCambio, opciones }) {
   const nombre = useId();
@@ -285,9 +301,9 @@ export function Segmentado({ etiqueta, valor, onCambio, opciones }) {
 }
 
 /** Aviso con una acción, para situaciones que piden algo (un código sin registrar, etc.). */
-export function Banner({ tono = 'advertencia', icono: Icono = IconObservacion, children, accion }) {
+export function Banner({ tono = 'advertencia', icono: Icono = IconObservacion, children, accion, ...resto }) {
   return (
-    <div className={`banner banner--${tono}`} role="status">
+    <div className={`banner banner--${tono}`} role="status" {...resto}>
       <Icono className="icono banner__icono" aria-hidden="true" />
       <div className="banner__texto">{children}</div>
       {accion}
