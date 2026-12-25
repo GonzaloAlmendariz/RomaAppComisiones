@@ -104,7 +104,7 @@ async function medir(tol) {
 
   const ayuda = document.querySelector('.encabezado .boton--ayuda');
   const arriba = caja(document.querySelector('.principal')).top; // en la práctica hay una franja encima
-  return { fallas: [...new Set(fallas)], ayuda: ayuda && [Math.round(caja(ayuda).right), Math.round(caja(ayuda).top - arriba)] };
+  return { fallas: [...new Set(fallas)], ayuda: ayuda && [Math.round(caja(ayuda).right), Math.round(caja(ayuda).top - arriba + (ayuda.closest('.pagina')?.scrollTop ?? 0))] };
 }
 
 const lista = rutas().filter((r) => !r.dialogo);

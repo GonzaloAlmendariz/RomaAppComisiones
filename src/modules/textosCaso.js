@@ -45,6 +45,9 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
     case 'POSTERIOR_A_SALIDA':
       if (!vendedor?.fechaSalida) break;
       return `La venta es del ${fecha(l.fecha)} y la salida del vendedor fue el ${fecha(vendedor.fechaSalida)}. Solo cuentan las ventas hasta ese día.`;
+    case 'ANTERIOR_A_INGRESO':
+      if (!vendedor?.fechaIngreso) break;
+      return `La venta es del ${fecha(l.fecha)} y el ingreso del vendedor fue el ${fecha(vendedor.fechaIngreso)}. Con esa fecha se calcula su cuota proporcional.`;
     case 'FUERA_DE_PERIODO':
       return `La venta es del ${fecha(l.fecha)} y el periodo va ${nombrePeriodo(periodo).replace(/^Del/, 'del')}.`;
     case 'CAMBIO_DE_PRECIO':

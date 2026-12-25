@@ -70,25 +70,25 @@ test('ventasPorDia cubre todo el periodo y acumula', () => {
 });
 
 test('tareasPendientes pone primero los datos que faltan, del que afecta a más ventas al que menos', () => {
-  const datos = { productos: [
+  const datos = { periodos: [], vendedores: [], productos: [
     { codigo: 'A', precioBase: null, comision1: 1, comision2: null },
     { codigo: 'B', precioBase: 100, comision1: null, comision2: null },
     { codigo: 'C', precioBase: 100, comision1: null, comision2: null, sinComision: true },
   ] };
   const lineas = [
-    { codigoProducto: 'A', codigoVendedor: '01', estado: 'por-revisar', observaciones: ['SIN_PRECIO_REAL'] },
-    { codigoProducto: 'B', codigoVendedor: '99', estado: 'por-revisar', observaciones: ['VENDEDOR_DESCONOCIDO'] },
-    { codigoProducto: 'C', codigoVendedor: '01', estado: 'calculada', observaciones: [] },
+    { codigoProducto: 'A', codigoVendedor: '01', fecha: '2026-09-21', estado: 'por-revisar', observaciones: ['SIN_PRECIO_REAL'] },
+    { codigoProducto: 'B', codigoVendedor: '99', fecha: '2026-09-21', estado: 'por-revisar', observaciones: ['VENDEDOR_DESCONOCIDO'] },
+    { codigoProducto: 'C', codigoVendedor: '01', fecha: '2026-09-21', estado: 'calculada', observaciones: [] },
   ];
   const liquidaciones = [
-    { codigoVendedor: '01', vendedor: { codigo: '01' }, porRevisar: 1 },
-    { codigoVendedor: '99', vendedor: { codigo: '99', desconocido: true }, porRevisar: 1 },
+    { codigoVendedor: '01', vendedor: { codigo: '01' }, lineas: 2, vigentes: 2, porRevisar: 1, totalAPagar: 0 },
+    { codigoVendedor: '99', vendedor: { codigo: '99', desconocido: true }, lineas: 1, vigentes: 1, porRevisar: 1, totalAPagar: 0 },
   ];
-  const periodo = { estado: 'en-revision', config: { cuotas: {} } };
+  const periodo = { id: '2026-09', desde: '2026-08-22', hasta: '2026-09-21', estado: 'en-revision', config: { cuotas: {} }, lineas };
   const t = tareasPendientes({ datos, periodo, calculo: { lineas, liquidaciones } });
   const m = Object.fromEntries(t.map((x) => [x.id, x.cantidad]));
-  assert.deepEqual(m, { carga: 0, revisar: 2, 'vendedores-desconocidos': 1, 'productos-desconocidos': 0, 'productos-sin-precio': 1, 'productos-sin-comision': 1, cuotas: 1 });
-  assert.deepEqual(t.map((x) => x.id).slice(-3), ['revisar', 'carga', 'productos-desconocidos']);
+  assert.deepEqual(m, { carga: 0, revisar: 2, 'vendedores-desconocidos': 1, 'productos-desconocidos': 0, 'productos-sin-precio': 1, 'productos-sin-comision': 1, cuotas: 1, saldos: 0 });
+  assert.deepEqual(t.map((x) => x.id).slice(-4), ['revisar', 'carga', 'productos-desconocidos', 'saldos']);
   const masPrecio = tareasPendientes({ datos, periodo, calculo: { lineas: [...lineas, lineas[0]], liquidaciones } });
   assert.deepEqual([masPrecio[0].id, masPrecio[0].ventas], ['productos-sin-precio', 2]);
   assert.equal(tareasPendientes({ datos, periodo, calculo: { lineas: [], liquidaciones: [] } })[0].id, 'carga');
