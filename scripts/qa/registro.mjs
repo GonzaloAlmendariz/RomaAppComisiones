@@ -1057,6 +1057,8 @@ const listaDespues = () => flujo('lista del periodo siguiente', '/productos?peri
   await p.goto(`${origen}/inicio?periodo=2026-09`);
   await p.locator('.selector-periodo').click();
   await p.getByText(/Abrir/).last().click();
+  await p.locator('.selector-periodo', { hasText: 'octubre' }).waitFor(); // en un equipo lento, recargar antes perdería el periodo
+  await guardado();
   await p.goto(`${origen}/inicio?periodo=2026-10`);
   await p.getByRole('button', { name: /^Aplicar / }).click();
   await panel.locator('.resumen-cambios').waitFor();
