@@ -430,10 +430,18 @@ Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea u
   con el motivo que más mueve su total. El detalle por concepto y por venta se abre aparte.
 - **Una diferencia de hasta S/ 1** sin otra causa se toma como redondeo y se dice "Iguales, salvo céntimos".
 - **Un solo motivo por nivel:** si la app y el Excel pagan niveles distintos, se dice eso y no se cuentan las ventas.
-- **Lo que no se entiende se nombra:** la hoja sin "TOTAL A PAGAR", el periodo que el archivo no trae y el vendedor
+- **Lo que no se entiende se nombra:** la hoja sin "TOTAL A PAGAR" del periodo que se compara, el periodo que el archivo no trae y el vendedor
   que está en un solo lado.
 - El Excel se reconoce por sus encabezados y rótulos del pie (`src/domain/excelAnterior.js`), no por el nombre de las
   hojas.
+
+### Lista de precios completada con el Excel de comisiones (2026-12-25)
+
+- **Cada periodo usa los precios de su fecha:** no se toman en cuenta las ventas posteriores a su último día. Antes,
+  un periodo pasado recibía el precio más reciente de todo el libro.
+- **Todos los periodos sin cerrar que lo necesitan:** si el Excel abrió dos periodos, la app dice a cuál otro le faltan
+  datos y propone completarlo a la vez. La casilla viene marcada y se puede quitar. Un periodo cerrado no se toca.
+- Lo que ya está en la lista no se reemplaza, en ningún periodo.
 
 ### Ventas que se resuelven juntas y decisiones anteriores (2026-12-25)
 

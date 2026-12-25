@@ -67,3 +67,13 @@ test('un anticipo no entra a la lista de precios', () => {
   const { productos } = leerListaInicial([hoja(...veces(3, { C1: 1 }), ...veces(3, { Codigo: 'ANTICIPO', PV: 4000 }), pie(1))]);
   assert.deepEqual(productos.map((p) => p.codigo), ['A']);
 });
+
+test('un periodo pasado no toma precios de ventas posteriores a su último día', () => {
+  const setiembre = new Date(Date.UTC(2026, 8, 1));
+  const hojas = [hoja(...veces(5, { C1: 1 }), pie(1), ENC, ...veces(5, { Fecha: setiembre, PV: 22, C1: 3 }), ...veces(3, { Fecha: setiembre, Codigo: 'NUEVO' }), pie(1))];
+  const agosto = leerListaInicial(hojas, { hasta: '2026-08-21' });
+  assert.deepEqual(agosto.productos.map((p) => [p.codigo, p.precioBase, p.comision1]), [['A', 2000, 100]]);
+  assert.deepEqual([agosto.ventas, agosto.hasta], [5, '2026-08-01']);
+  assert.equal(leerListaInicial(hojas, { hasta: '2026-09-21' }).productos.find((p) => p.codigo === 'A').precioBase, 2200);
+  assert.match(leerListaInicial(hojas, { hasta: '2026-07-21' }).error, /posteriores a este periodo/);
+});

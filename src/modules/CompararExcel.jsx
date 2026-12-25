@@ -71,6 +71,8 @@ export function CompararExcel({ periodo, calculo }) {
   const leidos = excel && !excel.error ? excel.pagos : null;
   const enEste = Boolean(leidos?.some((p) => p.periodo === periodo.id));
   const filas = useMemo(() => (enEste ? compararPagos(periodo, calculo, leidos) : []), [enEste, periodo, calculo, leidos]);
+  // Solo importan las hojas a las que les falta el total de este periodo.
+  const sinTotal = enEste ? excel.sinLeer.filter((h) => h.periodo === periodo.id).map((h) => `"${h.hoja}"`) : [];
   const abierta = filas.find((f) => f.codigo === params.get('comparado')) ?? null;
 
   if (!enEste) {
@@ -101,8 +103,8 @@ export function CompararExcel({ periodo, calculo }) {
         )}>
         <p className="comparar-excel__resumen" role="status"><strong>{resumenComparacion(filas)}</strong> <span className="nota">{excel.archivo}</span></p>
       </BarraLista>
-      {excel.sinLeer.length > 0 && (
-        <Banner><strong>Falta el "TOTAL A PAGAR" de algún periodo en {excel.sinLeer.length === 1 ? 'la hoja' : 'las hojas'} {enLista(excel.sinLeer.map((h) => `"${h}"`))}.</strong> Esas ventas no se compararon.</Banner>
+      {sinTotal.length > 0 && (
+        <Banner><strong>Falta el "TOTAL A PAGAR" de este periodo en {sinTotal.length === 1 ? 'la hoja' : 'las hojas'} {enLista(sinTotal)}.</strong> Esas ventas no se compararon.</Banner>
       )}
       <Region desplazable className="comparar-excel__region" data-recorrido="comparar-tabla">
         <DataTable etiqueta="Total de cada vendedor en la app y en el Excel" columnas={COLUMNAS} filas={filas} idFila={(f) => f.codigo}

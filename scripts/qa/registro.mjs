@@ -4,8 +4,8 @@
 import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
-import { abrir, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { abrir, conAvisos, iniciar, terminar } from './comun.mjs';
+import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, excelAnterior, listaConDosPrecios, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -671,6 +671,24 @@ const confirmar = () => flujo('confirmar', '/productos?inicial=1', async (p) => 
   await filas.first().waitFor();
 });
 
+const completarDosPeriodos = () => flujo('completar dos periodos', '/productos?periodo=2026-09', async (p) => {
+  await conAvisos(p, { siguiente: true });
+  await p.getByRole('button', { name: 'Completar con el Excel de comisiones' }).click();
+  await p.setInputFiles('.panel .zona-archivo input', comisionesDeDosPeriodos('comisiones.xlsx'));
+  const otro = p.locator('.panel').getByRole('checkbox');
+  await otro.waitFor();
+  comprobar('propone completar el otro periodo sin cerrar', (await otro.isChecked()) && /22 de setiembre/.test(await p.locator('.panel .casilla').innerText()), await p.locator('.panel .casilla').innerText());
+  await p.getByRole('button', { name: 'Agregar productos en 2 periodos' }).click();
+  await p.locator('.panel').waitFor({ state: 'detached' });
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  const precio = async (periodo) => {
+    await p.goto(`${new URL(p.url()).origin}/productos?periodo=${periodo}&producto=9200009`);
+    return p.locator('.ficha-producto').innerText();
+  };
+  const [antes, despues] = [await precio('2026-09'), await precio('2026-10')];
+  comprobar('cada periodo recibe el precio de sus fechas', /20,00/.test(antes) && !/30,00/.test(antes) && /30,00/.test(despues), `${antes.slice(0, 200)} | ${despues.slice(0, 200)}`);
+});
+
 const devolverARevisar = () => flujo('devolver a revisar', '/revisar?obs=BAJO_PRECIO_MINIMO', async (p) => {
   const contador = async () => Number(await p.locator('.riel__contador').innerText());
   const antes = await contador();
@@ -956,7 +974,7 @@ const efectoDeLista = () => flujo('efecto de la lista', '/productos?periodo=2026
 
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
-await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
+await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
