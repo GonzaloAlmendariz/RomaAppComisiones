@@ -2,6 +2,7 @@
 // anteriores y las que excluyó por no venir en el archivo se incluyen otra vez. Lo que la persona decidió
 // no se pierde: en una venta que sale se guarda en periodo.retiradas, y vuelve con ella si se carga de nuevo.
 
+import { sinDecisionesDe } from './decisionesDeCarga.js';
 import { CAMPOS_DE_CARGA, CAMPOS_PROPIOS } from './carga.js';
 
 /** Por qué una carga no se puede deshacer. */
@@ -122,7 +123,7 @@ export function compararDeshacer(datos, idPeriodo, idCarga) {
   }
   const guardadas = new Set(r.decididas.map((l) => l.id));
   const retiradas = [...(periodo.retiradas ?? []).filter((l) => !guardadas.has(l.id)), ...r.decididas];
-  r.periodo = { ...periodo, lineas, cargas: periodo.cargas.filter((c) => c !== carga),
+  r.periodo = { ...sinDecisionesDe(periodo, idCarga), lineas, cargas: periodo.cargas.filter((c) => c !== carga),
     ...(periodo.descargas ? { descargas: periodo.descargas.filter((d) => d.id !== idCarga) } : {}), ...(retiradas.length ? { retiradas } : {}) };
   r.vendedores = vendedoresQueSalen(datos, carga.deshacer.vendedores, datos.periodos.map((p) => (p === periodo ? r.periodo : p)));
   return r;

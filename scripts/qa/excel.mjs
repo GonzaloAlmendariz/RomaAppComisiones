@@ -66,6 +66,11 @@ const ELENA = [venta({ NroDoc: '0000203', cdVend: '88', NOMBRE_VENDEDOR: 'ELENA 
 export const porHoja = () => libro('por-vendedor.xlsx', [
   { nombre: 'Ana', filas: filasDeVentas(ANA, ['Mi comisión', 'Pagado']), ocultas: [3] }, { nombre: 'Elena', filas: filasDeVentas(ELENA) }, { nombre: 'Notas', filas: [['Pendientes']] },
 ]);
+/** El Excel de cada semana: la fila 3 sigue oculta y se suman ventas. */
+const deElena = (n) => venta({ NroDoc: `00002${n}`, cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' });
+export const semanaConOculta = (n) => libro(`semana-${n}.xlsx`, [
+  { nombre: 'Ventas', filas: filasDeVentas([...ANA, ...[10, 11, 12, 13, 14, 15].map(deElena), ...(n > 1 ? [] : [deElena(20)]), ...Array.from({ length: n - 1 }, (_, i) => deElena(30 + i))]), ocultas: [3] },
+]);
 export const porArchivo = () => [archivo('ana.xlsx', ANA), archivo('elena.xlsx', ELENA)];
 
 /** Una hoja oculta con la versión antigua de una venta, y la hoja vigente. */
