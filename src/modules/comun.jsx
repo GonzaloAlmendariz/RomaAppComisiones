@@ -395,7 +395,8 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
           `Excluiste ${desc}. Ya no suma comisión.`)}>Excluir venta</Boton>
       ) });
     // A precio cero se decide entre Provis y corregir el precio: dar por buena la venta queda al final.
-    const orden = (x) => (x.id === recomendada ? 0 : recomendada !== 'provis' ? 1 : x.id === 'corregir' ? 1 : x.id === 'revisada' ? 3 : 2);
+    const aPrecioCero = ['provis', 'equivalentes', 'corregir', 'consultar', 'revisada', 'excluir'];
+    const orden = (x) => (recomendada === 'provis' ? aPrecioCero.indexOf(x.id) : x.id === recomendada ? 0 : 1);
     return lista.sort((a, b) => orden(a) - orden(b));
   };
 
