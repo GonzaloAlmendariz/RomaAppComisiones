@@ -16,8 +16,8 @@ export const esClientePropio = (l) => {
   return codigo !== '' && !/^(.)\1*$/.test(codigo) && !/\bvarios\b|p[uú]blico en general/i.test(l.cliente ?? '');
 };
 
-/** «ausente»: la excluyó una carga porque el documento dejó de figurar. */
-const excluidaPorCliente = (l) => l.excluida === true && !l.ausente && l.tipoDoc !== 'NC' && esClientePropio(l) && !MOTIVOS_DE_LA_VENTA.includes(l.motivoDecision?.motivo);
+/** «ausente»: la excluyó una carga porque el documento dejó de figurar. «descartada»: valió otra versión de la misma venta. */
+const excluidaPorCliente = (l) => l.excluida === true && !l.ausente && !l.version?.descartada && l.tipoDoc !== 'NC' && esClientePropio(l) && !MOTIVOS_DE_LA_VENTA.includes(l.motivoDecision?.motivo);
 
 /** Exclusiones hechas a mano y clientes confirmados de un periodo. Los datos no se modifican en su lugar: se lee una vez. */
 function resumenDe(periodo) {

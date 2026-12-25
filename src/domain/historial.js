@@ -26,6 +26,8 @@ const ACCIONES = {
   'anotar-motivo': ['ventas', 'Motivo anotado'],
   'quitar-revision': ['ventas', 'Revisión quitada'],
   'excluir-linea': ['ventas', 'Venta excluida'],
+  'elegir-version': ['ventas', 'Versión de la venta elegida'],
+  'contar-versiones': ['ventas', 'Versiones contadas como ventas distintas'],
   'incluir-linea': ['ventas', 'Venta incluida de nuevo'],
   'marcar-provis': ['ventas', 'Venta marcada como Provis'],
   'marcar-varias-provis': ['ventas', 'Ventas marcadas como Provis'],

@@ -74,6 +74,8 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
     case 'CLIENTE_EXCLUIDO':
       if (!l.clienteExcluido) break;
       return `Excluiste ${plural(l.clienteExcluido.cantidad, 'venta', 'ventas')} de este cliente, ${l.clienteExcluido.cantidad === 1 ? 'del' : 'la última del'} ${fecha(l.clienteExcluido.ultima)}. ${l.comision ? `Esta suma ${soles(l.comision)} de comisión hasta que decidas.` : 'Esta sigue contando para la cuota hasta que decidas.'}`;
+    case 'VERSIONES':
+      return `El Excel trae este producto del documento más de una vez, con datos distintos. ${l.comision ? `Todas cuentan hasta que decidas, y esta suma ${soles(l.comision)} de comisión.` : 'Esta no suma comisión.'}`;
     case 'ANULADA':
       return `SIEERP marca el documento con el estado "${l.estadoSieerp}". ${l.estado === 'excluida' ? 'No cuenta para la cuota ni la comisión.' : `Se incluyó a mano y suma ${soles(l.comision)} de comisión.`}`;
     default:

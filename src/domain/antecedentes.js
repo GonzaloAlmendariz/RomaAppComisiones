@@ -13,9 +13,9 @@ const SIN_ANTECEDENTES = [OBS.BAJO_PRECIO_MINIMO, OBS.NOTA_DE_CREDITO];
 /** Desde cuántas decisiones iguales se dice que siempre se resolvió así. */
 const MINIMO_IGUALES = 3;
 
-/** Lo que la persona decidió sobre una venta, o null. No cuenta lo que hizo la app: anulados y ausentes. */
+/** Lo que la persona decidió sobre una venta, o null. No cuenta lo que hizo la app: anulados y ausentes. Tampoco las versiones descartadas. */
 export function decisionDe(l) {
-  if (l.excluida === true) return l.ausente ? null : DECISION.EXCLUIDA;
+  if (l.excluida === true) return l.ausente || l.version?.descartada ? null : DECISION.EXCLUIDA;
   if (l.provis) return DECISION.PROVIS;
   if (Object.values(l.correccion ?? {}).some((v) => v !== null && v !== undefined)) {
     return l.precioVenta === 0 && (l.correccion.precioReal ?? null) !== null ? DECISION.OBSEQUIO : DECISION.CORREGIDA;

@@ -2,7 +2,7 @@
 // vendedores y qué devuelve «Deshacer». Usa los datos de demostración.
 
 import { abrir, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comunicadoConPromociones, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comunicadoConPromociones, conDosVersiones, listaConDosPrecios, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -808,11 +808,53 @@ const locales = () => flujo('locales de los vendedores', '/configuracion/locales
   comprobar('el historial registra el local y los locales del vendedor', historial.includes('Local registrado') && historial.includes('Locales: de Tienda Centro a Tienda Centro, Tienda del Sur'), historial);
 });
 
+const versiones = () => flujo('versiones de una venta', '/carga?periodo=2026-09', async (p) => {
+  const cargarArchivo = async () => { await p.setInputFiles('.zona-archivo input', await conDosVersiones()); await p.locator('[data-recorrido="carga-comparacion"]').waitFor(); };
+  await cargarArchivo();
+  const aviso = await p.locator('[data-recorrido="carga-comparacion"]').innerText();
+  comprobar('la carga dice qué venta trae dos versiones y en qué difieren', /1 venta figura más de una vez con datos distintos/.test(aviso) && /24,00[\s\S]*21,00/.test(aviso), aviso);
+  await p.locator('.carga__acciones .boton--primario').click();
+  await p.locator('.informacion').waitFor();
+  const abrir = async () => { await p.goto(`${new URL(p.url()).origin}/revisar?periodo=2026-09&obs=VERSIONES`); await p.locator('tbody tr[data-index="0"]').click(); await p.locator('.inspector').waitFor(); };
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  await abrir();
+  const detalle = await p.locator('.inspector').innerText();
+  comprobar('las dos versiones se ven lado a lado', /Esta versión\s+Otra versión/.test(detalle) && /24,00/.test(detalle) && /21,00/.test(detalle) && /Hoja Anterior, fila 2, oculta/.test(detalle), detalle);
+  comprobar('no se marca como revisada sin elegir', !(await p.locator('.inspector').getByRole('button', { name: 'Marcar como revisada' }).count()));
+  comprobar('se puede contar las dos', await p.locator('.inspector').getByRole('button', { name: 'Contar las dos' }).isVisible());
+  await p.locator('.inspector').getByRole('button', { name: 'Usar esta versión' }).click();
+  await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
+  comprobar('al elegir una, ninguna sigue con ese motivo', await p.getByText(/Sin ventas por revisar con el filtro/).isVisible());
+  await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-09`);
+  await cargarArchivo();
+  comprobar('cargar otra vez el archivo respeta lo elegido', /^0\s+Nuevas/m.test(await p.locator('.resumen-cambios').innerText()) && /ya decidiste/.test(await p.locator('[data-recorrido="carga-comparacion"]').innerText()));
+});
+
+const listaDudosa = () => flujo('lista sin fecha', '/productos?periodo=2026-09&actualizar=1', async (p) => {
+  const panel = p.locator('.panel');
+  const aplicar = panel.locator('.panel__pie .boton--primario');
+  await p.setInputFiles('.panel .zona-archivo input', listaConDosPrecios());
+  await panel.locator('.error').waitFor();
+  comprobar('dos columnas para un precio no se eligen solas', /"P3" \(columna E\) y "P3 NUEVO" \(columna F\)/.test(await panel.locator('.error').innerText()), await panel.locator('.error').innerText());
+  await p.setInputFiles('.panel .zona-archivo input', listaSinFecha());
+  await panel.locator('.resumen-cambios').waitFor();
+  const texto = await panel.innerText();
+  comprobar('sin fecha en el archivo, se pregunta', /Falta la fecha desde la que rige/.test(texto) && (await panel.getByLabel('Rige desde').inputValue()) === '' && await aplicar.isDisabled(), texto);
+  comprobar('dice qué columna no usa', /1 columna no se usa: "P3 ANTERIOR"/.test(texto), texto);
+  comprobar('dice qué pasa con el P2 que no viene', /El archivo no trae el precio de tienda \(P2\) de 1 producto, que conserva el registrado/.test(texto), texto);
+  await panel.getByLabel('Rige desde').fill('2026-09-10');
+  comprobar('con la fecha escrita se puede aplicar', await aplicar.isEnabled() && /10 de setiembre/.test(await aplicar.innerText()), await aplicar.innerText());
+  await panel.getByLabel('Rige desde').fill('');
+  await panel.getByRole('button', { name: 'Usar el inicio del periodo' }).click();
+  comprobar('el periodo completo se elige a propósito', /Rige para todo el periodo/.test(await panel.innerText()) && await aplicar.isEnabled());
+});
+
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), vendedorPorVendedor(), listaConPromociones(), locales()]);
+await Promise.all([versiones(), listaDudosa()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

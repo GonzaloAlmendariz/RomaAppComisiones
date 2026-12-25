@@ -50,6 +50,9 @@ test('sin motivo escrito hacen falta dos exclusiones, y un documento equivocado 
   assert.equal(cuantos(excluida(), excluida()), 1);
   assert.equal(cuantos(excluida('Documento equivocado'), excluida('Documento equivocado')), 0);
   assert.equal(cuantos(excluida('', { ausente: true }), excluida('', { ausente: true })), 0);
+  // Descartar una versión repetida de la venta no es excluir al cliente.
+  const repetida = () => excluida('', { version: { grupo: 'g', n: 1, descartada: true } });
+  assert.equal(cuantos(repetida(), repetida()), 0);
   // El código que reúne a compradores sin identificar no es un cliente.
   assert.equal(cuantos(excluida('Transferencia', { codigoCliente: '00000000' }), excluida('Transferencia', { codigoCliente: '99', cliente: 'CLIENTES VARIOS' })), 0);
 });

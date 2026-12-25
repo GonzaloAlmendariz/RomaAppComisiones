@@ -82,11 +82,14 @@ export function rebajaDeEscalon(comision, escalon, { p2, p3 }) {
 }
 
 /**
- * Lo que se tuvo a la vista al decidir sobre una venta. Excluir después otra venta del mismo cliente no la cambia.
- * La comisión Provis se compara aparte: no sale de la 1 ni la 2.
+ * Motivos que ya reabren la venta por sí mismos, hasta que se decide sobre ellos. Excluir después otra venta del
+ * mismo cliente tampoco cambia una ya revisada.
  */
+const SE_DECIDEN_APARTE = [OBS.CLIENTE_EXCLUIDO, OBS.CAMBIO_TRAS_REVISION, OBS.EN_CONSULTA, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO, OBS.VERSIONES];
+
+/** Lo que se tuvo a la vista al decidir sobre una venta. La comisión Provis se compara aparte: no sale de la 1 ni la 2. */
 export const loRevisado = (l) => ({
-  motivos: l.observaciones.filter((o) => ![OBS.CAMBIO_TRAS_REVISION, OBS.CLIENTE_EXCLUIDO].includes(o)),
+  motivos: l.observaciones.filter((o) => !SE_DECIDEN_APARTE.includes(o)),
   precioReal: l.precioReal, comision1: l.comision1, comision2: l.comision2, comisionProvis: l.provis ? l.comisionNivel : null,
 });
 
@@ -107,8 +110,8 @@ function cambioTrasRevision({ revision, revisada, correccion }, ahora) {
  *                 devolucion: { vendida, devuelta } si con ella se devolvió más de lo que se vendió
  */
 export function calcularLinea(linea, { periodo, config, productos, vendedores, nivel = 2, original = null, paquetes = null, devolucion = null, clientes = null }) {
-  // Una pregunta abierta, un cambio posterior a la revisión o faltar en el último archivo piden mirar la venta otra vez, aunque ya estuviera resuelta.
-  const reabierta = [enConsulta(linea) && OBS.EN_CONSULTA, linea.cambio?.porConfirmar && OBS.CAMBIO_EN_SIEERP, linea.falta?.porConfirmar && OBS.AUSENTE_EN_ARCHIVO].filter(Boolean);
+  // Una pregunta abierta, un cambio posterior a la revisión o faltar en el último archivo o tener otra versión piden mirar la venta otra vez, aunque ya estuviera resuelta.
+  const reabierta = [enConsulta(linea) && OBS.EN_CONSULTA, linea.cambio?.porConfirmar && OBS.CAMBIO_EN_SIEERP, linea.falta?.porConfirmar && OBS.AUSENTE_EN_ARCHIVO, linea.version?.porConfirmar && OBS.VERSIONES].filter(Boolean);
   const obs = [...reabierta];
   // Un anticipo o una nota no son productos: no tienen precio de lista, comisión ni sobreprecio.
   const sinLista = !esProducto(linea.codigoProducto);

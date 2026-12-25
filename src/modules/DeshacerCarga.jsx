@@ -83,6 +83,9 @@ function VistaPrevia({ r, efecto, origen }) {
       {r.informativas > 0 && (
         <p className="nota">{plural(r.informativas, 'venta recupera', 'ventas recuperan')} datos que no afectan el pago, como el punto de venta.</p>
       )}
+      {r.versiones > 0 && (
+        <p className="nota">{plural(r.versiones, 'venta queda', 'ventas quedan')} sin las otras versiones que trajo el archivo.</p>
+      )}
       {r.sinSenal.length > 0 && (
         <p className="nota">{plural(r.sinSenal.length, 'venta deja', 'ventas dejan')} de figurar como ausente y recupera su estado anterior, salvo que ya se haya decidido sobre ella.</p>
       )}

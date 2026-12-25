@@ -68,6 +68,15 @@ export const porHoja = () => libro('por-vendedor.xlsx', [
 ]);
 export const porArchivo = () => [archivo('ana.xlsx', ANA), archivo('elena.xlsx', ELENA)];
 
+/** Una hoja oculta con la versión antigua de una venta, y la hoja vigente. */
+export const conDosVersiones = () => libro('con-versiones.xlsx', [
+  { nombre: 'Anterior', oculta: true, filas: filasDeVentas([venta({ NroDoc: '0000301', Precio: 24 })]) }, { nombre: 'Ventas', filas: filasDeVentas([venta({ NroDoc: '0000301', Precio: 21 }), venta({ NroDoc: '0000302' })]) },
+]);
+
+/** Listas inventadas: sin fecha ni P2, y con dos columnas para cada precio. */
+export const listaSinFecha = () => archivo('lista-demo.xlsx', [{ Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 19, P3: 30, 'P3 ANTERIOR': 29 }, { Código: '9100008', Producto: 'PEGAMENTO 25KG DEMO BLANCO FLEXIBLE', P1: 26, P3: 28, 'P3 ANTERIOR': 27.2 }], ['Código', 'Producto', 'P1', 'P3', 'P3 ANTERIOR']);
+export const listaConDosPrecios = () => archivo('lista-doble.xlsx', [{ Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 19, P2: 20, P3: 22, 'P3 NUEVO': 25 }], ['Código', 'Producto', 'P1', 'P2', 'P3', 'P3 NUEVO']);
+
 /** Un comunicado con promociones antes de la lista, la primera columna vacía y una comisión combinada. */
 export const comunicadoConPromociones = () => libro('comunicado-97.xlsx', [{ nombre: 'Hoja1', combinadas: ['I20:I21', 'B1:H1'], filas: [
   [null, 'COMUNICADO N° 97 - 2026'], [null, 'REEMPLAZA COMUNICADO 96 / VIGENTE DESDE EL 10 SETIEMBRE DEL 2026'], [],

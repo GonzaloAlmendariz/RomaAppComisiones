@@ -101,7 +101,7 @@ const TAREAS = [
     titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
-      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
       { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba un precio', texto: 'Busca el producto y haz clic en él. Su ficha muestra el precio actual y las fechas en que cambió.' },
     ],
   },
@@ -239,6 +239,14 @@ const TAREAS = [
     pasos: [
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-comparacion', titulo: 'Lee cada aviso antes de guardar', texto: 'Después de elegir el archivo, la app separa lo que necesita tu atención. Las filas repetidas se cuentan una sola vez, salvo que lo desactives. Cada venta va al periodo de su fecha.' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-guardar', titulo: 'Guarda solo si estás de acuerdo', texto: 'Las ventas que cambiaron en SIEERP conservan tu corrección y quedan por revisar. Si algo no te convence, haz clic en "Cancelar" y no se guarda nada.' },
+    ],
+  },
+  {
+    id: 'elegir-version', grupo: 'llegada', sinPractica: true, dice: ['dos versiones de una misma venta', 'la misma boleta sale con dos precios', 'una venta figura con datos distintos', 'cuál de las dos versiones vale', 'el excel tiene la venta vieja y la nueva', 'una hoja oculta tenía ventas antiguas', 'dice versiones de una misma venta', 'la misma factura con otro total', 'elegir la versión correcta de una venta'],
+    titulo: 'Elegir entre dos versiones de una venta', resumen: 'Las comparas lado a lado y eliges cuál vale, o cuentas las dos.', falta: abierto,
+    pasos: [
+      { modulo: 'carga', en: 'carga-archivo', titulo: 'Mira el aviso al elegir el archivo', texto: 'Si el Excel trae una venta más de una vez con otro precio, total o estado, la comparación muestra los datos en que difieren. Al cargar, todas pasan a "Por revisar" y cuentan hasta que decidas.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Elige la que vale', texto: 'Tienen el motivo "Versiones de una misma venta". Compáralas con SIEERP. En la correcta, haz clic en "Usar esta versión" y las demás se excluyen. Si son ventas distintas, "Contar las dos".' },
     ],
   },
   {
