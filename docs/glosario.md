@@ -106,7 +106,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 «Línea de producto» (Porcelanato, Sanitario, Pegamento...) sí se mantiene: es la
 columna `Linea` de SIEERP y así la conoce el equipo.
 
-En la versión web se dice **clave**, no contraseña. Los **DNI permitidos** y sus claves los define
+En la versión web se dice **clave**, no contraseña. **Soporte** es el acceso que ve todo
+y no modifica. Los **DNI permitidos** y sus claves los define
 quien administra la app.
 
 ## Redacción de los textos visibles

@@ -6,6 +6,7 @@ import { crearDeposito } from './deposito.js';
 import { Ingreso } from './Ingreso.jsx';
 import { crearMemoriaNube } from './memoriaNube.js';
 import { crearServicio } from './servicio.js';
+import { crearSoporte, escucharErrores } from './soporte.js';
 import { usarMemoria } from '../store/memoria.js';
 
 const CADA = 30000;
@@ -23,24 +24,46 @@ export async function entrar(raiz) {
   else raiz.render(<Ingreso {...situacion} cuenta={cuenta} onEntrar={abrir} />);
 }
 
+/** Los borradores son los de la cuenta, pero lo que haga soporte no debe quedar con el nombre de otra persona. */
+const conNombreDeSoporte = (memoria) => {
+  const propios = { 'romaapp:perfil': JSON.stringify({ nombre: 'Soporte', presentacion: false }), 'romaapp:bienvenida': 'vista' };
+  return { ...memoria, getItem: (k) => propios[k] ?? memoria.getItem(k), setItem: (k, v) => { if (!propios[k]) memoria.setItem(k, v); } };
+};
+
 async function abrirApp(raiz, { servicio, deposito, cuenta, llave }) {
   raiz.render(<Ingreso paso="abriendo" />);
-  const almacen = crearAlmacenNube({ llave, deposito, canal: servicio.canal('datos'), copias: servicio.copias });
-  const memoria = await crearMemoriaNube({ llave, deposito, canal: servicio.canal('extras') });
+  const { soporte: esSoporte, soloLectura } = await cuenta.permisos();
+  const almacen = crearAlmacenNube({ soloLectura, llave, deposito, canal: servicio.canal('datos'), copias: servicio.copias });
+  const memoria = await crearMemoriaNube({ soloLectura, llave, deposito, canal: servicio.canal('extras') });
   // Con una conexión lenta se abre con lo que hay en la laptop, y lo demás llega después.
   const primera = Promise.all([almacen.enLinea.sincronizar(), memoria.sincronizar()]);
   await esperar(primera, await deposito.leer('datos:estado') ? 6000 : 60000);
-  usarMemoria(memoria);
+  usarMemoria(esSoporte ? conNombreDeSoporte(memoria) : memoria);
+  const soporte = crearSoporte({ llave, deposito, servicio, soloLectura, version: __VERSION_APP__, laptop: nombreDeLaptop(navigator.userAgent), pantalla: () => window.location.pathname });
+  escucharErrores(soporte);
 
-  const alDia = () => Promise.all([almacen.enLinea.sincronizar(), memoria.sincronizar()]);
+  const alDia = () => Promise.all([almacen.enLinea.sincronizar(), memoria.sincronizar(), soporte.enviar()]);
   const enLinea = {
     ...almacen.enLinea,
     cuenta,
+    soporte: esSoporte,
+    soloLectura,
+    version: __VERSION_APP__,
+    conservarExcel: soporte.conservar,
+    anotarFalla: soporte.anotar,
+    archivos: soporte.archivos,
+    abrirArchivo: soporte.abrirArchivo,
+    errores: soporte.errores,
+    async permitirCambios(activa) {
+      await alDia();
+      await cuenta.permitirCambios(activa);
+      window.location.reload();
+    },
     // El servidor guarda los DNI cifrados: solo se leen aquí.
     async accesos() {
       const { equipos, registro, usuarios } = await servicio.accesos();
       const dni = new Map(await Promise.all(usuarios.map(async (u) => [u.cuenta, await abrirTexto(llave, u.dni, 'dni')])));
-      return { equipos, registro: registro.map((r) => ({ ...r, dni: dni.get(r.cuenta) })) };
+      return { equipos, personas: usuarios.map((u) => ({ dni: dni.get(u.cuenta), soporte: u.soporte })), registro: registro.map((r) => ({ ...r, dni: dni.get(r.cuenta) })) };
     },
     retirar: (id) => servicio.enviar('/retirar', { id }),
     async salir() {

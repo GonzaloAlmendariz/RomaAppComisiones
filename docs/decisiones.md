@@ -314,11 +314,19 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   seguir trabajando. "Guardado en línea" aparece solo cuando el servidor lo confirmó.
 - **Copias:** quedan en línea, cifradas, una por cada día con cambios. Se conservan las 30 más recientes y la última
   de cada mes. Una copia señala las mismas piezas que los datos, así que solo ocupa lo que cambió. Antes de
-  restaurar se guarda lo actual. Los reportes se descargan y el Excel original de SIEERP no se conserva.
+  restaurar se guarda lo actual. Los reportes se descargan.
 - **Dos versiones:** si las dos laptops cambiaron los datos sin recibirse, no se mezclan ni gana la última. La
   persona compara y elige, y la otra versión se descarga como copia. Los borradores y el perfil van aparte: se
   suman y, en un mismo lugar, queda el más reciente.
 - **Sesión:** se cierra a los 30 minutos sin uso. Los accesos quedan registrados más de 2 años.
+- **Soporte:** Gonzalo necesita ver lo que la encargada carga para corregir fallas mientras ella usa la app. Su DNI
+  se marca como soporte: ve todo y puede probar en su ventana, pero nada se guarda. Lo impide el servidor, no solo la
+  pantalla. Para modificar hay que permitirlo en esa sesión, y queda en el registro de accesos y en el historial a
+  nombre de "Soporte". La encargada ve en Configuración, Acceso, que ese acceso existe y qué permite.
+- **Excel elegidos:** se conservan como vinieron, cifrados, también los que no se pudieron leer. Quedan los 60 más
+  recientes, hasta 1 GB. Se descargan en Configuración, Datos.
+- **Registro de errores:** fecha, pantalla, versión, laptop, mensaje y lugar del código, cifrado. Del mensaje se
+  quitan los textos entre comillas, los correos y los números largos. Solo lo ve soporte. Quedan los 300 más recientes.
 - **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
   vuelve la anterior.
 - **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.

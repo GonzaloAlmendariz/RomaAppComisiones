@@ -81,6 +81,10 @@ const pasar = async (bytes, por) => new Uint8Array(await new Response(new Blob([
 export const cifrar = async (llave, nombre, valor) => cerrar(llave, await pasar(enBytes(JSON.stringify(valor)), new CompressionStream('gzip')), nombre);
 export const descifrar = async (llave, nombre, bytes) => JSON.parse(new TextDecoder().decode(await pasar(await abrir(llave, new Uint8Array(bytes), nombre), new DecompressionStream('gzip'))));
 
+/** Un archivo ya comprimido, como un Excel. */
+export const cifrarBytes = (llave, nombre, bytes) => cerrar(llave, bytes, nombre);
+export const descifrarBytes = (llave, nombre, bytes) => abrir(llave, bytes, nombre);
+
 const COMUNES = ['123456', '654321', 'qwerty', 'contrase', 'password', 'comision', 'abcdef', 'ceramic', 'roma20', '111111', '000000'];
 const LARGO_CLAVE = 8;
 export const errorDeDni = (dni) => (/^[0-9A-Z]{8,12}$/.test(normalizarDni(dni)) ? null : 'El DNI tiene 8 dígitos. Un carné de extranjería, 9');

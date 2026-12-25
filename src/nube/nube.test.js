@@ -8,6 +8,7 @@ import { crearCodigo, errorDeClave, normalizarCodigo } from './cripto.js';
 import { nombreDeLaptop } from './cuenta.js';
 import { crearMemoriaNube, unirExtras } from './memoriaNube.js';
 import { crearLaptop, crearServidor, ORIGEN } from './prueba.js';
+import { crearSoporte, pantallaDe, sinDatos } from './soporte.js';
 import { atender } from '../../servidor/src/api.js';
 
 const DNI = '40000001';
@@ -41,7 +42,7 @@ describe('ingreso', () => {
     const admin = servidor.administrador;
     await admin.poner({ dni: DNI, clave: CLAVE });
     await admin.poner({ dni: '4000 0002', clave: OTRA });
-    assert.deepEqual(await admin.listar(), [DNI, '40000002']);
+    assert.deepEqual((await admin.listar()).map((u) => u.dni), [DNI, '40000002']);
     await assert.rejects(l.cuenta.entrar({ dni: '40000003', clave: CLAVE }), motivo('clave'));
     await assert.rejects(l.cuenta.entrar({ dni: DNI, clave: OTRA }), motivo('clave'));
     const a = l.almacen(await l.cuenta.entrar({ dni: DNI, clave: CLAVE }));
@@ -52,7 +53,7 @@ describe('ingreso', () => {
     await b.enLinea.sincronizar();
     assert.equal((await b.leer()).datos.periodos.length, 2);
     await admin.quitar('40000002');
-    assert.deepEqual(await admin.listar(), [DNI]);
+    assert.deepEqual(await admin.listar(), [{ dni: DNI, soporte: false }]);
     await assert.rejects(m.servicio.canal('datos').indice(), motivo('sin-sesion'));
     await assert.rejects(m.cuenta.entrar({ dni: '40000002', clave: OTRA }), motivo('clave'));
     await a.enLinea.sincronizar();
@@ -115,7 +116,7 @@ describe('ingreso', () => {
     await servidor.administrador.cambiarCodigo(nuevo);
     await assert.rejects(servidor.administrador.listar(), motivo('administrador'));
     const admin = crearAdministrador({ servicio: trabajo.servicio, codigo: nuevo });
-    assert.deepEqual(await admin.listar(), [DNI]);
+    assert.deepEqual((await admin.listar()).map((u) => u.dni), [DNI]);
     await admin.poner({ dni: '40000002', clave: OTRA });
     const otra = crearLaptop(servidor, { red: '10.0.0.4' });
     const c = otra.almacen(await otra.cuenta.entrar({ dni: '40000002', clave: OTRA }));
@@ -404,5 +405,115 @@ describe('borradores y perfil', () => {
     const de = (valor, fecha, base) => ({ [CLAVE_BORRADORES]: { valor: JSON.stringify(valor), fecha, base } });
     const r = unirExtras(de({ quitado: e('01'), casa: e('05') }, '05', '00'), de({ trabajo: e('06') }, '06', '03'));
     assert.deepEqual(Object.keys(JSON.parse(r[CLAVE_BORRADORES].valor)).sort(), ['casa', 'trabajo']);
+  });
+});
+
+describe('soporte', () => {
+  const SOPORTE = '40000005';
+  async function conSoporte() {
+    const x = await conDos();
+    await x.servidor.administrador.poner({ dni: SOPORTE, clave: OTRA, soporte: true });
+    const mio = crearLaptop(x.servidor, { red: '10.0.0.5' });
+    const llaveMia = await mio.cuenta.entrar({ dni: SOPORTE, clave: OTRA });
+    return { ...x, mio, llaveMia };
+  }
+  const de = (l, llave, mas = {}) => crearSoporte({ llave, deposito: l.deposito, servicio: l.servicio, version: 'abc1234', laptop: 'Windows, Edge', pantalla: () => '/vendedores/V0123', ...mas });
+
+  it('ve los datos y el servidor rechaza que los modifique hasta pedirlo', async () => {
+    const { servidor, a, mio, llaveMia } = await conSoporte();
+    await a.guardar(demo());
+    await a.enLinea.sincronizar();
+    assert.deepEqual(await mio.cuenta.permisos(), { soporte: true, soloLectura: true });
+    const c = mio.almacen(llaveMia);
+    await c.enLinea.sincronizar();
+    const leido = await c.leer();
+    assert.equal(leido.datos.periodos.length, 2);
+    // Aunque la pantalla lo intentara, el servidor no lo acepta.
+    const cambiado = cambiar(leido.datos, '2026-09', 'en-revision');
+    const r = await c.guardar(cambiado, { anterior: leido.datos, revision: leido.revision });
+    const antes = servidor.nucleo.indice('datos').revision;
+    await c.enLinea.sincronizar();
+    assert.equal(servidor.nucleo.indice('datos').revision, antes);
+    await assert.rejects(mio.servicio.copias.crear(), motivo('solo-lectura'));
+    await assert.rejects(mio.servicio.enviar('/retirar', { id: crypto.randomUUID() }), motivo('solo-lectura'));
+    await mio.cuenta.permitirCambios(true);
+    assert.equal((await mio.cuenta.permisos()).soloLectura, false);
+    await c.enLinea.sincronizar();
+    assert.equal(servidor.nucleo.indice('datos').revision, antes + 1);
+    assert.ok(r.revision);
+    await mio.cuenta.permitirCambios(false);
+    await assert.rejects(mio.servicio.copias.crear(), motivo('solo-lectura'));
+    assert.ok(eventos(servidor).includes('soporte-modifica'));
+  });
+
+  it('un ingreso nuevo de soporte vuelve a ser solo para ver, y un DNI de trabajo no puede pedirlo', async () => {
+    const { trabajo, mio } = await conSoporte();
+    await mio.cuenta.permitirCambios(true);
+    await mio.cuenta.salir();
+    await mio.cuenta.entrar({ dni: SOPORTE, clave: OTRA });
+    assert.equal((await mio.cuenta.permisos()).soloLectura, true);
+    await assert.rejects(mio.servicio.copias.crear(), motivo('solo-lectura'));
+    await assert.rejects(trabajo.servicio.enviar('/edicion', { activa: true }), motivo('soporte'));
+  });
+
+  it('en solo lectura los cambios son de prueba y no salen de la ventana', async () => {
+    const { servidor, trabajo, a, mio, llaveMia } = await conSoporte();
+    const datos = demo();
+    const r = await a.guardar(datos);
+    await a.enLinea.sincronizar();
+    const c = mio.almacen(llaveMia, { soloLectura: true });
+    await c.enLinea.sincronizar();
+    let llegadas = 0;
+    c.alCambiar(() => { llegadas += 1; });
+    const leido = await c.leer();
+    await c.guardar(cambiar(leido.datos, '2026-09', 'en-revision'), { anterior: leido.datos, revision: leido.revision });
+    assert.deepEqual([c.enLinea.estado().probando, c.enLinea.hayPendientes()], [true, false]);
+    await a.guardar(cambiar(datos, '2026-08', 'en-carga'), { anterior: datos, revision: r.revision });
+    await a.enLinea.sincronizar();
+    await c.enLinea.sincronizar();
+    assert.equal(llegadas, 0);
+    assert.equal((await c.leer()).datos.periodos[0].estado, 'en-carga');
+    await assert.rejects(c.restaurar(datos), motivo('solo-lectura'));
+    assert.equal(servidor.nucleo.indice('datos').revision, 2);
+    assert.ok(trabajo);
+  });
+
+  it('recibe el Excel original, cifrado, también si se eligió sin internet', async () => {
+    const { servidor, trabajo, llave, mio, llaveMia } = await conSoporte();
+    const deElla = de(trabajo, llave);
+    trabajo.conectada = false;
+    await deElla.conservar(new File(['contenido del excel'], 'Ventas Marta.xlsx'));
+    trabajo.conectada = true;
+    await deElla.enviar();
+    await deElla.conservar(new File(['contenido del excel'], 'Ventas Marta.xlsx'));
+    const mia = de(mio, llaveMia, { soloLectura: true });
+    const lista = await mia.archivos();
+    assert.deepEqual(lista.map((x) => [x.nombre, x.pantalla]), [['Ventas Marta.xlsx', '/vendedores/(código)']]);
+    assert.equal(new TextDecoder().decode(await mia.abrirArchivo(lista[0].id)), 'contenido del excel');
+    const guardado = servidor.exec('SELECT ficha, contenido FROM archivos JOIN archivos_trozos USING (id)').toArray().map((f) => f.ficha + Buffer.from(f.contenido).toString('latin1')).join('');
+    assert.ok(!/Marta|excel/.test(guardado));
+    // Lo que soporte elija en una prueba no se conserva.
+    await mia.conservar(new File(['otro'], 'prueba.xlsx'));
+    assert.equal((await mia.archivos()).length, 1);
+  });
+
+  it('de los Excel quedan los 60 más recientes, sin restos', async () => {
+    const { nucleo, exec } = await crearServidor();
+    for (let i = 0; i < 70; i += 1) nucleo.guardarArchivo(`id-${i}`, 'f', new Uint8Array(10).buffer);
+    assert.deepEqual([nucleo.archivos().length, nucleo.archivos()[0].id, nucleo.archivo('id-9')], [60, 'id-69', null]);
+    assert.equal(exec('SELECT COUNT(*) AS n FROM archivos_trozos').toArray()[0].n, 60);
+  });
+
+  it('el registro dice qué falló y dónde, sin datos de clientes ni repeticiones', async () => {
+    const { trabajo, llave, mio, llaveMia } = await conSoporte();
+    const deElla = de(trabajo, llave);
+    const falla = new TypeError('No se encontró "Marta Rojas" con documento 40000001');
+    await deElla.anotar(falla);
+    await deElla.anotar(falla);
+    const [e, ...otros] = await de(mio, llaveMia, { soloLectura: true }).errores();
+    assert.equal(otros.length, 0);
+    assert.deepEqual([e.mensaje, e.pantalla, e.version, e.laptop], ['TypeError: No se encontró (texto) con documento (número)', '/vendedores/(código)', 'abc1234', 'Windows, Edge']);
+    assert.equal(sinDatos("Cannot read properties of undefined (reading 'lineas')"), "Cannot read properties of undefined (reading 'lineas')");
+    assert.equal(pantallaDe('/configuracion/datos'), '/configuracion/datos');
   });
 });

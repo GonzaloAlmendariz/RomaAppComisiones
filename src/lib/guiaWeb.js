@@ -18,7 +18,7 @@ const CAMBIOS = {
     titulo: 'Encontrar los reportes de cada periodo', resumen: 'Se vuelven a exportar en cualquier momento.',
     pasos: [
       { modulo: 'inicio', en: 'periodo', titulo: 'Elige el periodo', texto: 'Haz clic en el periodo, arriba en la barra lateral, y elige el que buscas.' },
-      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Expórtalo otra vez', texto: `En Reportes, elige PDF o Excel. ${DESCARGA} El Excel original de SIEERP no se guarda en la app.` },
+      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Expórtalo otra vez', texto: `En Reportes, elige PDF o Excel. ${DESCARGA} El Excel de SIEERP que cargaste está en Configuración, Datos.` },
     ],
   }),
   'restaurar-copia': () => ({

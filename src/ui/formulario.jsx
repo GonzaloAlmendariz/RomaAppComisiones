@@ -2,13 +2,14 @@
 // control segmentado, aviso con acción y barra de cambios sin guardar.
 // Un solo patrón en toda la app: se edita en borrador, se guarda o se cancela.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { leerMonto } from '../domain/dinero.js';
 import { vecesInusual } from '../domain/registro.js';
 import { numero, soles } from '../lib/formato.js';
 import { IconCargar, IconCerrar, IconDesplegar, IconObservacion } from '../lib/icons.js';
+import { DatosCtx } from '../store/DatosContext.jsx';
 import { desplazado } from './movimiento.js';
 import { IconButton } from './ui.jsx';
 
@@ -204,7 +205,10 @@ export function CampoSelect({ etiqueta, valor, onCambio, opciones, error, ancho 
 }
 
 /** Zona para elegir un archivo o soltarlo encima. «lista» indica que ya se leyó bien. */
-export function ZonaArchivo({ accept, lista, titulo, detalle, onArchivo }) {
+export function ZonaArchivo({ accept, lista, titulo, detalle, onArchivo: alElegir }) {
+  const enLinea = useContext(DatosCtx)?.enLinea;
+  // En la web se conserva el Excel como vino, aunque después no se pueda leer: así se puede corregir la falla.
+  const onArchivo = (archivo) => { if (accept === ACEPTA_EXCEL) enLinea?.conservarExcel(archivo); alElegir(archivo); };
   const [encima, setEncima] = useState(false);
   return (
     <label className={cx('zona-archivo', lista && 'zona-archivo--lista', encima && 'zona-archivo--encima')}

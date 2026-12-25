@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { desplazarPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
 import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo } from './lib/icons.js';
 import { modulosDeSeccion, pantallaDe, REDIRECCIONES, rutaDe, SECCIONES } from './navigation.js';
-import { useDatos, usePeriodo } from './store/DatosContext.jsx';
+import { useDatos, usePeriodo, useEnLinea } from './store/DatosContext.jsx';
 import { abrirPeriodo, registrar, todos } from './store/mutators.js';
 import { EstadoGuardado } from './ui/EstadoGuardado.jsx';
 import { Aviso, CifraAnimada } from './ui/ui.jsx';
@@ -39,6 +39,7 @@ const Datos = lazy(() => import('./modules/config/Datos.jsx'));
 const Reportes = lazy(() => import('./modules/Reportes.jsx'));
 // Solo existe en la versión web: en la app instalada no se incluye.
 const Acceso = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/Acceso.jsx')) : null;
+const FranjaSoporte = import.meta.env.MODE === 'web' ? lazy(() => import('./nube/FranjaSoporte.jsx')) : null;
 const Historial = lazy(() => import('./modules/Historial.jsx'));
 
 /** Redirección que conserva la consulta (?periodo, ?filtro...). */
@@ -139,6 +140,7 @@ function Shell() {
   const contador = useRef(null);
   const { idPeriodo, periodo, calculo } = usePeriodo();
   const { activa: practica } = usePractica();
+  const deSoporte = Boolean(useEnLinea()?.soporte);
   const guiar = useGuiaDeTareas();
   const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
   useOnda();
@@ -167,8 +169,9 @@ function Shell() {
   }, []);
   return (
     <GuiarCtx.Provider value={guiar}>
-    <div className={`shell ${completa ? 'shell--completa' : ''} ${practica ? 'shell--practica' : ''}`}>
+    <div className={`shell ${completa ? 'shell--completa' : ''} ${practica || deSoporte ? 'shell--practica' : ''}`}>
       {practica && <FranjaPractica />}
+      {deSoporte && <Suspense fallback={<span />}><FranjaSoporte /></Suspense>}
       <nav className="riel" hidden={completa} aria-label="Navegación principal">
         <div className="riel__marca">
           <Marca className="riel__logo" etapa={ETAPAS.indexOf(periodo.estado) + 1} />

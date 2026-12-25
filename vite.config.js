@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
@@ -17,8 +18,12 @@ const sinInternet = () => ({
   },
 });
 
+/** Con qué cambio se compiló: aparece en el registro de errores. */
+const version = () => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return 'sin versión'; } };
+
 export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'web' ? [sinInternet()] : [])],
+  define: { __VERSION_APP__: JSON.stringify(version()) },
   // Lo usa un worker que se abre a pedido: sin esto, el servidor de desarrollo recarga la página al descubrirlo.
   optimizeDeps: { include: ['read-excel-file/web-worker'] },
   server: { port: 5183, strictPort: true },

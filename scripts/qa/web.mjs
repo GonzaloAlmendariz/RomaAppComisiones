@@ -1,12 +1,14 @@
 // Gate de la versión web: dos laptops contra el servidor real, sin cuenta de Cloudflare.
 // Necesita "npm run web:local -- --limpio" abierto. Todo con datos inventados.
+import { readFileSync } from 'node:fs';
 import { lanzarChromium, terminar } from './comun.mjs';
 import { crearAdministrador, servicioEn } from '../../src/nube/administrador.js';
 import { archivo, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 const BASE = process.env.QA_WEB ?? 'http://localhost:8787';
 const administrador = crearAdministrador({ servicio: servicioEn(BASE), codigo: '00000-11111-22222-33333-44444' });
-const [DNI, CLAVE, OTRA] = ['40000001', 'lluvia mesa tren azul', 'puente lana sol verde'];
+const [DNI, SOPORTE, CLAVE, OTRA] = ['40000001', '40000005', 'lluvia mesa tren azul', 'puente lana sol verde'];
+const EXCEL = archivo('semana-1.xlsx', SEMANA_1);
 const hallazgos = [];
 let pruebas = 0;
 const comprobar = (nombre, bien, detalle = '') => { pruebas += 1; if (!bien) hallazgos.push({ tipo: 'web', ruta: nombre, detalle: String(detalle).slice(0, 300) }); };
@@ -33,7 +35,7 @@ async function laptop(nombre, ruta = '/') {
 const campo = (p, n) => p.getByLabel(n, { exact: true });
 const estado = (p, texto) => p.locator('.riel__guardado', { hasText: texto }).waitFor();
 const titulo = (p, texto) => p.getByRole('heading', { level: 1, name: texto }).waitFor();
-const ingresar = async (p, clave = CLAVE) => { await campo(p, 'DNI').fill(DNI); await campo(p, 'Clave').fill(clave); await p.getByRole('button', { name: 'Ingresar' }).click(); };
+const ingresar = async (p, clave = CLAVE, dni = DNI) => { await campo(p, 'DNI').fill(dni); await campo(p, 'Clave').fill(clave); await p.getByRole('button', { name: 'Ingresar' }).click(); };
 const paso = async (nombre, fn) => { try { const r = await fn(); comprobar(nombre, r !== false); } catch (e) { comprobar(nombre, false, e.message.split('\n')[0]); throw e; } };
 const recordarNombre = async (p) => { const d = p.getByRole('dialog'); await d.waitFor(); await d.locator('input').first().fill('Marta Rojas'); await p.getByRole('button', { name: 'Continuar' }).click(); await d.getByRole('button', { name: /ahora no|omitir|después/i }).first().click(); await d.waitFor({ state: 'detached' }); };
 
@@ -54,7 +56,7 @@ try {
   await paso('la bienvenida aparece una vez', () => recordarNombre(a));
   await paso('una carga queda en línea', async () => {
     await a.goto(`${BASE}/carga?periodo=2026-09`);
-    await a.setInputFiles('.zona-archivo input', archivo('semana-1.xlsx', SEMANA_1));
+    await a.setInputFiles('.zona-archivo input', EXCEL);
     await a.locator('.resumen-cambios').first().waitFor();
     await a.getByRole('button', { name: 'Empezar con datos propios' }).click();
     await a.getByRole('button', { name: 'Cargar 4 ventas' }).click();
@@ -168,6 +170,53 @@ try {
     await foto(a, '7-acceso');
     return await a.getByRole('button', { name: /clave|código/i }).count() === 0;
   });
+  const { p: s, contexto: cs } = await laptop('soporte');
+  await paso('soporte ve los datos y sus pruebas no se guardan', async () => {
+    await administrador.poner({ dni: SOPORTE, clave: OTRA, soporte: true });
+    await titulo(s, 'Ingreso');
+    await ingresar(s, OTRA, SOPORTE);
+    await s.getByText('Acceso de soporte, solo para ver.').waitFor();
+    if (await s.getByRole('dialog').count()) return false;
+    await s.goto(`${BASE}/revisar?periodo=2026-09`);
+    const pendientes = () => s.locator('.riel').getByRole('link', { name: /Por revisar/ }).innerText();
+    const antes = await pendientes();
+    await revisar(s);
+    await s.getByText('Hay cambios de prueba en esta ventana').waitFor();
+    const durante = await pendientes();
+    await foto(s, '10-soporte');
+    await s.getByRole('button', { name: 'Volver a los datos guardados' }).click();
+    await s.getByText('Puedes hacer pruebas, no se guardan.').waitFor();
+    return durante !== antes && await pendientes() === antes;
+  });
+  await paso('soporte descarga el Excel que se cargó en la otra laptop', async () => {
+    await s.goto(`${BASE}/configuracion/datos?periodo=2026-09`);
+    const fila = s.getByRole('table', { name: 'Excel elegidos' }).getByRole('row', { name: /semana-1/ });
+    await fila.waitFor();
+    await foto(s, '11-excel');
+    const [d] = await Promise.all([s.waitForEvent('download'), fila.getByRole('button', { name: 'Descargar' }).click()]);
+    return d.suggestedFilename() === 'semana-1.xlsx' && readFileSync(await d.path()).equals(EXCEL.buffer);
+  });
+  await paso('soporte ve el error de la otra laptop, sin datos de clientes', async () => {
+    await a.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { error: new Error('Falla de prueba con "Marta Rojas" 40000001') })); });
+    await a.waitForResponse((r) => r.url().endsWith('/api/errores'));
+    await s.goto(`${BASE}/configuracion/acceso?periodo=2026-09`);
+    const tabla = s.getByRole('table', { name: 'Registro de errores' });
+    await tabla.getByText('Error: Falla de prueba con (texto) (número)').waitFor();
+    await foto(s, '12-errores');
+    await a.reload();
+    await a.getByRole('table', { name: 'DNI permitidos' }).getByText(/^Soporte/).waitFor();
+    return await a.getByRole('table', { name: 'Registro de errores' }).count() === 0;
+  });
+  await paso('soporte modifica solo después de permitirlo, y queda a su nombre', async () => {
+    s.once('dialog', (d) => d.accept());
+    await s.getByRole('button', { name: 'Permitir cambios' }).click();
+    await s.getByText('Acceso de soporte con cambios permitidos.').waitFor();
+    await s.goto(`${BASE}/inicio?periodo=2026-09`);
+    await revisar(s);
+    await estado(s, 'Guardado en línea');
+    await s.goto(`${BASE}/historial?periodo=2026-09`);
+    await s.locator('main').getByText('Soporte').first().waitFor();
+  });
   await paso('al cambiar la clave desde la terminal, la anterior deja de servir', async () => {
     await administrador.poner({ dni: DNI, clave: OTRA });
     await b.goto(`${BASE}/configuracion/acceso?periodo=2026-09`);
@@ -189,7 +238,7 @@ try {
     });
     return !/lineas|vendedores|Marta|40000001/.test(texto);
   });
-  await Promise.all([ca.close(), cb.close()]);
+  await Promise.all([ca.close(), cb.close(), cs.close()]);
 } catch (e) { if (!hallazgos.length) comprobar('recorrido', false, e.message); }
 await navegador.close();
 terminar('qa:web', hallazgos, { medidas: { comprobaciones: pruebas } });
