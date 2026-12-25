@@ -303,7 +303,8 @@ export function CifraAnimada({ valor, formato, desde, retraso = 0 }) {
   const ref = useRef(null);
   const mostrado = useRef(desde ?? valor);
   useLayoutEffect(() => {
-    const poner = (v) => { mostrado.current = v; ref.current.textContent = formato(v); };
+    // La animación puede dar un último paso cuando la cifra ya no está en pantalla.
+    const poner = (v) => { mostrado.current = v; if (ref.current) ref.current.textContent = formato(v); };
     if (mostrado.current === valor || sinMovimiento()) { poner(valor); return undefined; }
     const enteros = Number.isInteger(mostrado.current) && Number.isInteger(valor);
     poner(mostrado.current);

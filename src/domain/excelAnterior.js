@@ -36,12 +36,13 @@ function encabezadoDe(fila) {
   return Object.fromEntries(['Tdoc', 'Serie', 'NroDoc', 'Fecha', 'Codigo', 'Descripcion del Articulo', 'Cantidad', 'cdVend', 'NOMBRE_VENDEDOR', 'Est'].map((c) => [c, nombres.indexOf(c)]));
 }
 
-/** Liquidaciones de una hoja, y cuántos periodos con ventas quedaron sin su «TOTAL A PAGAR». */
+/** Liquidaciones de una hoja, y los periodos con ventas que quedaron sin su «TOTAL A PAGAR». */
 function leerHoja({ sheet, data }) {
   const pagos = [];
   let columnas = null;
   let ventas = [];
-  let sinPie = 0;
+  const sinPie = new Set();
+  const quedanSinPie = (vs) => vs.forEach((v) => sinPie.add(periodoDeFecha(v.fecha).id));
   let pie = null; // { rotulo: columna de los rótulos, montos, otros, marca }
 
   const cerrar = () => {
@@ -49,7 +50,7 @@ function leerHoja({ sheet, data }) {
     const ultimo = ventas.at(-1).bloque;
     const periodo = masFrecuente(ventas.filter((v) => v.bloque === ultimo).map((v) => periodoDeFecha(v.fecha).id));
     const suyas = ventas.filter((v) => v.bloque === ultimo || periodoDeFecha(v.fecha).id === periodo);
-    if (suyas.length < ventas.length) sinPie += 1;
+    quedanSinPie(ventas.filter((v) => !suyas.includes(v)));
     pagos.push({
       hoja: sheet, periodo, codigo: masFrecuente(suyas.map((v) => v.vendedor)), nombre: masFrecuente(suyas.map((v) => v.nombre)),
       nivel: pie.nivel, montos: pie.montos, otros: pie.otros, total: pie.montos[FIN_DEL_PIE], ventas: suyas,
@@ -90,22 +91,22 @@ function leerHoja({ sheet, data }) {
     if (concepto) pie.montos[concepto] = monto ?? 0;
     // Un descuento con otro nombre, o sin nombre, también está en su total.
     else if (monto) pie.otros += monto;
-    if (concepto === FIN_DEL_PIE) { if (monto === null) { pie = null; ventas = []; sinPie += 1; } else cerrar(); }
+    if (concepto === FIN_DEL_PIE) { if (monto === null) { quedanSinPie(ventas); pie = null; ventas = []; } else cerrar(); }
   }
-  if (ventas.length) sinPie += 1;
-  return { pagos, sinPie, conVentas: Boolean(columnas) };
+  quedanSinPie(ventas);
+  return { pagos, sinPie: [...sinPie], conVentas: Boolean(columnas) };
 }
 
 /**
  * @param {{ sheet: string, data: unknown[][] }[]} hojas
- * @returns {{ pagos: { hoja, periodo, codigo, nombre, nivel, montos, otros, total, ventas }[], sinLeer: string[], error?: string }}
+ * @returns {{ pagos: { hoja, periodo, codigo, nombre, nivel, montos, otros, total, ventas }[], sinLeer: { hoja, periodo }[], error?: string }}
  *   montos: por código de concepto, en céntimos y con el signo del Excel. otros: filas del pie con un nombre desconocido.
- *   sinLeer: hojas con ventas en las que falta el «TOTAL A PAGAR» de algún periodo
+ *   sinLeer: cada hoja y periodo con ventas en los que falta el «TOTAL A PAGAR»
  */
 export function leerPagosDeExcel(hojas) {
   const leidas = hojas.map((h) => ({ hoja: h.sheet, ...leerHoja(h) }));
   const pagos = leidas.flatMap((h) => h.pagos);
-  const sinLeer = leidas.filter((h) => h.sinPie).map((h) => h.hoja);
+  const sinLeer = leidas.flatMap((h) => h.sinPie.map((periodo) => ({ hoja: h.hoja, periodo })));
   if (pagos.length) return { pagos, sinLeer };
   const error = leidas.some((h) => h.conVentas)
     ? 'El archivo tiene ventas, pero ninguna hoja termina en "TOTAL A PAGAR". Elige el Excel de comisiones con los pagos ya calculados.'

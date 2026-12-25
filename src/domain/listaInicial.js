@@ -49,12 +49,14 @@ const repartido = (d) => d !== null && d.ventas / d.total < MINIMO_COINCIDENCIA;
 
 /**
  * @param {{ data: unknown[][] }[]} hojas
+ * @param {{ hasta?: string }} opciones  último día del periodo: un precio de ventas posteriores no es el suyo
  * @returns {{ productos: object[], ventas: number, desde?: string, hasta?: string, error?: string }}
  *   cada producto con la forma de la lista de precios, más «porConfirmar» y «ventasDeBase»
  */
-export function leerListaInicial(hojas) {
+export function leerListaInicial(hojas, { hasta: limite } = {}) {
   const acumulado = new Map();
   let ventas = 0;
+  let posteriores = 0;
   let desde = null;
   let hasta = null;
 
@@ -83,6 +85,7 @@ export function leerListaInicial(hojas) {
       const fecha = aFechaIso(f[i.Fecha]);
       const codigo = texto(f[i.Codigo]);
       if (!fecha || !codigo) continue;
+      if (limite && fecha > limite) { posteriores += 1; continue; }
       ventas += 1;
       if (!desde || fecha < desde) desde = fecha;
       if (!hasta || fecha > hasta) hasta = fecha;
@@ -101,6 +104,7 @@ export function leerListaInicial(hojas) {
       else if (aCent(comision) > 0) contar(p.comisiones.provis, periodo, aCent(comision));
     }
   }
+  if (!ventas && posteriores) return { productos: [], ventas: 0, error: 'El Excel solo tiene ventas posteriores a este periodo. Elige uno que incluya sus ventas o las de periodos anteriores.' };
   if (!ventas) return { productos: [], ventas: 0, error: 'El archivo no es el Excel de comisiones: no se encontró ninguna hoja con ventas y precio real.' };
 
   const productos = [];
