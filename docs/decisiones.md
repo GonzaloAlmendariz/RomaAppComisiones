@@ -458,6 +458,12 @@ La web se compila con `npm run build:web`. Uso y publicación en `servidor/LEEME
   recientes, hasta 1 GB. Se descargan en Configuración, Datos.
 - **Registro de errores:** fecha, pantalla, versión, laptop, mensaje y lugar del código, cifrado. Del mensaje se
   quitan los textos entre comillas, los correos y los números largos. Solo lo ve soporte. Quedan los 300 más recientes.
+- **Problemas reportados:** Gonzalo pidió un formulario sencillo para avisar de un error. "Reportar un problema" está al pie de
+  la barra lateral y en la pantalla que no se pudo mostrar. Pide solo qué pasó y si impide trabajar. La app agrega la
+  pantalla, la fecha, la laptop, la versión y las fallas de los últimos 30 minutos. Sin internet queda pendiente y se envía
+  después. Va cifrado y con el texto completo. En la app instalada y en la práctica no aparece, porque no hay a quién enviarlo.
+  Soporte ve cuántos hay por resolver en su franja y la lista en Configuración, Acceso. Puede marcarlos como resueltos sin
+  permitir cambios, porque no toca los datos, y quien reportó lo ve en el mismo formulario. Quedan los 500 más recientes.
 - **Publicación:** cada merge a main se publica solo, previa consulta a Gonzalo. Si la versión nueva no responde,
   vuelve la anterior.
 - **Peso de la clave:** se calcula en la laptop, porque el plan gratuito da 10 ms de procesador por solicitud.

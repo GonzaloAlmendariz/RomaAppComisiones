@@ -82,6 +82,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Vendedor con una pregunta sobre su liquidación | Con consulta | observado, rechazado |
 | Vendedor que no respondió, con su motivo | Sin respuesta | omitido |
 | Periodo terminado | Cerrado | finalizado, bloqueado, archivado |
+| Problema de la app que todavía no se corrige | Por resolver | abierto, pendiente |
+| Problema de la app ya corregido | Resuelto | cerrado, corregido |
 | Vendedor que ya no trabaja | Retirado | inactivo, eliminado, dado de baja |
 | Cambio que el servidor ya confirmó (versión web) | Guardado en línea | sincronizado, subido, en la nube |
 | Cambio guardado en la laptop que aún no se envió (versión web) | Pendiente de envío | offline, en cola |
@@ -120,6 +122,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Volver a una copia | Restaurar copia | Importar, Recuperar |
 | Elegir dónde quedan las copias, los Excel cargados y los reportes | Elegir carpeta | Vincular, Sincronizar |
 | Dejar los datos de ejemplo | Empezar con datos propios | Resetear, Vaciar |
+| Avisar que la app no funciona como debería (versión web) | Reportar un problema, Enviar problema | Bug, Ticket, Incidencia, Feedback |
 | Entrar a la versión web | Ingresar | Login, Iniciar sesión, Acceder |
 | Salir de la versión web | Cerrar sesión | Logout, Desconectar |
 | Cerrar la sesión de otra laptop y sacarla de la lista | Retirar | Eliminar, Revocar |

@@ -519,4 +519,58 @@ describe('soporte', () => {
     assert.equal(sinDatos("Cannot read properties of undefined (reading 'lineas')"), "Cannot read properties of undefined (reading 'lineas')");
     assert.equal(pantallaDe('/configuracion/datos'), '/configuracion/datos');
   });
+
+  it('un problema llega a soporte con su pantalla y la falla reciente, cifrado, y vuelve resuelto', async () => {
+    const { servidor, trabajo, llave, mio, llaveMia } = await conSoporte();
+    const deElla = de(trabajo, llave);
+    await deElla.anotar(new Error('Falla de prueba'));
+    assert.equal(await deElla.reportar({ texto: '  El total de Marta no cambió ', impide: true, ruta: '/revisar?linea=F001-1' }), true);
+    const mia = de(mio, llaveMia, { soloLectura: true });
+    const { lista: [p, ...otros] } = await mia.problemas();
+    assert.equal(otros.length, 0);
+    assert.deepEqual([p.texto, p.impide, p.ruta, p.laptop, p.estado, p.fallas.map((f) => f.mensaje)], ['El total de Marta no cambió', true, '/revisar?linea=F001-1', 'Windows, Edge', 'por-resolver', ['Error: Falla de prueba']]);
+    assert.ok(!/Marta|revisar/.test(servidor.exec('SELECT contenido FROM problemas').toArray()[0].contenido));
+    // Soporte lo marca sin permitir cambios en los datos, y un DNI de trabajo no puede.
+    await assert.rejects(trabajo.servicio.enviar('/problemas/estado', { id: p.id, resuelto: true }), motivo('soporte'));
+    await mia.resolver(p.id, true);
+    assert.equal((await deElla.problemas()).lista[0].estado, 'resuelto');
+    await mia.resolver(p.id, false);
+    assert.equal((await deElla.problemas()).lista[0].estado, 'por-resolver');
+    await assert.rejects(mia.resolver(crypto.randomUUID(), true), motivo('problema'));
+  });
+
+  it('sin internet un problema queda pendiente y se envía una sola vez', async () => {
+    const { trabajo, llave } = await conSoporte();
+    const deElla = de(trabajo, llave);
+    trabajo.conectada = false;
+    assert.equal(await deElla.reportar({ texto: 'No carga', ruta: '/carga' }), false);
+    const antes = await deElla.problemas();
+    assert.deepEqual([antes.sinConexion, antes.lista.map((p) => p.estado)], [true, ['pendiente']]);
+    trabajo.conectada = true;
+    // Llegó, pero se perdió la respuesta: se envía otra vez y no se repite.
+    trabajo.perderRespuesta = (m, ruta) => ruta === '/api/problemas' && m === 'POST';
+    await deElla.enviar();
+    assert.deepEqual((await deElla.problemas()).lista.map((p) => p.estado), ['por-resolver']);
+    await deElla.enviar();
+    assert.equal((await deElla.problemas()).lista.length, 1);
+    assert.ok(![...trabajo.deposito.mapa.keys()].some((k) => k.startsWith('problema:')));
+  });
+
+  it('acepta el texto más largo que permite el formulario', async () => {
+    const { trabajo, llave } = await conSoporte();
+    const deElla = de(trabajo, llave);
+    for (let i = 0; i < 4; i += 1) await deElla.anotar(new Error(`${'ñ'.repeat(290)} ${'abc'[i % 3]}`));
+    const texto = '€'.repeat(2000);
+    assert.equal(await deElla.reportar({ texto, ruta: `/revisar?buscar=${'x'.repeat(400)}` }), true);
+    assert.equal((await deElla.problemas()).lista[0].texto, texto);
+  });
+
+  it('al llegar al límite de problemas salen primero los resueltos', async () => {
+    const { nucleo } = await crearServidor();
+    for (let i = 0; i < 500; i += 1) nucleo.guardarProblema({ id: `id-${i}`, contenido: 'c' });
+    nucleo.resolverProblema({ soporte: true }, { id: 'id-499', resuelto: true });
+    nucleo.guardarProblema({ id: 'nuevo', contenido: 'c' });
+    const ids = nucleo.problemas().map((p) => p.id);
+    assert.deepEqual([ids.length, ids.includes('id-499'), ids.includes('id-0'), ids[0]], [500, false, true, 'nuevo']);
+  });
 });

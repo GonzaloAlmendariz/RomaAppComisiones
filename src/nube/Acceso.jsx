@@ -4,6 +4,7 @@ import { IconSalir } from '../lib/icons.js';
 import { useEnLinea } from '../store/DatosContext.jsx';
 import { Boton, DataTable, Region } from '../ui/ui.jsx';
 import { Errores } from './Errores.jsx';
+import { Problemas } from './Problemas.jsx';
 import { textoDeError } from './errores.js';
 
 const EVENTOS = {
@@ -37,6 +38,7 @@ function AccesoDeLaCuenta({ enLinea }) {
 
   return (
     <div className="config__documento">
+      {enLinea.soporte && <Problemas enLinea={enLinea} />}
       <Region titulo="Sesión">
         <p>Se cierra sola después de 30 minutos sin uso. Los cambios quedan guardados.</p>
         {hecho && <p role="status">{hecho}</p>}
