@@ -229,7 +229,11 @@ anularon una factura en sieerp después de cargarla|ventas-ausentes,excluir-vent
 dónde quedó guardado el pdf de agosto|encontrar-archivos,exportar-reportes
 en qué carpeta están los excel que subí|encontrar-archivos
 no encuentro el reporte que exporté ayer|encontrar-archivos,exportar-reportes
-reservar un hotel|-`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
+reservar un hotel|-
+abrimos una tienda en otro distrito|registrar-local
+dónde pongo los locales|registrar-local
+Rosa ahora está en otra tienda|locales-vendedor
+en qué local está cada vendedor|locales-vendedor,registrar-local`.split('\n').map((l) => l.split('|')).map(([q, ids]) => [q, ids.split(',')]);
 
 test('una pregunta escrita con palabras propias lleva a su tarea', () => {
   let primeras = 0;

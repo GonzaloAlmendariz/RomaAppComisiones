@@ -15,6 +15,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Nombre de un periodo | «Del 22 de diciembre al 21 de enero» | «Ene-26», «2026-01» | Así lo escribe hoy el Excel y no deja dudas |
 | Persona que vende | Vendedor | asesor, ejecutivo, agente, usuario | Palabra del requerimiento y del Excel |
 | Identificador del vendedor | Código de vendedor | cdVend, ID | |
+| Tienda en la que trabaja un vendedor | Local | sucursal, sede | Palabra de Gonzalo (2026-12-24). Un vendedor puede tener varios |
+| Columna `PUNTO_DE_VENTA` de SIEERP | Punto de venta | | Es como SIEERP nombra un local. Un local puede tener varios |
 | Una fila del archivo de SIEERP: un producto vendido | Venta | línea, línea de venta, ítem, registro, row, operación | Pedido del usuario (2026-09-28): lo que se revisa son ventas. Un documento puede agrupar varias ventas |
 | Boleta, factura o nota de crédito | Documento | comprobante, ticket | |
 | BV | Boleta | BV (solo como dato en tablas) | |

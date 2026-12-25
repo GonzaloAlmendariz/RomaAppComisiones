@@ -1,6 +1,8 @@
 // Validaciones de los formularios de Configuración. Devuelven { campo: mensaje };
 // un objeto vacío significa que se puede guardar.
 
+import { clavePunto } from './locales.js';
+
 const vacio = (v) => v === null || v === undefined || String(v).trim() === '';
 const invalido = (c) => typeof c === 'number' && Number.isNaN(c);
 
@@ -29,6 +31,13 @@ export function validarVendedor(v, existentes, codigoOriginal = null) {
     else if (v.fechaIngreso && v.fechaSalida < v.fechaIngreso) e.fechaSalida = 'La salida no puede ser antes del ingreso.';
   }
   return e;
+}
+
+/** l: { nombre }. idOriginal: el local que se edita, o null si es nuevo. */
+export function validarLocal(l, existentes, idOriginal = null) {
+  const nombre = clavePunto(l.nombre);
+  if (!nombre) return { nombre: 'Escribe el nombre del local.' };
+  return existentes.some((x) => x.id !== idOriginal && clavePunto(x.nombre) === nombre) ? { nombre: 'Ya existe un local con ese nombre.' } : {};
 }
 
 /** p: { codigo, descripcion, linea, unidad, precioBase, precioTienda, precioMinimo, comision1, comision2, sinComision } */
