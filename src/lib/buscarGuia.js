@@ -217,6 +217,7 @@ export function segunLoQueHace(desde, { datos, periodo, calculo }) {
   const lista = [];
   const poner = (id, motivo = null) => { if (!lista.some((x) => x.id === id)) lista.push({ id, motivo }); };
   if (linea?.observaciones.includes(OBS.AUSENTE_EN_ARCHIVO)) poner('ventas-ausentes', 'Para la venta que tenías abierta');
+  if (linea?.estado === ESTADO_LINEA.POR_REVISAR && linea.observaciones.includes(OBS.CLIENTE_EXCLUIDO)) poner('cliente-excluido', 'Para la venta que tenías abierta');
   if (linea?.estado === ESTADO_LINEA.POR_REVISAR) POR_ACCION[accionRecomendada(linea.observaciones)].forEach((id) => poner(id, 'Para la venta que tenías abierta'));
   else if (linea) poner('quitar-revision', 'Para la venta que tenías abierta');
   const general = !modulo || modulo === 'inicio' || modulo === 'resumen';

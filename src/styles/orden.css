@@ -430,6 +430,31 @@
   .riel__enlace { min-block-size: var(--alto-control); }
 }
 
+/* ───────── Ventas que se resuelven juntas y decisiones anteriores ───────── */
+.grupo-ventas {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-3) var(--espacio-5);
+  padding: var(--espacio-4) var(--espacio-5); border-radius: var(--radio-superficie); background: var(--color-superficie-1);
+}
+.grupo-ventas__texto { display: grid; gap: var(--espacio-1); }
+.grupo-ventas h2 { margin: 0; font-size: var(--texto-seccion); }
+.grupo-ventas p { max-inline-size: var(--ancho-contenido); color: var(--color-tinta-2); font-variant-numeric: tabular-nums; }
+.grupo-ventas a { color: var(--color-primario); }
+.grupo-ventas .grupo-ventas__alerta { color: var(--color-advertencia-texto); }
+.grupo-ventas__acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--espacio-2); }
+.grupos-atajos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); color: var(--color-tinta-2); font-size: var(--texto-nota); }
+.grupos-atajos > span { margin-inline-end: var(--espacio-1); }
+.grupos-atajos .filtro__cantidad { margin-inline-start: var(--espacio-1); }
+.casilla-tabla { inline-size: var(--espacio-5); block-size: var(--espacio-5); accent-color: var(--color-primario); cursor: pointer; }
+.tabla td:has(.casilla-tabla) { inline-size: 0; padding-inline-end: 0; }
+.celda-motivo { white-space: normal; text-wrap: balance; color: var(--color-primario); font-size: var(--texto-nota); }
+.antecedentes { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-primario-suave); font-size: var(--texto-nota); }
+:is(.antecedentes, .caso .antecedentes) h3 { margin: 0; font-size: var(--texto-nota); font-weight: var(--peso-fuerte); }
+.antecedentes a { color: var(--color-primario); justify-self: start; }
+.antecedentes .detalle-plegable { background: var(--color-superficie-1); }
+.motivo { display: grid; gap: var(--espacio-2); justify-items: start; }
+.motivo .campo { inline-size: 100%; }
+.motivo--cerrado { font-size: var(--texto-nota); }
+
 /* Avisos que se responden con un clic: el caso a la izquierda y sus respuestas a la derecha. */
 .avisos { list-style: none; margin: 0; padding: 0; }
 .avisos__caso { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-2) var(--espacio-4); padding-block: var(--espacio-3); }

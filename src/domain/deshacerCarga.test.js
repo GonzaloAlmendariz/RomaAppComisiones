@@ -154,3 +154,13 @@ test('con un archivo por vendedor, una carga se deshace aunque después se carga
   // Si la posterior trajo ventas del mismo vendedor, primero se deshace esa.
   assert.equal(compararDeshacer(cargar(d, [{ NroDoc: '3' }], C), ID, A).impedimento, IMPEDIMENTO.POSTERIOR);
 });
+
+test('cargar otra vez y deshacer conservan el motivo, el cliente confirmado y lo descartado como Provis', () => {
+  const propios = { revisada: true, noProvis: true, clienteCuenta: true, motivoDecision: { motivo: 'Autorizado por gerencia' } };
+  const suyos = (l) => Object.fromEntries(['noProvis', 'clienteCuenta', 'motivoDecision'].map((c) => [c, l[c]]));
+  const { revisada: _, ...esperados } = propios;
+  const antes = editar(cargar(vacio(), [{}], A), '1', propios);
+  const despues = cargar(antes, [{ Precio: 12 }], B);
+  assert.deepEqual(suyos(venta(despues, '1')), esperados);
+  assert.deepEqual(suyos(venta(deshacerCarga(ID, B, C)(despues), '1')), esperados);
+});

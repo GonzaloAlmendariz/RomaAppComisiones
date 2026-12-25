@@ -29,6 +29,7 @@
     "qa:copias": "node scripts/qa/copias.mjs",
     "qa:recuperacion": "node scripts/qa/recuperacion.mjs",
     "qa:registro": "node scripts/qa/registro.mjs",
+    "qa:revision": "node scripts/qa/revision.mjs",
     "qa:guia": "node scripts/qa/guia.mjs",
     "qa:cierre": "node scripts/qa/cierre.mjs",
     "qa:movimiento": "node scripts/qa/movimiento.mjs",

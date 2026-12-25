@@ -40,6 +40,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Fecha desde la que rige una lista de precios | Rige desde | vigencia, fecha efectiva | «Vigencia» solo en el código |
 | Monto extra por volumen | (no existe) | bono, incentivo, premio | La empresa no paga bonos |
 | Venta con comisión propia, que no depende de la cuota | Venta Provis | PR, producto Provis | Se marca en cada venta |
+| Venta que la app propone marcar como Provis | Posible Provis | sugerencia, candidata, predicción | La app propone y la persona confirma |
+| Lo que se decidió antes en ventas del mismo producto y motivo | Decisiones anteriores | antecedentes, precedentes | |
 | Lo que paga una venta Provis, hasta el máximo de la tarjeta | Comisión Provis | bono Provis | No lleva retención |
 | Productos que se venden juntos con una sola comisión | Paquete | combo, promoción | La lista los trae con una celda de comisión compartida |
 | Pago de la comisión Provis | Depósito en tarjeta Provis | PROVIS-DPST | Va aparte del total a pagar |
@@ -103,6 +105,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Quitar una venta del cálculo | Excluir venta | Eliminar, Borrar |
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
 | Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
+| Confirmar que cuenta la venta de un cliente con otras excluidas | Sí cuenta | Aprobar cliente, Lista blanca |
 | Elegir cuál de las versiones de una venta vale | Usar esta versión | Resolver, Descartar duplicado |
 | Confirmar que las versiones son ventas distintas | Contar las dos | Ignorar, Mantener ambas |
 | Reabrir una venta marcada como revisada | Quitar revisión | Desmarcar, Reabrir |
