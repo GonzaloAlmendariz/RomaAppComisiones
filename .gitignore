@@ -29,3 +29,6 @@ escritorio/salida/
 *.docx
 *.pdf
 *.bundle
+dist-web
+.wrangler
+servidor/.dev.vars

@@ -71,7 +71,7 @@ const practicando = () => sessionStorage.setItem('romaapp:practica', '{}');
  * «preparar» se ejecuta en la página después de cargar; «antes», al empezar a cargarla.
  */
 export function rutas() {
-  const base = MODULOS.filter((m) => m.id !== 'configuracion').map((m) => ({ id: m.id, url: m.ruta }));
+  const base = MODULOS.filter((m) => m.id !== 'configuracion' && !m.soloWeb).map((m) => ({ id: m.id, url: m.ruta }));
   const escenarios = [
     { id: 'vendedor-liquidacion', url: '/vendedores/02' },
     { id: 'vendedor-ventas', url: '/vendedores/02?vista=lineas' },

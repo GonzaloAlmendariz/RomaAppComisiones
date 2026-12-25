@@ -21,6 +21,7 @@ import { situacionDelCierre } from '../domain/cierre.js';
 import { SERIE_EJEMPLO } from '../domain/ejemplo.js';
 import { productosDelPeriodo } from '../domain/listasPrecios.js';
 import { datosPractica, MOMENTO } from '../domain/practica.js';
+import { tareasWeb } from './guiaWeb.js';
 
 /** Lo que los pasos necesitan saber de un periodo. */
 export function contextoTarea(datos, periodo) {
@@ -74,7 +75,7 @@ export const GRUPOS_GUIA = [
   { id: 'app', nombre: 'Tus datos y la app' },
 ];
 
-export const TAREAS_GUIA = [
+const TAREAS = [
   {
     id: 'cargar-ventas', grupo: 'llegada', dice: ['subir el excel de ventas', 'importar las ventas de sieerp', 'meter el archivo nuevo', 'actualizar las ventas de la semana', 'cargar otra vez el archivo', 'tengo el reporte de ventas del sistema', 'jalar las ventas', 'pegar las ventas del excel', 'traer las boletas y facturas', 'agregar las ventas nuevas', 'cargar la data', 'dónde pongo el archivo', 'me pasaron las ventas', 'poner lo que bajé de sieerp', 'descargué el reporte de sieerp', 'falta una venta'],
     titulo: 'Cargar las ventas de SIEERP', resumen: 'Eliges el Excel descargado y la app separa lo nuevo de lo que ya estaba.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
@@ -471,3 +472,5 @@ export const TAREAS_GUIA = [
     ],
   },
 ];
+
+export const TAREAS_GUIA = import.meta.env?.MODE === 'web' ? tareasWeb(TAREAS) : TAREAS;

@@ -1,0 +1,25 @@
+# Comisiones Roma en la web: la app y sus datos (ver LEEME.md).
+# Va en una cuenta de Cloudflare propia, separada de otras apps. Todo cabe en el plan gratuito.
+name = "comisiones-roma"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# La app compilada con "npm run build:web". Solo /api pasa por el Worker.
+[assets]
+directory = "../dist-web"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Un solo objeto guarda los DNI permitidos, las laptops, el registro de accesos y los datos cifrados.
+[[durable_objects.bindings]]
+name = "CUENTA"
+class_name = "Cuenta"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Cuenta"]
+
+# Secreto, fuera del repositorio: ADMIN_HASH, la huella del código que permite definir los DNI y sus claves.

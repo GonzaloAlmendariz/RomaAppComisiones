@@ -17,6 +17,7 @@ npm run check    # tokens + tests + gate de literales visuales + build
 npm run qa       # gates visuales con Playwright (con npm run dev corriendo)
 npm run qa:carga # tiempos de carga sobre el build
 npm run mac:app  # crea «Comisiones Roma» en el Escritorio: doble clic y abre la app
+npm run web:local # versión web en esta computadora, con su servidor (servidor/LEEME.md)
 npm run windows:instalador # crea el instalador de Windows en escritorio/salida/
 ```
 
@@ -46,6 +47,8 @@ src/domain/               cálculo puro, sin React, con tests al lado
   observaciones.js        motivos de «Por revisar»
   demo.js                 datos ficticios para probar la interfaz
 escritorio/               app de escritorio (Electron) e instalador de Windows, con sus propias dependencias
+servidor/                 servidor de la versión web (Cloudflare) y su guía
+src/nube/                 versión web: ingreso, cifrado y envío de los datos
 src/navigation.js         módulos, rutas y alias (testeable en Node)
 src/store/                estado { datos, mutate }, mutadores puros y guardado (almacen.js, guardado.js)
 src/lib/                  formato de cifras y registro de iconos
