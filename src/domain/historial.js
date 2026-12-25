@@ -63,6 +63,8 @@ const ACCIONES = {
   'cargar-ventas': ['carga', 'Ventas cargadas'],
   'confirmar-carga': ['carga', 'Carga confirmada como completa'],
   'deshacer-carga': ['carga', 'Carga de ventas deshecha'],
+  'sin-ventas': ['carga', 'Vendedor sin ventas confirmado'],
+  'quitar-sin-ventas': ['carga', 'Confirmación de vendedor sin ventas quitada'],
   'abrir-periodo': ['carga', 'Periodo abierto'],
   'pasar-a-revision': ['carga', 'Periodo pasado a revisión'],
   'enviar-a-visto-bueno': ['carga', 'Periodo enviado a visto bueno'],

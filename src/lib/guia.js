@@ -109,7 +109,7 @@ const TAREAS = [
     titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
       { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
-      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Verás qué productos cambian antes de aplicar la lista.' },
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Antes de aplicarla ves cuántas ventas cambian de comisión, de qué vendedores y cómo queda el total. Hasta entonces no cambia nada.' },
       { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba un precio', texto: 'Busca el producto y haz clic en él. Su ficha muestra el precio actual y las fechas en que cambió.' },
     ],
   },
@@ -291,11 +291,26 @@ const TAREAS = [
     ],
   },
   {
-    id: 'cargar-por-vendedor', grupo: 'llegada', dice: ['descargo las ventas vendedor por vendedor', 'tengo un excel por vendedor', 'subir varios archivos a la vez', 'un archivo para cada vendedor', 'mi excel tiene una hoja por vendedor', 'cargar las ventas de un solo vendedor', 'bajé las ventas por separado', 'juntar los archivos de los vendedores', 'elegir varios excel juntos', 'el excel tiene varias hojas'],
+    id: 'cargar-por-vendedor', grupo: 'llegada', dice: ['bajar las ventas de un vendedor a la vez', 'cargar varios excel juntos', 'descargo las ventas vendedor por vendedor', 'tengo un excel por vendedor', 'subir varios archivos a la vez', 'un archivo para cada vendedor', 'mi excel tiene una hoja por vendedor', 'cargar las ventas de un solo vendedor', 'bajé las ventas por separado', 'juntar los archivos de los vendedores', 'elegir varios excel juntos', 'el excel tiene varias hojas'],
     titulo: 'Cargar las ventas vendedor por vendedor', resumen: 'Eliges varios archivos juntos o uno por uno. Los demás vendedores no cambian.', falta: abierto, sirve: (c) => c.ventas > 0 && !c.ejemploCargado,
     pasos: [
       { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige los archivos', texto: 'En Carga de ventas, elige varios Excel a la vez o arrástralos juntos. También sirve un libro con una hoja por vendedor. Si los cargas uno por uno, cada archivo se compara solo con las ventas de sus vendedores.', practica: 'Para practicar, haz clic en "Usar un archivo de ejemplo".' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-resumen', titulo: 'Comprueba el total antes de guardar', texto: 'Las ventas de todos los archivos se suman en una sola comparación. Una venta que está en dos archivos se cuenta una vez.' },
+    ],
+  },
+  {
+    id: 'vendedor-atrasado', grupo: 'llegada', dice: ['me falta cargar un vendedor', 'falta el archivo de un vendedor', 'de quién me falta bajar las ventas', 'un vendedor no vendió esta semana', 'qué vendedor quedó atrás', 'hasta qué día está cargado cada vendedor', 'un vendedor está de vacaciones y no tiene ventas', 'ya cargué a todos los vendedores', 'cuál vendedor no he cargado', 'indicar que un vendedor no vendió', 'dice por confirmar en un vendedor'],
+    titulo: 'Ver qué vendedor falta cargar', resumen: 'La app dice quién no tiene ventas recientes. Cargas su archivo o indicas que no vendió.', falta: abierto,
+    pasos: [
+      { modulo: 'carga', en: 'carga-vendedores', titulo: 'Mira quién quedó atrás', texto: 'En Carga de ventas, "Ventas por vendedor" muestra la última venta de quienes no llegan a la fecha de los demás. Con "Cargar su archivo" eliges su Excel. Si no vendió, haz clic en "No vendió".' },
+    ],
+  },
+  {
+    id: 'precio-por-comprobar', grupo: 'llegada', dice: ['vino un precio mal puesto en la lista', 'la lista trae un precio errado', 'el comunicado vino con un error', 'precio mal puesto en el comunicado', 'un precio de la lista está mal', 'el comunicado tiene un precio equivocado', 'no aplicar un producto de la lista', 'dejar fuera un producto del comunicado', 'dice precio por comprobar', 'un precio de la lista es demasiado alto', 'logística se equivocó en un precio', 'la lista tiene un cero de más'],
+    titulo: 'Comprobar un precio de la lista nueva', resumen: 'La app señala el precio que se aleja de lo conocido. Lo confirmas o dejas fuera ese producto.', falta: abierto,
+    pasos: [
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Si un precio se aleja mucho del actual, de lo vendido o del resto de la lista, figura en "Precios por comprobar" con el motivo. Compáralo con el comunicado y elige si se aplica o se deja fuera. El que se deja fuera conserva su precio.' },
+      { modulo: 'productos', en: 'tabla-productos', titulo: 'Corrige el precio después', texto: 'Cuando logística confirme el precio correcto, busca el producto aquí, haz clic en él y escríbelo en su ficha.' },
     ],
   },
   {
@@ -307,7 +322,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'filas-con-error', grupo: 'llegada', sinPractica: true, dice: ['el excel no carga', 'error en el archivo', 'hay una fila mala en el excel', 'una celda tiene un dato que no se entiende', 'el archivo tiene errores', 'falta un dato en una fila del excel', 'cargar sin las filas malas', 'no me deja cargar el archivo', 'saltar una fila con error'],
+    id: 'filas-con-error', grupo: 'llegada', sinPractica: true, dice: ['una fila del archivo tiene un error', 'el excel no carga', 'error en el archivo', 'hay una fila mala en el excel', 'una celda tiene un dato que no se entiende', 'el archivo tiene errores', 'falta un dato en una fila del excel', 'cargar sin las filas malas', 'no me deja cargar el archivo', 'saltar una fila con error'],
     titulo: 'Resolver los errores de un archivo', resumen: 'La app dice qué celda corregir y permite cargar las demás ventas.', falta: abierto,
     pasos: [
       { modulo: 'carga', en: 'carga-archivo', titulo: 'Corrige la celda o carga las demás', texto: 'Si una fila tiene un dato que no se entiende, debajo del archivo ves su celda y el motivo. Corrígela en el Excel y vuelve a elegirlo. Si prefieres seguir, activa el interruptor para cargar las otras ventas. Esa fila queda pendiente hasta que la corrijas.' },
@@ -335,7 +350,7 @@ const TAREAS = [
     id: 'deshacer-carga', grupo: 'llegada', sinPractica: true, corrige: ['archivo', 'excel', 'cargar'], dice: ['deshacer una carga', 'cargué el archivo equivocado', 'subí otro excel por error', 'quitar las ventas que cargué', 'borrar una carga', 'el archivo que puse estaba mal', 'eliminar el excel que cargué', 'cargué el mes que no era', 'volver a como estaba antes de cargar'],
     titulo: 'Deshacer una carga', resumen: 'Salen las ventas que trajo ese archivo y las demás recuperan sus datos.', falta: (c) => abierto(c) ?? (c.carga ? null : 'Este periodo no tiene cargas de archivos para deshacer.'),
     pasos: [
-      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'En Carga de ventas, el historial está al final. En la fila del archivo, haz clic en "Deshacer".' },
+      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'En Carga de ventas, el historial está al final. Los archivos de un mismo día van juntos. Haz clic en "Deshacer" en la fila del día para quitarlos todos, o en la de un archivo para quitar solo ese.' },
       { modulo: 'carga', consulta: (c) => ({ deshacer: c.carga }), en: 'deshacer-carga', titulo: 'Mira qué cambia y confirma', texto: 'Antes de aplicarlo ves qué ventas salen y cuáles vuelven a sus datos anteriores. Lo que ya decidiste se recupera si la venta llega en otra carga. Si después cargaste otro archivo con ventas de los mismos vendedores, primero se deshace ese.' },
     ],
   },
@@ -344,7 +359,7 @@ const TAREAS = [
     titulo: 'Ver qué archivos se cargaron', resumen: 'Cada carga con su fecha, su periodo y lo que quedó por revisar.',
     pasos: [
       { modulo: 'carga', en: 'carga-informacion', titulo: 'Mira hasta qué fecha hay ventas', texto: 'En Carga de ventas, arriba, figuran la última carga de SIEERP y la última lista de precios.' },
-      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'El historial guarda las cinco cargas más recientes. Haz clic en "Revisar" para ver solo las ventas pendientes de esa carga.' },
+      { modulo: 'carga', en: 'carga-anteriores', titulo: 'Busca la carga', texto: 'El historial guarda los cinco días de carga más recientes, con los archivos de cada día. Haz clic en "Revisar" para ver solo las ventas pendientes de esa carga.' },
     ],
   },
   {
@@ -483,7 +498,7 @@ const TAREAS = [
     ],
   },
   {
-    id: 'registrar-local', grupo: 'catalogo', dice: ['agregar una tienda', 'abrieron un local nuevo', 'registrar los locales', 'poner las tiendas', 'cambiar el nombre de un local', 'cerraron una tienda', 'quitar un local', 'sucursales', 'punto de venta'],
+    id: 'registrar-local', grupo: 'catalogo', dice: ['poner los locales', 'agregar una tienda', 'abrieron un local nuevo', 'registrar los locales', 'poner las tiendas', 'cambiar el nombre de un local', 'cerraron una tienda', 'quitar un local', 'sucursales', 'punto de venta'],
     titulo: 'Registrar un local', resumen: 'Su nombre y su punto de venta en SIEERP.',
     pasos: [
       { modulo: 'locales', en: 'agregar-local', titulo: 'Abre el registro', texto: 'En Configuración, la tuerca junto a tu nombre, entra a "Locales" y haz clic en "Agregar local". Si arriba aparece "Revisar propuesta", ahí están los locales que ya figuran en tus ventas.' },

@@ -366,7 +366,7 @@ export function rutas() {
           await p.locator('[data-recorrido="carga-anteriores"] tbody').getByText(nombre).waitFor();
         }
         await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.locator('.inspector').waitFor();
       },
     },
@@ -385,7 +385,7 @@ export function rutas() {
         await cargar('semana-1.xlsx', SEMANA_1);
         await cargar('semana-2.xlsx', [...SEMANA_2, { ...SEMANA_1[0], NroDoc: '0000019', Precio: 17, Total: 170 }]);
         await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).or(p.getByRole('button', { name: /ventas de esta carga/ })).click();
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Marcar como revisada' }).click();
         await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
         await p.getByRole('button', { name: 'Deshacer la carga de semana-2.xlsx' }).click();
@@ -397,7 +397,7 @@ export function rutas() {
     {
       id: 'revisar-consulta', url: '/revisar?obs=BAJO_PRECIO_MINIMO',
       preparar: async (p) => {
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Dejar en consulta' }).click();
         await p.getByLabel('Pregunta', { exact: true }).waitFor();
       },
@@ -405,7 +405,7 @@ export function rutas() {
     {
       id: 'revisar-en-consulta', url: '/revisar?obs=SOBREPRECIO_NEGATIVO',
       preparar: async (p) => {
-        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Dejar en consulta' }).click();
         await p.getByRole('button', { name: 'Guardar consulta' }).click();
         await p.getByRole('button', { name: 'Venta anterior' }).click();

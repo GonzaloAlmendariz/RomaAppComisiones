@@ -273,7 +273,7 @@ const mesCompleto = () => flujo('un mes completo', '/revisar?obs=BAJO_PRECIO_MIN
   await p.locator('.driver-popover-close-btn').click();
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Dejar en consulta' }).click();
   await p.getByLabel('Pregunta', { exact: true }).fill('Borrador de práctica');
   await p.reload();
@@ -282,7 +282,7 @@ const mesCompleto = () => flujo('un mes completo', '/revisar?obs=BAJO_PRECIO_MIN
   comprobar('un borrador de la práctica no se escribe en el equipo', !(await guardadoEnElEquipo(p)).includes('Borrador de práctica'));
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
   await decidirTodo(p);
   await p.locator('.riel').getByRole('link', { name: 'Reportes' }).click();
   await p.getByRole('button', { name: 'Enviar a visto bueno' }).click();
