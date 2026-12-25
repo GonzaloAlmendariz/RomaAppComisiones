@@ -51,7 +51,7 @@ export function casoSiguiente(casos, idCaso, resueltas = new Set()) {
 const DATOS = [
   { id: 'vendedor', falta: [OBS.VENDEDOR_DESCONOCIDO], confirmar: [OBS.POSTERIOR_A_SALIDA] },
   { id: 'fecha', confirmar: [OBS.FUERA_DE_PERIODO] },
-  { id: 'documento', confirmar: [OBS.ANULADA, OBS.NOTA_DE_CREDITO, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO] },
+  { id: 'documento', confirmar: [OBS.ANULADA, OBS.NOTA_DE_CREDITO, OBS.CAMBIO_EN_SIEERP, OBS.AUSENTE_EN_ARCHIVO, OBS.VERSIONES] },
   { id: 'producto', falta: [OBS.PRODUCTO_DESCONOCIDO] },
   { id: 'precioReal', falta: [OBS.SIN_PRECIO_REAL], necesita: 'producto' },
   { id: 'precioVenta', confirmar: [OBS.PRECIO_CERO, OBS.BAJO_PRECIO_MINIMO, OBS.SOBREPRECIO_NEGATIVO] },

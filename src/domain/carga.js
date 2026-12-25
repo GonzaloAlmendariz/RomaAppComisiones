@@ -19,7 +19,7 @@ const CONSERVA_SI_VACIO = Object.values(COLUMNAS_SIEERP).filter((c) => !CAMPOS_D
 /** Lo que la persona decidió sobre una venta: ninguna carga lo reemplaza. */
 export const CAMPOS_PROPIOS = ['correccion', 'detalleCorreccion', 'excluida', 'revisada', 'consulta'];
 /** De qué carga vino la venta y qué le cambió la última que la modificó. */
-export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta'];
+export const CAMPOS_DE_CARGA = ['carga', 'cambio', 'falta', 'version', 'previos'];
 
 const texto = (v) => String(v ?? '').replace(/\u00a0/g, ' ').trim();
 const falla = (mensaje) => ({ lineas: [], errores: [{ fila: 0, columna: '', mensaje }] });
@@ -54,13 +54,15 @@ const CLAVES = new WeakMap();
 /**
  * Ventas que figuran dos veces porque el archivo une descargas con fechas en común. El mismo producto anotado
  * dos veces en un documento viene en filas seguidas; una copia vuelve a aparecer después de otros documentos.
+ * Con otros datos y una de las filas oculta, tampoco son dos anotaciones: la oculta es la versión que se reemplazó.
  * @param inicios primera venta de cada hoja: lo que se repite de una hoja a otra es copia
+ * @param ocultas ventas de filas u hojas ocultas en Excel
  * @returns {{ repetidas: object[], distintas: object[], seguidas: number }}
  *   repetidas  copias idénticas de una venta que ya está en el archivo
- *   distintas  ventas que vuelven a aparecer con otros datos: { una, otra }
+ *   distintas  ventas que vuelven a aparecer con otros datos: { grupo, versiones }, con las filas de cada versión
  *   seguidas   filas idénticas que siguen a la primera en su documento: se cuentan
  */
-export function buscarRepetidas(lineas, inicios = new Set()) {
+export function buscarRepetidas(lineas, inicios = new Set(), ocultas = new Set()) {
   const grupos = new Map();
   let tramo = 0;
   let anterior = null;
@@ -85,17 +87,35 @@ export function buscarRepetidas(lineas, inicios = new Set()) {
       porTramo.set(x.tramo, [...(porTramo.get(x.tramo) ?? []), x]);
     }
     const quedan = [];
+    const apariciones = new Set(grupo.map((x) => x.tramo)).size;
     for (const porTramo of iguales.values()) {
       const tramos = [...porTramo.values()];
       const vale = tramos.reduce((m, t) => (t.length > m.length ? t : m));
       seguidas += vale.length - 1;
-      quedan.push(vale[0]);
+      quedan.push({ filas: vale.map((x) => x.l), lugar: `${vale[0].tramo}|${ocultas.has(vale[0].l)}`, enTodas: porTramo.size === apariciones });
       for (const t of tramos) if (t !== vale) repetidas.push(...t.map((x) => x.l));
     }
-    const otra = quedan.find((x) => x.tramo !== quedan[0].tramo);
-    if (otra) distintas.push({ una: quedan[0].l, otra: otra.l });
+    // Lo que figura igual en todas las apariciones del documento no está en duda, salvo que sea lo único con qué comparar.
+    const lugares = (xs) => new Set(xs.map((x) => x.lugar)).size;
+    const enDuda = quedan.filter((x) => !x.enTodas);
+    const versiones = lugares(enDuda) > 1 ? enDuda : quedan;
+    if (lugares(versiones) > 1) {
+      const porLugar = new Map();
+      for (const x of versiones) porLugar.set(x.lugar, [...(porLugar.get(x.lugar) ?? []), ...x.filas]);
+      distintas.push({ grupo: claveDe(grupo[0].l), versiones: [...porLugar.values()] });
+    }
   }
   return { repetidas, distintas, seguidas };
+}
+
+/**
+ * Señala en cada venta a qué versión pertenece, para decidir después cuál vale.
+ * @param lugares Map(venta → dónde está en el Excel)
+ */
+export function conVersiones(lineas, distintas, lugares = new Map()) {
+  if (!distintas.length) return lineas;
+  const version = new Map(distintas.flatMap(({ grupo, versiones }) => versiones.flatMap((filas, n) => filas.map((l) => [l, { grupo, n, ...(lugares.has(l) ? { lugar: lugares.get(l) } : {}) }]))));
+  return lineas.map((l) => (version.has(l) ? { ...l, version: version.get(l) } : l));
 }
 
 /** Lee la tabla de ventas de una hoja. Si no se puede, devuelve { motivo }. */
@@ -149,6 +169,7 @@ function numerar(lineas) {
  *   sobran        columnas que no se usan
  *   ocultas       ventas de filas u hojas ocultas en Excel, que también están en «lineas»
  *   inicios       primera venta de cada hoja, para buscarRepetidas
+ *   lugares       Map(venta con otra versión → hoja y fila en que está)
  *   tablas        de dónde salieron las ventas: [{ archivo, hoja, ventas }]
  *   sinLeer       hojas que parecen de ventas y no se pudieron leer: [{ archivo, hoja, motivo }]
  */
@@ -178,12 +199,23 @@ export function leerHojasSieerp(hojas) {
   const lineas = leidas.flatMap((t) => t.lineas);
   if (varias) numerar(lineas);
   const inicios = new Set(leidas.map((t) => t.lineas[0]).filter(Boolean));
+  const ocultas = leidas.flatMap((t) => t.ocultas);
+  const escondidas = new Set(ocultas);
+  const revision = buscarRepetidas(lineas, inicios, escondidas);
+  const enDuda = new Set(revision.distintas.flatMap((d) => d.versiones.flat()));
+  const lugares = new Map();
+  if (enDuda.size) {
+    for (const t of leidas) {
+      const donde = lugar(t);
+      for (const l of t.lineas) if (enDuda.has(l)) lugares.set(l, `${donde ? `${donde}, ` : ''}fila ${l.filaOrigen}${escondidas.has(l) ? ', oculta' : ''}`);
+    }
+  }
   const unicos = new Map(leidas.flatMap((t) => t.equivalentes).map((e) => [`${e.nombre}|${e.campo}`, e]));
   return {
-    lineas, errores, equivalentes: [...unicos.values()], sobran: [...new Set(leidas.flatMap((t) => t.sobran))], ocultas: leidas.flatMap((t) => t.ocultas),
+    lineas, errores, equivalentes: [...unicos.values()], sobran: [...new Set(leidas.flatMap((t) => t.sobran))], ocultas,
     tablas: leidas.map((t) => ({ archivo: t.archivo, hoja: t.hoja, ventas: t.lineas.length })),
     sinLeer: sinLeer.map(({ archivo, hoja, motivo }) => ({ archivo, hoja, motivo })),
-    inicios, ...buscarRepetidas(lineas, inicios),
+    inicios, lugares, ...revision,
   };
 }
 
@@ -217,7 +249,8 @@ const SIN_PARES = new Map();
  */
 function emparejar(existentes, recibidas) {
   if (!existentes.length) return SIN_PARES;
-  const libres = [...existentes];
+  // Una versión descartada no toma los datos nuevos de la que se eligió.
+  const libres = [...existentes].sort((a, b) => Boolean(a.excluida) - Boolean(b.excluida));
   const pares = new Map();
   const mismoCodigo = (e, r) => e.codigoProducto === r.codigoProducto;
   const criterios = [(e, r) => mismoCodigo(e, r) && !difieren(e, r, CAMPOS_DE_CALCULO).length, mismoCodigo, () => true];
@@ -303,6 +336,17 @@ function sobre(antes, recibida) {
   return l;
 }
 
+/** Los datos de una venta que cuentan para el pago, para saber si ya los había tenido. */
+const firma = (l) => JSON.stringify([...CAMPOS_DE_CALCULO, 'formaPago'].map((c) => l[c] ?? ''));
+
+/** La venta vuelve a un dato que una carga ya había reemplazado: suele ser una descarga antigua, aunque el archivo se guardara hoy. */
+function vuelveAtras(antes, despues, campos) {
+  if (!campos.length) return false;
+  if (antes.previos?.includes(firma(despues))) return true;
+  const { cambio } = antes;
+  return Boolean(cambio && !cambio.deshecha && campos.every((c) => cambio.campos.some((x) => x.campo === c && (x.antes ?? '') === (despues[c] ?? ''))));
+}
+
 const numeroDeId = (id) => Number(id.slice(id.lastIndexOf('|') + 1));
 const DIAS_SIN_VENTAS = 2;
 
@@ -321,6 +365,8 @@ const DIAS_SIN_VENTAS = 2;
  * - sinVendedor: vendedores con ventas en esas fechas que el archivo no menciona: [{ codigo, nombre, ventas }].
  * - deSinVendedor: las ventas de esos vendedores.
  * - reaparecen: estaban señaladas como ausentes y el archivo las trae sin cambios en el pago.
+ * - versiones: Map(id → { grupo, n, lugar }) de las ventas que el archivo trae con datos distintos y sobre las que no se
+ *   ha decidido. Pasan a Por revisar. soloVersion son las que ya estaban y no cambian en nada más.
  * - rango: { desde, hasta } de las ventas del archivo que son de este periodo, o null.
  * - recuperadas: Map(venta nueva → la que se retiró al deshacer su carga, con lo que se había decidido).
  * - vendedores: códigos de los vendedores que trae el archivo.
@@ -333,7 +379,7 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
   const recargos = periodo.config?.recargos;
   const cargadas = ventasCargadas(datos.periodos);
   const existentes = agrupar(periodo.lineas);
-  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map(), reaparecen: [] };
+  const r = { nuevas: [], cambiadas: [], iguales: 0, otrasFechas: [], enOtroPeriodo: [], ausentes: [], informativas: [], recuperadas: new Map(), reaparecen: [], versiones: new Map(), soloVersion: [] };
   const retiradas = agrupar(periodo.retiradas ?? []);
   const encontradas = new Set();
   const cambiadasEnOtro = new Map();
@@ -351,6 +397,9 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
     const pares = emparejar(previas, recibidas);
     let ultimo = Math.max(0, ...previas.map((l) => numeroDeId(l.id)));
     const decididas = emparejar(retiradas.get(clave) ?? [], recibidas.filter((x) => !pares.has(x)));
+    const enDuda = [];
+    let porDecidir = false;
+    const variasVersiones = recibidas.some((x) => x.version);
     for (const recibida of recibidas) {
       const antes = pares.get(recibida);
       if (!antes) {
@@ -360,6 +409,7 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
         if (decidida) r.recuperadas.set(venta, decidida);
         (fechaEnPeriodo(venta.fecha, periodo) ? r.nuevas : r.otrasFechas).push(venta);
         if (fechaEnPeriodo(venta.fecha, periodo)) deAqui.push(venta.fecha);
+        if (recibida.version) { enDuda.push([venta.id, recibida.version]); porDecidir ||= fechaEnPeriodo(venta.fecha, periodo); }
         continue;
       }
       encontradas.add(antes.id);
@@ -367,12 +417,23 @@ export function compararCarga(datos, periodo, delArchivo, { sinCargar = [] } = {
       const campos = cambiosDeCalculo(antes, despues, recargos);
       deAqui.push(despues.fecha);
       // Se excluyó por ausente, en la carga o al decidir sobre la señal: si vuelve a figurar, se incluye otra vez.
-      const regresa = Boolean(antes.ausente || (antes.excluida && antes.falta));
-      if (campos.length || regresa) r.cambiadas.push({ antes, despues, campos, regresa });
+      // También si se descartó como versión y ahora es la única que trae SIEERP.
+      const regresa = Boolean(antes.ausente || (antes.excluida && (antes.falta || (antes.version?.descartada && !variasVersiones))));
+      if (recibida.version) {
+        enDuda.push([antes.id, recibida.version, despues]);
+        porDecidir ||= !antes.version || campos.length > 0 || regresa;
+      }
+      if (campos.length || regresa) r.cambiadas.push({ antes, despues, campos, regresa, vuelve: vuelveAtras(antes, despues, campos) });
       else {
         r.iguales += 1;
         if (antes.falta) r.reaparecen.push(despues);
         else if (difieren(antes, despues, CAMPOS_INFORMATIVOS).length) r.informativas.push(despues);
+      }
+    }
+    if (porDecidir) {
+      for (const [id, version, yaEstaba] of enDuda) {
+        r.versiones.set(id, version);
+        if (yaEstaba && ![...r.cambiadas.map((c) => c.despues), ...r.reaparecen].includes(yaEstaba)) r.soloVersion.push(yaEstaba);
       }
     }
   }
@@ -447,7 +508,7 @@ const ausentesQueCambian = (c, { ausentes = AUSENTES.CONSERVAR, todosLosVendedor
 
 /** Cantidad de ventas que cambian el cálculo o su estado con las opciones elegidas. No cuenta las informativas. */
 export function ventasQueCambian(c, opciones = {}) {
-  return c.nuevas.length + c.cambiadas.length + c.reaparecen.length + (opciones.incluirOtrasFechas ? c.otrasFechas.length : 0) + ausentesQueCambian(c, opciones).length;
+  return c.nuevas.length + c.cambiadas.length + c.reaparecen.length + c.soloVersion.length + (opciones.incluirOtrasFechas ? c.otrasFechas.length : 0) + ausentesQueCambian(c, opciones).length;
 }
 
 /** Lo que cambió desde la última vez que se decidió sobre la venta, aunque hayan llegado varias cargas. */
@@ -481,8 +542,19 @@ function conCargasRecientes(periodos) {
     ? { ...p, cargas: p.cargas.filter((c) => quedan.has(`${p.id}|${c.id}`)) } : p));
 }
 
+/**
+ * El archivo más reciente que se cargó en el periodo con ventas de alguno de esos vendedores. Se recuerdan todos,
+ * aunque la carga ya no esté en el historial: con un archivo por vendedor, cinco cargas no llegan a una semana.
+ */
+export function ultimaDescarga(periodo, vendedores) {
+  const conocidas = new Set((periodo.descargas ?? []).map((d) => d.id));
+  return [...(periodo.descargas ?? []), ...(periodo.cargas ?? []).filter((c) => c.modificado && !conocidas.has(c.id))]
+    .filter((d) => !d.vendedores || d.vendedores.some((v) => vendedores.includes(v)))
+    .reduce((m, d) => (!m || d.modificado > m.modificado ? d : m), null);
+}
+
 /** Una venta llegó, cambió o dejó de figurar con esa carga. */
-export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga || linea.falta?.carga === idCarga;
+export const esDeCarga = (linea, idCarga) => linea.carga === idCarga || linea.cambio?.carga === idCarga || linea.falta?.carga === idCarga || linea.version?.carga === idCarga;
 
 /** La venta con sus datos nuevos y lo que la persona había decidido. Si cambió el pago, vuelve a revisión. */
 function conservarDecision(antes, { previa, despues, campos, regresa = false }, ahora) {
@@ -493,15 +565,19 @@ function conservarDecision(antes, { previa, despues, campos, regresa = false }, 
     ...despues, ...resto,
     ...(excluida && !regresa ? { excluida } : {}),
     ...(revisada && !campos.length ? { revisada } : {}),
+    ...(campos.length ? { previos: [...new Set([...(resto.previos ?? []), firma(previa)])] } : {}),
     ...(campos.length || regresa ? {
       cambio: {
         carga: ahora,
         campos: cambiosSinConfirmar(resto.cambio, campos, previa, despues),
-        porConfirmar: Boolean(!(excluida && !regresa) && (revisada || resto.correccion || resto.cambio?.porConfirmar || (regresa && falta))),
+        porConfirmar: Boolean(!(excluida && !regresa) && (revisada || resto.correccion || resto.cambio?.porConfirmar || (regresa && (falta || resto.version?.descartada)))),
       },
     } : {}),
   };
 }
+
+/** Señala las versiones de una venta: todas cuentan y esperan en Por revisar hasta que se decida. */
+const conVersion = (l, version, ahora) => (version ? { ...l, version: { ...version, carga: ahora, porConfirmar: !l.excluida } } : l);
 
 /** Señala una venta que el archivo ya no trae: sigue contando y espera en Por revisar hasta que se decida. */
 function senalar(antes, ahora) {
@@ -544,6 +620,10 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
     detalle.set(l.id, { senal: 'retirada' });
     reemplazos.set(l.id, (antes) => conservarDecision(antes, { previa: antes, despues: l, campos: [] }, ahora));
   }
+  for (const l of comparacion.soloVersion) {
+    if (!reemplazos.has(l.id)) reemplazos.set(l.id, (antes) => antes);
+    detalle.set(l.id, { senal: 'version' });
+  }
   const ausentes = ausentesQueCambian(comparacion, opciones);
   const excluidas = opciones.ausentes === AUSENTES.EXCLUIR ? ausentes : [];
   const senaladas = opciones.ausentes === AUSENTES.REVISAR ? ausentes : [];
@@ -554,9 +634,10 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
   }
   const agregadas = [...comparacion.nuevas, ...(incluirOtrasFechas ? comparacion.otrasFechas : [])].map((l) => {
     const decidida = comparacion.recuperadas.get(l);
-    if (!decidida) return { ...l, carga: ahora };
+    const version = comparacion.versiones.get(l.id) ?? l.version;
+    if (!decidida) return conVersion({ ...l, carga: ahora }, version, ahora);
     const campos = cambiosDeCalculo(decidida, l, actual.config?.recargos);
-    return { ...conservarDecision(decidida, { previa: decidida, despues: l, campos }, ahora), carga: ahora };
+    return conVersion({ ...conservarDecision(decidida, { previa: decidida, despues: l, campos }, ahora), carga: ahora }, version, ahora);
   });
   const usadas = new Set(agregadas.map((l) => l.id));
   const recuperadas = new Set([...comparacion.recuperadas].filter(([l]) => usadas.has(l.id)).map(([, decidida]) => decidida));
@@ -566,8 +647,9 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
   // Se guarda solo lo que cambió, para poder deshacer la carga mientras siga en el historial.
   const previas = {};
   const lineas = actual.lineas.map((l) => {
-    const nueva = reemplazos.get(l.id)?.(l);
-    if (!nueva) return l;
+    const cambiada = reemplazos.get(l.id)?.(l);
+    if (!cambiada) return l;
+    const nueva = conVersion(cambiada, comparacion.versiones.get(l.id), ahora);
     if (!nueva.ausente) previas[l.id] = comoEstaba(l, nueva, detalle.get(l.id));
     return nueva;
   });
@@ -588,6 +670,7 @@ export const aplicarCarga = (idPeriodo, comparacion, opciones = {}, ahora = new 
       ...p,
       lineas: [...lineas, ...agregadas],
       cargas: [...(p.cargas ?? []), carga],
+      ...(modificado ? { descargas: [...(p.descargas ?? []), { id: ahora, archivo, modificado, vendedores: comparacion.vendedores }] } : {}),
       ...(recuperadas.size ? { retiradas: p.retiradas.filter((l) => !recuperadas.has(l)) } : {}),
     }))),
     historial: [...(datos.historial ?? []), { fecha: ahora, accion: 'cargar-ventas', periodo: idPeriodo, archivo, persona, nuevas: carga.nuevas, cambiadas: carga.cambiadas, excluidas: carga.excluidas, senaladas: carga.senaladas }],

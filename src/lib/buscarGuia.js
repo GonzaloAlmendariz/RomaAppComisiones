@@ -173,6 +173,7 @@ export function entender(texto, favorecidas = []) {
 }
 
 const POR_ACCION = {
+  version: ['elegir-version', 'dejar-consulta', 'revisar-venta'],
   vendedor: ['registrar-vendedor', 'revisar-venta'],
   producto: ['registrar-producto', 'revisar-venta'],
   excluir: ['excluir-venta', 'revisar-venta', 'dejar-consulta'],

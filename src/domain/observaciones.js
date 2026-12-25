@@ -5,6 +5,7 @@ export const OBS = Object.freeze({
   EN_CONSULTA: 'EN_CONSULTA',
   CAMBIO_EN_SIEERP: 'CAMBIO_EN_SIEERP',
   AUSENTE_EN_ARCHIVO: 'AUSENTE_EN_ARCHIVO',
+  VERSIONES: 'VERSIONES',
   FUERA_DE_PERIODO: 'FUERA_DE_PERIODO',
   VENDEDOR_DESCONOCIDO: 'VENDEDOR_DESCONOCIDO',
   POSTERIOR_A_SALIDA: 'POSTERIOR_A_SALIDA',
@@ -23,6 +24,7 @@ export const TEXTO_OBS = Object.freeze({
   EN_CONSULTA: { nombre: 'En consulta', ayuda: 'La venta tiene una pregunta sin resolver. Sigue por revisar hasta que decidas.' },
   CAMBIO_EN_SIEERP: { nombre: 'Cambio posterior a la revisión', ayuda: 'La venta ya estaba revisada o corregida y sus datos cambiaron al cargar un archivo o al deshacer una carga.' },
   AUSENTE_EN_ARCHIVO: { nombre: 'Ausente en el archivo', ayuda: 'La venta ya estaba cargada y un archivo posterior de las mismas fechas no la trae. Puede ser un documento anulado o un archivo incompleto. Sigue contando hasta que decidas.' },
+  VERSIONES: { nombre: 'Versiones de una misma venta', ayuda: 'El Excel trae este producto del documento más de una vez, con datos distintos. Todas cuentan hasta que decidas.' },
   FUERA_DE_PERIODO: { nombre: 'Fuera del periodo', ayuda: 'La fecha de la venta no está entre el 22 y el 21 de este periodo.' },
   VENDEDOR_DESCONOCIDO: { nombre: 'Vendedor sin registrar', ayuda: 'El código de vendedor no está en la lista de vendedores.' },
   POSTERIOR_A_SALIDA: { nombre: 'Posterior a la salida del vendedor', ayuda: 'La venta es posterior a la fecha de salida del vendedor. Solo cuentan las ventas hasta ese día.' },
@@ -40,18 +42,19 @@ export const TEXTO_OBS = Object.freeze({
 export const LISTA_OBS = Object.keys(OBS);
 
 /** Los motivos agrupados por lo que piden a la persona, para el filtro de «Por revisar». */
-const GRUPO_DE_ACCION = { vendedor: 'Datos por completar', producto: 'Datos por completar', corregir: 'Datos por completar', revisada: 'Confirmación pendiente', excluir: 'Posible exclusión' };
+const GRUPO_DE_ACCION = { vendedor: 'Datos por completar', producto: 'Datos por completar', corregir: 'Datos por completar', revisada: 'Confirmación pendiente', version: 'Confirmación pendiente', excluir: 'Posible exclusión' };
 export const grupoObs = (codigo) => (codigo === OBS.EN_CONSULTA ? 'Respuesta pendiente' : GRUPO_DE_ACCION[SUGERENCIA_OBS[codigo].accion]);
 export const GRUPOS_OBS = ['Respuesta pendiente', 'Datos por completar', 'Confirmación pendiente', 'Posible exclusión'];
 
 /**
  * Qué puede hacer la persona ante cada observación, y cuál es la acción recomendada:
- * corregir | revisada | excluir | vendedor | producto
+ * version | corregir | revisada | excluir | vendedor | producto
  */
 export const SUGERENCIA_OBS = Object.freeze({
   EN_CONSULTA: { accion: 'revisada', texto: 'Cuando te respondan, anota la respuesta y elige qué hacer con la venta.' },
   CAMBIO_EN_SIEERP: { accion: 'revisada', texto: 'Compara los datos de antes y de ahora. Si la revisión anterior sigue siendo válida, márcala como revisada. Si no, corrige los montos.' },
   AUSENTE_EN_ARCHIVO: { accion: 'excluir', texto: 'Busca el documento en SIEERP. Si se anuló, excluye la venta. Si sigue vigente, márcala como revisada.' },
+  VERSIONES: { accion: 'version', texto: 'Busca el documento en SIEERP y elige la versión que coincide. Las demás se excluyen. Si son ventas distintas, cuéntalas todas.' },
   FUERA_DE_PERIODO: { accion: 'excluir', texto: 'Si la venta es de otro periodo, exclúyela. Si corresponde a este, márcala como revisada.' },
   VENDEDOR_DESCONOCIDO: { accion: 'vendedor', texto: 'Registra al vendedor con su código. La venta se calculará con ese dato.' },
   POSTERIOR_A_SALIDA: { accion: 'excluir', texto: 'Si no le corresponde comisión, excluye la venta. Si le corresponde, márcala como revisada.' },
@@ -68,7 +71,7 @@ export const SUGERENCIA_OBS = Object.freeze({
 
 /** Acción recomendada para un conjunto de observaciones (la más importante manda). */
 export function accionRecomendada(codigos) {
-  const orden = ['vendedor', 'producto', 'excluir', 'corregir', 'revisada'];
+  const orden = ['version', 'vendedor', 'producto', 'excluir', 'corregir', 'revisada'];
   const acciones = codigos.map((c) => SUGERENCIA_OBS[c]?.accion).filter(Boolean);
   return orden.find((a) => acciones.includes(a)) ?? 'revisada';
 }

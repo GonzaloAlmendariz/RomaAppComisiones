@@ -258,13 +258,53 @@ function bloquesDe(filas) {
 /** Un código SAP lleva cifras y no tiene espacios. Lo demás es una marca o una nota escrita en esa columna. */
 const sapDe = (v) => { const t = codigoDe(v); return t && /\d/.test(t) && !/\s/.test(t) ? t : null; };
 
+/** Dato al que se parece un encabezado que no se usa: «P1 NUEVO» → p1. Uno anterior o una diferencia no compite con el vigente. */
+function campoParecido(encabezado) {
+  const t = normalizar(encabezado);
+  if (/%|\b(anterior|antes|antigu[oa]|dif|diferencia|var|variacion)\b/.test(t)) return null;
+  const nombrados = new Set([...t.matchAll(/\b([pc][123])\b/g)].map((m) => m[1]));
+  if (/\bprecio minimo\b/.test(t)) nombrados.add('p1');
+  if (/\bprecio (de )?tienda\b/.test(t)) nombrados.add('p2');
+  if (/\bprecio publico\b/.test(t)) nombrados.add('p3');
+  if (/\bcom(i|ision|isiones)?\b/.test(t)) nombrados.add(/\b2\b/.test(t) ? 'c2' : 'c1');
+  return nombrados.size === 1 ? [...nombrados][0] : null;
+}
+
+const NOMBRA_MONTO = /\b([pc]\d|precios?|com|comi|comision(es)?|oferta)\b/;
+
+/**
+ * Columnas de montos que la lectura no usa. Si una trae otros valores para un dato que sí se lee, no se sabe
+ * cuál rige y se dice en `enConflicto`; las demás van en `sinUsar`.
+ */
+function columnasSinUsar({ col, encabezado, filas }) {
+  const usadas = new Set(Object.values(col));
+  const posicion = { ...col, c1: col.comi ?? col.c1 };
+  const enConflicto = new Map();
+  const sinUsar = [];
+  const revisar = (c, campo, nombre) => {
+    const valores = filas.map(({ f }) => [numeroDe(f[c]), campo && posicion[campo] !== undefined ? numeroDe(f[posicion[campo]]) : null]);
+    if (!valores.some(([v]) => Number.isFinite(v))) return;
+    if (!campo || posicion[campo] === undefined) sinUsar.push(nombre);
+    else if (valores.some(([v, usado]) => Number.isFinite(v) && v !== usado)) enConflicto.set(campo, [...(enConflicto.get(campo) ?? []), c]);
+  };
+  encabezado.forEach((celda, c) => {
+    if (typeof celda !== 'string' || (usadas.has(c) && c !== col.c1)) return;
+    if (c === posicion.c1 || !NOMBRA_MONTO.test(normalizar(celda))) return;
+    revisar(c, campoParecido(celda), celda.replace(/\s+/g, ' ').trim());
+  });
+  const rotulo = (c) => `"${encabezado[c].replace(/\s+/g, ' ').trim()}" (columna ${letraDe(c)})`;
+  return { sinUsar, enConflicto: [...enConflicto].map(([campo, cs]) => ({ campo, nombres: [posicion[campo], ...cs].map(rotulo) })) };
+}
+
 /** Lo que impide leer un bloque, o null. */
-function impedimentoDe({ col, encabezado, dudosas }) {
+function impedimentoDe({ col, encabezado, dudosas, enConflicto }) {
   if (dudosas.length) return dudosas.map((d) => `Hay más de una columna para ${nombreDeColumna(d.campo)}: ${enLista(d.nombres.map((n) => `"${n}"`))}. Deja solo la correcta y vuelve a elegir el archivo.`).join(' ');
   // Sin el precio público, el mínimo pasaría a ser el precio real de cada producto.
   const faltan = ['p1', 'p3', 'descripcion'].filter((c) => col[c] === undefined);
   if (col.codigo === undefined && col.sap === undefined) faltan.unshift('codigo');
-  if (!faltan.length) return null;
+  if (!faltan.length) {
+    return enConflicto.length ? `${enConflicto.map((d) => `Hay más de una columna con montos para ${nombreDeColumna(d.campo)}: ${enLista(d.nombres)}.`).join(' ')} Deja en el Excel solo las que rigen, con los nombres P1, P2, P3, C1 y C2, y vuelve a elegirlo.` : null;
+  }
   const usadas = new Set(Object.values(col));
   const sobran = encabezado.filter((c, i) => typeof c === 'string' && c.trim() && !usadas.has(i)).map((c) => `"${c.replace(/\s+/g, ' ').trim()}"`);
   return `${faltan.length === 1 ? 'Falta la columna' : 'Faltan las columnas'} ${enLista(faltan.map(nombreDeColumna))}. Corrige el nombre en Excel o pide el archivo a logística otra vez.${sobran.length ? ` Columnas que no se reconocen: ${enLista(sobran.slice(0, 12))}.` : ''}`;
@@ -307,7 +347,7 @@ function productosDeBloque({ col, filas }, combinadas) {
     if (ilegible) { errores.push({ fila: i + 1, ...celda(ilegible), mensaje: `${ilegible.startsWith('p') ? `El precio ${ilegible.toUpperCase()}` : 'La comisión'} de "${descripcion}" no es un número: "${String(f[col[ilegible]]).trim()}". Escribe solo la cifra, por ejemplo 27.90.` }); continue; }
     const monto = (campo) => (col[campo] === undefined ? undefined : aCentimos(numeroDe(f[col[campo]])));
     if (monto('p3') === null) { errores.push({ fila: i + 1, ...celda('p3'), mensaje: `"${descripcion}" no tiene precio público (P3).` }); continue; }
-    const comisiones = col.comi !== undefined ? [monto('comi'), undefined] : [monto('c1'), monto('c2')];
+    const comisiones = [monto(col.comi !== undefined ? 'comi' : 'c1'), monto('c2')];
     items.push({
       fila: i + 1,
       codigo: col.codigo === undefined ? null : codigoDe(f[col.codigo]),
@@ -334,6 +374,7 @@ function productosDeBloque({ col, filas }, combinadas) {
  *   promociones  bloques que no se aplican: sus precios valen solo dentro del paquete, o no dicen de qué producto son
  *   paquetes     filas que comparten una celda de comisión: se vende todo junto con una sola comisión: [{ comision1, comision2, filas: items }]
  *   repetidos    productos que figuran en varias filas con otro precio o comisión: un grupo de items por producto
+ *   sinUsar      columnas de montos que no se reconocen, y por eso no se aplican
  *   conComision  si la lista tiene alguna columna de comisión
  */
 export function leerListaPrecios(filas, combinadas = []) {
@@ -345,7 +386,7 @@ export function leerListaPrecios(filas, combinadas = []) {
       ? 'Este archivo tiene ventas de SIEERP. Se carga en "Carga de ventas".'
       : 'El archivo no tiene las columnas de una lista de precios: Código, Producto, P1 y P3. Revisa que sea el que envió logística.');
   }
-  const deLista = bloques.filter((b) => !b.promocion).map((b) => ({ ...b, impedimento: impedimentoDe(b) }));
+  const deLista = bloques.filter((b) => !b.promocion).map((b) => ({ ...b, ...columnasSinUsar(b) })).map((b) => ({ ...b, impedimento: impedimentoDe(b) }));
   const legibles = deLista.filter((b) => !b.impedimento);
   const promociones = [...bloques.filter((b) => b.promocion).map(resumenDeBloque), ...(legibles.length ? deLista.filter((b) => b.impedimento && b.filas.length).map((b) => ({ ...resumenDeBloque(b), titulo: `Filas desde la ${b.inicio + 1}`, motivo: b.impedimento })) : [])];
   if (!deLista.length) return sinLista('El archivo solo tiene promociones, y sus precios valen dentro del paquete. No hay una lista de precios por producto.', { promociones });
@@ -376,6 +417,7 @@ export function leerListaPrecios(filas, combinadas = []) {
     comunicado: datosDelComunicado(textos),
     columnas: Object.keys(legibles[0].col),
     equivalentes: [...new Map(legibles.flatMap((b) => b.equivalentes).map((e) => [`${e.nombre}|${e.campo}`, e])).values()],
+    sinUsar: [...new Set(legibles.flatMap((b) => b.sinUsar))],
     conComision: legibles.some(({ col }) => ['comi', 'c1', 'c2'].some((c) => col[c] !== undefined)),
     promociones: promociones.filter((p) => p.filas.length),
     repetidos,
@@ -458,28 +500,58 @@ const dos = (n) => String(n).padStart(2, '0');
 
 function mesDe(texto) {
   const t = normalizar(texto);
-  if (t === 'septiembre') return 9;
+  if (t.length >= 3 && 'septiembre'.startsWith(t)) return 9;
   const i = MESES.findIndex((m) => m === t || (t.length >= 3 && m.startsWith(t)));
   return i < 0 ? null : i + 1;
+}
+
+// Lo que anuncia una vigencia, y las palabras que pueden ir entre ese anuncio y la fecha. «Hasta» no es una de ellas:
+// el último día no dice desde cuándo rige.
+const ANUNCIO = String.raw`\b(?:vigentes?|vigencia|rigen?|regiran?|valid[oa]s?|validez|aplican?|desde|a partir)\b`;
+const ENLACE = String.raw`(?:[\s:;,.()|–-]|\b(?:desde|a partir|del?|el|la|los|las|dia|fecha|inicio|precios?|lista|es|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b)*`;
+const DIA = String.raw`(\d{1,2})(?:ro|ero|er|°|º)?`;
+const FECHAS = [
+  // 2026-09-11
+  [new RegExp(`${ANUNCIO}${ENLACE}(\\d{4})-(\\d{1,2})-(\\d{1,2})(?!\\d)`, 'g'), ([, a, m, d]) => [d, Number(m), a]],
+  // 11/09/2026, 11-09-26, 11/09
+  [new RegExp(`${ANUNCIO}${ENLACE}(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?(?![\\d/.-]*\\d)`, 'g'), ([, d, m, a]) => [d, Number(m), a]],
+  // 11 de setiembre del 2026, 11-set-26, 1ro de octubre, del 11 al 30 de setiembre
+  [new RegExp(`${ANUNCIO}${ENLACE}${DIA}(?:\\s+al\\s+\\d{1,2})?[\\s/.-]*(?:de\\s+)?([a-z]{3,})\\.?(?:[\\s/.,-]*(?:del?\\s+)?(\\d{4}|(?<=[/-])\\d{2})(?!\\d))?`, 'g'), ([, d, m, a]) => [d, mesDe(m), a]],
+];
+
+/** Fechas de inicio distintas que anuncian los textos: [{ dia, mes, anio }]. El año es null si no lo dicen. */
+function fechasAnunciadas(texto) {
+  const halladas = [];
+  for (const [forma, leer] of FECHAS) {
+    for (const m of texto.replace(/\bprimero\b/g, '1').matchAll(forma)) {
+      const [d, mes, a] = leer(m);
+      const dia = Number(d);
+      const anio = a ? Number(a.length === 2 ? `20${a}` : a) : null;
+      if (!mes || mes > 12 || dia < 1 || dia > new Date(Date.UTC(anio ?? 2024, mes, 0)).getUTCDate()) continue;
+      const misma = halladas.find((x) => x.dia === dia && x.mes === mes && (!x.anio || !anio || x.anio === anio));
+      if (misma) misma.anio ??= anio; else halladas.push({ dia, mes, anio });
+    }
+  }
+  return halladas;
 }
 
 /**
  * Lee lo que dicen los textos del comunicado (y el nombre del archivo):
  * «COMUNICADO N°61 - 2026», «REEMPLAZA AL COMUNICADO 51 / VIGENTE DESDE EL 11 SETIEMBRE».
+ * Si no anuncian una fecha de inicio, o anuncian dos distintas, vigente es null y hay que preguntarla.
  * @returns {{ numero: string|null, anio: number|null, reemplaza: string|null, vigente: {dia, mes, anio}|null }}
  */
 export function datosDelComunicado(textos = [], nombreArchivo = '') {
   const todo = [...textos, nombreArchivo].map((t) => normalizar(t).replace(/\s+/g, ' ')).join(' | ');
   const num = /comunicado\s*n?\s*[°º.]?\s*(\d+)(?:\s*-\s*(\d{4}))?/.exec(todo);
   const reemplaza = /reemplaza\s+(?:al?\s+)?(?:comunicado|lista)?\s*n?\s*[°º.]?\s*(\d+)/.exec(todo);
-  const vig = /vigente\s+(?:desde\s+)?(?:el\s+)?(\d{1,2})\s+(?:de\s+)?([a-z]+)(?:\s+(?:de(?:l)?\s+)?(\d{4}))?/.exec(todo);
-  const mes = vig ? mesDe(vig[2]) : null;
+  const fechas = fechasAnunciadas(todo);
   const anio = num?.[2] ? Number(num[2]) : null;
   return {
     numero: num ? num[1] : null,
     anio,
     reemplaza: reemplaza ? reemplaza[1] : null,
-    vigente: vig && mes ? { dia: Number(vig[1]), mes, anio: vig[3] ? Number(vig[3]) : anio } : null,
+    vigente: fechas.length === 1 ? { ...fechas[0], anio: fechas[0].anio ?? anio } : null,
   };
 }
 
@@ -509,6 +581,9 @@ export function fechaDeVigencia(vigente, periodo) {
  * Los tres precios de la lista se guardan: P3 (público) es el precio base, P2 el de tienda y
  * P1 (contado al por mayor) el precio mínimo. El escalón en que se vende decide la comisión.
  *
+ * Si la lista no trae P2, el producto conserva el registrado, siempre que quede entre los P1 y P3 nuevos.
+ * Fuera de ellos ya no corresponde a esos precios: queda sin P2 y se avisa.
+ *
  * COMI es la Comisión 1: la 2 conserva su monto. Una celda de comisión vacía dice que el producto no la paga.
  * Si la lista no tiene columnas de comisión, el producto conserva las suyas.
  *
@@ -519,6 +594,8 @@ export function fechaDeVigencia(vigente, periodo) {
  * @returns además de los productos:
  *   paquetes            de la lista, con el código registrado de cada producto. paquetesSinCodigo no se pueden aplicar
  *   sinComisionNueva    productos que dejan de pagar comisión: [{ codigo, descripcion, comision1, comision2 }]
+ *   tiendaConservada    productos que conservan su P2 porque la lista no lo trae: [{ codigo, descripcion, monto }]
+ *   tiendaRetirada      productos que quedan sin P2, porque el registrado no está entre los precios nuevos: igual
  *   comisionConservada  códigos que conservan su comisión porque la lista no la trae
  *   comisionParcial     productos a los que la lista cambia una sola: [{ codigo, descripcion, conservada, monto }]
  */
@@ -536,6 +613,8 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
   const comisionConservada = [];
   const comisionParcial = [];
   const sinComisionNueva = [];
+  const tiendaConservada = [];
+  const tiendaRetirada = [];
   const registrado = (item) => (item.codigo && (porCodigo.get(item.codigo) ?? porCodigoSinCeros.get(sinCeros(item.codigo)))) || (item.sap && porSap.get(String(item.sap))) || null;
 
   for (const item of lista.items) {
@@ -549,6 +628,12 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
       ? { ...(item.comision1 == null ? {} : { comision1: item.comision1 }), ...(item.comision2 == null ? {} : { comision2: item.comision2 }), sinComision: false }
       : item.comisionVacia && vaciaNoPaga ? { sinComision: true } : {};
     const vigente = existente && preciosEnFecha(existente, conFecha ? desde : inicioPeriodo ?? '');
+    const tienda = vigente?.precioTienda ?? null;
+    if (precios.precioTienda === null && tienda !== null) {
+      const cabe = tienda >= (precios.precioMinimo ?? 0) && tienda <= precios.precioBase;
+      if (cabe) precios.precioTienda = tienda;
+      (cabe ? tiendaConservada : tiendaRetirada).push({ codigo: existente.codigo, descripcion: existente.descripcion, monto: tienda });
+    }
     if (existente && comisiones.sinComision) {
       const { comision1 = null, comision2 = null } = vigente;
       if (!vigente.sinComision && (comision1 || comision2)) sinComisionNueva.push({ codigo: existente.codigo, descripcion: existente.descripcion, comision1, comision2 });
@@ -599,7 +684,7 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
     const componentes = filas.map((it) => ({ codigo: registrado(it)?.codigo ?? it.codigo, precioBase: it.p3, precioTienda: it.p2 ?? null, precioMinimo: it.p1 ?? null }));
     if (componentes.every((c) => c.codigo)) paquetes.push({ comision1, comision2, productos: componentes }); else paquetesSinCodigo.push({ comision1, filas });
   }
-  return { productos: [...resultado.values()], paquetes, paquetesSinCodigo, actualizados, nuevos, sinEmparejar, comisionConservada, comisionParcial, sinComisionNueva };
+  return { productos: [...resultado.values()], paquetes, paquetesSinCodigo, actualizados, nuevos, sinEmparejar, comisionConservada, comisionParcial, sinComisionNueva, tiendaConservada, tiendaRetirada };
 }
 
 /**
