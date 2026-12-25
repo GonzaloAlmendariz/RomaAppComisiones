@@ -11,10 +11,10 @@
 import { aCentimos, lecturasDeNumero } from './dinero.js';
 import { FORMATOS, letraDe, reconocerColumnas } from './formatos.js';
 import { periodoPorId, sumarDias } from './periodo.js';
-import { migrarReglas } from './reglas.js';
+import { conArrastre, migrarReglas } from './reglas.js';
 import { sinCeros } from './sieerp.js';
 
-export const VERSION_DATOS = 3;
+export const VERSION_DATOS = 4;
 
 const CAMPOS_COMPARADOS = ['precioBase', 'precioTienda', 'precioMinimo', 'comision1', 'comision2', 'sinComision'];
 
@@ -82,9 +82,12 @@ export function productosDelPeriodo(datos, periodo) {
   return periodo?.productos ?? datos?.productos ?? [];
 }
 
+const conceptosAlDia = (periodo, config) => (periodo.cierre ? config : { ...config, conceptos: conArrastre(config.conceptos) });
+
 /**
  * v1 → v2: la lista única pasa a cada periodo. v2 → v3: las reglas del cuestionario reemplazan a
- * las provisionales, y queda en el historial. Idempotente.
+ * las provisionales, y queda en el historial. v3 → v4: se agregan los montos que pasan de un periodo a otro;
+ * un periodo cerrado conserva los conceptos con que se pagó. Idempotente.
  */
 export function migrarDatos(datos) {
   if ((datos.version ?? 1) >= VERSION_DATOS) return datos;
@@ -96,7 +99,7 @@ export function migrarDatos(datos) {
     ...(cambianReglas ? { historial: [...(datos.historial ?? []), { accion: 'actualizar-reglas', origen: 'cuestionario', fecha: new Date().toISOString() }] } : {}),
     periodos: datos.periodos.map((p) => ({
       ...p,
-      ...(p.config ? { config: migrarReglas(p.config, p.montos) } : {}),
+      ...(p.config ? { config: conceptosAlDia(p, migrarReglas(p.config, p.montos)) } : {}),
       productos: p.productos ?? productos.map((x) => ({ ...x })),
     })),
   };
@@ -107,7 +110,7 @@ export function nuevoPeriodoDesde(anterior, idNuevo) {
   return {
     ...periodoPorId(idNuevo),
     estado: 'en-carga',
-    config: JSON.parse(JSON.stringify(anterior.config)),
+    config: { ...JSON.parse(JSON.stringify(anterior.config)), conceptos: conArrastre(anterior.config.conceptos).map((c) => ({ ...c })) },
     montos: {},
     lineas: [],
     // El periodo nuevo empieza con los precios con que terminó el anterior.

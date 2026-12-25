@@ -277,8 +277,8 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 
 - Antes de aplicar una lista se lee en una oración cuántas ventas cambian de comisión, el producto que más
   cambia y a cuántos vendedores les cambia el total (`src/domain/efectoLista.js`). El detalle se abre aparte.
-- Una venta ya revisada conserva su marca, y la persona puede pedir que vuelva a Por revisar. Entonces lleva la
-  observación "Precio posterior a la revisión", con la comisión de antes y la de ahora (`linea.precioNuevo`).
+- Una venta ya revisada que cambia vuelve a Por revisar, con la observación "Cálculo distinto del revisado". La
+  vista previa dice cuántas son y muestra su comisión de antes y la de ahora.
 - **Precio por comprobar:** un precio en cero, un orden equivocado entre mínimo, tienda y público, o uno
   muy lejos del actual, de los precios a los que se vendió o del cambio habitual de la misma lista. Se pregunta
   por cada producto si se aplica o se deja fuera. Sin respuesta, se aplica el de la lista.
@@ -318,6 +318,11 @@ aviso posterior permite volver atrás (`src/domain/deshacerCarga.js`).
 - Las filas que comparten una celda de comisión combinada son un paquete: se venden juntas y la comisión es una
   sola. El paquete se guarda en el periodo con sus productos y precios, y rige hasta que otra lista trae uno de
   esos productos. Si el producto figura también solo, su precio es el de esa fila.
+- Un paquete se vendió completo si todos sus productos están en el mismo documento. Su comisión se suma una vez
+  por paquete, en una de esas ventas, y cada producto se compara con el precio que tiene en el paquete. Si cada
+  uno se vendió a su propio precio, no hubo paquete y cada uno paga su comisión.
+- Si falta un producto o las cantidades no coinciden, sus ventas quedan por revisar. Se paga la comisión de los
+  paquetes que se completan.
 - En las demás columnas, una celda combinada hacia abajo vale para todas sus filas, salvo un código SAP, que
   no se asigna a ninguna. En la columna SAP solo se aceptan valores con
   cifras y sin espacios.

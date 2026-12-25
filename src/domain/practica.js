@@ -41,7 +41,7 @@ function mesPorRevisar(datos, periodo) {
     const c = lineas[i];
     if (!porRevisar(c) || quedan.has(l.id)) return [l];
     // Las demás se venden al precio real, así que ya no hay nada que revisar en ellas.
-    if (c.precioReal === null || !tiene(c, [OBS.SOBREPRECIO_NEGATIVO, OBS.BAJO_PRECIO_MINIMO, OBS.PRECIO_CERO]) || tiene(c, [...SIN_MONTO, OBS.NOTA_DE_CREDITO])) return [];
+    if (tiene(c, [OBS.CAMBIO_DE_PRECIO]) || c.precioReal === null || !tiene(c, [OBS.SOBREPRECIO_NEGATIVO, OBS.BAJO_PRECIO_MINIMO, OBS.PRECIO_CERO]) || tiene(c, [...SIN_MONTO, OBS.NOTA_DE_CREDITO])) return [];
     return [{ ...l, precioVenta: c.precioReal, total: Math.round(c.precioReal * l.cantidad) }];
   });
 }

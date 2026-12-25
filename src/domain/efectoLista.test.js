@@ -6,7 +6,7 @@ import { aplicarListaPrecios } from './listasPrecios.js';
 import { periodoPorId } from './periodo.js';
 import { compararEfecto } from './registro.js';
 import { configPredeterminada } from './reglas.js';
-import { marcarRevisada, reemplazarProductos, revisarPorLista } from '../store/mutators.js';
+import { marcarRevisada, reemplazarProductos } from '../store/mutators.js';
 
 const ID = '2026-09';
 const producto = (codigo, p1, p2, p3, extra) => ({ codigo, descripcion: `PRODUCTO ${codigo}`, precioMinimo: p1, precioTienda: p2, precioBase: p3, comision1: 100, comision2: null, ...extra });
@@ -29,13 +29,12 @@ test('el efecto cuenta las ventas que cambian, sus vendedores y las que ya estab
   assert.equal(x.ventas, 2, 'la del 1 de setiembre es anterior a la lista');
   assert.deepEqual(x.productos.map((p) => [p.codigo, p.ventas, p.antes, p.despues]), [['P1', 2, 200, 80], ['P2', 1, 100, 100]]);
   assert.deepEqual(x.vendedores.map((v) => v.nombre).sort(), ['Ana Demo', 'Luis Demo']);
-  assert.deepEqual(x.revisadas.map((l) => l.id), ['1']);
+  assert.deepEqual([x.vuelven.map((l) => l.id), x.conservan], [['1'], []]);
 
-  // Volver a revisarlas las devuelve a Por revisar, y marcarlas otra vez lo resuelve.
-  const con = revisarPorLista(ID, new Map([['1', 100]]), { lista: 'Lista 9', desde })(reemplazarProductos(ID, r.productos)(d));
-  const estado = (y) => calcularPeriodo(y, y.periodos[0]).lineas[0];
-  assert.deepEqual([estado(con).estado, estado(con).observaciones], ['por-revisar', ['PRECIO_POSTERIOR']]);
-  assert.equal(estado(marcarRevisada(ID, '1')(con)).observaciones.includes('PRECIO_POSTERIOR'), false);
+  // La que ya estaba revisada vuelve a Por revisar, y marcarla otra vez la resuelve.
+  const con = reemplazarProductos(ID, r.productos)(d);
+  const estado = (y) => calcularPeriodo(y, y.periodos[0]).lineas[0].estado;
+  assert.deepEqual([estado(con), estado(marcarRevisada(ID, '1')(con))], ['por-revisar', 'calculada']);
 });
 
 test('una venta que queda bajo el precio mínimo nuevo se cuenta aparte', () => {

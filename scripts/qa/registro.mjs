@@ -125,6 +125,7 @@ const historialCargas = () => flujo('historial', '/carga', async (p) => {
     await p.locator('.carga__acciones .boton--primario').click();
     await filas.getByText(`ventas-${i}.xlsx`).waitFor();
   };
+  const antes = Number(await p.locator('.riel__contador').innerText());
   for (let i = 1; i <= 6; i += 1) await cargar(i);
   const textos = await filas.allInnerTexts();
   comprobar('los archivos de un día van juntos, el último primero', textos.length === 7 && /6 archivos/.test(textos[0]) && /ventas-6/.test(textos[1]) && /ventas-1/.test(textos[6]), textos.join(' | '));
@@ -132,7 +133,7 @@ const historialCargas = () => flujo('historial', '/carga', async (p) => {
   comprobar('los archivos del día se pliegan', (await filas.count()) === 1, String(await filas.count()));
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
   await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').waitFor();
-  comprobar('la venta de la carga que salió sigue por revisar', (await p.evaluate(() => document.querySelector('.riel__contador').textContent)) === '151', await p.locator('.riel__contador').innerText());
+  comprobar('la venta de la carga que salió sigue por revisar', (await p.evaluate(() => document.querySelector('.riel__contador').textContent)) === String(antes + 6), await p.locator('.riel__contador').innerText());
   await p.goBack();
   await deshacer(p);
   await filas.getByText('5 archivos').waitFor();
@@ -468,6 +469,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   await cambia(null);
   comprobar('la flecha del teclado pasa al siguiente', /^Caso 2 de/.test(await lugar()), await lugar());
   let antes = caso();
+  const resueltos = await p.locator('.caso-pieza--listo').count();
   const cabecera = await p.locator('.caso__cabecera').boundingBox();
   await p.mouse.move(cabecera.x + 400, cabecera.y + 20);
   await p.mouse.down();
@@ -483,7 +485,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   antes = caso();
   await p.getByRole('button', { name: /arcar como revisada/ }).first().click();
   await cambia(antes);
-  comprobar('resolver abre el siguiente y conserva el lugar', /^Caso 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === 1, await lugar());
+  comprobar('resolver abre el siguiente y conserva el lugar', /^Caso 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === resueltos + 1, await lugar());
   const siguiente = caso();
   await deshacer(p);
   await cambia(siguiente);
@@ -894,13 +896,11 @@ const efectoDeLista = () => flujo('efecto de la lista', '/productos?periodo=2026
   await dudas.getByText('No, dejarlo fuera').click();
   await p.waitForFunction((t) => document.querySelector('[data-recorrido="lista-efecto"]')?.innerText !== t, con);
   comprobar('el producto que se deja fuera no cambia', (await panel.locator('.resumen-cambios strong').first().innerText()) === '1', await panel.locator('.resumen-cambios').innerText());
-  const revisar = efecto.getByRole('switch');
-  const antes = await p.locator('.riel__contador').innerText();
-  comprobar('las ventas ya revisadas que cambian se anuncian', (await revisar.count()) === 1 && /Conservan la marca de revisada/.test(await efecto.innerText()), await efecto.innerText());
-  if (await revisar.count()) await revisar.click();
+  comprobar('avisa la venta ya revisada que vuelve a Por revisar', /1 venta ya revisada vuelve a Por revisar/.test(await efecto.innerText()), await efecto.innerText());
   await panel.locator('.panel__pie .boton--primario').click();
   await panel.waitFor({ state: 'detached' });
-  comprobar('al pedirlo, vuelven a Por revisar', Number(await p.locator('.riel__contador').innerText()) > Number(antes), `${antes} y ${await p.locator('.riel__contador').innerText()}`);
+  await p.goto(`${new URL(p.url()).origin}/revisar?periodo=2026-09&obs=CAMBIO_TRAS_REVISION`);
+  await p.getByRole('table', { name: 'Ventas por revisar' }).getByText('0000401').first().waitFor();
 });
 
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.

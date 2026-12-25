@@ -34,10 +34,17 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Montos mínimos de venta del periodo | Cuota (nivel 1, nivel 2) | meta, objetivo, target, «cuota 1», «cuota 2» | El nivel se alcanza; la cuota es una sola |
 | Porcentaje de la cuota alcanzado | Avance de cuota | cumplimiento, performance | |
 | Días del periodo en que el vendedor trabajó | Días trabajados | días laborados, asistencia | La cuota baja en la misma proporción |
+| Días de lunes a sábado con los que se puede contar la cuota | Días laborables | días hábiles, días útiles | |
 | Cuota ajustada a los días trabajados | Cuota proporcional | cuota prorrateada, prorrata | |
 | Nivel que se reconoce sin haberlo alcanzado | Nivel concedido (por consideración) | excepción, override, nivel forzado | Pide motivo y quién lo confirmó |
 | Fecha desde la que rige una lista de precios | Rige desde | vigencia, fecha efectiva | «Vigencia» solo en el código |
 | Monto extra por volumen | (no existe) | bono, incentivo, premio | La empresa no paga bonos |
+| Venta con comisión propia, que no depende de la cuota | Venta Provis | PR, producto Provis | Se marca en cada venta |
+| Lo que paga una venta Provis, hasta el máximo de la tarjeta | Comisión Provis | bono Provis | No lleva retención |
+| Productos que se venden juntos con una sola comisión | Paquete | combo, promoción | La lista los trae con una celda de comisión compartida |
+| Pago de la comisión Provis | Depósito en tarjeta Provis | PROVIS-DPST | Va aparte del total a pagar |
+| Vendedor que no tiene una meta de ventas en el periodo | Sin cuota | CUOTA X | Gana la Comisión 1 por cada venta |
+| Vendedor al que falta registrarle la cuota | Cuota pendiente | sin cuota | No es lo mismo que vender sin cuota |
 | Resta al total del vendedor | Descuento | deducción, cargo | Celular, préstamo y similares |
 | Resta por una falta | Penalidad | multa, sanción | |
 | Porcentaje que se guarda del subtotal | Retención | RET, retenido | |
@@ -60,7 +67,6 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Vendedor cuya última venta cargada quedó atrás de las demás | Por confirmar | atrasado, incompleto, pendiente |
 | Vendedor sin ventas en esos días, confirmado por la persona | No vendió | inactivo, vacío |
 | Precio de una lista nueva que se aleja de lo conocido | Precio por comprobar | error, anomalía, atípico |
-| Venta revisada cuya comisión cambió por una lista que llegó después | Precio posterior a la revisión | desactualizada, invalidada |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
 | Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |

@@ -47,8 +47,25 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
       return `La venta es del ${fecha(l.fecha)} y la salida del vendedor fue el ${fecha(vendedor.fechaSalida)}. Solo cuentan las ventas hasta ese día.`;
     case 'FUERA_DE_PERIODO':
       return `La venta es del ${fecha(l.fecha)} y el periodo va ${nombrePeriodo(periodo).replace(/^Del/, 'del')}.`;
+    case 'CAMBIO_DE_PRECIO':
+      if (!l.cambioDePrecio) break;
+      return `El precio de la lista pasó de ${soles(l.cambioDePrecio.antes)} a ${soles(l.cambioDePrecio.despues)} el ${fecha(l.fecha)}, el mismo día de la venta. Se usa el más bajo.`;
     case 'PRECIO_CERO':
-      return `Figura con ${cantidad(l.cantidad, l.unidad)} a S/ 0. Puede ser un producto Provis, un obsequio o un error de digitación.`;
+      return `Figura con ${cantidad(l.cantidad, l.unidad)} a S/ 0. Puede ser una venta Provis, un obsequio o un error de digitación.`;
+    case 'PAQUETE_INCOMPLETO':
+      if (l.paquete?.faltan) return `Este producto se vende en un paquete y en el documento no está ${l.paquete.faltan.join(' ni ')}. Mientras tanto, la venta se calcula como un producto suelto.`;
+      if (l.paquete) return `Se vendió en un paquete con ${l.paquete.otras.join(' y ')}, pero las cantidades no coinciden. Se paga la comisión de ${plural(l.paquete.cantidad, 'paquete completo', 'paquetes completos')}.`;
+      break;
+    case 'DEVOLUCION_EXCEDIDA':
+      if (!l.devolucion) break;
+      return `Se vendieron ${cantidad(l.devolucion.vendida, l.unidad)} y las notas de crédito suman ${cantidad(l.devolucion.devuelta, l.unidad)}. Puede haber una nota repetida.`;
+    case 'CAMBIO_TRAS_REVISION': {
+      if (!l.revision) break;
+      const cambios = [['El precio real', 'precioReal'], ['La Comisión 1', 'comision1'], ['La Comisión 2', 'comision2']]
+        .filter(([, c]) => (l.revision[c] ?? null) !== (l[c] ?? null))
+        .map(([nombre, c]) => `${nombre} pasó de ${l.revision[c] === null ? 'no tener dato' : soles(l.revision[c])} a ${l[c] === null ? 'no tener dato' : soles(l[c])}.`);
+      return `La venta ya estaba revisada o corregida y su cálculo cambió. ${cambios.join(' ') || 'Tiene un motivo que antes no tenía.'}`;
+    }
     case 'NOTA_DE_CREDITO':
       return `Es una devolución de ${cantidad(Math.abs(l.cantidad), l.unidad)}. ${l.comision < 0 ? `Resta ${soles(Math.abs(l.comision))} de comisión.` : 'No resta comisión.'} ${devuelta?.venta
         ? `Corresponde a la venta ${devuelta.documento}, del ${fecha(devuelta.venta.fecha)}.` : 'La venta original no está entre los datos cargados.'}`;
@@ -56,10 +73,8 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
       return `La carga del ${fechaHora(l.falta.carga)} trae ventas de esas fechas y no incluye este documento. ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
     case 'VERSIONES':
       return `El Excel trae este producto del documento más de una vez, con datos distintos. ${l.comision ? `Todas cuentan hasta que decidas, y esta suma ${soles(l.comision)} de comisión.` : 'Esta no suma comisión.'}`;
-    case 'PRECIO_POSTERIOR':
-      return `${l.precioNuevo.lista || 'Una lista de precios'} rige desde el ${fecha(l.precioNuevo.desde)} y llegó después de la revisión. La comisión era de ${soles(l.precioNuevo.antes)} y ahora es de ${soles(l.comision)}.`;
     case 'ANULADA':
-      return `SIEERP marca el documento con el estado "${l.estadoSieerp}". ${l.comision ? `Mientras no se excluya, suma ${soles(l.comision)} de comisión.` : 'No suma comisión.'}`;
+      return `SIEERP marca el documento con el estado "${l.estadoSieerp}". ${l.estado === 'excluida' ? 'No cuenta para la cuota ni la comisión.' : `Se incluyó a mano y suma ${soles(l.comision)} de comisión.`}`;
     default:
   }
   return TEXTO_OBS[codigo].ayuda;
@@ -77,7 +92,7 @@ export function datoDelCaso({ id, estado }, l, { vendedor }) {
     case 'producto': return ['Producto', estado === 'falta' ? `Código ${l.codigoProducto}, sin registrar` : `Código ${l.codigoProducto}`];
     case 'precioReal': return ['Precio real', estado === 'espera' ? PENDIENTE : l.precioReal !== null ? soles(l.precioReal) : l.precioVenta === 0 ? 'No se compara' : 'Sin dato'];
     case 'precioVenta': return ['Precio de venta', soles(l.precioVenta)];
-    default: return ['Comisión', estado === 'espera' ? PENDIENTE : l.sinComision ? 'No paga comisión' : comisiones || 'Sin dato'];
+    default: return ['Comisión', estado === 'espera' ? PENDIENTE : l.provis && l.comisionNivel ? `Provis, ${soles(l.comisionNivel)}` : l.sinComision ? 'No paga comisión' : l.paquete?.lleva === false ? 'En otra venta del paquete' : comisiones || 'Sin dato'];
   }
 }
 

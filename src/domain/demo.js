@@ -161,6 +161,12 @@ function productosDemo(anterior, inicio) {
   });
 }
 
+/** La mitad de las ventas a precio cero ya se marcó como Provis; el resto queda por revisar. */
+function conVentasProvis(lineas) {
+  let n = 0;
+  return lineas.map((l) => (l.precioVenta === 0 && (n += 1) % 2 ? { ...l, provis: true, revisada: true } : l));
+}
+
 function periodoDemo(idPeriodo, semilla, estado, escala = 1) {
   const { lineas } = leerCargaSieerp(filasDemo(idPeriodo, semilla, escala));
   // Un periodo cerrado se pagó con reglas ya confirmadas.
@@ -169,10 +175,10 @@ function periodoDemo(idPeriodo, semilla, estado, escala = 1) {
   // Rosa tomó vacaciones en el periodo actual: su cuota es proporcional a los días que trabajó.
   const ajustesCuota = estado === 'cerrado' ? {} : { 21: { dias: 20, motivoDias: 'Vacaciones' } };
   const montos = Object.fromEntries(VENDEDORES.map((v, i) => [v.codigo, {
-    PROVISION_DEPOSITO: 30000 + i * 3000, CELULAR: i % 2 ? 4200 : 0, ANULADOS: (i + 1) * 100,
+    ...(estado === 'cerrado' ? { PROVISION_DEPOSITO: 30000 + i * 3000 } : {}), CELULAR: i % 2 ? 4200 : 0, ANULADOS: (i + 1) * 100,
   }]));
   // Un periodo cerrado ya pasó la revisión: todas sus líneas quedan revisadas.
-  const lineasFinales = estado === 'cerrado' ? lineas.map((l) => ({ ...l, revisada: true })) : lineas;
+  const lineasFinales = estado === 'cerrado' ? lineas.map((l) => ({ ...l, revisada: true })) : conVentasProvis(lineas);
   const periodo = periodoPorId(idPeriodo);
   return { ...periodo, estado, config, montos, ajustesCuota, lineas: lineasFinales, productos: productosDemo(estado === 'cerrado', periodo.desde) };
 }

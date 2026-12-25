@@ -54,7 +54,7 @@ export const RECORRIDOS = {
     { en: 'franja-vendedor', titulo: 'Comprueba el nivel que alcanzó', texto: 'Aquí ves el total a pagar, el avance de cuota y lo que falta revisar. El nivel alcanzado define qué comisión se usa.', visual: 'niveles' },
     { en: 'ajustar-cuota', titulo: 'Ajusta la cuota por días trabajados', texto: 'Haz clic aquí si tuvo vacaciones o ingresó a mitad del periodo. Escribe los días y la app hace la regla de tres. También puedes concederle un nivel.', visual: 'cuotaProporcional' },
     { en: 'liquidacion', titulo: 'Lee la liquidación', texto: 'Va de arriba hacia abajo, como en el Excel de comisiones. Cada concepto suma o resta hasta el total a pagar.', visual: 'cascada' },
-    { en: 'descuentos', titulo: 'Registra los descuentos', texto: 'Haz clic aquí para anotar la tarjeta Provis, el celular, las facturas anuladas y el préstamo. El total cambia mientras escribes.', visual: 'provis' },
+    { en: 'descuentos', titulo: 'Registra los descuentos', texto: 'Haz clic aquí para anotar el celular, las facturas anuladas y el préstamo. La tarjeta Provis se llena sola con la comisión de las ventas Provis.', visual: 'provis' },
     { en: 'sobreprecio', titulo: 'Comprueba el saldo de sobreprecio', texto: 'La app suma lo vendido sobre el precio real y resta lo vendido por debajo. Si el saldo es negativo, pide al vendedor la boleta que lo justifica.', visual: 'sobreprecio' },
     { en: 'explicacion', titulo: 'Abre las operaciones', texto: 'Haz clic aquí cuando un monto no te cuadre. Verás cada operación con sus números.' },
     { en: 'mapa-calculo', titulo: 'Elige un paso', texto: 'Haz clic en un paso para ver las operaciones que dan su resultado.' },

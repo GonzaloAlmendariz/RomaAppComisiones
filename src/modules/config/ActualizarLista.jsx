@@ -6,7 +6,7 @@ import { nombreTotal } from '../../domain/calculo.js';
 import { fechaEnPeriodo, nombrePeriodo } from '../../domain/periodo.js';
 import { fecha, nombrePropio, numero, plural, soles } from '../../lib/formato.js';
 import { useAnotarFalla, useConservarExcel, useDatos, useEfecto, usePeriodo } from '../../store/DatosContext.jsx';
-import { reemplazarProductos, registrar, revisarPorLista, todos } from '../../store/mutators.js';
+import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
 import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, Efecto, Interruptor, PanelLateral, Segmentado, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
 import { ListaVentas } from '../apoyoCarga.jsx';
@@ -82,8 +82,9 @@ function PreciosPorComprobar({ precios, decisiones, onDecidir }) {
 }
 
 /** Qué pasa con las ventas ya cargadas si se aplica la lista: primero el resultado y el detalle solo si se abre. */
-function EfectoEnVentas({ ventas, efecto, periodo, desde, aRevisar, onARevisar }) {
-  const { productos, vendedores, revisadas } = ventas;
+function EfectoEnVentas({ ventas, efecto, periodo, desde }) {
+  const { productos, vendedores, vuelven, conservan } = ventas;
+  const comisiones = (l) => `Comisión de ${soles(l.comision)} a ${soles(efecto.lineas.get(l.id).comision)}`;
   const [mayor] = productos;
   const bajoMinimo = productos.reduce((n, p) => n + p.bajoMinimo, 0);
   return (
@@ -96,7 +97,7 @@ function EfectoEnVentas({ ventas, efecto, periodo, desde, aRevisar, onARevisar }
         </p>
       )}
       {bajoMinimo > 0 && <Banner><strong>{plural(bajoMinimo, 'venta queda', 'ventas quedan')} por debajo del precio mínimo nuevo.</strong> Sin la aprobación de gerencia no {bajoMinimo === 1 ? 'lleva' : 'llevan'} comisión.</Banner>}
-      {efecto.ventas > 0 && <Efecto titulo="Resultado al aplicar" filas={[['Ventas por revisar', aRevisar ? { ...efecto.porRevisar, despues: efecto.porRevisar.despues + revisadas.length } : efecto.porRevisar, (n) => numero(n, 0)], [nombreTotal(periodo), efecto.total]]} />}
+      {efecto.ventas > 0 && <Efecto titulo="Resultado al aplicar" filas={[['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)], [nombreTotal(periodo), efecto.total]]} />}
       {ventas.ventas > 0 && (
         <details className="detalle-plegable">
           <summary>Comisión por producto, antes y ahora</summary>
@@ -109,13 +110,13 @@ function EfectoEnVentas({ ventas, efecto, periodo, desde, aRevisar, onARevisar }
           {productos.length > 60 && <p className="nota">Y {plural(productos.length - 60, 'producto más', 'productos más')}.</p>}
         </details>
       )}
-      {revisadas.length > 0 && (
+      {vuelven.length > 0 && (
         <>
-          <Interruptor etiqueta={revisadas.length === 1 ? 'Volver a revisar la venta que ya estaba revisada y cambia' : `Volver a revisar las ${numero(revisadas.length, 0)} ventas ya revisadas que cambian`} activo={aRevisar} onCambio={onARevisar}
-            detalle={aRevisar ? 'Pasan a Por revisar con la comisión de antes y la de ahora.' : 'Conservan la marca de revisada y se pagan con la comisión nueva.'} />
-          <ListaVentas titulo={plural(revisadas.length, 'venta ya revisada', 'ventas ya revisadas')} ventas={revisadas} notaDe={(l) => `Comisión de ${soles(l.comision)} a ${soles(efecto.lineas.get(l.id).comision)}`} />
+          <p>{vuelven.length === 1 ? '1 venta ya revisada vuelve a Por revisar, porque cambió su precio o su comisión.' : `${numero(vuelven.length, 0)} ventas ya revisadas vuelven a Por revisar, porque cambió su precio o su comisión.`}</p>
+          <ListaVentas titulo={plural(vuelven.length, 'venta que vuelve a Por revisar', 'ventas que vuelven a Por revisar')} ventas={vuelven} notaDe={comisiones} />
         </>
       )}
+      {conservan.length > 0 && <ListaVentas titulo={plural(conservan.length, 'venta que cambia y sigue como revisada', 'ventas que cambian y siguen como revisadas')} ventas={conservan} notaDe={comisiones} />}
     </section>
   );
 }
@@ -131,7 +132,6 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const [vaciaNoPaga, setVaciaNoPaga] = useState(true);
   const [filaElegida, setFilaElegida] = useState({}); // de un producto repetido: { [primera fila]: fila que rige }
   const [decisiones, setDecisiones] = useState({}); // sobre los precios por comprobar: { [código]: aplicar u omitir }
-  const [aRevisar, setARevisar] = useState(false);
   const original = useRef(null);
   const conservarExcel = useConservarExcel();
   const lectura = useRef(0); // si se elige otro archivo mientras se lee uno, vale el último
@@ -151,7 +151,6 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
     setVaciaNoPaga(true);
     setFilaElegida({});
     setDecisiones({});
-    setARevisar(false);
     original.current = file;
     setArchivo(file.name);
     if (!/\.xlsx$/i.test(file.name)) { setError('El archivo debe ser un Excel con extensión .xlsx. Si es .xls, ábrelo en Excel y guárdalo como .xlsx.'); return; }
@@ -212,7 +211,6 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
   const aplicar = () => {
     if (!hayCambios) return;
     const pasos = [reemplazarProductos(periodo.id, resultado.productos, paquetes)];
-    if (aRevisar && ventas?.revisadas.length) pasos.push(revisarPorLista(periodo.id, new Map(ventas.revisadas.map((l) => [l.id, l.comision])), { lista: origen, desde: vigente }));
     pasos.push(registrar({ accion: 'aplicar-lista-precios', periodo: periodo.id, lista: origen, desde: vigente, archivo }));
     mutate(todos(...pasos), {
       mensaje: `Aplicaste ${origen}${conFecha ? ` desde el ${fecha(vigente)}` : ''}: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.`,
@@ -285,7 +283,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
             </div>
 
             {porComprobar.length > 0 && <PreciosPorComprobar precios={porComprobar} decisiones={decisiones} onDecidir={(codigo, v) => setDecisiones((d) => ({ ...d, [codigo]: v }))} />}
-            {ventas && <EfectoEnVentas ventas={ventas} efecto={efecto} periodo={periodo} desde={vigente} aRevisar={aRevisar} onARevisar={setARevisar} />}
+            {ventas && <EfectoEnVentas ventas={ventas} efecto={efecto} periodo={periodo} desde={vigente} />}
 
             {vacias > 0 && (
               <section className="formulario-panel" aria-label="Productos con la comisión vacía">
@@ -315,7 +313,7 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos }) {
             {lista.paquetes.length > 0 && (
               <details className="detalle-plegable" open>
                 <summary>{plural(lista.paquetes.length, 'paquete con una sola comisión', 'paquetes con una sola comisión')}</summary>
-                <p className="nota">Sus filas comparten la celda de comisión. La comisión corresponde al paquete completo, y no a cada producto. Un producto que solo figura en un paquete toma ese precio y conserva su comisión. El paquete queda guardado, pero el cálculo todavía no suma su comisión.</p>
+                <p className="nota">Sus filas comparten la celda de comisión. La comisión corresponde al paquete completo, y no a cada producto. Un producto que solo figura en un paquete toma ese precio y conserva su comisión. Cuando un documento trae el paquete completo, la app paga esa comisión una sola vez.</p>
                 <ul>{lista.paquetes.map((p) => (
                   <li key={p.filas[0].fila}><strong>Comisión de {soles(p.comision1)}</strong>{resultado.paquetesSinCodigo.some((x) => x.filas === p.filas) && <span className="nota"> No se aplica: un producto no tiene código interno y su código SAP no está registrado.</span>}
                     <ul>{p.filas.map((f) => <li key={f.fila}>{f.descripcion} <span className="nota">Precio público {soles(f.p3)}, fila {f.fila}</span></li>)}</ul>

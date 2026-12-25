@@ -3,7 +3,10 @@
 // la venta o de la liquidación ya calculadas, y explicacion.test.js rehace todas las operaciones.
 
 import { alcanzaPrecio, ESTADO_LINEA } from './calculo.js';
+import { NIVEL_SIN_CUOTA, textoSinCuota } from './cuotas.js';
 import { sumar } from './dinero.js';
+import { seguimientoDelSobreprecio } from './sobreprecio.js';
+import { soles } from '../lib/formato.js';
 
 /**
  * Operación: términos que se leen de izquierda a derecha y su resultado.
@@ -39,10 +42,16 @@ const NOMBRE_PRECIO = { P3: 'Precio público', P2: 'Precio de tienda', P1: 'Prec
 /** Comisión de la lista que corresponde al nivel de cuota, y por qué. */
 function comisionQueCorresponde(l) {
   const nivel = l.nivelComision;
+  if (l.copiaDe) return { nombre: 'Comisión de la venta original', texto: l.copiaDe.excluida ? 'La venta original está excluida, así que la devolución no resta comisión.' : 'Se resta la misma comisión por unidad que llevó la venta original.' };
+  if (l.provis) return { nombre: 'Comisión Provis', texto: tiene(l.comisionNivel) && l.comisionNivel ? 'Es una venta Provis. Lleva su comisión completa, sin depender de la cuota ni del precio de venta.' : 'Es una venta Provis y falta saber cuánto paga. Hasta completarla, la venta suma cero.' };
   const deOrigen = l.periodoOrigen ? 'Se usa el nivel que el vendedor tenía en el periodo de la venta original. ' : '';
   if (l.sinLista && l.sinComision) return { nombre: 'Comisión', texto: 'No es un producto, así que no lleva comisión.' };
   if (l.sinComision) return { nombre: 'Comisión del producto', texto: 'Este producto no paga comisión.' };
   if (nivel === 0) return { nombre: 'Comisión del producto', texto: `${deOrigen}El vendedor no alcanzó el nivel 1 de la cuota, así que la venta no lleva comisión.` };
+  if (l.paquete?.lleva === false) return { nombre: 'Comisión del paquete', texto: `Se vendió en un paquete con ${l.paquete.otras.join(' y ')}. El paquete lleva una sola comisión y se suma en otra de sus ventas.` };
+  if (l.paquete?.lleva && (tiene(l.comision1) || tiene(l.comision2))) {
+    return { nombre: 'Comisión del paquete', texto: `Se vendió en un paquete con ${l.paquete.otras.join(' y ')}. El paquete lleva una sola comisión y se suma en esta venta.` };
+  }
   if (nivel === 1 && tiene(l.comision1)) return { nombre: 'Comisión 1', texto: `${deOrigen}Al vendedor le corresponde la Comisión 1 por su cuota.` };
   if (nivel === 1 && tiene(l.comision2)) return { nombre: 'Comisión 1', texto: `${deOrigen}Al vendedor le corresponde la Comisión 1 y este producto solo tiene Comisión 2.` };
   if (nivel === 2 && tiene(l.comision2)) return { nombre: 'Comisión 2', texto: `${deOrigen}Al vendedor le corresponde la Comisión 2 por su cuota.` };
@@ -62,6 +71,7 @@ export function explicarVenta(l) {
   // 1. Precio real
   const real = { id: 'precio-real', titulo: 'Precio real', operaciones: [], resultado: t('Precio real', l.precioReal) };
   if (tiene(corr.precioReal)) real.texto = 'Es una corrección manual de esta venta.';
+  else if (l.copiaDe && l.precioReal !== null) real.texto = `Es el precio real de la venta original, la ${l.copiaDe.documento}.`;
   else if (l.sinLista) real.texto = 'No es un producto de la lista. Se toma el mismo monto del documento, así que no hay sobreprecio.';
   else if (l.precioReal === null) {
     real.texto = l.precioVenta === 0 && tiene(l.precioLista ?? l.precioPublico)
@@ -81,6 +91,8 @@ export function explicarVenta(l) {
     if (l.escalon === 'P2' && debajo) real.texto = 'Se vendió por debajo del precio de tienda. La lista no tiene precio mínimo para este producto, así que se compara con el de tienda.';
     // Sin precio de tienda en la lista, quien baja del público cae directo en el mínimo.
     if (l.escalon === 'P1' && !tiene(l.precioTienda)) real.texto = 'Se vendió por debajo del precio público, así que se compara con el precio mínimo.';
+    if (l.cambioDePrecio) real.texto += ' El precio cambió ese día y se usa el más bajo de los dos.';
+    if (l.paquete && !l.paquete.faltan) real.texto = debajo ? 'Se vendió por debajo del precio que tiene dentro del paquete, así que se compara con ese.' : 'Es el precio que el producto tiene dentro del paquete.';
     if (l.recargo) {
       real.texto += ` Por la forma de pago, el precio de la lista sube ${String(l.recargo).replace('.', ',')} %.`;
       real.operaciones.push(operacion([t(nombre, l.precioLista), por(`Recargo de ${String(l.recargo).replace('.', ',')} %`, 1 + l.recargo / 100, 'factor')], 'Precio real', l.precioReal));
@@ -89,11 +101,11 @@ export function explicarVenta(l) {
   pasos.push(real);
 
   // 2. Comisión por unidad
-  const c = comisionQueCorresponde(l);
   const aMano = tiene(corr.comision1) || tiene(corr.comision2);
+  const c = comisionQueCorresponde(aMano ? { ...l, copiaDe: null } : l);
   const unidad = { id: 'comision-unidad', titulo: 'Comisión por unidad', texto: c.texto, operaciones: [], resultado: t('Comisión por unidad', l.comisionUnidad) };
   if (aMano) unidad.texto += ' La comisión es una corrección manual y no se rebaja por precio.';
-  if (l.rebajaEscalon > 0) {
+  if (l.rebajaEscalon > 0 && !l.copiaDe) {
     if (l.escalon === 'P2') {
       const diferencia = l.precioPublico - l.precioTienda;
       unidad.texto += ' Por ser una venta a precio de tienda, se le resta la diferencia con el precio público.';
@@ -107,7 +119,7 @@ export function explicarVenta(l) {
   pasos.push(unidad);
 
   if (l.estado === ESTADO_LINEA.EXCLUIDA) {
-    pasos.push({ id: 'excluida', titulo: 'Comisión de la venta', texto: 'La venta está excluida y no suma comisión ni sobreprecio.', operaciones: [], resultado: t('Comisión de la venta', l.comision) });
+    pasos.push({ id: 'excluida', titulo: 'Comisión de la venta', texto: l.excluida === undefined ? 'El documento está anulado y no suma a la cuota, la comisión ni el sobreprecio.' : 'La venta está excluida y no suma comisión ni sobreprecio.', operaciones: [], resultado: t('Comisión de la venta', l.comision) });
     return pasos;
   }
 
@@ -147,15 +159,15 @@ function pasoCuota(liq) {
   const paso = {
     id: 'cuota', titulo: 'Cuota', operaciones: [], avisos: [], ventas: liq.ventas, vigentes: liq.vigentes,
     tramos: cuotas.length ? tramosDeCuota(liq) : [],
-    resultado: { nombre: 'Comisión aplicada', texto: ['Sin comisión', 'Comisión 1', 'Comisión 2'][cuotas.length ? nivelCuota : 1] },
+    resultado: { nombre: 'Comisión aplicada', texto: ['Sin comisión', 'Comisión 1', 'Comisión 2'][cuotas.length ? nivelCuota : NIVEL_SIN_CUOTA] },
   };
   if (!cuotas.length) {
-    paso.texto = 'No tiene cuota registrada. Hasta que la tenga, sus ventas llevan la Comisión 1.';
+    paso.texto = textoSinCuota(cuota);
     return paso;
   }
   paso.texto = 'Se suman sus ventas del periodo y se comparan con su cuota. El nivel que alcanza determina la comisión de cada venta.';
   if (cuota.proporcional) {
-    paso.texto += ` Trabajó ${cuota.dias} de ${cuota.diasPeriodo} días, así que ${cuota.dias ? 'su cuota baja en la misma proporción' : 'no tiene cuota que alcanzar'}.`;
+    paso.texto += ` Trabajó ${cuota.dias} de ${cuota.diasPeriodo} días${cuota.laborables ? ' laborables' : ''}, así que ${cuota.dias ? 'su cuota baja en la misma proporción' : 'no tiene cuota que alcanzar'}.`;
     paso.operaciones = cuota.completas.map((c, i) => operacion(
       [t(`Cuota nivel ${i + 1} completa`, c), por('Días trabajados', cuota.dias, 'dias'), t('Días del periodo', cuota.diasPeriodo, 'dias', { operador: '÷' })],
       `Cuota nivel ${i + 1}`, cuotas[i]));
@@ -166,17 +178,22 @@ function pasoCuota(liq) {
   return paso;
 }
 
-function pasoComisiones(liq, lineas, fila, porConfirmar) {
+function pasoComisiones(liq, lineas, fila) {
   const vigentes = lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA);
   const excluidas = lineas.length - vigentes.length;
-  const anuladas = vigentes.filter((l) => l.observaciones.includes('ANULADA')).length;
   const avisos = [];
   if (excluidas) avisos.push(excluidas === 1 ? 'Hay 1 venta excluida que no suma.' : `Hay ${excluidas} ventas excluidas que no suman.`);
+  if (liq.provis?.cantidad) {
+    avisos.push(`Incluye ${soles(liq.provis.ventas)} de ${liq.provis.cantidad === 1 ? '1 venta Provis, que lleva comisión' : `${liq.provis.cantidad} ventas Provis, que llevan comisión`} aunque no alcance la cuota.`);
+    if (liq.provis.exceso) avisos.push(`Como no alcanzó la cuota, de la comisión Provis se pagan ${soles(liq.provis.deposito)}. Los otros ${soles(liq.provis.exceso)} no se pagan.`);
+  }
+  if (liq.provis?.agregado) avisos.push(`Incluye ${soles(liq.provis.agregado)} de comisión Provis escritos a mano, que no están en sus ventas marcadas.`);
   if (liq.porRevisar) avisos.push(liq.porRevisar === 1 ? 'Queda 1 venta por revisar. El monto puede cambiar.' : `Quedan ${liq.porRevisar} ventas por revisar. El monto puede cambiar.`);
-  const provisional = porConfirmar && anuladas
-    ? `${anuladas === 1 ? '1 documento anulado está' : `${anuladas} documentos anulados están`} sumando comisión. Falta confirmar si se excluyen siempre.` : null;
+  const ajuste = (liq.provis?.agregado ?? 0) - (liq.provis?.exceso ?? 0);
   return {
-    id: 'comisiones', titulo: 'Comisiones', avisos, provisional, operaciones: [],
+    id: 'comisiones', titulo: 'Comisiones', avisos, provisional: null,
+    // Solo hace falta otra cuenta si la comisión Provis no coincide con la de las ventas marcadas.
+    operaciones: ajuste ? [operacion([t('Suma de las ventas', fila.monto - ajuste), masMenos(ajuste > 0 ? 'Comisión Provis escrita a mano' : 'Comisión Provis que no se paga', ajuste)], fila.nombre, fila.monto)] : [],
     texto: 'En cada venta se multiplica la comisión por unidad por la cantidad. Después se suman todas.',
     // De la que más pesa a la que menos, para que las primeras expliquen casi todo el monto.
     ventas: [...vigentes].sort((a, b) => Math.abs(b.comision) - Math.abs(a.comision)),
@@ -187,10 +204,12 @@ function pasoComisiones(liq, lineas, fila, porConfirmar) {
 function pasoSobreprecio(liq, lineas, fila, porConfirmar) {
   const montos = lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA).map((l) => l.sobreprecio);
   const sinDato = montos.filter((m) => m === null).length;
+  const seguimiento = seguimientoDelSobreprecio(lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA));
   return {
     id: 'sobreprecio', titulo: 'Sobreprecio',
     texto: `En cada venta, el sobreprecio es la diferencia entre el precio de venta y el precio real, por la cantidad. Las ventas por encima del precio real compensan las ventas por debajo. ${
       liq.sobreprecio < 0 ? 'El saldo es negativo, así que se descuenta.' : 'El saldo no es negativo, así que no se descuenta ni se paga.'}`,
+    seguimiento,
     operaciones: [operacion([
       t('Por encima del precio real', sumar(montos.filter((m) => m > 0))),
       t('Por debajo del precio real', Math.abs(sumar(montos.filter((m) => m < 0))), 'soles', { operador: '−' }),
@@ -229,7 +248,7 @@ export function explicarCalculo(liq, lineas, { porConfirmar = false } = {}) {
 
   for (const f of liq.filas) {
     if (f.tipo === 'comisiones') {
-      const paso = pasoComisiones(liq, lineas, f, porConfirmar);
+      const paso = pasoComisiones(liq, lineas, f);
       pasos.push(paso);
       inicio = t(f.nombre, f.monto, 'soles', { de: paso.id });
     } else if (f.tipo === 'subtotal' || f.tipo === 'total') {

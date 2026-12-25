@@ -2,6 +2,7 @@
 // qué precios se alejan de lo conocido. Funciones puras: nada de esto cambia los datos.
 
 import { preciosEnFecha } from './listasPrecios.js';
+import { OBS } from './observaciones.js';
 import { vecesInusual } from './registro.js';
 
 const tieneValor = (v) => v !== null && v !== undefined;
@@ -11,21 +12,24 @@ const tieneValor = (v) => v !== null && v !== undefined;
  * @param calculo cálculo vigente del periodo
  * @param efecto  compararEfecto con la lista aplicada
  * @param desde   fecha desde la que rige la lista
- * @returns {{ productos: { codigo, descripcion, ventas, antes, despues, bajoMinimo }[], ventas: number, vendedores: { codigo, nombre, antes, despues }[], revisadas: object[] }}
+ * @returns {{ productos: { codigo, descripcion, ventas, antes, despues, bajoMinimo }[], ventas: number, vendedores: { codigo, nombre, antes, despues }[], vuelven: object[], conservan: object[] }}
  *   ventas      de los productos de la lista que cambian de comisión, sin las de otros productos
  *   bajoMinimo  ventas del producto que quedan por debajo del precio mínimo y antes no lo estaban
  *   vendedores  a los que les cambia el total a pagar
- *   revisadas   ventas ya revisadas que cambian de comisión y no vuelven solas a Por revisar
+ *   vuelven     ventas ya resueltas que pasan a Por revisar, porque cambió lo que se tuvo a la vista
+ *   conservan   ventas revisadas que cambian de comisión y siguen revisadas: se marcaron antes de guardar lo que se vio
  */
 export function ventasQueCambiaLaLista(calculo, efecto, { desde, codigos }) {
   const productos = new Map();
-  const revisadas = [];
+  const vuelven = [];
+  const conservan = [];
   let ventas = 0;
   for (const a of calculo.lineas) {
     const d = efecto.lineas.get(a.id);
     if (!d || a.excluida) continue;
     const cambia = a.comision !== d.comision;
-    if (cambia && a.revisada && d.estado !== 'por-revisar') revisadas.push(a);
+    if (a.estado !== 'por-revisar' && d.observaciones.includes(OBS.CAMBIO_TRAS_REVISION)) vuelven.push(a);
+    else if (cambia && a.revisada && d.estado !== 'por-revisar') conservan.push(a);
     if (a.fecha < desde || !codigos.has(a.codigoProducto)) continue;
     if (cambia) ventas += 1;
     const p = productos.get(a.codigoProducto) ?? { codigo: a.codigoProducto, descripcion: a.descripcion, ventas: 0, antes: 0, despues: 0, bajoMinimo: 0 };
@@ -41,7 +45,8 @@ export function ventasQueCambiaLaLista(calculo, efecto, { desde, codigos }) {
     productos: [...productos.values()].sort((a, b) => mueve(b) - mueve(a) || b.ventas - a.ventas || a.descripcion.localeCompare(b.descripcion, 'es')),
     ventas,
     vendedores: [...efecto.vendedores].filter(([, v]) => v.antes !== v.despues).map(([codigo, v]) => ({ codigo, nombre: nombres.get(codigo) ?? codigo, ...v })),
-    revisadas,
+    vuelven,
+    conservan,
   };
 }
 
