@@ -41,6 +41,11 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
     const estado = respuestas[l.codigoVendedor] ?? respuestas.todos;
     if (estado) datos = m.registrarVistoBueno(PERIODO, l.codigoVendedor, { estado, fecha: '2026-09-23', total: l.totalAPagar, ...(estado === 'recibido' ? {} : { nota: 'Falta la venta del 5 de setiembre.' }) })(datos);
   }
+  await ponerDatos(p, datos);
+}
+
+/** Cambia los datos guardados en el navegador y vuelve a abrir la pantalla. */
+export async function ponerDatos(p, datos) {
   const { general, periodos } = separar(datos);
   await p.evaluate(([generales, lista]) => new Promise((ok, no) => {
     const r = indexedDB.open('romaapp', 1);
@@ -61,6 +66,34 @@ export async function dejarRevisado(p, { enviado = false, respuestas = {}, regla
     };
   }), [general, [...periodos.values()]]);
   await p.reload({ waitUntil: 'networkidle' });
+}
+
+/**
+ * Periodo de ejemplo con todos los avisos previos al cierre: cuotas copiadas, un vendedor que vendía sin cuota, otro
+ * que ingresó a mitad del periodo, saldos en contra y montos fuera de lo habitual. listos: solo a uno le falta revisar.
+ * siguiente: el periodo que sigue ya está abierto y tiene ventas de un solo vendedor.
+ */
+export async function conAvisos(p, { listos = false, siguiente = false, enviado = false } = {}) {
+  const inicial = datosDemo(PERIODO);
+  const actual = inicial.periodos.at(-1);
+  const pendiente = listos ? calcularPeriodo(inicial, actual).lineas.find((l) => l.codigoVendedor === '14' && l.estado === 'por-revisar').id : null;
+  let datos = m.todos(
+    ...(listos || enviado ? actual.lineas.filter((l) => l.id !== pendiente).map((l) => m.marcarRevisada(PERIODO, l.id)) : []),
+    m.fijarMonto(PERIODO, '05', 'CELULAR', 420000), m.confirmarReglas(PERIODO),
+    m.fijarNota(PERIODO, '05', 'CELULAR', 'Equipo nuevo, según contrato'),
+    ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
+  )(inicial);
+  const cambiar = (id, cambio) => { datos = { ...datos, periodos: datos.periodos.map((x) => (x.id === id ? cambio(x) : x)) }; };
+  const sinCuotaDe = (x, codigo) => ({ ...x.config, cuotas: Object.fromEntries(Object.entries(x.config.cuotas).filter(([c]) => c !== codigo)) });
+  cambiar('2026-08', (x) => ({ ...x, config: sinCuotaDe(x, '14'), ajustesCuota: { 14: { sinCuota: true } }, lineas: x.lineas.filter((l) => l.codigoVendedor !== '09') }));
+  cambiar(PERIODO, (x) => ({ ...x, config: sinCuotaDe(x, '14'), cuotasDe: '2026-08', lineas: x.lineas.filter((l) => l.codigoVendedor !== '09' || l.fecha >= '2026-09-07') }));
+  datos = { ...datos, vendedores: datos.vendedores.map((v) => (v.codigo === '09' ? { ...v, fechaIngreso: null } : v)) };
+  if (siguiente) {
+    datos = m.abrirPeriodo('2026-10')(datos);
+    const ventas = datosDemo('2026-10').periodos.at(-1).lineas.filter((l) => l.codigoVendedor === '05' && l.fecha <= '2026-10-05');
+    cambiar('2026-10', (x) => ({ ...x, estado: 'en-revision', lineas: ventas }));
+  }
+  await ponerDatos(p, datos);
 }
 
 /** Abre la app en la práctica. */
@@ -137,6 +170,16 @@ export function rutas() {
         await p.getByRole('dialog').waitFor();
       },
     },
+    { id: 'inicio-avisos', url: '/inicio', preparar: (p) => conAvisos(p) },
+    { id: 'inicio-dos-periodos', url: '/inicio', periodo: '2026-10', preparar: (p) => conAvisos(p, { listos: true, siguiente: true }) },
+    { id: 'montos-avisos', url: '/vendedores?vista=montos', preparar: (p) => conAvisos(p) },
+    {
+      id: 'montos-fecha-ingreso', url: '/vendedores?vista=montos',
+      preparar: async (p) => { await conAvisos(p); await p.getByRole('button', { name: 'Sí, poner la fecha' }).click(); },
+    },
+    { id: 'reportes-avisos', url: '/reportes', preparar: (p) => conAvisos(p, { listos: true }) },
+    { id: 'vendedor-nota', url: '/vendedores/05', preparar: (p) => conAvisos(p) },
+    { id: 'panel-descuentos-nota', url: '/vendedores/05?editar=descuentos', dialogo: true, preparar: (p) => conAvisos(p) },
     {
       id: 'panel-cierre', url: '/reportes', dialogo: true,
       preparar: async (p) => {

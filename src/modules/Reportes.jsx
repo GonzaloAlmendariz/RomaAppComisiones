@@ -102,7 +102,7 @@ export default function Reportes() {
 
       {borrador && (
         <Banner accion={<Boton icono={IconRevisar} onClick={() => navegar(rutaDe('revisar', { periodo: periodo.id }))}>Revisar ventas</Boton>}>
-          <strong>Quedan {plural(porRevisar, 'venta', 'ventas')} por revisar.</strong> El documento saldrá marcado como borrador.
+          <strong>{porRevisar === 1 ? 'Queda' : 'Quedan'} {plural(porRevisar, 'venta', 'ventas')} por revisar.</strong> El documento saldrá marcado como borrador.
         </Banner>
       )}
 

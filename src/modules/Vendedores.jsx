@@ -460,10 +460,10 @@ export function DetalleVendedor() {
       ),
     },
     { id: 'fecha', prioridad: 3, titulo: 'Fecha', valor: (l) => l.fecha, celda: (l) => fechaCorta(l.fecha) },
-    { id: 'cantidad', prioridad: 2, titulo: 'Cantidad', alinear: 'fin', valor: (l) => l.cantidad, celda: (l) => cantidad(l.cantidad, l.unidad) },
+    { id: 'cantidad', prioridad: porNivel ? 3 : 2, titulo: 'Cantidad', alinear: 'fin', valor: (l) => l.cantidad, celda: (l) => cantidad(l.cantidad, l.unidad) },
     { id: 'pr', prioridad: 2, titulo: 'Precio real', alinear: 'fin', valor: (l) => l.precioReal, celda: (l) => (l.precioReal === null ? <SinDato texto="Sin precio real" /> : <Monto centimos={l.precioReal} />) },
     { id: 'pv', titulo: 'Precio de venta', alinear: 'fin', valor: (l) => l.precioVenta, celda: (l) => <Monto centimos={l.precioVenta} /> },
-    { id: 'total', prioridad: 2, titulo: 'Total', alinear: 'fin', valor: (l) => l.total, celda: (l) => <Monto centimos={l.total} /> },
+    { id: 'total', prioridad: porNivel ? 3 : 2, titulo: 'Total', alinear: 'fin', valor: (l) => l.total, celda: (l) => <Monto centimos={l.total} /> },
     { id: 'com', titulo: 'Comisión', alinear: 'fin', valor: (l) => l.comision, celda: (l) => <Monto centimos={l.comision} fuerte /> },
     ...(porNivel ? [1, 2].map((n) => ({
       id: `com${n}`, prioridad: 2, titulo: `Con nivel ${n}`, alinear: 'fin', valor: (l) => porNivel[n].porVenta.get(l.id), celda: (l) => <Monto centimos={porNivel[n].porVenta.get(l.id)} />,

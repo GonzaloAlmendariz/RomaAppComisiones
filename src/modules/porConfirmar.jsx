@@ -17,8 +17,28 @@ import { Boton, Region } from '../ui/ui.jsx';
 
 const enFrase = (id) => nombrePeriodo(periodoPorId(id)).replace(/^Del/, 'del');
 
+/** Casos a la vista. Los demás se abren con un clic, para que la lista no tape el resto de la pantalla. */
+const A_LA_VISTA = 3;
+
 /** @param casos [{ id, nombre?, texto, nota?, acciones?, cuerpo? }] */
 export function ListaAvisos({ casos }) {
+  // Un solo caso de más ocupa lo mismo que el botón que lo escondería.
+  const visibles = casos.length > A_LA_VISTA + 1 ? casos.slice(0, A_LA_VISTA) : casos;
+  const resto = casos.slice(visibles.length);
+  return (
+    <>
+      <Casos casos={visibles} />
+      {resto.length > 0 && (
+        <details className="al-dia avisos__resto">
+          <summary>{plural(resto.length, 'caso más', 'casos más')}</summary>
+          <Casos casos={resto} />
+        </details>
+      )}
+    </>
+  );
+}
+
+function Casos({ casos }) {
   return (
     <ul className="avisos">
       {casos.map((c) => (

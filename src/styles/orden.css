@@ -420,17 +420,25 @@
 .avisos__texto p { max-inline-size: var(--ancho-contenido); text-wrap: pretty; }
 .avisos__acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--espacio-2); }
 .avisos__formulario { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: end; gap: var(--espacio-3) var(--espacio-4); }
-.avisos__efecto { align-self: center; font-weight: var(--peso-medio); }
+.avisos__efecto { padding-block-end: var(--espacio-3); font-weight: var(--peso-medio); }
 .avisos__titulo { font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 .region--avisos { flex: none; }
 .region--avisos .region__cabecera { padding-block: var(--espacio-4) 0; border-block-end: 0; }
 .region--avisos .region__cuerpo { padding: var(--espacio-1) var(--espacio-5) var(--espacio-2); }
+.avisos__resto { margin: 0; padding-block: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
+.avisos__resto ul.avisos { display: block; margin: 0; }
+.avisos__resto .avisos__caso { font-size: var(--texto-cuerpo); color: var(--color-tinta-1); }
 /* En un panel lateral no caben una al lado de la otra. */
 .panel .avisos__caso { grid-template-columns: minmax(0, 1fr); }
 .panel .avisos__acciones { justify-content: flex-start; }
-.avisos__demas { padding-block: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
+.avisos__demas { max-inline-size: none; padding-block: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
 .diferencias { display: grid; gap: var(--espacio-1); }
-@media (max-width: 720px) {
+@container (max-width: 44rem) {
   .avisos__caso, .avisos__formulario { grid-template-columns: minmax(0, 1fr); }
   .avisos__acciones { justify-content: flex-start; }
 }
+/* Con avisos sobre la tabla de montos se desplaza la pantalla entera: así la tabla conserva su alto. */
+.pagina--workbench:has(> .region--avisos) { overflow-y: auto; }
+.pagina--workbench:has(> .region--avisos) > * { flex: none; }
+/* La pregunta no se parte junto a la frase: si no cabe en la línea, baja entera. */
+.avisos__texto p > strong:last-child:not(:first-child) { display: inline-block; }
