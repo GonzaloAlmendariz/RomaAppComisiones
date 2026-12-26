@@ -86,11 +86,13 @@ export function solesCompacto(centimos) {
 }
 
 const MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);
+/** «s.a.c», «e.i.r.l.», «sac», «srl». «sa» suelto no entra: puede ser parte de un nombre. */
+const SOCIEDAD = /^((\p{L}\.)+\p{L}?\.?|sac|eirl|srl)$/u;
 
-/** «ROSA MEDINA DE LA PAZ» → «Rosa Medina de la Paz». Para nombres que vienen en mayúsculas de SIEERP. */
+/** «ROSA MEDINA DE LA PAZ» → «Rosa Medina de la Paz». «TIENDA DEMO S.A.C.» → «Tienda Demo S.A.C.». Para nombres que vienen en mayúsculas de SIEERP. */
 export function nombrePropio(texto = '') {
   return texto.trim().toLowerCase().split(/\s+/).filter(Boolean)
-    .map((p, i) => (i > 0 && MINUSCULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(' ');
+    .map((p, i) => (SOCIEDAD.test(p) ? p.toUpperCase() : i > 0 && MINUSCULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(' ');
 }
 
 /** «A, B y C». */

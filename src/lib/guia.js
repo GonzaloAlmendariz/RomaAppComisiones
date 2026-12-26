@@ -42,6 +42,7 @@ export function contextoTarea(datos, periodo) {
     enviado: periodo.estado === 'en-visto-bueno',
     ventas: calculo.lineas.length,
     venta: calculo.lineas.find((l) => l.estado === ESTADO_LINEA.POR_REVISAR)?.id ?? null,
+    ventaParaUnir: calculo.lineas.find((l) => l.estado === ESTADO_LINEA.POR_REVISAR && l.tipoDoc !== 'NC')?.id ?? null,
     vendedor: calculo.liquidaciones[0]?.codigoVendedor ?? null,
     ejemploCargado: periodo.lineas.some((l) => l.serie === SERIE_EJEMPLO),
     revisado: s.revisado,
@@ -439,11 +440,26 @@ const TAREAS = [
   },
   {
     id: 'bajo-precio-vendedor', grupo: 'revision', dice: ['aceptar juntas las ventas bajo el precio real', 'el vendedor compensó sus ventas más baratas', 'marcar juntas las ventas con sobreprecio en contra', 'muchas ventas por debajo del precio de un vendedor', 'revisar el sobreprecio en contra de un vendedor', 'aprobar todas las ventas más baratas de un vendedor'],
-    titulo: 'Aceptar juntas las ventas bajo el precio real', resumen: 'Ves si el vendedor las compensó con su sobreprecio y las marcas de una vez.',
+    titulo: 'Aceptar juntas las ventas bajo el precio real', resumen: 'Ves si las compras las compensaron y las marcas de una vez.',
     falta: (c) => conVenta(c) ?? (c.vendedorBajoPrecio ? null : 'Ningún vendedor tiene dos o más ventas bajo el precio real por revisar.'),
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'motivos', titulo: 'Elige el motivo y al vendedor', texto: 'En "Por revisar", elige el motivo "Bajo el precio real" y a un vendedor.' },
-      { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'grupo-bajo-precio', titulo: 'Lee el resultado y acepta', texto: 'La primera línea dice si su sobreprecio alcanza o cuánto se le descontaría. Si estás de acuerdo, haz clic en el botón azul. Las que tienen una diferencia alta quedan aparte para verlas una por una.' },
+      { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'grupo-bajo-precio', titulo: 'Lee el resultado y acepta', texto: 'La primera línea dice si sus compras las compensan o cuánto se le descontaría. Si estás de acuerdo, haz clic en el botón azul. Las que tienen una diferencia alta quedan aparte para verlas una por una.' },
+    ],
+  },
+  {
+    id: 'boleta-completa', grupo: 'revision', dice: ['ver la boleta completa', 'ver toda la boleta', 'qué más se vendió en la boleta', 'los otros productos de la boleta', 'ver la factura completa', 'un producto compensa a otro en la misma boleta', 'ver toda la compra del cliente', 'cuánto le queda al vendedor por esta venta', 'vendió un sol menos'],
+    titulo: 'Ver la compra completa de un cliente', resumen: 'Ves todo lo que llevó ese día, en una o varias boletas, y si unos productos compensan a otros.', falta: conVenta,
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'enlace-documento', titulo: 'Haz clic en el número de la boleta', texto: 'Se abren todos los productos de la compra, con el precio de venta, el precio real y el sobreprecio de cada uno. Arriba dice si la compra se compensa.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Aquí se revisa una compra a la vez. Haz clic en un producto para ver su detalle.' },
+    ],
+  },
+  {
+    id: 'unir-compras', grupo: 'revision', dice: ['el cliente tiene dos boletas', 'juntar dos boletas', 'el cliente volvió otro día', 'compensar con otro cliente', 'la movilidad la cubre otro cliente', 'unir ventas del mismo cliente', 'separar una boleta de la compra'],
+    titulo: 'Unir o separar compras', resumen: 'Decides qué documentos se compensan juntos.', falta: (c) => conVenta(c) ?? (c.ventaParaUnir ? null : 'Solo quedan notas de crédito por revisar.'),
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaParaUnir, vista: 'completa' }), en: 'unir-compra', titulo: 'Elige con qué compra se une', texto: 'La app ya junta las boletas de un cliente en el mismo día. Aquí puedes unir otra compra. Si es de otro cliente, escribe el motivo. El cambio queda en el historial y se puede deshacer.' },
     ],
   },
   {
@@ -630,7 +646,7 @@ const TAREAS = [
   },
   {
     id: 'compensar-sobreprecio', grupo: 'liquidacion', dice: ['vendió más barato', 'con qué se compensó', 'recuperar la diferencia con otros productos', 'vendió bajo el precio', 'por qué le descuentan', 'lo vendió más barato en un paquete', 'a quién se le descuenta el sobreprecio'],
-    titulo: 'Ver cómo se compensó un precio más bajo', resumen: 'Qué ventas recuperaron la diferencia y cuánto se descuenta.', falta: conVentas,
+    titulo: 'Ver cómo se compensó un precio más bajo', resumen: 'Qué productos de la compra cubrieron la diferencia y cuánto se descuenta.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor }), en: 'sobreprecio', titulo: 'Mira el sobreprecio', texto: 'En Vendedores, abre al vendedor. En "Sobreprecio del periodo" ves cuánto vendió por debajo del precio real, cuánto recuperó y cuánto se le descuenta.' },
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'calculo' }), en: 'mapa-calculo', titulo: 'Abre el paso Sobreprecio', texto: 'En la tabla de ese paso, cada venta más barata figura junto a las ventas que cubrieron su diferencia.' },

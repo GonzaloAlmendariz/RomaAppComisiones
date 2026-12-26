@@ -1,20 +1,29 @@
-// Seguimiento del sobreprecio: de cada venta por debajo del precio real, con qué otras ventas del
-// vendedor se recupera la diferencia y cuánto queda por descontar. Funciones puras sobre ventas calculadas.
+// Seguimiento del sobreprecio: de cada venta por debajo del precio real, con qué otras ventas de la misma
+// compra se recupera la diferencia y cuánto queda por descontar. Funciones puras sobre ventas calculadas.
 
+import { porCompra } from './compras.js';
 import { sumar } from './dinero.js';
 
 const documento = (l) => [l.tipoDoc, l.serie, l.numero].join('|');
 const enOrden = (a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id);
 
 /**
- * El sobreprecio de un vendedor se compensa en conjunto, así que el total no depende de este reparto.
+ * El sobreprecio se compensa dentro de cada compra (compras.js), así que el total no depende de este reparto.
  * Para poder seguirlo, cada diferencia se cubre primero con las ventas de su mismo documento (un paquete)
- * y después con las demás, de la más antigua a la más reciente.
+ * y después con las demás de la compra. En un periodo cerrado antes de esa regla, las ventas no llevan compra y
+ * se compensan todas juntas, como se pagó.
  * @param lineas ventas calculadas de un vendedor
  * @returns {{ aFavor, enContra, compensado, porDescontar,
  *   ventas: { linea, diferencia, compensado, porDescontar, fuentes: { linea, monto, mismoDocumento }[] }[] }}
  */
 export function seguimientoDelSobreprecio(lineas) {
+  // Una devolución sin su venta en el periodo no descuenta ni compensa.
+  const partes = [...porCompra(lineas, (l) => l.compra).values()].filter((ventas) => !ventas.every((l) => l.tipoDoc === 'NC')).map(seguirCompra);
+  const suma = (campo) => sumar(partes.map((p) => p[campo]));
+  return { aFavor: suma('aFavor'), enContra: suma('enContra'), compensado: suma('compensado'), porDescontar: suma('porDescontar'), ventas: partes.flatMap((p) => p.ventas).sort((a, b) => enOrden(a.linea, b.linea)) };
+}
+
+function seguirCompra(lineas) {
   const favor = lineas.filter((l) => l.sobreprecio > 0).sort(enOrden).map((linea) => ({ linea, queda: linea.sobreprecio }));
   const ventas = lineas.filter((l) => l.sobreprecio < 0).sort(enOrden)
     .map((linea) => ({ linea, diferencia: -linea.sobreprecio, compensado: 0, porDescontar: -linea.sobreprecio, fuentes: [] }));

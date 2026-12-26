@@ -607,7 +607,7 @@ export function DetalleVendedor() {
               {seguimiento.ventas.length > 0 && (
                 <>
                   <p className="nota">
-                    Vendió {soles(seguimiento.enContra)} por debajo del precio real en {plural(seguimiento.ventas.length, 'venta', 'ventas')}. Recuperó {soles(seguimiento.compensado)} con otras ventas y {seDescuenta < 0 ? `se le descuentan ${soles(-seDescuenta)}` : 'no se le descuenta nada'}{sobreprecioElegido ? ', como en el Excel de comisiones' : ''}.
+                    Vendió {soles(seguimiento.enContra)} por debajo del precio real en {plural(seguimiento.ventas.length, 'venta', 'ventas')}. Recuperó {soles(seguimiento.compensado)} con otros productos de las mismas compras y {seDescuenta < 0 ? `se le descuentan ${soles(-seDescuenta)}` : 'no se le descuenta nada'}{sobreprecioElegido ? ', como en el Excel de comisiones' : ''}.
                   </p>
                   <Boton className="region__pie-accion" icono={IconIr} onClick={() => cambiar({ vista: 'calculo', paso: String(explicarCalculo(liq, lineas).find((p) => p.id === 'sobreprecio')?.numero ?? 1) })}>Ver con qué ventas se compensó</Boton>
                 </>

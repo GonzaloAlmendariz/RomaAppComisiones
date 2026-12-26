@@ -79,11 +79,14 @@ function filasDemo(idPeriodo, semilla, escala = 1) {
   let nro = 1000 + semilla;
   for (const v of VENDEDORES) {
     const documentos = (v.estado === 'retirado' ? 6 : 18 + Math.floor(r() * 10)) * escala;
+    const porFecha = new Map(); // a veces un cliente se lleva dos documentos el mismo día
     for (let d = 0; d < documentos; d += 1) {
       const tipo = r() < 0.55 ? 'BV' : 'FT';
       const fecha = iso(periodo.desde, Math.floor(r() * 31));
+      const mismo = d % 2 ? porFecha.get(fecha) : undefined;
       nro += 1;
       const items = 1 + Math.floor(r() * 4);
+      let comun = null; // un documento es de una sola empresa y un solo cliente
       for (let i = 0; i < items; i += 1) {
         const p = PRODUCTOS[Math.floor(r() * PRODUCTOS.length)];
         const metros = p[2] === 'MTK';
@@ -94,14 +97,19 @@ function filasDemo(idPeriodo, semilla, escala = 1) {
         const base = (p[5] ?? 4000) * (formaPago === 'T TARJETA' || formaPago === 'CC CALIDDA' ? 1.05 : 1);
         let precio = Math.round(base * (0.965 + r() * 0.12)) / 100;
         if (r() < 0.02) precio = 0;
+        const empresa = r() < 0.6 ? '003' : '010';
         filas.push({
-          Emp: r() < 0.6 ? '003' : '010', PUNTO_DE_VENTA: puntoDeVenta(v.codigo, r()),
+          Emp: empresa, PUNTO_DE_VENTA: puntoDeVenta(v.codigo, r()),
           Tdoc: tipo, Serie: tipo === 'BV' ? 'B001' : 'F001', NroDoc: String(nro).padStart(7, '0'), Fecha: fecha,
           Codigo: p[0], 'Descripcion del Articulo': p[1], Unidad: p[2], Cantidad: cantidad, Precio: precio,
           Total: Math.round(cantidad * precio * 100) / 100, FPago: formaPago,
           'Cod Cliente': String(10000000 + Math.floor(r() * 9e7)), 'Nombres del Cliente': 'CLIENTE DE DEMOSTRACIÓN',
           cdVend: v.codigo, NOMBRE_VENDEDOR: v.nombre.toUpperCase(), Marca: p[3], Linea: p[4], Est: 'ok',
         });
+        const fila = filas.at(-1);
+        comun ??= { Emp: fila.Emp, 'Cod Cliente': mismo ?? fila['Cod Cliente'] };
+        Object.assign(fila, comun);
+        porFecha.set(fecha, comun['Cod Cliente']);
       }
     }
     // Una nota de crédito por vendedor activo.

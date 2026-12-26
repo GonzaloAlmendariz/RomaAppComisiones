@@ -35,7 +35,7 @@ export function posiblesPorVendedor(datos, periodo, calculo) {
 
 function BajoPrecio({ grupo, vendedor, nombre, periodo, calculo, onHecho }) {
   const { mutate } = useDatos();
-  const { ventas, diferencia, aFavor, enContra, porDescontar, altas, productos, elegido } = grupo;
+  const { ventas, diferencia, compensado, enContra, porDescontar, altas, productos, elegido } = grupo;
   const demas = enContra + diferencia; // «diferencia» es negativa
   const aceptar = () => {
     const ids = ventas.map((l) => l.id);
@@ -44,10 +44,10 @@ function BajoPrecio({ grupo, vendedor, nombre, periodo, calculo, onHecho }) {
     onHecho();
   };
   return (
-    <Grupo data-recorrido="grupo-bajo-precio" titulo={elegido !== undefined ? `A ${nombre} se le ${elegido ? `descuentan ${soles(elegido)}` : 'descuenta S/ 0,00'}, como en el Excel de comisiones` : porDescontar ? `A ${nombre} se le descontarían ${soles(porDescontar)}` : `El sobreprecio de ${nombre} compensa sus ventas bajo el precio real`}
+    <Grupo data-recorrido="grupo-bajo-precio" titulo={elegido !== undefined ? `A ${nombre} se le ${elegido ? `descuentan ${soles(elegido)}` : 'descuenta S/ 0,00'}, como en el Excel de comisiones` : porDescontar ? `A ${nombre} se le descontarían ${soles(porDescontar)}` : `Las compras de ${nombre} compensan sus ventas bajo el precio real`}
       acciones={<Boton variante="primario" icono={IconMarcarRevisada} onClick={aceptar}>Marcar las {ventas.length} como revisadas</Boton>}>
       <p>
-        Estas {ventas.length} ventas suman {soles(diferencia)}{demas > 0 ? ` y otras de sus ventas, ${soles(-demas)}` : ''}. Su sobreprecio a favor en el periodo es {soles(aFavor)}.
+        Estas {ventas.length} ventas suman {soles(diferencia)}{demas > 0 ? ` y otras de sus ventas, ${soles(-demas)}` : ''}. En esas compras, otros productos cubren {soles(compensado)}.
         {' '}Marcarlas no cambia el pago.
       </p>
       {altas > 0 && <p className="nota">{plural(altas, 'venta se revisa', 'ventas se revisan')} aparte, por estar más de {porcentajeTexto(DIFERENCIA_ALTA)} por debajo del precio real.</p>}

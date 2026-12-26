@@ -175,9 +175,10 @@ function aplicarNivel(celda, p, v) {
  * Tabla con encabezado azul (y, si se pide, una fila de grupos encima), cebra, formatos por
  * columna y fila de totales con fórmulas. Una columna con «formula» la recibe con ref(id), que da la celda de otra
  * columna en la misma fila; si devuelve null, va el valor.
+ * «banda» dice qué filas llevan fondo; sin ella, una sí y una no. Una fórmula recibe también todas(id): la columna entera.
  * Devuelve la fila del encabezado, las filas de datos y rango(id), que da las celdas de una columna.
  */
-function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro = true, alto = 18 } = {}) {
+function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro = true, alto = 18, banda = null } = {}) {
   const { c } = p;
   if (grupos) {
     const r = hoja.addRow([]);
@@ -203,7 +204,7 @@ function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro =
   filas.forEach((f, i) => {
     const n = primera + i;
     const r = hoja.addRow(columnas.map((col) => {
-      const formula = col.formula?.(f, (id) => `${letras[id]}${n}`);
+      const formula = col.formula?.(f, (id) => `${letras[id]}${n}`, (id) => `$${letras[id]}$${primera}:$${letras[id]}$${primera + filas.length - 1}`);
       return formula ? conFormula(formula, col.valor(f)) : col.valor(f);
     }));
     r.height = alto;
@@ -213,7 +214,7 @@ function tabla(hoja, p, columnas, filas, { totales = {}, grupos = null, filtro =
       celda.font = p.letra(c['tinta-1'], { bold: Boolean(col.fuerte) });
       celda.alignment = { vertical: 'middle', horizontal: col.centro ? 'center' : col.numero ? 'right' : 'left', indent: col.numero || col.centro ? 0 : 1, shrinkToFit: Boolean(col.encoger) };
       celda.border = { bottom: p.linea(c.borde, 'hair') };
-      if (i % 2 === 1) celda.fill = p.gris;
+      if (banda ? banda(f) : i % 2 === 1) celda.fill = p.gris;
       col.estilo?.(celda, f);
     });
   });
@@ -295,15 +296,19 @@ function estadoLiquidacion(hoja, p, filas, fila0, [colEtq, colFinEtq, colMonto])
  * redondea antes de seguir: el sobrante de los decimales de la computadora puede cambiar un medio céntimo.
  * celdas: las de los montos, en el orden de las filas. rango: el de una columna de la tabla de ventas.
  */
-function formulasDeConceptos(filas, celdas, rango) {
+function formulasDeConceptos(filas, celdas, rango, porCompra) {
   let inicio = 0; // desde dónde se suma: la primera fila o el último subtotal
   let base = null; // las comisiones o el último subtotal
   return filas.map((f, i) => {
     if (f.tipo === 'comisiones') { base = i; return `ROUND(SUM(${rango('com')})${f.exceso ? `-${f.exceso / 100}` : ''}${f.agregado ? `+${f.agregado / 100}` : ''},2)`; }
-    if (f.tipo === 'sobreprecio') return f.elegido ? null : `MIN(0,ROUND(SUM(${rango('sp')}),2))`;
+    if (f.tipo === 'sobreprecio') return f.elegido ? null : (porCompra ? `ROUND(SUM(${rango('sc')}),2)` : `MIN(0,ROUND(SUM(${rango('sp')}),2))`);
     if (f.tipo === 'monto') return f.maximo && f.ingresado > f.maximo ? `${f.monto < 0 ? '-' : ''}MIN(${f.ingresado / 100},${f.maximo / 100})` : null;
     if (f.tipo === 'porcentaje') {
-      if (base === null || filas[base].monto !== f.base) return null;
+      if (base === null || filas[base].monto !== f.base + (f.descontado ?? 0)) return null;
+      // Antes de retener se resta el sobreprecio sin compensar, que está en su propia fila. Un periodo cerrado con la
+      // regla anterior conserva la suya: se retuvo sobre todo el subtotal.
+      const sobre = filas.findIndex((x) => x.tipo === 'sobreprecio');
+      if (porCompra && filas[sobre] && !filas[sobre].elegido && filas[base].monto > 0) return `-ROUND(MAX(0,${celdas[base]}+${celdas[sobre]})*${f.porcentaje}%,2)`;
       return `${f.monto * f.base > 0 ? '' : '-'}ROUND(${celdas[base]}*${f.porcentaje}%,2)`;
     }
     const suma = i > inicio ? `ROUND(SUM(${celdas[inicio]}:${celdas[i - 1]}),2)` : null;
@@ -390,11 +395,16 @@ const columnasDelVendedor = (p) => [
     return porCantidad(d.comision, d.comisionUnidad, d, `${rebaja ? `(${ref(usa)}-${rebaja / 100})` : ref(usa)}*${ref('cantidad')}`);
   } }),
   columnaVenta('sp'),
+  // La compra reúne lo que un cliente llevó en un día. El sobreprecio se compensa dentro de ella, y lo que falta va en su primera fila.
+  { id: 'compra', titulo: 'Compra', valor: (d) => d.compra, centro: true, ancho: 9 },
+  moneda('sc', 'Sobreprecio sin compensar', (d) => aSoles(d.sinCompensar), { ancho: 13,
+    formula: (d, ref, todas) => (d.sinCompensar ? `MIN(0,ROUND(SUMIF(${todas('compra')},${ref('compra')},${todas('sp')}),2))` : null) }),
   // Si no llegó a la cuota, lo dice el pie: repetirlo en cada venta taparía lo que sí hay que mirar.
   columnaVenta('obs', { ancho: 42, valor: (d) => observacionesDe(d, [BAJO_LA_CUOTA]), estilo: senalarPorRevisar(p) }),
 ];
-const GRUPOS_VENDEDOR = [['Datos de SIEERP', 1, 7], ['Cálculo', 8, 12], ['Anotaciones', 13, 13]];
+const GRUPOS_VENDEDOR = [['Datos de SIEERP', 1, 7], ['Cálculo', 8, 12], ['Compensación', 13, 14], ['Anotaciones', 15, 15]];
 const TOTALES_VENTA = { com: true, sp: true, total: true };
+const TOTALES_DEL_VENDEDOR = { ...TOTALES_VENTA, sc: true };
 
 /** «celdas» da, por código de vendedor, las celdas de su hoja: así cada cifra del resumen lleva a su origen. */
 function hojaResumen(hoja, p, reporte, celdas) {
@@ -459,7 +469,7 @@ function hojaVendedor(libro, p, reporte, v, usados) {
   const columnas = columnasDelVendedor(p);
   const hoja = libro.addWorksheet(nombreHoja(`${v.codigo} ${v.nombre}`, usados), { properties: { tabColor: { argb: argb(c['primario-borde']) } } });
   membreteBreve(hoja, p, { titulo: v.nombre, subtitulo: `Código ${v.codigo}. ${reporte.periodo.nombre}. Montos en soles.`, avisos: v.avisos }, columnas.length);
-  const { encabezado, rango } = tabla(hoja, p, columnas, v.detalle, { totales: TOTALES_VENTA, grupos: GRUPOS_VENDEDOR });
+  const { encabezado, rango } = tabla(hoja, p, columnas, v.detalle, { totales: TOTALES_DEL_VENDEDOR, grupos: GRUPOS_VENDEDOR, banda: (d) => d.compra % 2 === 0 });
   hoja.views = [{ state: 'frozen', ySplit: encabezado, showGridLines: false }];
   hoja.addRow([]).height = 12;
 
@@ -490,7 +500,7 @@ function hojaVendedor(libro, p, reporte, v, usados) {
   const celda = Object.fromEntries(datos.map(([id], i) => [id, `D${fila0 + 1 + i}`]));
   const poner = (donde, formula) => { if (formula) hoja.getCell(donde).value = conFormula(formula, hoja.getCell(donde).value); };
   if (v.detalle.length) {
-    formulasDeConceptos(v.filas, conceptos, rango).forEach((formula, i) => poner(conceptos[i], formula));
+    formulasDeConceptos(v.filas, conceptos, rango, v.porCompra).forEach((formula, i) => poner(conceptos[i], formula));
     datos.forEach(([id, , , , formula]) => poner(celda[id], formula?.(celda, rango)));
   }
   if (v.excluidas.length) {

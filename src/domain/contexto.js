@@ -1,11 +1,12 @@
 // Con qué comparar una venta para decidir sobre ella: su documento, el mismo producto, la venta
-// que devuelve y el sobreprecio del vendedor. Solo reúne lo que ya está cargado y calculado.
+// que devuelve y la compra del cliente. Solo reúne lo que ya está cargado y calculado.
 
+import { compraCompleta } from './compras.js';
 import { sumar } from './dinero.js';
 
 const dia = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
-const mismoDocumento = (a, b) => a.tipoDoc === b.tipoDoc && a.serie === b.serie && a.numero === b.numero
-  && a.codigoVendedor === b.codigoVendedor && a.fecha === b.fecha;
+// Dos empresas pueden usar la misma serie y número: son documentos distintos.
+const mismoDocumento = (a, b) => a.tipoDoc === b.tipoDoc && a.serie === b.serie && a.numero === b.numero && a.empresa === b.empresa;
 const sobreprecioDe = (lineas) => sumar(lineas.map((l) => l.sobreprecio ?? 0));
 
 /**
@@ -13,7 +14,7 @@ const sobreprecioDe = (lineas) => sumar(lineas.map((l) => l.sobreprecio ?? 0));
  * @returns {
  *   documento: { ventas: las demás del documento, sobreprecio: del documento completo },
  *   producto: { ventas: otras del mismo producto, de la fecha más cercana a la más lejana, minimo, maximo },
- *   vendedor: { aFavor, enContra, saldo } sobreprecio de sus ventas del periodo
+ *   compra: la compra a la que pertenece, con lo que suma y resta (compras.js)
  * }
  */
 export function contextoDeVenta(lineas, linea) {
@@ -23,7 +24,6 @@ export function contextoDeVenta(lineas, linea) {
     && l.tipoDoc !== 'NC' && l.precioVenta > 0 && l.estado !== 'excluida')
     .sort((a, b) => Math.abs(dia(a.fecha) - dia(linea.fecha)) - Math.abs(dia(b.fecha) - dia(linea.fecha)) || a.id.localeCompare(b.id));
   const precios = delProducto.map((l) => l.precioVenta);
-  const montos = lineas.filter((l) => l.codigoVendedor === linea.codigoVendedor).map((l) => l.sobreprecio ?? 0);
   return {
     documento: { ventas: delDocumento.filter((l) => l.id !== linea.id), sobreprecio: sobreprecioDe(delDocumento) },
     producto: {
@@ -31,7 +31,7 @@ export function contextoDeVenta(lineas, linea) {
       minimo: precios.reduce((a, b) => Math.min(a, b), precios[0] ?? null),
       maximo: precios.reduce((a, b) => Math.max(a, b), precios[0] ?? null),
     },
-    vendedor: { aFavor: sumar(montos.filter((m) => m > 0)), enContra: sumar(montos.filter((m) => m < 0)), saldo: sumar(montos) },
+    compra: compraCompleta(lineas, linea),
   };
 }
 

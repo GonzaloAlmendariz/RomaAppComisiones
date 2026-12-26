@@ -26,7 +26,7 @@ export const REDONDEO = 100;
  */
 export const TIPOS = Object.freeze({
   nivel: { nombre: 'Nivel de cuota', texto: (c) => `${nombreNivel(c.app)} en la app y ${nombreNivel(c.excel).toLowerCase()} en el Excel` },
-  sobreprecio: { nombre: 'Sobreprecio sin compensar', app: 'Se descuenta lo vendido bajo el precio real que no se recuperó con otras ventas', excel: 'Lo que descuenta el pie del Excel' },
+  sobreprecio: { nombre: 'Sobreprecio sin compensar', app: 'Se descuenta lo vendido bajo el precio real que no se recuperó en la misma compra', excel: 'Lo que descuenta el pie del Excel' },
   'bajo-precio': { nombre: 'Ventas bajo el precio real', deVentas: true, app: 'Comisión rebajada según la lista de precios', excel: 'Comisión anotada en el Excel' },
   'precio-cero': { nombre: 'Ventas a precio cero', deVentas: true, app: 'Comisión del producto', excel: 'Comisión anotada en el Excel' },
   provis: { nombre: 'Ventas con "PR" en el Excel', deVentas: true, app: 'Siguen la cuota, como las demás ventas', excel: 'Se marcan como Provis y pagan aunque no alcance la cuota' },

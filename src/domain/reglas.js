@@ -5,7 +5,7 @@
  * Tipos de concepto de la liquidación:
  *   comisiones  suma de la comisión de las líneas del vendedor
  *   monto       monto por vendedor que se ingresa en el periodo (signo +1 suma, −1 resta)
- *   sobreprecio suma del sobreprecio de sus ventas, solo si queda negativo
+ *   sobreprecio lo que cada compra vendió por debajo del precio real y no compensó (compras.js)
  *   subtotal    muestra lo acumulado; es la base de los porcentajes que siguen
  *   porcentaje  porcentaje del último subtotal (signo −1 para retenciones)
  *   total       resultado final
@@ -19,7 +19,7 @@ export const CONCEPTOS_PREDETERMINADOS = Object.freeze([
   { codigo: 'CORRECCION_ANTERIOR', nombre: 'Comisión pendiente de otro periodo', tipo: 'monto', signo: 1 },
   { codigo: 'SUBTOTAL', nombre: 'Subtotal', tipo: 'subtotal', etiquetaExcel: 'SUB TOTAL' },
   { codigo: 'RETENCION', nombre: 'Retención', tipo: 'porcentaje', porcentaje: 50, signo: -1, etiquetaExcel: 'RET 50 %' },
-  // El sobreprecio negativo de unas ventas se compensa con el positivo de otras; si al final queda negativo, se descuenta.
+  // El sobreprecio negativo de unas ventas se compensa con el positivo de otras de la misma compra; lo que falta se descuenta.
   { codigo: 'SOBREPRECIO', nombre: 'Sobreprecio sin compensar', tipo: 'sobreprecio', signo: -1, etiquetaExcel: 'SOBREPRECIO' },
   { codigo: 'CELULAR', nombre: 'Descuento por celular', tipo: 'monto', signo: -1, etiquetaExcel: 'CELULAR' },
   { codigo: 'ANULADOS', nombre: 'Facturas anuladas', tipo: 'monto', signo: -1, etiquetaExcel: 'ANULADO' },

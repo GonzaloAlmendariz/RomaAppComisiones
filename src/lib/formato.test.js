@@ -33,6 +33,9 @@ test('solesCompacto para ejes', () => {
 
 test('nombrePropio', () => {
   assert.equal(nombrePropio('ROSA MEDINA DE LA PAZ'), 'Rosa Medina de la Paz');
+  assert.equal(nombrePropio('TIENDA DEMO S.A.C.'), 'Tienda Demo S.A.C.');
+  assert.equal(nombrePropio('OBRAS DEMO E.I.R.L'), 'Obras Demo E.I.R.L');
+  assert.equal(nombrePropio('OBRAS DEMO EIRL'), 'Obras Demo EIRL');
   assert.equal(nombrePropio('  vendedor   no registrado '), 'Vendedor No Registrado');
 });
 

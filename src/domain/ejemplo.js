@@ -76,7 +76,7 @@ export function hojasDeExcelAnterior(calculo) {
       if (f.tipo === 'comisiones') monto += cambio;
       if (f.codigo === CONCEPTO_PROVIS) monto = alProvis(monto);
       if (f.codigo === 'CELULAR' && i === 1) monto -= 4000;
-      if (f.tipo === 'porcentaje') monto = -Math.round(subtotal * f.porcentaje / 100);
+      if (f.tipo === 'porcentaje') monto = -Math.round((subtotal - Math.min(Math.max(0, subtotal), f.base > 0 ? f.descontado ?? 0 : liq.sinCompensar)) * f.porcentaje / 100);
       if (f.tipo === 'subtotal') { subtotal = acumulado; monto = acumulado; } else if (f.tipo === 'total') monto = acumulado; else acumulado += monto;
       const fila = encabezado.map(() => null);
       fila[rotulo] = ETIQUETAS[f.codigo] ?? 'XXX';

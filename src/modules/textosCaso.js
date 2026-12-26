@@ -1,8 +1,9 @@
 // Textos de un caso con los datos de su venta: por qué está por revisar y qué se sabe de cada dato.
 // El motivo en general está en domain/observaciones.js; aquí se dice con los montos y fechas del caso.
 
+import { obsequioPosible } from '../domain/compras.js';
 import { nombrePeriodo } from '../domain/periodo.js';
-import { TEXTO_OBS } from '../domain/observaciones.js';
+import { SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaHora, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 
@@ -17,7 +18,7 @@ function diferencia(l) {
 /**
  * @param contexto { periodo, vendedor, saldo, devuelta, delProducto }
  *   vendedor    el registrado con ese código, o undefined
- *   saldo       sobreprecio del vendedor en el periodo
+ *   saldo       sobreprecio de la compra completa
  *   devuelta    ventaDevuelta() de una nota de crédito
  *   delProducto cuántas ventas del periodo tienen ese código de producto
  */
@@ -30,8 +31,8 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
     case 'SOBREPRECIO_NEGATIVO':
       if (!comparable) break;
       return `Se vendió a ${soles(l.precioVenta)} y el precio real es ${soles(l.precioReal)}. ${diferencia(l)} ${saldo < 0
-        ? `El sobreprecio del vendedor en el periodo suma ${soles(saldo)}. Si termina así, se le descuenta.`
-        : `Por ahora se compensa: el sobreprecio del vendedor en el periodo suma ${soles(saldo)}.`}`;
+        ? `En la compra completa faltan ${soles(-saldo)} por compensar.`
+        : 'La compra completa lo compensa.'}`;
     case 'SIN_PRECIO_REAL':
       return `La lista de precios no tiene el precio del producto ${l.codigoProducto}. Se vendió a ${soles(l.precioVenta)}, y sin el precio real no se puede calcular el sobreprecio.`;
     case 'SIN_COMISION_CONFIGURADA':
@@ -114,4 +115,13 @@ export function resumenDatos(datos) {
   if (!partes.length) return 'Todos los datos están completos';
   const texto = partes.join(' y ');
   return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** Qué conviene hacer ante un motivo. Si depende de la compra, lo que corresponde a esta. */
+export function recomendar(codigo, compra, linea) {
+  if (codigo === 'PRECIO_CERO' && obsequioPosible(linea, compra)) return 'Si es una venta Provis, usa "Marcar Provis". Si el precio cero es un error, corrige los montos.';
+  if (codigo !== 'SOBREPRECIO_NEGATIVO') return SUGERENCIA_OBS[codigo].texto;
+  return compra.falta
+    ? 'Pregunta al vendedor si otra compra lo justifica y únelas. Si ninguna lo justifica, márcala como revisada. Si el precio real está mal, corrígelo.'
+    : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
 }

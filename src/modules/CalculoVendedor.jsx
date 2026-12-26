@@ -66,7 +66,7 @@ function Compensacion({ seguimiento, onElegir }) {
         <tfoot><tr><th scope="row">{plural(ventas.length, 'venta', 'ventas')}</th><td className="fin">{soles(seguimiento.enContra)}</td><td className="fin">{soles(seguimiento.compensado)}</td><td className="fin"><strong>{soles(seguimiento.porDescontar)}</strong></td></tr></tfoot>
       </table></div>
       {!todas && ventas.length > visibles.length && <Boton className="calculo__mas" onClick={() => setTodas(true)}>Mostrar {plural(ventas.length - visibles.length, 'venta más', 'ventas más')}</Boton>}
-      <p className="nota">Cada diferencia se cubre primero con las ventas del mismo documento y después con las demás, de la más antigua a la más reciente. El orden no cambia el total que se descuenta.</p>
+      <p className="nota">Cada diferencia se cubre con otros productos de la misma compra. El sobreprecio de otro cliente solo cuenta si se unieron las dos compras.</p>
     </>
   );
 }

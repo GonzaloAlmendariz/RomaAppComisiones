@@ -2,6 +2,7 @@
 // falta o hay que confirmar en cada una. Funciones puras sobre ventas ya calculadas.
 
 import { ESTADO_LINEA } from './calculo.js';
+import { compraDe, porCompra } from './compras.js';
 import { OBS } from './observaciones.js';
 
 const pendiente = (l) => l.estado === ESTADO_LINEA.POR_REVISAR;
@@ -14,7 +15,8 @@ export const esCaso = (l) => l.observaciones.length > 0 || l.estado === ESTADO_L
  * «caso 4 de 12» señala siempre la misma venta.
  * @param nombreDe código de vendedor => nombre
  * @param incluir  venta => boolean: qué ventas se recorren
- * @returns [{ codigo, nombre, casos, pendientes }]
+ * Las ventas de una misma compra van juntas, y las compras, por fecha.
+ * @returns [{ codigo, nombre, casos, compras: [{ clave, fecha, casos }], pendientes }]
  */
 export function casosPorVendedor(lineas, nombreDe, incluir = esCaso) {
   const grupos = new Map();
@@ -24,7 +26,10 @@ export function casosPorVendedor(lineas, nombreDe, incluir = esCaso) {
     grupos.get(l.codigoVendedor).push(l);
   }
   return [...grupos]
-    .map(([codigo, casos]) => ({ codigo, nombre: nombreDe(codigo), casos, pendientes: casos.filter(pendiente).length }))
+    .map(([codigo, suyas]) => {
+      const compras = [...porCompra(suyas)].map(([clave, casos]) => ({ clave, fecha: casos[0].fecha ?? '', casos })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      return { codigo, nombre: nombreDe(codigo), casos: compras.flatMap((c) => c.casos), compras, pendientes: suyas.filter(pendiente).length };
+    })
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') || a.codigo.localeCompare(b.codigo));
 }
 
@@ -38,13 +43,14 @@ export function vendedorSiguiente(grupos, codigo) {
 }
 
 /**
- * Después de resolver: la siguiente venta por revisar del mismo vendedor, primero hacia adelante.
+ * Después de resolver: la siguiente venta por revisar del mismo vendedor. Primero las de la misma compra y después hacia adelante.
  * @param resueltas Set con las que se acaban de resolver
  * @returns la venta, o null si el vendedor quedó completo
  */
 export function casoSiguiente(casos, idCaso, resueltas = new Set()) {
   const i = casos.findIndex((l) => l.id === idCaso);
-  return [...casos.slice(i + 1), ...casos.slice(0, Math.max(0, i))].find((l) => pendiente(l) && !resueltas.has(l.id)) ?? null;
+  const siguientes = [...casos.slice(i + 1), ...casos.slice(0, Math.max(0, i))].filter((l) => pendiente(l) && !resueltas.has(l.id));
+  return siguientes.find((l) => i >= 0 && compraDe(l) === compraDe(casos[i])) ?? siguientes[0] ?? null;
 }
 
 /** Datos de una venta que se comprueban antes de decidir, con los motivos que los ponen en duda. */

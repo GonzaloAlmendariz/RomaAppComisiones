@@ -1,6 +1,7 @@
 // Cada cambio al estado es una función pura (datos) => datos.
 // La interfaz solo llama a mutate(mutador(...)).
 
+import { claveDeDocumento, comprasDelPeriodo } from '../domain/compras.js';
 import { calcularPeriodo, loRevisado } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
 import { CONCEPTO_DIFERENCIA } from '../domain/diferenciaCerrado.js';
@@ -199,6 +200,28 @@ export const confirmarAviso = (idPeriodo, clave, valor) => (datos) =>
 export const elegirDelExcel = (idPeriodo, casos, vale, sello = {}) => (datos) => conLoRevisado(
   conPeriodo(datos, idPeriodo, (p) => (vale ? elegir(p, casos, vale, sello) : quitarEleccion(p, casos))), idPeriodo,
   ventasQueCambian(datos.periodos.find((p) => p.id === idPeriodo) ?? {}, casos, vale));
+
+/**
+ * Une documentos a una compra, para que se compensen juntos. detalle: { motivo?, persona?, fecha, otroCliente? }
+ * documentos: claveDeDocumento() de cada uno. grupo: clave de la compra a la que van.
+ */
+export const unirACompra = (idPeriodo, documentos, grupo, detalle = {}) => (datos) =>
+  conPeriodo(datos, idPeriodo, (p) => ({ ...p, compras: { ...p.compras, ...Object.fromEntries(documentos.map((d) => [d, { ...detalle, grupo }])) } }));
+
+/**
+ * Saca un documento de su compra: si se había unido a mano, vuelve a la que le toca; si no, queda solo. Lo que le toca
+ * puede ser la misma compra (se separó y se volvió a unir), o su propia clave puede ser la de otros unidos a él: vale
+ * la primera opción que lo saca.
+ */
+export const separarDeCompra = (idPeriodo, documento) => (datos) => conPeriodo(datos, idPeriodo, (p) => {
+  const { [documento]: unido, ...compras } = p.compras ?? {};
+  const venta = p.lineas.find((l) => claveDeDocumento(l) === documento);
+  const claveCon = (c) => comprasDelPeriodo({ lineas: p.lineas, compras: c }).get(venta?.id);
+  const actual = claveCon(p.compras);
+  const sola = (grupo) => ({ ...compras, [documento]: { grupo } });
+  const opciones = [...(unido ? [compras] : []), sola(documento), sola(`${documento}|sola`)];
+  return { ...p, compras: opciones.find((c) => claveCon(c) !== actual) ?? opciones[0] };
+});
 
 /** Agrega una entrada al historial de cambios. */
 export const registrar = (entrada, ahora = new Date().toISOString()) => (datos) => ({

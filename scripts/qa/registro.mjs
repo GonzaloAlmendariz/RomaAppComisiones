@@ -495,7 +495,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
 
   await p.keyboard.press('ArrowRight');
   await cambia(null);
-  comprobar('la flecha del teclado pasa al siguiente', /^Caso 2 de/.test(await lugar()), await lugar());
+  comprobar('la flecha del teclado pasa al siguiente', /^Compra 2 de/.test(await lugar()), await lugar());
   let antes = caso();
   const resueltos = await p.locator('.caso-pieza--listo').count();
   const cabecera = await p.locator('.caso__cabecera').boundingBox();
@@ -504,16 +504,16 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   await p.mouse.move(cabecera.x + 150, cabecera.y + 20, { steps: 8 });
   await p.mouse.up();
   await cambia(antes);
-  comprobar('deslizar pasa al siguiente', /^Caso 3 de/.test(await lugar()), await lugar());
+  comprobar('deslizar pasa al siguiente', /^Compra 3 de/.test(await lugar()), await lugar());
   antes = caso();
   await p.mouse.wheel(-200, 0);
   await cambia(antes);
-  comprobar('el panel táctil vuelve al anterior', /^Caso 2 de/.test(await lugar()), await lugar());
+  comprobar('el panel táctil vuelve al anterior', /^Compra 2 de/.test(await lugar()), await lugar());
 
   antes = caso();
   await p.getByRole('button', { name: /arcar como revisada/ }).first().click();
   await cambia(antes);
-  comprobar('resolver abre el siguiente y conserva el lugar', /^Caso 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === resueltos + 1, await lugar());
+  comprobar('resolver abre el siguiente y conserva el lugar', /^Compra 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === resueltos + 1, await lugar());
   const siguiente = caso();
   await deshacer(p);
   await cambia(siguiente);
@@ -521,18 +521,18 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
 
   await p.getByRole('button', { name: 'Corregir montos' }).click();
   await p.getByLabel('Precio real', { exact: true }).fill('12,50');
-  await p.getByRole('button', { name: 'Caso siguiente' }).click();
+  await p.getByRole('button', { name: 'Compra siguiente' }).click();
   await cambia(antes);
   const otro = caso();
-  await p.getByRole('button', { name: 'Caso anterior' }).click();
+  await p.getByRole('button', { name: 'Compra anterior' }).click();
   await cambia(otro);
   comprobar('lo escrito queda como borrador al pasar de caso', /12,50/.test(await p.locator('.caso .borrador').innerText()) && (await p.locator('.caso-pieza--borrador').count()) === 1);
-  await p.getByRole('button', { name: 'Caso siguiente' }).click();
+  await p.getByRole('button', { name: 'Compra siguiente' }).click();
   await cambia(antes);
 
   await p.locator('.caso-vendedor').nth(1).click();
   await p.waitForTimeout(500);
-  comprobar('elegir un vendedor abre su primer caso', /^Caso 1 de/.test(await lugar()) && (await p.locator('.caso__cabecera').innerText()) !== primero);
+  comprobar('elegir un vendedor abre su primer caso', /^Compra 1 de/.test(await lugar()) && (await p.locator('.caso__cabecera').innerText()) !== primero);
   await p.keyboard.press('ArrowLeft');
   await p.waitForTimeout(500);
   comprobar('antes del primer caso está el último del vendedor anterior', (await p.locator('.caso-vendedor').first().getAttribute('aria-current')) === 'true');
@@ -543,12 +543,65 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   comprobar('del fin de un vendedor se continúa con otro', (await p.locator('.caso-vendedor').nth(1).getAttribute('aria-current')) === 'true');
 
   const comparar = p.locator('.comparar a');
+  await p.getByText('Más datos de la venta').click();
   await p.locator('.comparaciones summary').first().click();
   if (await comparar.first().isVisible()) { await comparar.first().click(); await p.waitForTimeout(500); }
   const abierta = caso();
   await p.keyboard.press('Escape');
   await p.locator('.riel').waitFor();
   comprobar('Esc vuelve a la lista con la misma venta abierta', caso() === abierta && await p.locator('.inspector').isVisible());
+});
+
+const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', async (p) => {
+  const caso = () => new URL(p.url()).searchParams.get('linea');
+  const documentos = p.locator('.compra__documento');
+  const panel = p.locator('.panel');
+  const titulo = () => p.locator('.compra__resultado h3').first().innerText();
+  const antes = { titulo: await titulo(), documentos: await documentos.count() };
+  comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
+  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.compra__producto--actual + .compra__detalle').isVisible());
+
+  await p.getByRole('button', { name: 'Unir con otra compra' }).click();
+  await panel.waitFor();
+  await panel.locator('.unir-compra__opcion').last().click();
+  await panel.getByRole('button', { name: 'Unir compras' }).click();
+  comprobar('otro cliente pide el motivo', await panel.getByText('Escribe el motivo').isVisible());
+  const lugar = p.url();
+  await panel.hover();
+  await p.mouse.wheel(300, 0);
+  await p.waitForTimeout(300);
+  comprobar('deslizar en el panel no cambia de compra', p.url() === lugar && await panel.isVisible());
+  await panel.locator('textarea').fill('Movilidad de una entrega');
+  await panel.getByRole('button', { name: 'Unir compras' }).click();
+  await panel.waitFor({ state: 'detached' });
+  await p.locator('.compra__documento', { hasText: 'Movilidad de una entrega' }).first().waitFor();
+  comprobar('la compra unida sigue a la vista', (await documentos.count()) > antes.documentos);
+  await p.waitForTimeout(600);
+  comprobar('al unir, el resultado vuelve a la vista', await p.locator('.compra__resultado').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+  await p.locator('.compra__documento', { hasText: 'Movilidad de una entrega' }).first().getByRole('button', { name: /^Separar/ }).click();
+  await p.waitForFunction((n) => document.querySelectorAll('.compra__documento').length === n, antes.documentos);
+  comprobar('separarla devuelve el resultado anterior', (await titulo()) === antes.titulo);
+
+  const venta = caso();
+  await p.locator('.compra__producto a').first().click();
+  await p.waitForTimeout(500);
+  comprobar('otro producto se abre en la misma compra', caso() !== venta && (await documentos.count()) === antes.documentos, p.url());
+  await p.keyboard.press('Escape');
+  const enlace = p.locator('.inspector .enlace-documento');
+  await enlace.click();
+  await panel.locator('.compra').waitFor();
+  comprobar('el número del documento abre la compra', (await panel.locator('.compra__producto').count()) > 1);
+  await p.keyboard.press('Escape');
+  await panel.waitFor({ state: 'detached' });
+  comprobar('Esc cierra la compra y devuelve el foco', await enlace.evaluate((e) => e === document.activeElement));
+});
+
+const obsequio = () => flujo('obsequio', '/revisar?vista=completa&obs=PRECIO_CERO', async (p) => {
+  await p.getByRole('button', { name: 'Registrar como obsequio' }).click();
+  await p.getByText(/^Registraste .* como obsequio/).waitFor();
+  await deshacer(p);
+  await p.getByRole('button', { name: 'Registrar como obsequio' }).waitFor();
+  comprobar('un obsequio se registra y se deshace', true);
 });
 
 const catalogo = () => flujo('catálogo', '/productos', async (p) => {
@@ -1209,7 +1262,7 @@ const columnaPropia = () => flujo('columna con otro nombre', '/carga?periodo=202
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
-await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
+await Promise.all([pantallaCompleta(), compraCompleta(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
 await Promise.all([archivoEnLaOtraVentana(), listaEnCargaDeVentas(), vendidosSinPrecio(), listaDespues(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);

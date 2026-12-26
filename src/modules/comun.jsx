@@ -9,7 +9,6 @@ import { accionRecomendada, SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observac
 import { compararEfecto, camposParaLista, ventasEquivalentes } from '../domain/registro.js';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { rutaDe } from '../navigation.js';
-import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
 import { IconAmpliar, IconAnterior, IconCerrar, IconComision, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
 import { anotarMotivo, completarProducto, confirmarCliente, consultarLinea, contarVersiones, corregirLinea, elegirVersion, excluirLinea, marcarProvis, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
@@ -19,6 +18,7 @@ import { usePerfil } from '../store/PerfilContext.jsx';
 import { CambioVenta, CompararVenta, ConsultaVenta, documento, FormularioConsulta, PromocionDeLaVenta, versionesDe, VersionesVenta } from './apoyoRevision.jsx';
 import { Antecedentes, OtrasProvis } from './antecedentes.jsx';
 import { BorradoresDeVenta } from './borradoresVenta.jsx';
+import { CompensacionEnCompra, EnlaceDocumento, ResultadoVenta } from './compra.jsx';
 import { useMotivo } from './motivoDecision.jsx';
 import { explicarMotivo } from './textosCaso.js';
 import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
@@ -293,7 +293,6 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
   const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
   const recomendada = pendiente ? accionRecomendada(linea.observaciones) : null;
-  const variante = (id) => (id === recomendada ? 'primario' : 'secundario');
   // Una respuesta escrita y sin guardar se guarda con la decisión, que cierra la consulta.
   const conRespuesta = (fn) => {
     const escrita = enConsulta(linea) && escritos?.respuesta?.valor.respuesta.trim();
@@ -321,7 +320,9 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const retirarConsulta = () => mutate(todos(quitarConsulta(idPeriodo, linea.id), registrar({ accion: 'quitar-consulta', linea: linea.id })),
     { mensaje: `Quitaste la consulta de ${desc}.`, volver });
 
-  const accionesDisponibles = () => {
+  /** principal: false si la pantalla ya tiene una acción principal que incluye a esta venta. */
+  const accionesDisponibles = ({ principal = true } = {}) => {
+    const variante = (id) => (principal && id === recomendada ? 'primario' : 'secundario');
     const lista = [];
     if (recomendada === 'vendedor') {
       lista.push({ id: 'vendedor', boton: <Boton variante="primario" icono={IconVendedor} onClick={() => navegar(rutaDe('equipo', { periodo: idPeriodo, nuevo: '1', codigo: linea.codigoVendedor, nombre: linea.nombreVendedor }), { state: { volver: urlVenta } })}>Registrar vendedor</Boton> });
@@ -473,7 +474,7 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
       )}
       <div className="inspector__cabecera">
         <div>
-          <p className="encabezado__antetitulo">{TIPOS_DOC[linea.tipoDoc]} {documento(linea)}{vendedor && `, ${vendedor}`}</p>
+          <p className="encabezado__antetitulo"><span><EnlaceDocumento linea={linea} calculo={calculo} />{vendedor && `, ${vendedor}`}</span></p>
           <h2 className="inspector__titulo">{linea.descripcion}</h2>
         </div>
         <div className="inspector__botones">
@@ -499,9 +500,12 @@ export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, on
                 {linea.estado === 'por-revisar' && <p className="guia__hacer"><span>Recomendación</span>{SUGERENCIA_OBS[o].texto}</p>}
               </div>
             ))}
+            <CompensacionEnCompra linea={linea} calculo={calculo} />
             <PromocionDeLaVenta linea={linea} periodo={periodo} />
           </div>
         )}
+
+        {!corrigiendo && <ResultadoVenta linea={linea} calculo={calculo} />}
 
         {!corrigiendo && <Antecedentes linea={linea} periodo={periodo} />}
         {editable && !corrigiendo && linea.provis && <OtrasProvis linea={linea} periodo={periodo} calculo={calculo} />}

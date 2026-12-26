@@ -15,7 +15,7 @@ import { Boton, Chip, Region } from '../../ui/ui.jsx';
 const TIPO = {
   comisiones: 'Comisión por unidad × cantidad, sumada en todas sus ventas',
   monto: 'Monto que se indica para cada vendedor',
-  sobreprecio: '(Precio de venta − precio real) × cantidad, sumado en todas sus ventas. Se resta solo si el saldo es negativo',
+  sobreprecio: '(Precio de venta − precio real) × cantidad, sumado en cada compra de un cliente. Se resta lo que una compra no compensa',
   subtotal: 'Resultado parcial',
   porcentaje: 'Subtotal × porcentaje',
   total: 'Monto que recibe el vendedor',
@@ -71,7 +71,7 @@ export default function ReglasConfig() {
 
       {periodo.config.porConfirmar && (
         <Banner accion={<Boton onClick={confirmar} disabled={hayCambios} motivo="Guarda antes los cambios">Confirmar reglas</Boton>}>
-          <strong>Reglas provisionales.</strong> Se basan en las respuestas del cuestionario. Falta definir si el sobreprecio negativo se descuenta antes o después de la retención, si se retiene cuando el subtotal es negativo y si los documentos anulados se excluyen siempre. Confírmalas antes de pagar.
+          <strong>Reglas provisionales.</strong> Se basan en las respuestas del cuestionario. Falta definir si se retiene cuando el subtotal es negativo y si los documentos anulados se excluyen siempre. Confírmalas antes de pagar.
         </Banner>
       )}
 
