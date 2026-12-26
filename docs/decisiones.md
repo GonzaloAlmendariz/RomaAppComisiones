@@ -580,7 +580,8 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
 - **Ventana baja:** hasta 45rem de alto, la cabecera de la compra va en una línea y se reducen los espacios, para que los
   productos se vean sin desplazar en la laptop de la encargada.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
-- **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras. El
+- **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras.
+  "Motivo de revisión" muestra todos los motivos de la compra, uno por línea, y las celdas se centran a lo alto. El
   panel muestra la misma compra que la pantalla completa. Por su ancho, pone las cifras de cada venta en dos columnas
   y las decisiones dentro de la venta elegida. El avance y el número del menú siguen contando ventas, porque
   la decisión se guarda por venta. Al resolver una se sigue con las otras de la compra y después con la compra siguiente.

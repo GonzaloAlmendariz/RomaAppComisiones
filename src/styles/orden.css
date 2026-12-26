@@ -122,6 +122,10 @@
   padding: var(--espacio-3) var(--espacio-5); border-radius: var(--radio-superficie); background: var(--color-superficie-1);
 }
 .filtros-revision { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3) var(--espacio-5); }
+@media (max-height: 45rem) {
+  .filtros-revision { gap: var(--espacio-2) var(--espacio-4); }
+  .filtros-revision :is(.boton, .filtro-lista__boton) { padding-inline: var(--espacio-2); }
+}
 .filtros-revision > .barra-vista { flex: 1 1 auto; }
 .filtros-revision > .grupo-ventas { flex: 1 1 100%; }
 .franja-revision__cifra { min-inline-size: 5ch; font-size: var(--texto-titulo); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); color: var(--color-primario); font-variant-numeric: tabular-nums; }

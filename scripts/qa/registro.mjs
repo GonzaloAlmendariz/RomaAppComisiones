@@ -487,6 +487,8 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   const caso = () => new URL(p.url()).searchParams.get('linea');
   const lugar = () => p.locator('.caso-navegacion__lugar').innerText();
   const cambia = (antes) => p.waitForFunction((v) => new URL(window.location.href).searchParams.get('linea') !== v, antes).then(() => p.waitForTimeout(500));
+  // El lugar cambia cuando termina la entrada de la compra, y en un equipo ocupado tarda más que la dirección.
+  const llega = (n) => p.waitForFunction((v) => document.querySelector('.caso-navegacion__lugar')?.textContent.startsWith(`Compra ${v} de`), n).catch(() => {});
   const pendientes = async () => Number(await p.locator('.caso-vendedores__avance strong').innerText());
   await p.getByRole('button', { name: 'Revisar en pantalla completa' }).click();
   await p.locator('.caso').waitFor();
@@ -495,6 +497,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
 
   await p.keyboard.press('ArrowRight');
   await cambia(null);
+  await llega(2);
   comprobar('la flecha del teclado pasa al siguiente', /^Compra 2 de/.test(await lugar()), await lugar());
   let antes = caso();
   const resueltos = await p.locator('.caso-pieza--listo').count();
@@ -503,16 +506,16 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   await p.mouse.down();
   await p.mouse.move(cabecera.x + 150, cabecera.y + 20, { steps: 8 });
   await p.mouse.up();
-  await cambia(antes);
+  await llega(3);
   comprobar('deslizar pasa al siguiente', /^Compra 3 de/.test(await lugar()), await lugar());
   antes = caso();
   await p.mouse.wheel(-200, 0);
-  await cambia(antes);
+  await llega(2);
   comprobar('el panel táctil vuelve al anterior', /^Compra 2 de/.test(await lugar()), await lugar());
 
   antes = caso();
   await p.getByRole('button', { name: /arcar como revisada/ }).first().click();
-  await cambia(antes);
+  await llega(3);
   comprobar('resolver abre el siguiente y conserva el lugar', /^Compra 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === resueltos + 1, await lugar());
   const siguiente = caso();
   await deshacer(p);

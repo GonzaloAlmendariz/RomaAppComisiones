@@ -524,7 +524,7 @@ const TAREAS = [
     id: 'filtrar-revision', grupo: 'revision', dice: ['ver solo las ventas de un vendedor', 'ver solo un tipo de problema', 'ordenar por motivo', 'separar las que están bajo el precio mínimo', 'filtrar', 'agrupar las ventas parecidas', 'ver solo las que no tienen precio', 'marcar varias ventas a la vez', 'revisar todas las iguales juntas', 'vendió más barato que lo permitido'],
     titulo: 'Revisar por motivo o por vendedor', resumen: 'Ves juntas las ventas que tienen el mismo problema.', falta: conVenta,
     pasos: [
-      { modulo: 'revisar', en: 'motivos', titulo: 'Elige el motivo', texto: 'En "Por revisar", el filtro "Motivo" muestra cuántas compras hay con cada uno. Al lado puedes elegir un vendedor o una carga.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Elige el motivo', texto: 'En "Por revisar", el filtro "Motivo de revisión" muestra cuántas compras hay con cada uno. Al lado puedes elegir un vendedor o una carga.' },
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Revisa ese grupo', texto: 'La lista queda solo con esas compras. Si varias son iguales, al abrir una aparece un botón para marcarlas juntas.' },
     ],
   },

@@ -218,6 +218,12 @@
   .inspector--compra > .inspector__acciones { position: sticky; inset-block-end: 0; z-index: 1; background: var(--color-superficie-1); }
 }
 .tabla .celda-compra .nota { white-space: normal; }
+.tabla tr:has(.celda-compra) > td { vertical-align: middle; }
+.celda-motivos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--espacio-1); min-inline-size: 23ch; white-space: normal; font-size: var(--texto-nota); font-weight: var(--peso-medio); color: var(--color-advertencia-texto); }
+/* Con el panel abierto en una laptop no caben en una línea. */
+@media (max-width: 88rem) { .area--con-inspector .celda-motivos { min-inline-size: 13ch; } }
+.celda-motivos > li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--espacio-1); }
+.celda-motivos .icono { margin-block-start: calc(var(--espacio-1) / 2); }
 .celda-estado .chip { white-space: nowrap; }
 .inspector__producto { grid-column: 1 / -1; font-weight: var(--peso-fuerte); }
 .obsequio { display: grid; gap: var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-info-fondo); text-wrap: pretty; }

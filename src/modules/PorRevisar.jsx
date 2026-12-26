@@ -8,7 +8,7 @@ import { nombrePeriodo } from '../domain/periodo.js';
 import { grupoObs, GRUPOS_OBS, LISTA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
 import { useConsulta } from '../lib/consulta.js';
 import { fechaCorta, fechaHora, nombrePropio, plural, porcentajeTexto } from '../lib/formato.js';
-import { IconAmpliar, IconMarcarRevisada, IconRevisar } from '../lib/icons.js';
+import { IconAmpliar, IconMarcarRevisada, IconObservacion, IconRevisar } from '../lib/icons.js';
 import { usePeriodo } from '../store/DatosContext.jsx';
 import { useBorradoresDeVentas } from '../store/useBorrador.js';
 import { Boton, Chip, CifraAnimada, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
@@ -18,7 +18,7 @@ import { progresoRevision } from '../domain/analisis.js';
 import { rutaDe } from '../navigation.js';
 import { ESPERA_CAUSA } from '../lib/movimiento.js';
 import { BotonCopiar, datosParaConsulta } from './apoyoRevision.jsx';
-import { colaDeVentas, documento, Observaciones, ReglasPorConfirmar } from './comun.jsx';
+import { colaDeVentas, documento, ReglasPorConfirmar } from './comun.jsx';
 import { clienteDe, faltaPrecioReal } from './compra.jsx';
 import { useGrupoPorRevisar } from './gruposRevision.jsx';
 import { InspectorCompra } from './InspectorCompra.jsx';
@@ -31,15 +31,13 @@ const cumpleMotivo = (l, obs, borradores) => !obs || (obs === CON_BORRADOR ? bor
 
 const motivosDe = (compra) => LISTA_OBS.filter((o) => compra.pendientes.some((l) => l.observaciones.includes(o)));
 
-/** El motivo principal, o el que se eligió en el filtro, y cuántos más tiene la compra. */
-function Motivos({ codigos, elegido }) {
-  const primero = codigos.includes(elegido) ? elegido : codigos[0];
-  const otros = codigos.filter((c) => c !== primero);
+/** Todos los motivos de la compra, uno por línea. El que se eligió en el filtro va primero. */
+function Motivos({ codigos, elegido, conBorrador }) {
   return (
-    <>
-      <Observaciones codigos={[primero]} />
-      {otros.length > 0 && <span className="nota" title={otros.map((c) => TEXTO_OBS[c].nombre).join(', ')}>y {plural(otros.length, 'motivo más', 'motivos más')}</span>}
-    </>
+    <ul className="celda-motivos">
+      {[...codigos].sort((a, b) => (b === elegido) - (a === elegido)).map((c) => <li key={c}><IconObservacion className="icono" aria-hidden="true" />{TEXTO_OBS[c].nombre}</li>)}
+      {conBorrador && <li><Chip tono="info">Con borrador</Chip></li>}
+    </ul>
   );
 }
 
@@ -115,9 +113,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
     { id: 'vendedor', prioridad: 2, titulo: 'Vendedor', valor: (c) => nombreDe(c.primera.codigoVendedor), celda: (c) => nombreDe(c.primera.codigoVendedor) },
     { id: 'total', prioridad: 3, titulo: 'Total', alinear: 'fin', valor: (c) => c.total, celda: (c) => <Monto centimos={c.total} /> },
     { id: 'resultado', titulo: 'Sobreprecio', alinear: 'fin', valor: (c) => (faltaPrecioReal(c) ? null : c.resultado), celda: (c) => (faltaPrecioReal(c) ? <SinDato texto="Sin precio real" /> : <Monto centimos={c.resultado} />) },
-    { id: 'obs', titulo: 'Motivo', valor: (c) => motivosDe(c).join(), celda: (c) => (
-      <span className="lista-chips"><Motivos codigos={motivosDe(c)} elegido={obs} />{c.pendientes.some((l) => borradores.has(l.id)) && <Chip tono="info">Con borrador</Chip>}</span>
-    ) },
+    { id: 'obs', titulo: 'Motivo de revisión', valor: (c) => motivosDe(c).join(), celda: (c) => <Motivos codigos={motivosDe(c)} elegido={obs} conBorrador={c.pendientes.some((l) => borradores.has(l.id))} /> },
   ];
 
   // El orden se conoce aquí para que «siguiente» sea la compra que se ve debajo.
@@ -166,7 +162,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
         <BarraLista etiqueta="Filtros de las compras por revisar" visibles={filas.length} total={compras.length} unidad={['compra', 'compras']}
           filtrada={Boolean(obs || vendedor || carga)} onQuitar={quitarFiltros}
           accion={sinRespuesta.length > 0 && <BotonCopiar texto={() => textoConsultas(sinRespuesta, datosParaConsulta)}>{`Copiar ${plural(sinRespuesta.length, 'consulta', 'consultas')}`}</BotonCopiar>}>
-          <FiltroLista etiqueta="Motivo" valor={obs} onCambio={(id) => cambiar({ obs: id })} data-recorrido="motivos" opciones={opcionesMotivo} />
+          <FiltroLista etiqueta="Motivo de revisión" valor={obs} onCambio={(id) => cambiar({ obs: id })} data-recorrido="motivos" opciones={opcionesMotivo} />
           <FiltroLista etiqueta="Vendedor" valor={vendedor} onCambio={(id) => cambiar({ vendedor: id })} opciones={opcionesVendedor} />
           {dias.length > 0 && <FiltroLista etiqueta="Carga" valor={carga} onCambio={(id) => cambiar({ carga: id })} opciones={opcionesCarga} />}
         </BarraLista>
