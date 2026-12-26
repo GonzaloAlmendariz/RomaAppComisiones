@@ -119,7 +119,7 @@ const conAusentes = () => flujo('una venta que ya no viene en el archivo', '/gui
   await enPaso(p, t, 1, comprobar);
   await p.getByRole('button', { name: /^Cargar \d+ ventas en 2 periodos/ }).click();
   await enPaso(p, t, 2, comprobar);
-  comprobar('la venta queda en Por revisar con su motivo', await p.locator('tbody').getByText('Ausente en el archivo').count() === 1);
+  comprobar('la venta queda en Por revisar con su observación', await p.locator('tbody').getByText('Ausente en el archivo').count() === 1);
 });
 
 const pregunta = (p) => p.getByLabel('¿Qué quieres hacer?');
@@ -197,7 +197,7 @@ const conSusDatos = () => flujo('con los datos propios', '/revisar?obs=SIN_COMIS
 
   // Lo que todavía no se puede hacer dice por qué.
   await p.goto(`${new URL(p.url()).origin}/guia?tarea=cerrar-periodo`);
-  await p.getByText('Todavía quedan ventas por revisar.').waitFor();
+  await p.getByText('Todavía quedan ventas con observación.').waitFor();
   comprobar('sin poder hacerse, no ofrece mostrarla', !(await p.getByRole('button', { name: 'Mostrar en la app' }).count()));
 });
 
@@ -280,7 +280,7 @@ const mesCompleto = () => flujo('un mes completo', '/revisar?obs=BAJO_PRECIO_MIN
   await p.getByLabel('Pregunta', { exact: true }).fill('Borrador de práctica');
   await p.reload();
   await franja(p).waitFor();
-  comprobar('al recargar sigue en la práctica', (await p.locator('.riel__contador').getAttribute('aria-label')) === '10 pendientes');
+  comprobar('al recargar sigue en la práctica', (await p.locator('.riel__contador').getAttribute('aria-label')) === '12 pendientes');
   comprobar('un borrador de la práctica no se escribe en el equipo', !(await guardadoEnElEquipo(p)).includes('Borrador de práctica'));
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();

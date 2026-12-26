@@ -98,7 +98,7 @@ export default function ReglasConfig() {
             <Efecto filas={[
               ['Comisiones del periodo', efecto.comisiones],
               [nombreTotal(periodo), efecto.total],
-              ['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)],
+              ['Ventas con observación', efecto.porRevisar, (n) => numero(n, 0)],
             ]} />
           )}
         </form>

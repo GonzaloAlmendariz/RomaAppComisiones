@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { cargasDelFiltro, cargasPorDia, diaDeCarga, esDeCarga } from '../domain/carga.js';
-import { comprasPorRevisar, pendienteEnCompra } from '../domain/caso.js';
+import { comprasPorRevisar, pendienteEnCompra, primeraPorRevisar } from '../domain/caso.js';
+import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { compraDe } from '../domain/compras.js';
 import { textoConsultas } from '../domain/consultas.js';
 import { useNavigate } from 'react-router-dom';
@@ -26,13 +27,24 @@ import { RevisionCompleta } from './RevisionCompleta.jsx';
 
 /** Valor del filtro de motivo que muestra las ventas con algo escrito y sin guardar. */
 const CON_BORRADOR = 'con-borrador';
-const nombreMotivo = (obs) => (obs === CON_BORRADOR ? 'Con borrador' : TEXTO_OBS[obs]?.nombre);
-const cumpleMotivo = (l, obs, borradores) => !obs || (obs === CON_BORRADOR ? borradores.has(l.id) : l.observaciones.includes(obs));
+const CON_OBSERVACION = 'con-observacion';
+const SIN_OBSERVACION = 'sin-observacion';
+const NOMBRES = { [CON_BORRADOR]: 'Con borrador', [CON_OBSERVACION]: 'Con alguna observación', [SIN_OBSERVACION]: 'Sin observaciones' };
+const nombreMotivo = (obs) => NOMBRES[obs] ?? TEXTO_OBS[obs]?.nombre;
+/** Compras con alguna observación por resolver. Esos dos filtros son de la compra entera, y los demás, de cada venta. */
+const comprasObservadas = (lineas) => new Set(lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).map((l) => compraDe(l)));
+function cumpleMotivo(l, obs, borradores, observadas) {
+  if (!obs) return true;
+  if (obs === CON_BORRADOR) return borradores.has(l.id);
+  if (obs === CON_OBSERVACION) return observadas.has(compraDe(l));
+  return obs === SIN_OBSERVACION ? !observadas.has(compraDe(l)) : l.observaciones.includes(obs);
+}
 
 const motivosDe = (compra) => LISTA_OBS.filter((o) => compra.pendientes.some((l) => l.observaciones.includes(o)));
 
-/** Todos los motivos de la compra, uno por línea. El que se eligió en el filtro va primero. */
+/** Todas las observaciones de la compra, una por línea. La que se eligió en el filtro va primero. */
 function Motivos({ codigos, elegido, conBorrador }) {
+  if (!codigos.length && !conBorrador) return <span className="nota">Sin observaciones</span>;
   return (
     <ul className="celda-motivos">
       {[...codigos].sort((a, b) => (b === elegido) - (a === elegido)).map((c) => <li key={c}><IconObservacion className="icono" aria-hidden="true" />{TEXTO_OBS[c].nombre}</li>)}
@@ -45,12 +57,13 @@ export default function PorRevisar() {
   const { periodo, calculo } = usePeriodo();
   const borradores = useBorradoresDeVentas(periodo);
   const [params, cambiar] = useConsulta(['linea', 'vista']);
+  const observadas = useMemo(() => comprasObservadas(calculo.lineas), [calculo]);
   if (params.get('vista') !== 'completa') return <ListaPorRevisar periodo={periodo} calculo={calculo} params={params} cambiar={cambiar} />;
   const obs = params.get('obs') ?? '';
   const cargas = cargasDelFiltro(periodo, params.get('carga'));
   return (
     <RevisionCompleta periodo={periodo} calculo={calculo} params={params} cambiar={cambiar}
-      incluye={(l) => cumpleMotivo(l, obs, borradores) && (!cargas.length || cargas.some((c) => esDeCarga(l, c)))}
+      incluye={(l) => cumpleMotivo(l, obs, borradores, observadas) && (!cargas.length || cargas.some((c) => esDeCarga(l, c)))}
       filtro={[obs && nombreMotivo(obs), cargas.length > 0 && 'una carga'].filter(Boolean).join(' y ')}
       onQuitarFiltro={() => cambiar({ obs: '', carga: '' })} />
   );
@@ -67,22 +80,29 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   const carga = elegidas.length ? params.get('carga') : '';
   const idLinea = params.get('linea');
 
-  const pendientes = useMemo(() => calculo.lineas.filter((l) => l.estado === 'por-revisar'), [calculo]);
+  // En un periodo cerrado ya no se revisa nada.
+  const cerrado = periodo.estado === 'cerrado';
+  const lineas = useMemo(() => (cerrado ? [] : calculo.lineas), [cerrado, calculo]);
+  const pendientes = useMemo(() => lineas.filter(faltaRevisar), [lineas]);
+  const observadas = useMemo(() => comprasObservadas(lineas), [lineas]);
   // Se revisa por compra: una fila y una unidad en los filtros es lo que un cliente llevó en un día.
-  const compras = useMemo(() => comprasPorRevisar(calculo.lineas), [calculo]);
+  const compras = useMemo(() => comprasPorRevisar(lineas), [lineas]);
   const cuantasCompras = (cumple) => compras.filter((c) => c.pendientes.some(cumple)).length;
   const opcionesMotivo = useMemo(() => {
     const cuantas = (o) => cuantasCompras((l) => l.observaciones.includes(o));
     const escritas = cuantasCompras((l) => borradores.has(l.id));
-    return [{ id: '', nombre: 'Todos', cantidad: compras.length },
+
+    return [{ id: '', nombre: 'Todas', cantidad: compras.length },
       ...(escritas || obs === CON_BORRADOR ? [{ id: CON_BORRADOR, nombre: nombreMotivo(CON_BORRADOR), cantidad: escritas }] : []),
+      { id: CON_OBSERVACION, nombre: nombreMotivo(CON_OBSERVACION), cantidad: observadas.size },
+      { id: SIN_OBSERVACION, nombre: nombreMotivo(SIN_OBSERVACION), cantidad: compras.length - observadas.size },
       ...GRUPOS_OBS.flatMap((grupo) => LISTA_OBS.filter((o) => grupoObs(o) === grupo)
         .map((o) => ({ id: o, nombre: TEXTO_OBS[o].nombre, cantidad: cuantas(o), grupo, ayuda: TEXTO_OBS[o].ayuda }))
         .filter((o) => o.cantidad || o.id === obs))];
-  }, [compras, obs, borradores]);
+  }, [compras, obs, borradores, observadas]);
   const vendedoresPorCodigo = useMemo(() => new Map(calculo.liquidaciones.map((l) => [l.codigoVendedor, nombrePropio(l.vendedor.nombre)])), [calculo]);
 
-  const progreso = useMemo(() => progresoRevision(calculo.lineas), [calculo]);
+  const progreso = useMemo(() => progresoRevision(calculo.lineas, { cerrado }), [calculo, cerrado]);
   const nombreDe = (codigo) => vendedoresPorCodigo.get(codigo) ?? codigo;
   const opcionesVendedor = [{ id: '', nombre: 'Todos', cantidad: compras.length },
     ...[...new Set([...pendientes.map((l) => l.codigoVendedor), ...(vendedor ? [vendedor] : [])])]
@@ -113,17 +133,17 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
     { id: 'vendedor', prioridad: 2, titulo: 'Vendedor', valor: (c) => nombreDe(c.primera.codigoVendedor), celda: (c) => nombreDe(c.primera.codigoVendedor) },
     { id: 'total', prioridad: 3, titulo: 'Total', alinear: 'fin', valor: (c) => c.total, celda: (c) => <Monto centimos={c.total} /> },
     { id: 'resultado', titulo: 'Sobreprecio', alinear: 'fin', valor: (c) => (faltaPrecioReal(c) ? null : c.resultado), celda: (c) => (faltaPrecioReal(c) ? <SinDato texto="Sin precio real" /> : <Monto centimos={c.resultado} />) },
-    { id: 'obs', titulo: 'Motivo de revisión', valor: (c) => motivosDe(c).join(), celda: (c) => <Motivos codigos={motivosDe(c)} elegido={obs} conBorrador={c.pendientes.some((l) => borradores.has(l.id))} /> },
+    { id: 'obs', titulo: 'Observaciones', valor: (c) => motivosDe(c).join(), celda: (c) => <Motivos codigos={motivosDe(c)} elegido={obs} conBorrador={c.pendientes.some((l) => borradores.has(l.id))} /> },
   ];
 
   // El orden se conoce aquí para que «siguiente» sea la compra que se ve debajo.
-  const cumple = (l) => cumpleMotivo(l, obs, borradores) && (!vendedor || l.codigoVendedor === vendedor) && (!carga || deAlguna(l, elegidas));
+  const cumple = (l) => cumpleMotivo(l, obs, borradores, observadas) && (!vendedor || l.codigoVendedor === vendedor) && (!carga || deAlguna(l, elegidas));
   const filas = ordenarFilas(compras.filter((c) => c.pendientes.some(cumple)), columnas, orden);
   // La venta elegida puede haber salido de la lista (ya revisada): se sigue mostrando en el panel.
   const elegida = calculo.lineas.find((l) => l.id === idLinea) ?? null;
   const idCompra = elegida && compraDe(elegida);
-  /** Una compra se abre en su primera venta que cumple los filtros. */
-  const abrir = (id) => cambiar({ linea: filas.find((c) => c.id === id)?.pendientes.find(cumple)?.id ?? '' });
+  /** Una compra se abre en su primera venta con observación, entre las que cumplen los filtros. */
+  const abrir = (id) => cambiar({ linea: primeraPorRevisar(filas.find((c) => c.id === id)?.pendientes.filter(cumple) ?? [])?.id ?? '' });
   const cola = colaDeVentas({ filas, idLinea: idCompra, continuar: true, ir: abrir });
   const alResolver = (resueltas) => {
     const otra = pendienteEnCompra(compras.find((c) => c.id === idCompra), resueltas);
@@ -155,14 +175,14 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
           <Insignia icono={IconRevisar} />
           <p className="franja-revision__cifra"><CifraAnimada valor={progreso.fraccion} formato={porcentajeTexto} retraso={ESPERA_CAUSA} /></p>
           <Medidor fraccion={progreso.fraccion} etiqueta="Avance de la revisión" />
-          <p className="franja-revision__detalle">{progreso.resueltas} de {plural(progreso.total, 'venta resuelta', 'ventas resueltas')}</p>
+          <p className="franja-revision__detalle">{progreso.resueltas} de {plural(progreso.total, 'venta revisada', 'ventas revisadas')}</p>
         </div>
       )}
       <div className="filtros-revision">
         <BarraLista etiqueta="Filtros de las compras por revisar" visibles={filas.length} total={compras.length} unidad={['compra', 'compras']}
           filtrada={Boolean(obs || vendedor || carga)} onQuitar={quitarFiltros}
           accion={sinRespuesta.length > 0 && <BotonCopiar texto={() => textoConsultas(sinRespuesta, datosParaConsulta)}>{`Copiar ${plural(sinRespuesta.length, 'consulta', 'consultas')}`}</BotonCopiar>}>
-          <FiltroLista etiqueta="Motivo de revisión" valor={obs} onCambio={(id) => cambiar({ obs: id })} data-recorrido="motivos" opciones={opcionesMotivo} />
+          <FiltroLista etiqueta="Observaciones" valor={obs} onCambio={(id) => cambiar({ obs: id })} data-recorrido="motivos" opciones={opcionesMotivo} />
           <FiltroLista etiqueta="Vendedor" valor={vendedor} onCambio={(id) => cambiar({ vendedor: id })} opciones={opcionesVendedor} />
           {dias.length > 0 && <FiltroLista etiqueta="Carga" valor={carga} onCambio={(id) => cambiar({ carga: id })} opciones={opcionesCarga} />}
         </BarraLista>

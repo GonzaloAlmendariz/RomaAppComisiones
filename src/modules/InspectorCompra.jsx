@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ESTADO_LINEA } from '../domain/calculo.js';
+import { faltaRevisar } from '../domain/calculo.js';
 import { compraCompleta } from '../domain/compras.js';
 import { explicarVenta } from '../domain/explicacion.js';
 import { SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
@@ -22,7 +22,7 @@ const TOPE = 5;
 /** Qué conviene hacer con la venta elegida, con las decisiones y lo que ya se anotó. Sus datos van debajo, como en las demás. */
 function DecisionDeLaVenta({ linea, periodo, calculo, editable, onResuelta, revision, acciones }) {
   const { consultando, corrigiendo, equivalentes, motivos, borradores, formularioConsulta, consulta, formularioCorreccion, motivo } = revision;
-  const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
+  const pendiente = editable && faltaRevisar(linea);
   if (corrigiendo) return formularioCorreccion;
   return (
     <>
@@ -46,7 +46,7 @@ function DecisionDeLaVenta({ linea, periodo, calculo, editable, onResuelta, revi
       {!consultando && motivo}
       {pendiente && equivalentes.length > 0 && !linea.observaciones.includes('NOTA_DE_CREDITO') && (
         <section className="bloque-datos">
-          <h4>{plural(equivalentes.length, 'venta igual', 'ventas iguales')} por revisar</h4>
+          <h4>{plural(equivalentes.length, 'venta igual', 'ventas iguales')} con la misma observación</h4>
           <p className="nota">Mismo producto, precio y observación.</p>
           <ul>{equivalentes.slice(0, TOPE).map((l) => <li key={l.id}><strong>{l.nombreVendedor}</strong> <span className="nota">{documento(l)}, {fecha(l.fecha)}, {cantidad(l.cantidad, l.unidad)}</span></li>)}</ul>
           {equivalentes.length > TOPE && <p className="nota">Y {equivalentes.length - TOPE} más.</p>}
@@ -83,7 +83,7 @@ export function InspectorCompra({ linea, unidad = 'venta', periodo, calculo, edi
           <Boton icono={IconIr} className="boton--ir" aria-label={`${Unidad} siguiente`} onClick={onSiguiente} disabled={!onSiguiente} title={onSiguiente ? undefined : `Es la última ${unidad} de la lista`}>Siguiente</Boton>
         </div>
       )}
-      {!posicion && onContinuar && linea.estado !== ESTADO_LINEA.POR_REVISAR && (
+      {!posicion && onContinuar && !faltaRevisar(linea) && (
         <div className="inspector__navegacion">
           <span>{plural(quedan, `${unidad} por revisar`, `${unidad}s por revisar`)}</span>
           <Boton icono={IconSiguiente} onClick={onContinuar}>Revisar la siguiente</Boton>

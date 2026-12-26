@@ -179,7 +179,11 @@ function cambiosDeReglas(antes, ahora) {
 }
 
 const idVenta = (e) => e.linea ?? e.lineas?.[0] ?? null;
-const periodoDeVenta = (datos, id) => datos.periodos.find((p) => p.lineas.some((l) => l.id === id))?.id;
+/** El periodo de la venta. Si el mismo documento figura en varios, vale el periodo en el que se trabajaba. */
+function periodoDeVenta(datos, id, idPeriodo) {
+  const con = datos.periodos.filter((p) => p.lineas.some((l) => l.id === id));
+  return (con.find((p) => p.id === idPeriodo) ?? con[0])?.id;
+}
 
 /**
  * Agrega a los registros nuevos lo que hace falta para entenderlos después: quién hizo el cambio, en qué
@@ -199,7 +203,7 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
 
   const completar = (e) => {
     const venta = idVenta(e);
-    const id = e.periodo ?? (venta ? periodoDeVenta(nuevos, venta) : null) ?? idPeriodo;
+    const id = e.periodo ?? (venta ? periodoDeVenta(nuevos, venta, idPeriodo) : null) ?? idPeriodo;
     const [pa, pn] = [periodoCon(anterior, id), periodoCon(nuevos, id)];
     let cambios = e.cambios ?? [];
     if (e.accion === 'corregir-linea' || e.accion === 'registrar-obsequio' || e.accion === 'quitar-correccion') cambios = lineasAhora ? diferencias(lineasAntes?.get(venta), lineasAhora.get(venta), CORRECCION) : [];

@@ -3,7 +3,7 @@
 import { situacionDeLaCarga } from './avanceCarga.js';
 import { pagosPorConfirmar, saldosPorDescontar } from './avisosPago.js';
 import { situacionDelCierre } from './cierre.js';
-import { ESTADO_LINEA, nivelDeCuota } from './calculo.js';
+import { ESTADO_LINEA, faltaRevisar, nivelDeCuota } from './calculo.js';
 import { LISTA_OBS } from './observaciones.js';
 import { listasPorAplicar } from './listasAplicadas.js';
 import { productosDelPeriodo } from './listasPrecios.js';
@@ -19,18 +19,14 @@ export function conteoPorEstado(lineas) {
   return c;
 }
 
-/**
- * Avance de la revisión: de las líneas que tuvieron alguna observación,
- * cuántas ya se resolvieron (revisadas, corregidas o excluidas).
- */
-export function progresoRevision(lineas) {
-  const conObservacion = lineas.filter((l) => l.observaciones.length > 0 || l.estado === ESTADO_LINEA.CORREGIDA || l.estado === ESTADO_LINEA.EXCLUIDA);
-  const pendientes = conObservacion.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length;
-  const total = conObservacion.length;
+/** Avance de la revisión: de todas las ventas, cuántas ya se revisaron, corrigieron o excluyeron. En un periodo cerrado no queda ninguna. */
+export function progresoRevision(lineas, { cerrado = false } = {}) {
+  const total = lineas.length;
+  const pendientes = cerrado ? 0 : lineas.filter(faltaRevisar).length;
   return { total, pendientes, resueltas: total - pendientes, fraccion: total ? (total - pendientes) / total : 1 };
 }
 
-/** Líneas por revisar agrupadas por motivo, de mayor a menor. */
+/** Ventas con cada observación por resolver, de mayor a menor. */
 export function pendientesPorMotivo(lineas) {
   const c = Object.fromEntries(LISTA_OBS.map((o) => [o, 0]));
   lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).forEach((l) => l.observaciones.forEach((o) => { c[o] += 1; }));
@@ -175,7 +171,7 @@ export function tareasPendientes({ datos, periodo, calculo, hoy = hoyIso() }) {
     ...(!cerrado && periodo.filasPendientes?.length ? [{ id: 'filas-pendientes', modulo: 'carga', cantidad: periodo.filasPendientes.length, ventas: 0 }] : []),
     ...(guardadas.length ? [{ id: 'listas-guardadas', modulo: 'productos', filtro: { actualizar: '1', guardada: guardadas[0].id }, cantidad: guardadas.length, nombre: guardadas[0].nombre, desde: guardadas[0].desde, ventas: 0 }] : []),
     ...datosQueFaltan,
-    { id: 'revisar', modulo: 'revisar', cantidad: porRevisar.length, ventas: 0, ...(pedirLista ? { trasLaLista: true } : {}) },
+    { id: 'revisar', modulo: 'revisar', cantidad: cerrado ? 0 : calculo.lineas.filter(faltaRevisar).length, ventas: 0, ...(pedirLista ? { trasLaLista: true } : {}) },
     ...tareasDelCierre(datos, periodo, calculo, carga),
   ].sort((a, b) => (b.cantidad > 0) - (a.cantidad > 0));
 }

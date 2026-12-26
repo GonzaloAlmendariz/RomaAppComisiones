@@ -1,15 +1,14 @@
-// Revisión a pantalla completa: qué ventas son casos, en qué orden se recorren y qué dato
+// Revisión por compra: en qué orden se recorren las ventas y qué dato
 // falta o hay que confirmar en cada una. Funciones puras sobre ventas ya calculadas.
 
-import { ESTADO_LINEA } from './calculo.js';
+import { ESTADO_LINEA, faltaRevisar } from './calculo.js';
 import { compraDe, porCompra, resumirCompra } from './compras.js';
 import { enConsulta } from './consultas.js';
 import { OBS } from './observaciones.js';
 
-const pendiente = (l) => l.estado === ESTADO_LINEA.POR_REVISAR;
-
-/** Una venta es un caso si tuvo algo por revisar, aunque ya esté resuelta (igual que progresoRevision). */
-export const esCaso = (l) => l.observaciones.length > 0 || l.estado === ESTADO_LINEA.CORREGIDA || l.estado === ESTADO_LINEA.EXCLUIDA;
+const observada = (l) => l.estado === ESTADO_LINEA.POR_REVISAR;
+/** Dentro de una compra se empieza por lo que tiene una observación. */
+export const primeraPorRevisar = (ventas) => ventas.find(observada) ?? ventas.find(faltaRevisar) ?? null;
 
 /**
  * Los casos agrupados por vendedor, en orden alfabético. Los resueltos conservan su lugar, así
@@ -19,7 +18,7 @@ export const esCaso = (l) => l.observaciones.length > 0 || l.estado === ESTADO_L
  * Las ventas de una misma compra van juntas, y las compras, por fecha.
  * @returns [{ codigo, nombre, casos, compras: [{ clave, fecha, casos }], pendientes }]
  */
-export function casosPorVendedor(lineas, nombreDe, incluir = esCaso) {
+export function casosPorVendedor(lineas, nombreDe, incluir = () => true) {
   const grupos = new Map();
   for (const l of lineas) {
     if (!incluir(l)) continue;
@@ -29,13 +28,16 @@ export function casosPorVendedor(lineas, nombreDe, incluir = esCaso) {
   return [...grupos]
     .map(([codigo, suyas]) => {
       const compras = [...porCompra(suyas)].map(([clave, casos]) => ({ clave, fecha: casos[0].fecha ?? '', casos })).sort((a, b) => a.fecha.localeCompare(b.fecha));
-      return { codigo, nombre: nombreDe(codigo), casos: compras.flatMap((c) => c.casos), compras, pendientes: suyas.filter(pendiente).length };
+      return { codigo, nombre: nombreDe(codigo), casos: compras.flatMap((c) => c.casos), compras, pendientes: suyas.filter(faltaRevisar).length };
     })
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') || a.codigo.localeCompare(b.codigo));
 }
 
-/** Por dónde se empieza con un vendedor: su primera venta por revisar o, si no queda ninguna, su primer caso. */
-export const primerCaso = (grupo) => grupo?.casos.find(pendiente) ?? grupo?.casos[0] ?? null;
+/** Por dónde se empieza con un vendedor o una compra: su primera compra con ventas por revisar o, si no queda ninguna, la primera. */
+export function primerCaso(grupo) {
+  const compra = grupo?.compras?.find((c) => c.casos.some(faltaRevisar)) ?? grupo?.compras?.[0] ?? grupo;
+  return compra ? primeraPorRevisar(compra.casos) ?? compra.casos[0] ?? null : null;
+}
 
 /**
  * Las compras con algo por revisar, completas y en el orden en que llegaron sus ventas.
@@ -43,15 +45,15 @@ export const primerCaso = (grupo) => grupo?.casos.find(pendiente) ?? grupo?.caso
  */
 export function comprasPorRevisar(lineas) {
   return [...porCompra(lineas)]
-    .filter(([, ventas]) => ventas.some(pendiente))
-    .map(([clave, ventas]) => ({ ...resumirCompra(clave, ventas), id: clave, pendientes: ventas.filter(pendiente) }));
+    .filter(([, ventas]) => ventas.some(faltaRevisar))
+    .map(([clave, ventas]) => ({ ...resumirCompra(clave, ventas), id: clave, pendientes: ventas.filter(faltaRevisar) }));
 }
 
 /**
  * Lo que queda por decidir en la misma compra después de resolver una venta. Lo que está en consulta espera una
  * respuesta, así que no detiene el paso a la compra siguiente.
  */
-export const pendienteEnCompra = (compra, resueltas) => compra?.pendientes.find((l) => !resueltas.has(l.id) && !enConsulta(l)) ?? null;
+export const pendienteEnCompra = (compra, resueltas) => primeraPorRevisar(compra?.pendientes.filter((l) => !resueltas.has(l.id) && !enConsulta(l)) ?? []);
 
 /** El vendedor siguiente que todavía tiene ventas por revisar, dando la vuelta a la lista. null si no queda ninguno. */
 export function vendedorSiguiente(grupos, codigo) {
@@ -66,8 +68,9 @@ export function vendedorSiguiente(grupos, codigo) {
  */
 export function casoSiguiente(casos, idCaso, resueltas = new Set()) {
   const i = casos.findIndex((l) => l.id === idCaso);
-  const siguientes = [...casos.slice(i + 1), ...casos.slice(0, Math.max(0, i))].filter((l) => pendiente(l) && !resueltas.has(l.id));
-  return siguientes.find((l) => i >= 0 && compraDe(l) === compraDe(casos[i])) ?? siguientes[0] ?? null;
+  const siguientes = [...casos.slice(i + 1), ...casos.slice(0, Math.max(0, i))].filter((l) => faltaRevisar(l) && !resueltas.has(l.id));
+  const deCompra = (clave) => primeraPorRevisar(siguientes.filter((l) => compraDe(l) === clave));
+  return (i >= 0 ? deCompra(compraDe(casos[i])) : null) ?? (siguientes.length ? deCompra(compraDe(siguientes[0])) : null);
 }
 
 /** Datos de una venta que se comprueban antes de decidir, con los motivos que los ponen en duda. */
@@ -95,7 +98,7 @@ export function comprobarCaso(linea) {
   const tiene = (codigos = []) => codigos.find((c) => linea.observaciones.includes(c));
   return DATOS.map(({ id, falta, confirmar, necesita }) => {
     const motivo = tiene(falta) ?? tiene(confirmar) ?? null;
-    if (motivo) return { id, motivo, estado: !pendiente(linea) ? 'resuelto' : tiene(falta) ? 'falta' : 'confirmar' };
+    if (motivo) return { id, motivo, estado: !observada(linea) ? 'resuelto' : tiene(falta) ? 'falta' : 'confirmar' };
     if (necesita && tiene(DATOS.find((d) => d.id === necesita).falta)) return { id, motivo: null, estado: 'espera' };
     return { id, motivo: null, estado: 'completo' };
   });

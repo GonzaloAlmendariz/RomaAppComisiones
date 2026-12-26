@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ESTADO_LINEA } from '../domain/calculo.js';
+import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { leerMonto, sumar } from '../domain/dinero.js';
 import { productosDelPeriodo } from '../domain/listasPrecios.js';
 import { enConsulta } from '../domain/consultas.js';
@@ -32,7 +32,7 @@ export const ESTADOS_PERIODO = {
 
 export const ESTADOS_LINEA = {
   [ESTADO_LINEA.CALCULADA]: { nombre: 'Calculada', tono: 'exito' },
-  [ESTADO_LINEA.POR_REVISAR]: { nombre: 'Por revisar', tono: 'advertencia' },
+  [ESTADO_LINEA.POR_REVISAR]: { nombre: 'Con observación', tono: 'advertencia' },
   [ESTADO_LINEA.CORREGIDA]: { nombre: 'Corregida', tono: 'corregido' },
   [ESTADO_LINEA.EXCLUIDA]: { nombre: 'Excluida', tono: 'neutro' },
 };
@@ -138,7 +138,9 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
     const soloMotivo = !enLista && linea.correccion && motivo !== (linea.detalleCorreccion?.motivo ?? '');
     if (!hayCambios && !soloMotivo) { onCerrar(); return; }
     const quien = { persona: perfil.nombre, fecha: new Date().toISOString() };
-    const definitivo = enLista ? cambio : corregirLinea(periodo.id, linea.id, valores, { ...(motivo ? { motivo } : {}), ...quien });
+    // Completar el dato en la lista también es una decisión sobre esta venta. Si le queda otra observación, sigue por revisar.
+    const completa = enLista && compararEfecto(datos, periodo.id, calculo, cambio).lineas.get(linea.id)?.estado === ESTADO_LINEA.CALCULADA;
+    const definitivo = enLista ? todos(cambio, ...(completa ? [marcarRevisada(periodo.id, linea.id)] : [])) : corregirLinea(periodo.id, linea.id, valores, { ...(motivo ? { motivo } : {}), ...quien });
     borrador.terminar();
     const resueltas = compararEfecto(datos, periodo.id, calculo, definitivo).lineas;
     mutate(todos(definitivo, registrar(enLista
@@ -151,7 +153,7 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
       pagos: { periodo, calculo, vendedor: enLista && delProducto > 1 ? undefined : vendedor },
     });
     onCerrar();
-    onGuardada?.(new Set([...resueltas.values()].filter((l) => l.estado !== ESTADO_LINEA.POR_REVISAR).map((l) => l.id)));
+    onGuardada?.(new Set([...resueltas.values()].filter((l) => !faltaRevisar(l)).map((l) => l.id)));
   };
 
   const referencia = { precioReal: [linea.precioVenta, 'el precio de venta'], comision1: [linea.comision1 ?? linea.comision2, linea.comision1 === null ? 'la Comisión 2' : 'la actual'], comision2: [linea.comision2 ?? linea.comision1, linea.comision2 === null ? 'la Comisión 1' : 'la actual'] };
@@ -175,7 +177,7 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
         ['Comisión de la venta', { antes: linea.comision, despues: despues.comision }],
         enLista && delProducto > 1 && ['Comisiones del periodo', efecto?.comisiones ?? igual(sumar(calculo.liquidaciones.map((l) => l.comisiones)))],
         [`Total de ${vendedor.nombre}`, efecto?.vendedores.get(vendedor.codigo) ?? igual(liquidacion?.totalAPagar ?? 0)],
-        enLista && ['Ventas por revisar', efecto?.porRevisar ?? igual(calculo.lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length), (n) => numero(n, 0)],
+        enLista && ['Ventas con observación', efecto?.porRevisar ?? igual(calculo.lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length), (n) => numero(n, 0)],
       ]}>
         {enLista && precioEnLista && <p className="nota">{precioEnLista[1]} en la lista: {soles(paraLista[precioEnLista[0]])}</p>}
         {despues.observaciones.some((o) => ['SIN_COMISION_CONFIGURADA', 'SIN_COMISION_1'].includes(o)) && <p className="nota">Falta la comisión. Hasta completarla, la venta suma S/ 0.</p>}
@@ -209,13 +211,13 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
   );
 }
 
-/** Una venta con observación que alguien aceptó: figura como calculada, igual que las que no tuvieron observación. */
-const seReviso = (linea) => linea.estado === ESTADO_LINEA.CALCULADA && linea.revisada === true && linea.observaciones.length > 0;
+/** Una venta que alguien confirmó. Marcarla como Provis también la da por revisada, y eso se quita con la marca. */
+export const seReviso = (linea) => linea.estado === ESTADO_LINEA.CALCULADA && linea.revisada === true && !linea.provis;
 
-/** Dice por qué una venta con observación ya no está por revisar. */
+/** Dice que la venta ya se revisó. */
 export function NotaRevisada({ linea }) {
   if (linea.clienteCuenta) return <p className="nota">Confirmaste que cuentan las ventas de este cliente.</p>;
-  return seReviso(linea) ? <p className="nota">Se marcó como revisada con esta observación.</p> : null;
+  return seReviso(linea) ? <p className="nota">Se marcó como revisada{linea.observaciones.length > 0 && ' con esta observación'}.</p> : null;
 }
 
 /** Corrección guardada: qué se cambió, por qué, quién y cuándo. */
@@ -315,7 +317,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
 
   // La consulta tiene su propia sección, con la pregunta y la respuesta.
   const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
-  const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
+  const pendiente = faltaRevisar(linea);
   const recomendada = pendiente ? accionRecomendada(linea.observaciones) : null;
   // Una respuesta escrita y sin guardar se guarda con la decisión, que cierra la consulta.
   const conRespuesta = (fn) => {
@@ -385,7 +387,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         )
       ) });
       // Una nota de crédito se compara con su propia venta, así que no se marca en grupo.
-      if (recomendada === 'revisada' && equivalentes.length && !linea.observaciones.includes('NOTA_DE_CREDITO')) {
+      if (recomendada === 'revisada' && linea.observaciones.length && equivalentes.length && !linea.observaciones.includes('NOTA_DE_CREDITO')) {
         const ids = [linea.id, ...equivalentes.map((l) => l.id)];
         lista.push({ id: 'equivalentes', boton: (
           <Boton icono={IconMarcarRevisada} onClick={() => {

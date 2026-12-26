@@ -28,7 +28,7 @@ comunicar:
 
 | Significado | Uso |
 |---|---|
-| Estado de la línea | Calculada, Por revisar, Corregida a mano, Excluida |
+| Estado de la línea | Calculada, Con observación, Corregida a mano, Excluida |
 | Signo del monto | Sobreprecio o ajuste negativo frente a positivo |
 | Avance de cuota | Bajo el nivel 1, nivel 1 alcanzado, nivel 2 alcanzado |
 | Estado del periodo | En carga, En revisión, En visto bueno, Cerrado |
@@ -433,7 +433,7 @@ Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea u
 - **La hoja de cada vendedor sigue el orden de su Excel:** las ventas como vienen de SIEERP, luego el precio real,
   las dos comisiones, la que se paga, el sobreprecio y las observaciones, y al pie la cuota y la liquidación.
 - **Fórmulas:** la liquidación se calcula sobre la columna Comisión. Si se corrige una venta, el total cambia.
-- **Observaciones:** "PR" en las ventas Provis, como ella las marca. Lo que falta revisar empieza con "Por revisar".
+- **Observaciones:** "PR" en las ventas Provis, como ella las marca. Lo que falta resolver empieza con "Con observación".
   Que un vendedor no alcanzó la cuota se dice una vez, al pie, y no en cada venta.
 - **Salieron de esa hoja** las tarjetas de cifras, el cálculo contado en frases, la lista de precios, la unidad y el
   estado. Están en "Todas las ventas", en el PDF o en la app.
@@ -581,11 +581,16 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
   productos se vean sin desplazar en la laptop de la encargada.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
 - **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras.
-  "Motivo de revisión" muestra todos los motivos de la compra, uno por línea, y las celdas se centran a lo alto. El
+  "Observaciones" muestra todas las de la compra, una por línea, y las celdas se centran a lo alto. El
   panel muestra la misma compra que la pantalla completa. Por su ancho, pone las cifras de cada venta en dos columnas
   y las decisiones dentro de la venta elegida. El avance y el número del menú siguen contando ventas, porque
   la decisión se guarda por venta. Al resolver una se sigue con las otras de la compra y después con la compra siguiente.
   En Vendedores la lista es por venta, porque es la de la liquidación, y el panel también abre la compra.
+- **Se revisan todas las ventas** (2026-12-26): la encargada mira todas las compras, no solo las que la app señala. La
+  lista, la pantalla completa, el avance y el número del menú cuentan todas (`faltaRevisar`). La observación aparece solo
+  donde la hay y el filtro separa las compras con y sin observaciones. Dentro de una compra se empieza por las
+  ventas con observación. Para el visto bueno y el cierre se sigue exigiendo solo resolver las observaciones, y los
+  reportes salen como borrador por la misma causa. En esas pantallas se dice "con observación" y no "por revisar".
 - **Acciones del panel:** al pie queda solo la recomendada. Las demás van con el producto, para que en una laptop el
   detalle conserve su espacio.
 - **Producto desde la revisión:** "Editar producto" abre el mismo formulario del catálogo encima de la compra, en el

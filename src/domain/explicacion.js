@@ -189,7 +189,7 @@ function pasoComisiones(liq, lineas, fila) {
     if (liq.provis.exceso) avisos.push(`Como no alcanzó la cuota, de la comisión Provis se pagan ${soles(liq.provis.deposito)}. Los otros ${soles(liq.provis.exceso)} no se pagan.`);
   }
   if (liq.provis?.agregado) avisos.push(`Incluye ${soles(liq.provis.agregado)} de comisión Provis escritos a mano, que no están en sus ventas marcadas.`);
-  if (liq.porRevisar) avisos.push(liq.porRevisar === 1 ? 'Queda 1 venta por revisar. El monto puede cambiar.' : `Quedan ${liq.porRevisar} ventas por revisar. El monto puede cambiar.`);
+  if (liq.porRevisar) avisos.push(liq.porRevisar === 1 ? 'Queda 1 venta con observación por resolver. El monto puede cambiar.' : `Quedan ${liq.porRevisar} ventas con observación por resolver. El monto puede cambiar.`);
   const ajuste = (liq.provis?.agregado ?? 0) - (liq.provis?.exceso ?? 0);
   return {
     id: 'comisiones', titulo: 'Comisiones', avisos, provisional: null,

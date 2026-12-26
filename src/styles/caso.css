@@ -294,6 +294,7 @@
 .compra__total dt { color: var(--color-tinta-2); }
 .compra__total dd { margin: 0; font-weight: var(--peso-fuerte); }
 /* En el panel lateral, los datos de la venta van en dos filas de dos. */
+@container (max-width: 40rem) { .venta-detalle__cuentas { grid-template-columns: minmax(0, 1fr); } }
 @container (max-width: 34rem) {
   .compra__cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .compra__cifra:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; }
@@ -304,7 +305,6 @@
   .compra__nombre > :last-child { margin-inline-start: auto; }
   .compra__decision { margin-inline: var(--espacio-3); }
   .venta-detalle { padding-inline: var(--espacio-3); }
-  .venta-detalle__cuentas { grid-template-columns: minmax(0, 1fr); }
   .compra__documento:has(> .boton) > h4 { flex: 1; }
   .compra__documento:has(> .boton) > p { order: 1; flex-basis: 100%; }
 }

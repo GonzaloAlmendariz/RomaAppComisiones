@@ -69,21 +69,21 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Concepto | Palabra elegida | Vetadas |
 |---|---|---|
 | Venta calculada sin problemas | Calculada | ok, procesada, válida |
-| Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
-| Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
+| Venta que nadie ha revisado todavía, con o sin observación | Por revisar | alerta, excepción, incidencia, warning, flag |
+| Lo que hay que resolver en una venta antes del cierre | Observación | error, issue, alerta, motivo de revisión |
 | El mismo producto de un documento, que el Excel trae más de una vez con datos distintos | Versiones de una misma venta | duplicado, conflicto | Si los datos son iguales, es una fila repetida |
 | Venta ya cargada que un archivo posterior no trae | Ausente | perdida, faltante, anulada (no se sabe si lo está) |
 | Vendedor cuya última venta cargada quedó atrás de las demás | Por confirmar | atrasado, incompleto, pendiente |
 | Vendedor sin ventas en esos días, confirmado por la persona | No vendió | inactivo, vacío |
 | Precio de una lista nueva que se aleja de lo conocido | Precio por comprobar | error, anomalía, atípico |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
-| Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
+| Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con observaciones por resolver |
 | Lo escrito que quedó sin guardar, reunido en el Inicio | Trabajo sin terminar | borradores pendientes | Cada uno se continúa o se descarta |
 | Tareas que esperan a que estén todas las ventas | Más adelante | bloqueadas, futuras | No se cuentan entre las pendientes |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |
 | Venta que no cuenta para la comisión | Excluida | ignorada, descartada, eliminada |
 | Periodo recién abierto | En carga | draft, borrador |
-| Periodo con ventas por revisar | En revisión | pendiente, abierto |
+| Periodo con observaciones por resolver | En revisión | pendiente, abierto |
 | Periodo enviado a los vendedores | En visto bueno | en aprobación |
 | Vendedor que todavía no responde | Pendiente | en espera |
 | Vendedor que dio su visto bueno | Recibido | aprobado, firmado |

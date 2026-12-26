@@ -44,7 +44,7 @@ const corregirVenta = () => flujo('corregir', '/revisar?obs=SIN_PRECIO_REAL', as
   await p.locator('.efecto').waitFor();
   await p.getByRole('button', { name: 'Guardar en la lista' }).click();
   await p.locator('.aviso').waitFor();
-  comprobar('completar la lista resuelve varias ventas', antes - (await contador()) > 1, `${antes} a ${await contador()}`);
+  comprobar('completar la lista resuelve la venta abierta', antes - (await contador()) === 1, `${antes} a ${await contador()}`);
   await deshacer(p);
   await p.locator('.inspector form').waitFor();
   comprobar('deshacer devuelve los datos', (await contador()) === antes);
@@ -58,7 +58,8 @@ const corregirVenta = () => flujo('corregir', '/revisar?obs=SIN_PRECIO_REAL', as
   await p.goto(`${new URL(p.url()).origin}/revisar?periodo=2026-09&linea=${encodeURIComponent(venta)}`);
   await p.locator('.inspector').waitFor();
   comprobar('el motivo y la persona quedan en la venta', /Motivo: Precio autorizado[\s\S]*Marta Rojas/.test(await p.locator('.inspector').innerText()));
-  await p.getByRole('button', { name: 'Revisar la siguiente' }).click();
+  // La compra sigue en la lista si le quedan otras ventas por revisar.
+  await p.getByRole('button', { name: /^(Revisar la siguiente|Compra siguiente)$/ }).click();
   comprobar('sigue con la próxima venta', new URL(p.url()).searchParams.get('linea') !== venta);
 });
 
@@ -106,15 +107,15 @@ const actualizarVentas = () => flujo('actualización', '/carga', async (p) => {
   const elena = { cdVend: '88', NOMBRE_VENDEDOR: 'ELENA RIOS CAMPOS' };
   const baja = venta({ NroDoc: '0000009', Precio: 17, ...elena });
   await cargar('semana-1.xlsx', [venta(elena), baja]);
-  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.getByRole('button', { name: /^Revisar \d+ ventas? de esta carga$/ }).click();
   await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
   await p.locator('tbody tr[data-index="0"]').click();
   comprobar('muestra solo lo que llegó con la carga', (await p.locator('tbody tr[data-index]').count()) === 1);
-  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.getByRole('button', { name: 'Marcar 2 como revisados' }).click();
   await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
   await cargar('semana-2.xlsx', [venta(elena), { ...baja, Precio: 16, Total: 160 }]);
-  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.getByRole('button', { name: /^Revisar \d+ ventas? de esta carga$/ }).click();
   await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
   await p.locator('tbody tr[data-index="0"]').click();
   const texto = await p.locator('.inspector').innerText();
@@ -167,9 +168,9 @@ const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
   const alInicio = await contador();
   const baja = venta({ NroDoc: '0000009', Precio: 17 });
   await cargar('semana-1.xlsx', [venta(), baja]);
-  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.getByRole('button', { name: /^Revisar \d+ ventas? de esta carga$/ }).click();
   await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
-  await p.getByRole('button', { name: 'Marcar como revisada' }).click();
+  await p.getByRole('button', { name: 'Marcar 2 como revisados' }).click();
   await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
   await cargar('semana-2.xlsx', [venta(), { ...baja, Precio: 16, Total: 160 }, venta({ NroDoc: '0000010' })]);
@@ -192,7 +193,7 @@ const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
   await boton('semana-1.xlsx').click();
   await panel.locator('.efecto').waitFor();
   const conTrabajo = await panel.innerText();
-  comprobar('avisa de las ventas que salen con decisiones', /1\s+Salen con decisiones/.test(conTrabajo) && /1 venta que sale ya está revisada/.test(conTrabajo), conTrabajo);
+  comprobar('avisa de las ventas que salen con decisiones', /2\s+Salen con decisiones/.test(conTrabajo) && /2 ventas que salen ya están revisadas/.test(conTrabajo), conTrabajo);
   await panel.getByRole('button', { name: 'Deshacer carga' }).click();
   await p.getByText('No hay archivos cargados').or(p.getByText('Las ventas de demostración no vienen de un archivo.')).waitFor();
   await cargar('otra-vez.xlsx', [venta(), baja]);
@@ -234,7 +235,7 @@ const repartoYAusentes = () => flujo('reparto', '/carga', async (p) => {
   const detalle = await p.locator('.inspector').innerText();
   comprobar('la ausente espera una decisión', /Ausente en el archivo/.test(detalle) && /0000102/.test(detalle), detalle);
   await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
-  await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
+  await p.locator('tbody').getByText('Ausente en el archivo').waitFor({ state: 'detached' });
 });
 
 // La marca "PR" del Excel llega después que las ventas: se agrega sin repetirlas y se puede deshacer.
@@ -515,8 +516,8 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
 
   antes = caso();
   await p.getByRole('button', { name: /arcar como revisada/ }).first().click();
-  await llega(3);
-  comprobar('resolver abre el siguiente y conserva el lugar', /^Compra 3 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === resueltos + 1, await lugar());
+  await cambia(antes);
+  comprobar('resolver abre la venta siguiente, primero la de la misma compra', /^Compra 2 de/.test(await lugar()) && (await pendientes()) === total - 1 && (await p.locator('.caso-pieza--listo').count()) === resueltos, await lugar());
   const siguiente = caso();
   await deshacer(p);
   await cambia(siguiente);
@@ -1172,7 +1173,7 @@ const efectoDeLista = () => flujo('efecto de la lista', '/productos?periodo=2026
   await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-09`);
   await p.setInputFiles('.zona-archivo input', archivo('una-venta.xlsx', [venta({ NroDoc: '0000401', Fecha: '2026-08-24', Precio: 17, cdVend: '05', NOMBRE_VENDEDOR: 'LUIS PAREDES SOTO' })]));
   await p.locator('.carga__acciones .boton--primario').click();
-  await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+  await p.getByRole('button', { name: /^Revisar \d+ ventas? de esta carga$/ }).click();
   await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
   await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();

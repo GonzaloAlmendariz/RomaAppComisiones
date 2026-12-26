@@ -6,7 +6,7 @@ import { ARCHIVOS_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
 import { columnasVisibles } from '../domain/formatos.js';
 import { cambiosDentroDelPeriodo, productosDelPeriodo } from '../domain/listasPrecios.js';
-import { calcularPeriodo, nombreTotal } from '../domain/calculo.js';
+import { calcularPeriodo, faltaRevisar, nombreTotal } from '../domain/calculo.js';
 import { columnasRecordadas, recordarColumnas } from '../domain/columnasPropias.js';
 import { filasDanadas, repartirFilas } from '../domain/filasPendientes.js';
 import { simple } from '../domain/formatos.js';
@@ -426,7 +426,7 @@ export default function Carga() {
   const otrosAnteriores = partes.filter((p) => p.id !== parte?.id && p.comparacion.cambiadas.some((c) => c.vuelve));
   const grupos = new Set([...(comparacion?.versiones.values() ?? [])].map((v) => v.grupo));
   const porDecidir = distintas.filter((d) => grupos.has(d.grupo));
-  const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
+  const porRevisar = calculo.lineas.filter(faltaRevisar).length;
 
   const irAPeriodo = (id) => setParams((p) => { const n = new URLSearchParams(p); n.set('periodo', id); return n; });
 
@@ -484,7 +484,7 @@ export default function Carga() {
   const calculoDe = (id) => (id === periodo.id ? calculo : calcularPeriodo(datos, datos.periodos.find((p) => p.id === id)));
   const historial = useMemo(() => {
     return cargasRecientes(datos.periodos)
-      .map((c) => ({ ...c, pendientes: calculoDe(c.periodo).lineas.filter((l) => l.estado === 'por-revisar' && esDeCarga(l, c.id)).length }));
+      .map((c) => ({ ...c, pendientes: calculoDe(c.periodo).lineas.filter((l) => faltaRevisar(l) && esDeCarga(l, c.id)).length }));
   }, [datos, periodo, calculo]);
   // Los archivos de un mismo día son una sola carga, que se deshace completa o por archivo.
   const dias = cargasPorDia(historial).map(({ cargas, ...g }) => {
@@ -494,7 +494,7 @@ export default function Carga() {
     return {
       ...g, cargas, filtro: g.dia, ids: cargas.map((c) => c.id), archivo: `${cargas.length} archivos`, vendedores: new Set(cargas.flatMap((c) => c.vendedores ?? [])).size,
       desde: extremo('desde', false), hasta: extremo('hasta', true), nuevas: suma('nuevas'), cambiadas: suma('cambiadas'),
-      pendientes: calculoDe(g.periodo).lineas.filter((l) => l.estado === 'por-revisar' && cargas.some((c) => esDeCarga(l, c.id))).length,
+      pendientes: calculoDe(g.periodo).lineas.filter((l) => faltaRevisar(l) && cargas.some((c) => esDeCarga(l, c.id))).length,
     };
   });
   const delDia = dias.filter((c) => c.periodo === periodo.id);
@@ -713,7 +713,7 @@ export default function Carga() {
 
             {parte.cambian > 0 && efecto && (
               <Efecto titulo={varios ? 'Resultado al cargar en este periodo' : 'Resultado al cargar'} filas={[
-                ['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)],
+                ['Ventas con observación', efecto.porRevisar, (n) => numero(n, 0)],
                 [nombreTotal(suPeriodo), efecto.total],
               ]} />
             )}

@@ -137,9 +137,14 @@ export function rutas() {
         await p.getByLabel('Precio real', { exact: true }).fill('41,50');
         await p.getByRole('radio', { name: 'Solo en esta venta' }).check();
         await p.getByLabel('Motivo (opcional)').fill('Precio autorizado por jefatura');
+        const corregida = p.url();
         await p.getByRole('button', { name: 'Guardar corrección' }).click();
         await p.locator('.aviso').waitFor();
+        // La siguiente es otra venta de la misma compra: se espera a que quede elegida.
+        await p.waitForFunction((u) => window.location.href !== u, corregida);
+        await p.locator('.compra__producto--actual', { hasNotText: 'NUEVO NEGRO' }).waitFor();
         await p.getByRole('button', { name: 'Excluir venta' }).click();
+        await p.locator('.aviso', { hasText: 'Excluiste' }).waitFor();
         await p.locator('.riel').getByRole('link', { name: 'Vendedores' }).click();
         await p.getByRole('tab', { name: 'Cuotas y descuentos' }).click();
         for (const [celda, monto] of [['0-3', '55'], ['1-3', '60'], ['1-0', '90000']]) await p.locator(`[data-celda="${celda}"]`).fill(monto);
@@ -278,7 +283,7 @@ export function rutas() {
       id: 'completa-decidida', url: '/revisar?vista=completa',
       preparar: async (p) => {
         await p.getByRole('button', { name: 'Excluir venta' }).click();
-        await p.locator('.caso-pieza--excluido').click();
+        await p.locator('.caso').getByRole('link', { name: /^Cambiar / }).first().click();
         await p.getByRole('button', { name: /[Ii]ncluir/ }).waitFor();
       },
     },
@@ -391,7 +396,7 @@ export function rutas() {
           await p.locator('.carga__acciones .boton--primario').click();
           await p.locator('[data-recorrido="carga-anteriores"] tbody').getByText(nombre).waitFor();
         }
-        await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
+        await p.getByRole('button', { name: /ventas? de esta carga/ }).click();
         await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.locator('.inspector').waitFor();
       },
@@ -410,7 +415,7 @@ export function rutas() {
         };
         await cargar('semana-1.xlsx', SEMANA_1);
         await cargar('semana-2.xlsx', [...SEMANA_2, { ...SEMANA_1[0], NroDoc: '0000019', Precio: 17, Total: 170 }]);
-        await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).or(p.getByRole('button', { name: /ventas de esta carga/ })).click();
+        await p.getByRole('button', { name: /ventas? de esta carga/ }).click();
         await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Marcar como revisada' }).click();
         await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();

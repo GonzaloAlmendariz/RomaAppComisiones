@@ -105,7 +105,7 @@ const TEXTO_TAREA = {
     pendiente: (t) => (t.parcial ? `Entregar ${plural(t.cantidad, 'liquidación lista', 'liquidaciones listas')}`
       : t.enviado ? `Registrar la respuesta de ${plural(t.cantidad, 'vendedor', 'vendedores')}` : 'Enviar las liquidaciones a visto bueno'),
     detalle: (t) => (t.luego ? 'Si las necesitas antes, puedes enviarlas desde Reportes.'
-      : t.parcial ? 'Esos vendedores ya no tienen ventas por revisar. Puedes registrar su visto bueno.' : 'Cada vendedor revisa su liquidación antes del cierre.'),
+      : t.parcial ? 'Esos vendedores ya no tienen observaciones por resolver. Puedes registrar su visto bueno.' : 'Cada vendedor revisa su liquidación antes del cierre.'),
     listo: 'Todos los vendedores respondieron',
   },
   cierre: {

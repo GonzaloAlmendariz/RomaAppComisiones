@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularPeriodo } from './calculo.js';
+import { calcularPeriodo, faltaRevisar } from './calculo.js';
 import { progresoRevision } from './analisis.js';
 import { casosPorVendedor, casoSiguiente, comprasPorRevisar, comprobarCaso, pendienteEnCompra, primerCaso, vendedorSiguiente } from './caso.js';
 import { datosDemo } from './demo.js';
@@ -8,24 +8,26 @@ import { LISTA_OBS } from './observaciones.js';
 import { marcarRevisada } from '../store/mutators.js';
 
 const venta = (id, codigoVendedor, estado = 'por-revisar', observaciones = ['PRECIO_CERO']) => ({ id, codigoVendedor, estado, observaciones });
+/** Una venta ya revisada. */
+const vista = (id, v) => ({ ...venta(id, v, 'calculada'), revisada: true });
 const nombres = { a: 'Ana', b: 'Bruno', c: 'Carla' };
 const agrupar = (ls) => casosPorVendedor(ls, (c) => nombres[c]);
 
-test('los casos se agrupan por vendedor y los resueltos conservan su lugar', () => {
-  const g = agrupar([venta(1, 'b'), venta(2, 'a', 'calculada'), venta(3, 'a'), venta(4, 'a', 'calculada', [])]);
-  assert.deepEqual(g.map((x) => [x.nombre, x.casos.map((l) => l.id), x.pendientes]), [['Ana', [2, 3], 1], ['Bruno', [1], 1]]);
+test('todas las ventas se agrupan por vendedor, también las que no tienen observaciones, y las revisadas conservan su lugar', () => {
+  const g = agrupar([venta(1, 'b'), vista(2, 'a'), venta(4, 'a', 'calculada', []), venta(3, 'a')]);
+  assert.deepEqual(g.map((x) => [x.nombre, x.casos.map((l) => l.id), x.pendientes]), [['Ana', [2, 4, 3], 2], ['Bruno', [1], 1]]);
   assert.equal(primerCaso(g[0]).id, 3);
 });
 
 test('al resolver se pasa a la siguiente por revisar, después a las anteriores y luego a nadie', () => {
-  const casos = [venta(1, 'a'), venta(2, 'a'), venta(3, 'a', 'calculada'), venta(4, 'a')];
+  const casos = [venta(1, 'a'), venta(2, 'a'), vista(3, 'a'), venta(4, 'a')];
   assert.equal(casoSiguiente(casos, 2, new Set([2])).id, 4);
   assert.equal(casoSiguiente(casos, 4, new Set([4])).id, 1);
   assert.equal(casoSiguiente(casos, 1, new Set([1, 2, 4])), null);
 });
 
 test('el vendedor siguiente es el que todavía tiene ventas por revisar', () => {
-  const g = agrupar([venta(1, 'a'), venta(2, 'b', 'calculada'), venta(3, 'c')]);
+  const g = agrupar([venta(1, 'a'), vista(2, 'b'), venta(3, 'c')]);
   assert.equal(vendedorSiguiente(g, 'a').codigo, 'c');
   assert.equal(vendedorSiguiente(g, 'c').codigo, 'a');
   assert.equal(vendedorSiguiente(agrupar([venta(1, 'a')]), 'a'), null);
@@ -62,14 +64,15 @@ test('la lista reúne por compra, completa, todo lo que está por revisar', () =
   const datos = datosDemo();
   const { lineas } = calcularPeriodo(datos, datos.periodos.at(-1));
   const compras = comprasPorRevisar(lineas);
-  const pendientes = lineas.filter((l) => l.estado === 'por-revisar');
+  const pendientes = lineas.filter(faltaRevisar);
+  assert.ok(pendientes.some((l) => !l.observaciones.length), 'también las ventas sin observaciones');
   assert.equal(compras.reduce((a, c) => a + c.pendientes.length, 0), pendientes.length);
   assert.ok(compras.length < pendientes.length);
   assert.ok(compras.some((c) => c.ventas.length > c.pendientes.length));
 });
 
 test('después de resolver una venta sigue otra de la misma compra, salvo la que está en consulta', () => {
-  const compra = { pendientes: [{ id: 'a', observaciones: [] }, { id: 'b', observaciones: ['EN_CONSULTA'], consulta: { pregunta: '¿?' } }, { id: 'c', observaciones: [] }] };
+  const compra = { pendientes: [{ id: 'a', estado: 'por-revisar', observaciones: [] }, { id: 'b', estado: 'por-revisar', observaciones: ['EN_CONSULTA'], consulta: { pregunta: '¿?' } }, { id: 'c', estado: 'por-revisar', observaciones: [] }] };
   assert.equal(pendienteEnCompra(compra, new Set(['a'])).id, 'c');
   assert.equal(pendienteEnCompra(compra, new Set(['a', 'c'])), null);
   assert.equal(pendienteEnCompra(undefined, new Set()), null);

@@ -49,7 +49,7 @@ function MotivosDeLaVenta({ linea, periodo, calculo, saldo }) {
   }), [periodo, datos, saldo, calculo, linea]);
   if (!motivos.length) return null;
   return (
-    <div className="caso-motivos" role="group" aria-label="Motivo de la revisión" data-recorrido="caso-motivo">
+    <div className="caso-motivos" role="group" aria-label="Observaciones de la venta" data-recorrido="caso-motivo">
       {motivos.map((o) => (
         <div key={o} className="caso-motivo">
           <IconObservacion className="icono" aria-hidden="true" />

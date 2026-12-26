@@ -222,7 +222,7 @@ export function PanelProducto({ abierto, original, previo: registrado, porConfir
           <Efecto filas={[
             ['Ventas con cambios', { antes: efecto.ventas, despues: efecto.ventas }, (n) => numero(n, 0)],
             ['Comisiones del periodo', efecto.comisiones],
-            ['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)],
+            ['Ventas con observación', efecto.porRevisar, (n) => numero(n, 0)],
           ]} />
         )}
         {soloLectura && <p className="nota">El periodo está cerrado y su lista de precios no se puede cambiar.</p>}

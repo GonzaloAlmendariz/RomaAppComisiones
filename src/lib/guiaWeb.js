@@ -7,7 +7,7 @@ const CAMBIOS = {
   // La web empieza vacía: no hay demostración que quitar.
   'datos-propios': (t) => ({ dice: ['empezar de verdad', 'usar mis propios datos', 'qué cargo primero', 'por dónde empiezo'], resumen: 'Primero la lista de precios y después las ventas.', falta: undefined, pasos: t.pasos.slice(1) }),
   'exportar-reportes': (t) => ({
-    pasos: t.pasos.map((p) => (p.en === 'reporte-formatos' ? { ...p, texto: `Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas por revisar, el documento sale marcado como borrador. ${DESCARGA}` } : p)),
+    pasos: t.pasos.map((p) => (p.en === 'reporte-formatos' ? { ...p, texto: `Usa el PDF para imprimir y firmar el visto bueno, y el Excel para revisar la fórmula de cada monto. Si quedan ventas con observación, el documento sale marcado como borrador. ${DESCARGA}` } : p)),
   }),
   'guardar-copia': () => ({
     resumen: 'Se guarda sola en línea, una por cada día con cambios.',

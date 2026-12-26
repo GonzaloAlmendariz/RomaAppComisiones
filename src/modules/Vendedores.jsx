@@ -84,7 +84,7 @@ export function ListaVendedores() {
       celda: (l) => (
         <span className="celda-grafico">
           <BarraSegmentada etiqueta={`Ventas de ${nombrePropio(l.vendedor.nombre)}`} segmentos={segmentosEstado(lineasDe(l.codigoVendedor))} compacta leyenda={false} />
-          <span className="nota">{l.porRevisar ? plural(l.porRevisar, 'por revisar', 'por revisar') : 'Sin ventas por revisar'}</span>
+          <span className="nota">{l.porRevisar ? `${l.porRevisar} con observación` : 'Sin observaciones por resolver'}</span>
         </span>
       ) },
   ];
@@ -506,7 +506,7 @@ export function DetalleVendedor() {
   return (
     <div className="pagina pagina--workbench">
       <PageHeader volver={volver} medio={<Avatar nombre={liq.vendedor.nombre} grande />} antetitulo={`${nombrePeriodo(periodo)}, código ${codigo}`} titulo={nombrePropio(liq.vendedor.nombre)}
-        estado={<>{liq.porRevisar ? <Chip tono="advertencia">{plural(liq.porRevisar, 'venta por revisar', 'ventas por revisar')}</Chip> : <Chip tono="exito">Sin ventas por revisar</Chip>}<ReglasPorConfirmar periodo={periodo} /></>}
+        estado={<>{liq.porRevisar ? <Chip tono="advertencia">{plural(liq.porRevisar, 'venta con observación', 'ventas con observación')}</Chip> : <Chip tono="exito">Sin observaciones por resolver</Chip>}<ReglasPorConfirmar periodo={periodo} /></>}
         acciones={(
           <>
             <Link className="boton boton--secundario" to={rutaDe('historial', { periodo: periodo.id, vendedor: codigo })}>
@@ -569,7 +569,7 @@ export function DetalleVendedor() {
             </div>
             <div className="franja__bloque">
               <Heroe etiqueta="Estado de las ventas" icono={IconRevisar} valor={plural(lineas.length, 'venta', 'ventas')}>
-                {liq.porRevisar ? `${liq.porRevisar} por revisar` : 'Ninguna por revisar'}
+                {liq.porRevisar ? `${liq.porRevisar} con observación` : 'Sin observaciones por resolver'}
               </Heroe>
               <Pano etiqueta="Estado de las ventas" segmentos={segmentosEstado(lineas)} />
               {liq.porRevisar > 0 && (
@@ -653,7 +653,7 @@ export function DetalleVendedor() {
                       ? <Boton variante="primario" icono={IconSiguiente} onClick={() => navegar(rutaDe('vendedores', { codigo: siguienteProvis, periodo: periodo.id, vista: 'lineas', estado: POSIBLES_PROVIS }))}>{`Continuar con ${nombrePropio(calculo.liquidaciones.find((l) => l.codigoVendedor === siguienteProvis)?.vendedor.nombre ?? siguienteProvis)}`}</Boton>
                       : <Boton variante="primario" onClick={() => cambiar({ estado: '', q: '' })}>Ver todas las ventas</Boton>} />
                 ) : (
-                  <EmptyState icono={q ? IconBuscar : IconRevisar} titulo={q ? `Ninguna venta coincide con "${q}"` : estado === 'por-revisar' ? `Sin ventas por revisar de ${nombrePropio(liq.vendedor.nombre)}` : 'Sin ventas en este estado'}
+                  <EmptyState icono={q ? IconBuscar : IconRevisar} titulo={q ? `Ninguna venta coincide con "${q}"` : estado === 'por-revisar' ? `Sin ventas con observación de ${nombrePropio(liq.vendedor.nombre)}` : 'Sin ventas en este estado'}
                     accion={<Boton variante="primario" onClick={() => cambiar({ estado: '', q: '' })}>Ver todas las ventas</Boton>} />
                 )}
                 pie={{

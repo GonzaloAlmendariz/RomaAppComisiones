@@ -21,6 +21,12 @@ export const ESTADO_LINEA = Object.freeze({
   EXCLUIDA: 'excluida',
 });
 
+/**
+ * Se revisan todas las ventas, tengan o no una observación. Falta hacerlo si la venta espera una decisión o si se
+ * calculó sin observaciones y nadie la confirmó. Para cerrar el periodo solo se exige lo primero.
+ */
+export const faltaRevisar = (l) => l.estado === ESTADO_LINEA.POR_REVISAR || (l.estado === ESTADO_LINEA.CALCULADA && !l.revisada);
+
 const tieneValor = (v) => v !== null && v !== undefined;
 
 /** Un producto que se entrega sin costo puede figurar en SIEERP a S/ 0,01 y no a cero. */

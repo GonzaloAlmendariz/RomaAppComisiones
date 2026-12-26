@@ -5,9 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { conteoPorEstado, progresoRevision } from '../domain/analisis.js';
-import { ESTADO_LINEA } from '../domain/calculo.js';
+import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { compraDe, porCompra, resumirCompra } from '../domain/compras.js';
-import { casosPorVendedor, casoSiguiente, comprobarCaso, esCaso, primerCaso, vendedorSiguiente } from '../domain/caso.js';
+import { casosPorVendedor, casoSiguiente, comprobarCaso, primerCaso, vendedorSiguiente } from '../domain/caso.js';
 import { enConsulta } from '../domain/consultas.js';
 import { contextoDeVenta } from '../domain/contexto.js';
 import { explicarVenta } from '../domain/explicacion.js';
@@ -25,7 +25,7 @@ import { Boton, Chip, EmptyState, Ficha, Monto, PageHeader } from '../ui/ui.jsx'
 import { Avatar, BarraSegmentada, Medidor } from '../ui/viz.jsx';
 import { CompararVenta } from './apoyoRevision.jsx';
 import { Antecedentes } from './antecedentes.jsx';
-import { DetalleCorreccion, NotaRevisada, ESTADOS_LINEA, useRevision } from './comun.jsx';
+import { DetalleCorreccion, NotaRevisada, useRevision } from './comun.jsx';
 import { clienteDe, CompraDelCaso, confirmables, DecisionDeLaCompra, faltaPrecioReal, ObsequioDeLaCompra } from './compra.jsx';
 import { datoDelCaso, ESTADO_DATO, recomendar, resumenDatos } from './textosCaso.js';
 
@@ -46,7 +46,7 @@ function Vendedores({ grupos, actual, onElegir }) {
   const pendientes = grupos.reduce((a, g) => a + g.pendientes, 0);
   const casos = grupos.reduce((a, g) => a + g.casos.length, 0);
   return (
-    <nav className="caso-vendedores" aria-label="Vendedores con casos" data-recorrido="caso-vendedores">
+    <nav className="caso-vendedores" aria-label="Vendedores del periodo" data-recorrido="caso-vendedores">
       <div className="caso-vendedores__avance">
         <p><strong>{numero(pendientes, 0)}</strong> <span>por revisar</span></p>
         <Medidor fraccion={casos ? (casos - pendientes) / casos : 1} etiqueta="Avance de la revisión" />
@@ -76,25 +76,25 @@ const PIEZA = {
 const CLASES_PENDIENTES = [['pendiente', 'por resolver'], ['confirmar', 'para confirmar']];
 
 /** Si basta con confirmar la compra o hay algo que resolver: un dato, un monto sin compensar o una posible exclusión. */
-const basta = (compra) => !compra.falta && confirmables(compra).length === compra.ventas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length;
+const basta = (compra) => !compra.falta && confirmables(compra).length === compra.ventas.filter(faltaRevisar).length;
 
 /** Una compra se da por revisada cuando no le queda ninguna venta por revisar. */
-function piezaDe(casos, compra) {
-  const pendientes = casos.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR);
+function piezaDe(casos, compra, cerrado) {
+  const pendientes = cerrado ? [] : casos.filter(faltaRevisar);
   if (pendientes.length) return pendientes.every(enConsulta) ? ['consulta', IconConsulta, 'En consulta'] : basta(compra) ? ['confirmar', null, 'Para confirmar'] : ['pendiente', null, 'Por resolver'];
   if (casos.every((l) => l.estado === ESTADO_LINEA.EXCLUIDA)) return PIEZA[ESTADO_LINEA.EXCLUIDA];
   return PIEZA[casos.some((l) => l.estado === ESTADO_LINEA.CORREGIDA) ? ESTADO_LINEA.CORREGIDA : ESTADO_LINEA.CALCULADA];
 }
 
 /** Las compras del vendedor: cliente, fecha, sobreprecio y si falta resolver algo, solo confirmarla o ya se decidió. */
-function ListaDeCompras({ compras, lineas, indice, borradores, onIr }) {
+function ListaDeCompras({ cerrado, compras, lineas, indice, borradores, onIr }) {
   const lista = useRef(null);
   useEffect(() => { lista.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [indice, compras]);
   const resumenes = useMemo(() => {
     const todas = porCompra(lineas.filter((l) => l.codigoVendedor === compras[0]?.casos[0].codigoVendedor));
     return new Map(compras.map((c) => [c.clave, resumirCompra(c.clave, todas.get(c.clave) ?? c.casos)]));
   }, [compras, lineas]);
-  const estados = compras.map((c) => piezaDe(c.casos, resumenes.get(c.clave)));
+  const estados = compras.map((c) => piezaDe(c.casos, resumenes.get(c.clave), cerrado));
   const clases = CLASES_PENDIENTES.filter(([tono]) => estados.some(([t]) => t === tono));
   return (
     <div className="caso-fila" data-recorrido="caso-fila">
@@ -176,8 +176,8 @@ function EfectoDelCaso({ linea, periodo, calculo, nombre }) {
 function Decision({ linea, compra, periodo, calculo, editable, nombre, onResuelta, onUnir }) {
   const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion, panelProducto, motivo } = useRevision({ linea, periodo, calculo, editable, onResuelta });
   const escribiendo = Boolean(consultando || corrigiendo);
-  const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
-  const porRevisar = compra.ventas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length;
+  const pendiente = editable && faltaRevisar(linea);
+  const porRevisar = editable ? compra.ventas.filter(faltaRevisar).length : 0;
   const juntas = editable ? confirmables(compra) : [];
   const enJuntas = juntas.length > 1 && juntas.includes(linea);
   // Si la acción sobre la compra ya incluye al producto, su recomendación solo se repite cuando dice algo más.
@@ -250,11 +250,11 @@ function CierreVendedor({ grupo, siguiente, calculo, periodo, onVendedor, onPend
     <section className="caso-cierre" aria-labelledby="caso-cierre">
       <Avatar nombre={grupo.nombre} grande />
       <h2 id="caso-cierre">{grupo.pendientes ? `${plural(grupo.pendientes, 'venta por revisar', 'ventas por revisar')} de ${grupo.nombre}` : `Revisión completa de ${grupo.nombre}`}</h2>
-      <BarraSegmentada etiqueta="Casos del vendedor" segmentos={[
-        { id: 'r', nombre: 'Revisadas', valor: conteo[ESTADO_LINEA.CALCULADA], tono: 'listo' },
+      <BarraSegmentada etiqueta="Ventas del vendedor" segmentos={[
+        { id: 'r', nombre: 'Revisadas', valor: conteo[ESTADO_LINEA.CALCULADA] + conteo[ESTADO_LINEA.POR_REVISAR] - grupo.pendientes, tono: 'listo' },
         { id: 'c', nombre: 'Corregidas', valor: conteo[ESTADO_LINEA.CORREGIDA], tono: 'corregido' },
         { id: 'e', nombre: 'Excluidas', valor: conteo[ESTADO_LINEA.EXCLUIDA], tono: 'excluido' },
-        { id: 'p', nombre: ESTADOS_LINEA[ESTADO_LINEA.POR_REVISAR].nombre, valor: conteo[ESTADO_LINEA.POR_REVISAR], tono: 'pendiente' },
+        { id: 'p', nombre: 'Por revisar', valor: grupo.pendientes, tono: 'pendiente' },
       ]} />
       {liq && <Ficha filas={[['Comisiones del periodo', <Monto key="c" centimos={liq.comisiones} simbolo />], ['Total a pagar', <Monto key="t" centimos={liq.totalAPagar} simbolo fuerte />]]} />}
       <div className="caso-cierre__acciones">
@@ -263,7 +263,7 @@ function CierreVendedor({ grupo, siguiente, calculo, periodo, onVendedor, onPend
         {!siguiente && !grupo.pendientes && <Boton variante="primario" onClick={() => navegar(rutaDe('reportes', { periodo: periodo.id }))}>Ir a Reportes</Boton>}
         <Boton onClick={() => navegar(`/vendedores/${grupo.codigo}?periodo=${periodo.id}`)}>Ver liquidación</Boton>
       </div>
-      {!siguiente && !grupo.pendientes && progresoRevision(calculo.lineas).pendientes === 0 && <p className="nota">No quedan ventas por revisar en el periodo.</p>}
+      {!siguiente && !grupo.pendientes && progresoRevision(calculo.lineas, { cerrado: periodo.estado === 'cerrado' }).pendientes === 0 && <p className="nota">No quedan ventas por revisar en el periodo.</p>}
     </section>
   );
 }
@@ -285,15 +285,17 @@ const ocupado = (e) => e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey 
  */
 export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, filtro, onQuitarFiltro }) {
   const nombres = useMemo(() => new Map(calculo.liquidaciones.map((l) => [l.codigoVendedor, nombrePropio(l.vendedor.nombre)])), [calculo]);
+  const cerrado = periodo.estado === 'cerrado';
   // Al completar un dato en la lista de precios, una venta deja de tener observación: igual conserva su lugar mientras se revisa.
   const vistos = useRef({ clave: '', ids: new Set() });
   const grupos = useMemo(() => {
     const clave = `${periodo.id}|${filtro}`;
     if (vistos.current.clave !== clave) vistos.current = { clave, ids: new Set() };
     const { ids } = vistos.current;
-    calculo.lineas.forEach((l) => { if (esCaso(l) && incluye(l)) ids.add(l.id); });
-    return casosPorVendedor(calculo.lineas, (c) => nombres.get(c) ?? `Código ${c}`, (l) => ids.has(l.id));
-  }, [calculo, nombres, periodo.id, filtro]);
+    calculo.lineas.forEach((l) => { if (incluye(l)) ids.add(l.id); });
+    const todos = casosPorVendedor(calculo.lineas, (c) => nombres.get(c) ?? `Código ${c}`, (l) => ids.has(l.id));
+    return cerrado ? todos.map((g) => ({ ...g, pendientes: 0 })) : todos;
+  }, [calculo, nombres, periodo.id, cerrado, filtro]);
 
   const enCierre = grupos.find((g) => g.codigo === params.get('cierre')) ?? null;
   const pedida = enCierre ? null : calculo.lineas.find((l) => l.id === params.get('linea'));
@@ -398,7 +400,7 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
               </>
             )}
           </div>
-          {grupo && <ListaDeCompras compras={grupo.compras} lineas={calculo.lineas} indice={indice} borradores={borradores} onIr={irACompra} />}
+          {grupo && <ListaDeCompras cerrado={cerrado} compras={grupo.compras} lineas={calculo.lineas} indice={indice} borradores={borradores} onIr={irACompra} />}
         </section>
         <div className="caso-marco" onWheel={alRodar}>
           <AnimatePresence mode="wait" initial={false} custom={paso.sentido}>
@@ -407,7 +409,7 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
               drag="x" dragListener={false} dragControls={arrastre} dragSnapToOrigin dragElastic={0.6} dragConstraints={{ left: 0, right: 0 }} dragDirectionLock onDragEnd={alSoltar}
               onPointerDown={(e) => { if (e.pointerType !== 'mouse' && !e.target.closest('input, textarea, select')) arrastre.start(e); }}>
               {linea ? (
-                <Caso key={compraDe(linea)} linea={linea} periodo={periodo} calculo={calculo} editable={periodo.estado !== 'cerrado'} nombre={grupo?.nombre ?? nombres.get(linea.codigoVendedor) ?? ''}
+                <Caso key={compraDe(linea)} linea={linea} periodo={periodo} calculo={calculo} editable={!cerrado} nombre={grupo?.nombre ?? nombres.get(linea.codigoVendedor) ?? ''}
                   onResuelta={comparando ? undefined : alResolver} arrastre={(e) => { if (e.pointerType === 'mouse' && e.button === 0) arrastre.start(e); }} />
               ) : (
                 <CierreVendedor grupo={grupo} siguiente={vendedorSiguiente(grupos, grupo.codigo)} calculo={calculo} periodo={periodo} onVendedor={irAVendedor} onPendientes={() => irAVendedor(grupo)} />

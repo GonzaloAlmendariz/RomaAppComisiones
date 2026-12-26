@@ -3,7 +3,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ESTADO_LINEA } from '../domain/calculo.js';
+import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { compraCompleta, comprasParaUnir, deOtrosVendedores, obsequioPosible, resumirCompra } from '../domain/compras.js';
 import { porcentaje, sumar } from '../domain/dinero.js';
 import { accionRecomendada } from '../domain/observaciones.js';
@@ -18,6 +18,7 @@ import { Operacion } from '../ui/cuenta.jsx';
 import { CampoParrafo, PanelLateral } from '../ui/formulario.jsx';
 import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
+import { seReviso } from './comun.jsx';
 import { DetalleVenta } from './detalleVenta.jsx';
 import { porUnidad } from './textosCaso.js';
 
@@ -90,15 +91,16 @@ function ProductoDeLaCompra({ l, actual, url, maximo, onElegir }) {
           <strong aria-current={actual || undefined}>{l.descripcion}</strong>
           <span className="nota">{cantidad(l.cantidad, l.unidad)}, código {l.codigoProducto}</span>
         </div>
-        {(!suma || l.estado === ESTADO_LINEA.POR_REVISAR || l.provis) && (
+        {(!suma || l.estado === ESTADO_LINEA.POR_REVISAR || l.provis || seReviso(l)) && (
           <span className="lista-chips">
-            {l.estado === ESTADO_LINEA.POR_REVISAR && <Chip tono="advertencia">Por revisar</Chip>}
+            {l.estado === ESTADO_LINEA.POR_REVISAR && <Chip tono="advertencia">Con observación</Chip>}
+            {seReviso(l) && <Chip tono="exito">Revisada</Chip>}
             {!suma && <Chip tono="neutro">Excluida</Chip>}
             {l.provis && <Chip tono="neutro">Provis</Chip>}
           </span>
         )}
         {actual ? <span className="compra__elegida">Venta elegida</span>
-          : <Link className="boton boton--secundario" to={url} onClick={onElegir} aria-label={`${l.estado === ESTADO_LINEA.POR_REVISAR ? 'Revisar' : 'Cambiar'} ${l.descripcion}`}><span>{l.estado === ESTADO_LINEA.POR_REVISAR ? 'Revisar esta venta' : 'Cambiar esta venta'}</span></Link>}
+          : <Link className="boton boton--secundario" to={url} onClick={onElegir} aria-label={`${faltaRevisar(l) ? 'Revisar' : 'Cambiar'} ${l.descripcion}`}><span>{faltaRevisar(l) ? 'Revisar esta venta' : 'Cambiar esta venta'}</span></Link>}
       </div>
       <dl className="compra__cifras">
         <Cifra nombre="Precio de venta" valor={soles(l.precioVenta)} nota={`Total ${soles(l.total)}`} />
@@ -404,7 +406,7 @@ export function CompraDelCaso({ compra, linea, periodo, calculo, editable, decis
 const detener = (e) => e.stopPropagation();
 
 /** Ventas que solo esperan un visto bueno. Las que necesitan un dato quedan por revisar. */
-const porConfirmar = (ventas) => ventas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR && !l.observaciones.includes('EN_CONSULTA') && !l.observaciones.includes('CLIENTE_EXCLUIDO') && accionRecomendada(l.observaciones) === 'revisada');
+const porConfirmar = (ventas) => ventas.filter((l) => faltaRevisar(l) && !l.observaciones.includes('EN_CONSULTA') && !l.observaciones.includes('CLIENTE_EXCLUIDO') && accionRecomendada(l.observaciones) === 'revisada');
 
 /** Si todavía no se sabe cuánto se compensa por falta de un precio real. */
 export const faltaPrecioReal = (compra) => sinPrecio(compra).length > 0;

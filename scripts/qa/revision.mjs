@@ -21,20 +21,20 @@ const deshacer = (p) => p.locator('.aviso').getByRole('button', { name: 'Deshace
 
 await Promise.all([
   flujo('bajo el precio real', '/revisar', async (p, comprobar) => {
-    await quedan(p, 10);
+    await quedan(p, 12);
     await p.getByRole('button', { name: /^Bajo el precio real, por vendedor/ }).click();
     await p.getByRole('heading', { name: /^A .* se le descontarían S\/ / }).waitFor();
     comprobar('la lista queda con las ventas del grupo', await p.locator('tbody tr[data-index]').count() === 2);
     await p.getByRole('button', { name: 'Marcar las 2 como revisadas' }).click();
-    await quedan(p, 8);
-    await deshacer(p);
     await quedan(p, 10);
+    await deshacer(p);
+    await quedan(p, 12);
   }),
   flujo('devoluciones', '/revisar', async (p) => {
     await p.getByRole('button', { name: /^Devoluciones que coinciden/ }).click();
     await p.getByRole('heading', { name: '1 devolución coincide con su venta' }).waitFor();
     await p.getByRole('button', { name: 'Marcarla como revisada' }).click();
-    await quedan(p, 9);
+    await quedan(p, 11);
   }),
   flujo('posibles Provis', '/revisar', async (p, comprobar) => {
     await p.getByRole('link', { name: /^Posibles Provis/ }).click();
@@ -57,15 +57,15 @@ await Promise.all([
     await p.getByText('2 ventas excluidas de este cliente').click();
     comprobar('muestra las excluidas con su motivo', await p.locator('.antecedentes li', { hasText: 'Compra de trabajador' }).count() === 2);
     await p.getByRole('button', { name: 'Sí cuenta' }).click();
-    await quedan(p, 9);
+    await quedan(p, 11);
     await deshacer(p);
-    await quedan(p, 10);
+    await quedan(p, 12);
     await p.goto(p.url());
     await p.locator('tbody tr[data-index="0"]').click();
     await p.getByRole('button', { name: 'Anotar motivo' }).click();
     await p.getByLabel('Motivo (opcional)').fill('Compra de trabajador');
     await p.getByRole('button', { name: 'Excluir venta' }).click();
-    await quedan(p, 9);
+    await quedan(p, 11);
     await p.locator('.riel').getByRole('link', { name: 'Vendedores' }).click();
     await p.locator('tbody tr[data-index="0"]').click();
     await p.getByRole('tab', { name: /^Ventas/ }).click();

@@ -345,7 +345,7 @@ const porCantidad = (monto, porUnidad, d, operacion) => (redondeoDeExcel((porUni
 function observacionesDe(d, callar = []) {
   // Que una venta Provis vaya a precio cero es lo habitual: la marca PR ya lo explica.
   const notas = d.observaciones.filter((o) => !callar.includes(o) && !(d.provis && o === TEXTO_OBS[OBS.PRECIO_CERO].nombre)).map((o) => (o === 'Venta Provis' ? 'PR' : o));
-  return `${d.porRevisar ? 'Por revisar: ' : ''}${notas.join('. ')}`;
+  return `${d.porRevisar ? 'Con observación: ' : ''}${notas.join('. ')}`;
 }
 const senalarPorRevisar = (p) => (celda, d) => { if (d.porRevisar) { celda.fill = p.aviso; celda.font = p.letra(p.c['advertencia-texto']); } };
 
