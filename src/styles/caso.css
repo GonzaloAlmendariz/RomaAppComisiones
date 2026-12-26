@@ -297,7 +297,7 @@
 
 /* En una ventana baja, los productos tienen que verse sin desplazar: la cabecera va en una línea y todo queda más junto. */
 @media (max-height: 45rem) {
-  .caso__cabecera { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 var(--espacio-3); padding-block: var(--espacio-3) var(--espacio-2); }
+  .caso__cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-3); padding-block: var(--espacio-3) var(--espacio-2); }
   .caso .caso__cabecera h2 { font-size: var(--texto-seccion); }
   .caso .compra { gap: var(--espacio-2); }
   .caso .compra__resultado { gap: var(--espacio-1) var(--espacio-3); padding-block: var(--espacio-2); }
