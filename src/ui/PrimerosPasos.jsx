@@ -3,7 +3,7 @@ import { usePractica } from '../store/PracticaContext.jsx';
 import { Boton, Region } from './ui.jsx';
 
 const PASOS = [
-  { id: 'productos', icono: IconProducto, titulo: 'Lista de precios', texto: 'En el catálogo, haz clic en "Completar con el Excel de comisiones". De ahí salen el precio y la comisión de cada producto.' },
+  { id: 'productos', icono: IconProducto, titulo: 'Lista de precios', texto: 'En el catálogo, haz clic en "Cargar lista de precios" y elige el Excel que envió logística. De ahí salen el precio y la comisión de cada producto.' },
   { id: 'carga', icono: IconCargar, titulo: 'Ventas de SIEERP', texto: 'Elige el Excel descargado de SIEERP. La app reconoce el periodo por las fechas.' },
   { id: 'vendedores', extra: { vista: 'montos' }, icono: IconVendedor, titulo: 'Vendedores y cuotas', texto: 'Al cargar las ventas, la app propone registrar a los vendedores que encuentre. Después se escribe la cuota de cada uno.' },
 ];

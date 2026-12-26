@@ -115,7 +115,7 @@ export function rutas() {
       preparar: async (p) => {
         await p.getByRole('button', { name: 'Empezar con datos propios' }).click();
         await p.locator('.riel').getByRole('link', { name: 'Catálogo de productos' }).click();
-        await p.locator('.vacio').getByRole('button', { name: 'Completar con el Excel de comisiones' }).waitFor();
+        await p.locator('.vacio').getByRole('button', { name: 'Cargar lista de precios' }).waitFor();
       },
     },
     {

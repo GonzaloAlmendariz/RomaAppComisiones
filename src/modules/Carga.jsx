@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AUSENTES, ausentesDe, buscarRepetidas, cargasPorDia, cargasRecientes, conPrecioDeExcel, conVersiones, diaDeCarga, esDeCarga, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, provisDeCarga, reconocerCodigos, totalesPorVendedor, TOPE_DIAS_DE_CARGA, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
+import { AUSENTES, ausentesDe, buscarRepetidas, cargasPorDia, cargasRecientes, conPrecioDeExcel, conVersiones, diaDeCarga, esDeCarga, ES_LISTA_DE_PRECIOS, esExcelDeComisiones, leerHojasSieerp, periodosDeVentas, provisDeCarga, reconocerCodigos, totalesPorVendedor, TOPE_DIAS_DE_CARGA, tratoSugerido, ultimaDescarga, ventasQueCambian } from '../domain/carga.js';
 import { avancePorVendedor } from '../domain/avanceVentas.js';
 import { ARCHIVOS_EJEMPLO, hojasDeEjemplo } from '../domain/ejemplo.js';
 import { sumar } from '../domain/dinero.js';
@@ -21,6 +21,7 @@ import { rutaDe } from '../navigation.js';
 import { useAnotarFalla, useConservarExcel, useDatos, useEfecto, usePeriodo } from '../store/DatosContext.jsx';
 import { abrirPeriodo, cambiarEstadoPeriodo, empezarConDatosPropios, registrar, todos } from '../store/mutators.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
+import { llevarArchivo } from '../lib/archivoEnCamino.js';
 import { ACEPTA_EXCEL, Banner, Efecto, Interruptor, Segmentado, ZonaArchivo } from '../ui/formulario.jsx';
 import { Boton, DataTable, Monto, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { CargaCompleta } from './CargaCompleta.jsx';
@@ -235,7 +236,7 @@ function Informacion({ periodo, productos, vendedores, ultima, onRevisar, onList
             ? `${listas.length} listas entraron en este periodo. Cada venta usa la que regía en su fecha.`
             : 'Cuando llegue una lista nueva, las ventas anteriores a su fecha conservan su precio.'}</p>
           <div className="informacion__acciones">
-            {!cerrado && <Boton icono={IconCargar} onClick={onLista}>Actualizar lista</Boton>}
+            {!cerrado && <Boton icono={IconCargar} onClick={onLista}>Cargar lista de precios</Boton>}
             <BotonFormato de="lista de precios" onClick={() => onFormato('precios')} />
           </div>
         </section>
@@ -404,6 +405,7 @@ export default function Carga() {
   const comparacion = parte?.comparacion ?? null;
   const suPeriodo = parte && abiertos.periodos.find((p) => p.id === parte.id);
   const suCalculo = useMemo(() => (suPeriodo ? calcularPeriodo(abiertos, suPeriodo) : null), [abiertos, suPeriodo]);
+  const listaDePrecios = leido && elegidos.find((a) => leido.fallas?.some((f) => f.archivo === a.name && f.mensaje === ES_LISTA_DE_PRECIOS));
   const deComisiones = Boolean(leido) && esExcelDeComisiones(leido);
   const comunes = { registrarVendedores, nombreVendedor: nombrePropio, deComisiones };
   const porAbrir = (lista) => lista.filter((x) => x.estado === 'nuevo').map((x) => x.id);
@@ -546,7 +548,7 @@ export default function Carga() {
             <ZonaArchivo varios accept={ACEPTA_EXCEL} lista={Boolean(lineas)} onArchivo={leer} titulo={leyendo ? LEYENDO[leyendo] : archivo || 'Elige o arrastra uno o varios Excel de ventas'}
               detalle={lineas
                 ? `${elegidos.length ? 'Haz clic para sumar otro archivo. ' : ''}${plural(lineas.length, 'venta', 'ventas')} del ${comparacion.desde === comparacion.hasta ? '' : `${fecha(comparacion.desde)} al `}${fecha(comparacion.hasta)}, ${soles(sumar(lineas.map((l) => l.total)))}`
-                : leido?.errores.length ? 'Elige otro archivo o suéltalo aquí' : 'De todos los vendedores, uno por vendedor o un libro con una hoja por vendedor'} />
+                : leido?.errores.length ? 'Elige otro archivo o suéltalo aquí' : 'El Excel de SIEERP: de todos los vendedores, uno por vendedor o un libro con una hoja por vendedor'} />
             {datos.practica && !lineas && <div className="formulario__acciones">
               <Boton onClick={() => verEjemplo('1')}>Usar un archivo de ejemplo</Boton>
               <Boton onClick={() => verEjemplo('2')}>Usar un ejemplo con dos periodos</Boton>
@@ -554,7 +556,12 @@ export default function Carga() {
             </div>}
             {leido && elegidos.length > 1 && <ListaArchivos archivos={elegidos} leido={leido} onQuitar={(nombre) => leer(elegidos.filter((a) => a.name !== nombre), { agregar: false })} />}
             {leido?.porReconocer && <ColumnasPropias key={elegidos.map((a) => a.name).join()} porReconocer={leido.porReconocer} onUsar={(c) => leer(elegidos, { columnas: { ...(columnasDe ?? columnasRecordadas(datos)), ...Object.fromEntries(Object.entries(c).map(([nombre, campo]) => [simple(nombre), campo])) } })} />}
-            {leido && !lineas && !leido.porReconocer && leido.errores.length > 0 && <Errores errores={leido.errores} />}
+            {leido && !lineas && !leido.porReconocer && leido.errores.length > 0 && !listaDePrecios && <Errores errores={leido.errores} />}
+            {listaDePrecios && (
+              <Banner accion={<Boton variante="primario" onClick={() => { llevarArchivo(listaDePrecios); navegar(rutaDe('productos', { periodo: periodo.id, actualizar: '1' })); }}>Abrirla en el catálogo</Boton>}>
+                <strong>{listaDePrecios.name} es una lista de precios.</strong> Aquí van las ventas de SIEERP. La lista se carga en Catálogo de productos y no cambia nada hasta que la apliques.
+              </Banner>
+            )}
             {!lineas && <p className="nota">Columnas obligatorias: {columnasVisibles('ventas').filter((c) => c.obligatoria).map((c) => c.columna).join(', ')}.</p>}
             {!lineas && (
               <details className="detalle-plegable" open={!delDia.length}>

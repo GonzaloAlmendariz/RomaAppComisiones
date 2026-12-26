@@ -491,6 +491,13 @@ Estado: **tomada**, a partir de las propuestas menores aprobadas por Gonzalo ese
   catálogo proponen aplicarla, con sus cambios a la vista. Si ya está abierto, la lista se abre ahí.
 - **Comunicado tardío:** si el periodo siguiente ya está abierto, se pregunta si se aplica también ahí. Solo cambia lo
   que ese periodo heredó. Un producto con otro precio propio lo conserva, y un periodo cerrado no se toca.
+- **Un lugar para cada archivo** (Gonzalo, 2026-12-26): las ventas de SIEERP van en Carga de ventas y la lista de precios, en
+  Catálogo de productos, con "Cargar lista de precios" como acción principal. El Excel de comisiones queda como respaldo
+  para completar lo que falte. Si un archivo se elige donde no va, la app lo reconoce y lo abre donde corresponde, ya
+  leído. Nada cambia hasta que se confirma.
+- **Productos vendidos que no están en la lista:** el catálogo los muestra todos. Al cargar una lista, se dice el motivo de
+  cada uno: no viene en ella, está repetido, su fila tiene un error, no trae código interno o solo figura en una promoción.
+  Un producto nuevo se reconoce en las ventas aunque el Excel le haya quitado los ceros al código.
 - **Promociones:** no cambian precios. Se guardan con su fecha y, si una venta por debajo de la lista coincide con una,
   la revisión lo dice. La encargada decide si vale y si lleva comisión. Como el comunicado no dice hasta cuándo valen,
   también se citan en el periodo siguiente.

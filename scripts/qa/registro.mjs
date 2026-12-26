@@ -627,6 +627,53 @@ const decisionesDeLaCarga = () => flujo('decisiones de la carga anterior', '/car
   comprobar('las dos decisiones se pueden tomar otra vez', await p.getByRole('switch', { name: 'Contar las ventas ocultas' }).waitFor().then(() => true, () => false));
 });
 
+const archivoEnLaOtraVentana = () => flujo('archivo en la otra ventana', '/productos?periodo=2026-09&inicial=1', async (p) => {
+  const panel = p.locator('.panel');
+  await p.setInputFiles('.panel .zona-archivo input', await comunicadoConPromociones());
+  await panel.getByRole('heading', { name: 'Cargar lista de precios' }).waitFor();
+  await panel.locator('.resumen-cambios').waitFor();
+  const texto = await panel.innerText();
+  comprobar('una lista elegida donde va el Excel de comisiones se abre para aplicarla', /El archivo es una lista de precios/.test(texto) && /comunicado-97/.test(texto), texto);
+  comprobar('con su fecha y sin marcar un error', (await panel.getByLabel('Rige desde').inputValue()) === '2026-09-10' && !(await panel.getByRole('alert').count()));
+  await panel.getByRole('button', { name: /^Aplicar desde el 10/ }).click();
+  await panel.waitFor({ state: 'detached' });
+  await p.getByText('Aplicaste Lista 97').first().waitFor();
+  await p.getByRole('button', { name: 'Cargar lista de precios' }).click();
+  await panel.waitFor();
+  comprobar('al abrir la ventana otra vez no queda el archivo anterior', !/comunicado-97/.test(await panel.innerText()));
+  await p.setInputFiles('.panel .zona-archivo input', archivoDeComisiones('comisiones.xlsx'));
+  await panel.getByRole('heading', { name: 'Completar con el Excel de comisiones' }).waitFor();
+  await panel.getByRole('button', { name: 'Agregar 3 productos' }).waitFor();
+  comprobar('el Excel de comisiones elegido donde va una lista completa los datos', /El archivo es el Excel de comisiones/.test(await panel.innerText()));
+});
+
+const listaEnCargaDeVentas = () => flujo('lista en carga de ventas', '/carga?periodo=2026-09', async (p) => {
+  await p.setInputFiles('.zona-archivo input', await comunicadoConPromociones());
+  await p.getByRole('button', { name: 'Abrirla en el catálogo' }).click();
+  const panel = p.locator('.panel');
+  await panel.locator('.resumen-cambios').waitFor();
+  comprobar('una lista elegida en Carga de ventas se abre leída en el catálogo', /comunicado-97/.test(await panel.innerText()) && /\/productos/.test(p.url()), p.url());
+});
+
+const vendidosSinPrecio = () => flujo('vendidos sin precio', '/carga?periodo=2026-09', async (p) => {
+  await p.setInputFiles('.zona-archivo input', archivo('sin-lista.xlsx', ['9100001', '9300001', '9300002', '9300003', '9300004'].map((Codigo, i) => venta({ NroDoc: `000090${i}`, Codigo, 'Descripcion del Articulo': `PRODUCTO SIN LISTA ${i}` }))));
+  await p.locator('.carga__acciones .boton--primario').click();
+  await p.waitForURL(/revisar/).catch(() => {});
+  await p.locator('.riel').getByRole('link', { name: 'Catálogo de productos' }).click();
+  const faltan = p.locator('[data-recorrido="sin-registrar"]');
+  await faltan.locator('summary').click();
+  const total = await faltan.locator('tbody tr').count();
+  comprobar('el catálogo muestra todos los productos vendidos que faltan en la lista', total >= 4 && new RegExp(`${total} productos`).test(await faltan.locator('summary').innerText()), total);
+  await p.getByRole('button', { name: 'Cargar lista de precios' }).click();
+  await p.setInputFiles('.panel .zona-archivo input', await comunicadoConPromociones());
+  const aviso = p.locator('[data-recorrido="lista-faltan"]');
+  await aviso.waitFor();
+  comprobar('al cargar una lista, dice por qué falta cada uno', /Esta lista no trae su código/.test(await aviso.innerText()), await aviso.innerText());
+  await p.locator('.panel').getByRole('button', { name: 'Cancelar' }).click();
+  await faltan.getByRole('button', { name: /^Registrar / }).first().click();
+  comprobar('se registra desde el aviso', await p.locator('.panel').getByRole('heading', { name: 'Registrar producto' }).waitFor().then(() => true, () => false));
+});
+
 const listaConPromociones = () => flujo('lista con promociones', '/productos?periodo=2026-09&actualizar=1', async (p) => {
   const panel = p.locator('.panel');
   await p.setInputFiles('.panel .zona-archivo input', await comunicadoConPromociones());
@@ -761,8 +808,8 @@ const primerDia = () => flujo('primer día', '/carga', async (p) => {
   await p.waitForURL(/periodo=2026-09/);
   await p.locator('.riel').getByRole('link', { name: 'Inicio' }).click();
   await p.locator('.tarea__boton', { hasText: 'lista de precios' }).click();
-  await p.locator('.vacio').getByRole('button', { name: 'Completar con el Excel de comisiones' }).waitFor();
-  comprobar('sin lista de precios se propone el Excel, no producto por producto', !(await p.getByRole('button', { name: 'Registrar producto' }).count()));
+  await p.locator('.vacio').getByRole('button', { name: 'Cargar lista de precios' }).waitFor();
+  comprobar('sin lista de precios se propone cargarla, no producto por producto', !(await p.getByRole('button', { name: 'Registrar producto' }).count()));
   await p.goBack();
   await p.locator('.tarea__boton', { hasText: 'cuota' }).click();
   await p.locator('.tabla--montos').waitFor();
@@ -1165,6 +1212,6 @@ await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCamb
 await Promise.all([pantallaCompleta(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
-await Promise.all([listaDespues(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);
+await Promise.all([archivoEnLaOtraVentana(), listaEnCargaDeVentas(), vendidosSinPrecio(), listaDespues(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

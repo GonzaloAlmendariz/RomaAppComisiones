@@ -49,7 +49,7 @@ test('si solo se vendió con el nivel 2, falta confirmar la Comisión 1', () => 
 
 test('lee las hojas sin encabezado en las columnas de trabajo y rechaza otros archivos', () => {
   assert.equal(uno([{ data: [ENC.slice(0, 9), ...veces(3, { C1: 1 }), pie(1)] }]).comision1, 100);
-  assert.match(leerListaInicial([{ data: [['a']] }]).error, /no es el Excel de comisiones/);
+  assert.match(leerListaInicial([{ data: [['a']] }]).error, /no es el Excel de comisiones ni una lista de precios/);
 });
 
 test('completar agrega y llena lo vacío, sin reemplazar lo que ya está', () => {

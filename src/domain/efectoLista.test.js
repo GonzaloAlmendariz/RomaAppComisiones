@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcularPeriodo } from './calculo.js';
-import { preciosPorComprobar, ventasQueCambiaLaLista } from './efectoLista.js';
+import { preciosPorComprobar, vendidosSinLista, ventasQueCambiaLaLista } from './efectoLista.js';
 import { aplicarListaPrecios } from './listasPrecios.js';
 import { periodoPorId } from './periodo.js';
 import { compararEfecto } from './registro.js';
@@ -70,4 +70,24 @@ test('un producto que se deja fuera conserva su precio', () => {
   const r = aplicar([item('P1', 9000, 9500, 10010), item('P2', 902, 952, 1100)], { sinAplicar: new Set(['P1']) });
   assert.deepEqual(r.actualizados, ['P2']);
   assert.equal(r.productos.find((p) => p.codigo === 'P1'), PRODUCTOS[1]);
+});
+
+test('un producto vendido que la lista no registra dice su motivo', () => {
+  const con = (codigo, fila) => ({ ...item(codigo, 900, 950, 1000), fila });
+  const lista = {
+    items: [con('A', 5), { ...con(null, 6), descripcion: 'Producto  D.' }],
+    repetidos: [[con('B', 7), con('B', 8)]], errores: [{ codigo: 'C', fila: 9, mensaje: 'No tiene precio.' }],
+    promociones: [{ titulo: 'PROMOCIÓN 1', filas: [{ codigo: 'E', fila: 2 }] }],
+  };
+  const lineas = ['A', 'B', 'C', 'D', 'E', 'F', 'F'].map((c, i) => linea(String(i), c, 1000));
+  const r = vendidosSinLista(lineas, lista, aplicarListaPrecios([], lista));
+  assert.deepEqual(r.map((x) => [x.codigo, x.motivo, x.fila]), [['F', 'fuera', undefined], ['B', 'repetido', 7], ['C', 'error', 9], ['D', 'sin-codigo', 6], ['E', 'promocion', 2]]);
+});
+
+test('un producto nuevo de la lista se reconoce en las ventas aunque el Excel le quite los ceros', () => {
+  const r = aplicarListaPrecios([], { items: [item('9001', 900, 950, 1000)] }, { vendidos: ['0009001', '0009001'] });
+  assert.deepEqual(r.nuevos, ['0009001']);
+  assert.equal(vendidosSinLista([linea('1', '0009001', 1000)], { items: [] }, r).length, 0);
+  // Si dos códigos vendidos solo difieren en los ceros, no se adivina.
+  assert.deepEqual(aplicarListaPrecios([], { items: [item('9001', 900, 950, 1000)] }, { vendidos: ['0009001', '09001'] }).nuevos, ['9001']);
 });

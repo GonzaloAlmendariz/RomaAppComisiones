@@ -340,6 +340,7 @@ function productosDeBloque({ col, filas }, combinadas) {
   const items = [];
   const errores = [];
   for (const { i, f } of filas) {
+    const suCodigo = col.codigo === undefined ? null : codigoDe(f[col.codigo]);
     const celda = (campo) => (col[campo] === undefined ? {} : { celda: `${letraDe(col[campo])}${i + 1}` });
     const descripcion = String(f[col.descripcion] ?? '').trim();
     const p1 = numeroDe(f[col.p1]);
@@ -347,17 +348,17 @@ function productosDeBloque({ col, filas }, combinadas) {
     if (!descripcion || p1 === null) {
       // Notas al pie o títulos de sección. Con código y precio público es un producto al que le falta el P1.
       const conCodigo = [col.codigo, col.sap].some((c) => c !== undefined && codigoDe(f[c]));
-      if (descripcion && conCodigo && numeroDe(f[col.p3])) errores.push({ fila: i + 1, ...celda('p1'), mensaje: `"${descripcion}" no tiene precio mínimo (P1).` });
+      if (descripcion && conCodigo && numeroDe(f[col.p3])) errores.push({ fila: i + 1, codigo: suCodigo, ...celda('p1'), mensaje: `"${descripcion}" no tiene precio mínimo (P1).` });
       continue;
     }
     const ilegible = MONTOS.find((c) => col[c] !== undefined && Number.isNaN(numeroDe(f[col[c]])));
-    if (ilegible) { errores.push({ fila: i + 1, ...celda(ilegible), mensaje: `${ilegible.startsWith('p') ? `El precio ${ilegible.toUpperCase()}` : 'La comisión'} de "${descripcion}" no es un número: "${String(f[col[ilegible]]).trim()}". Escribe solo la cifra, por ejemplo 27.90.` }); continue; }
+    if (ilegible) { errores.push({ fila: i + 1, codigo: suCodigo, ...celda(ilegible), mensaje: `${ilegible.startsWith('p') ? `El precio ${ilegible.toUpperCase()}` : 'La comisión'} de "${descripcion}" no es un número: "${String(f[col[ilegible]]).trim()}". Escribe solo la cifra, por ejemplo 27.90.` }); continue; }
     const monto = (campo) => (col[campo] === undefined ? undefined : aCentimos(numeroDe(f[col[campo]])));
-    if (monto('p3') === null) { errores.push({ fila: i + 1, ...celda('p3'), mensaje: `"${descripcion}" no tiene precio público (P3).` }); continue; }
+    if (monto('p3') === null) { errores.push({ fila: i + 1, codigo: suCodigo, ...celda('p3'), mensaje: `"${descripcion}" no tiene precio público (P3).` }); continue; }
     const comisiones = [monto(col.comi !== undefined ? 'comi' : 'c1'), monto('c2')];
     items.push({
       fila: i + 1,
-      codigo: col.codigo === undefined ? null : codigoDe(f[col.codigo]),
+      codigo: suCodigo,
       sap: col.sap === undefined || sapCompartido.some(([a, b]) => i >= a[1] && i <= b[1]) ? null : sapDe(f[col.sap]),
       descripcion,
       formato: col.formato === undefined ? null : String(f[col.formato] ?? '').trim() || null,
@@ -485,6 +486,9 @@ export function conCombinadas(data, combinadas = []) {
   return filas;
 }
 
+/** Si alguna hoja tiene el encabezado de una lista de precios. */
+export const traeListaDePrecios = (hojas) => hojas.some(({ data }) => data.some(esListaDePrecios));
+
 /** Lee la hoja del archivo que tiene precios. Con precios en varias hojas no se sabe cuál rige, y se pide una sola. */
 export function leerHojasDePrecios(hojas) {
   const conPrecios = hojas.filter(({ data }) => data.some(esListaDePrecios));
@@ -599,6 +603,7 @@ export function fechaDeVigencia(vigente, periodo) {
  * @param opciones { origen: string, desde?: 'AAAA-MM-DD', inicioPeriodo?: 'AAAA-MM-DD', vaciaNoPaga?: boolean }
  *   vaciaNoPaga  con false, una celda vacía conserva la comisión registrada
  *   sinAplicar   Set de códigos que la persona dejó fuera: conservan su precio
+ *   vendidos     códigos de las ventas ya cargadas, para reconocer uno que perdió los ceros en el Excel
  * @returns además de los productos:
  *   paquetes            de la lista, con el código registrado de cada producto. paquetesSinCodigo no se pueden aplicar
  *   sinComisionNueva    productos que dejan de pagar comisión: [{ codigo, descripcion, comision1, comision2 }]
@@ -607,7 +612,11 @@ export function fechaDeVigencia(vigente, periodo) {
  *   comisionConservada  códigos que conservan su comisión porque la lista no la trae
  *   comisionParcial     productos a los que la lista cambia una sola: [{ codigo, descripcion, conservada, monto }]
  */
-export function aplicarListaPrecios(productos, lista, { origen = '', desde = null, inicioPeriodo = null, vaciaNoPaga = true, sinAplicar = new Set() } = {}) {
+export function aplicarListaPrecios(productos, lista, { origen = '', desde = null, inicioPeriodo = null, vaciaNoPaga = true, sinAplicar = new Set(), vendidos = [] } = {}) {
+  // Un producto nuevo toma el código con que figura en las ventas ya cargadas, aunque el Excel le haya quitado los ceros.
+  const comoSeVendio = new Map();
+  for (const c of vendidos) comoSeVendio.set(sinCeros(c), comoSeVendio.has(sinCeros(c)) && comoSeVendio.get(sinCeros(c)) !== c ? null : c);
+  const codigoNuevo = (c) => comoSeVendio.get(sinCeros(c)) ?? c;
   const conFecha = Boolean(desde && inicioPeriodo && desde > inicioPeriodo);
   const porCodigo = new Map(productos.map((p) => [p.codigo, p]));
   // Excel puede quitar los ceros a la izquierda del código. Si dos productos solo difieren en los ceros, no se adivina.
@@ -668,7 +677,7 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
       actualizados.push(existente.codigo);
     } else if (item.codigo) {
       const nuevo = {
-        codigo: item.codigo,
+        codigo: codigoNuevo(item.codigo),
         descripcion: item.descripcion,
         unidad: 'UND',
         linea: '',
@@ -681,8 +690,8 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
         ...(item.sap ? { sap: String(item.sap) } : {}),
         origen,
       };
-      resultado.set(item.codigo, nuevo);
-      nuevos.push(item.codigo);
+      resultado.set(nuevo.codigo, nuevo);
+      nuevos.push(nuevo.codigo);
     } else {
       sinEmparejar.push(item);
     }
@@ -690,7 +699,7 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
   const paquetes = [];
   const paquetesSinCodigo = [];
   for (const { comision1, comision2, filas } of lista.paquetes ?? []) {
-    const componentes = filas.map((it) => ({ codigo: registrado(it)?.codigo ?? it.codigo, precioBase: it.p3, precioTienda: it.p2 ?? null, precioMinimo: it.p1 ?? null }));
+    const componentes = filas.map((it) => ({ codigo: registrado(it)?.codigo ?? (it.codigo && codigoNuevo(it.codigo)), precioBase: it.p3, precioTienda: it.p2 ?? null, precioMinimo: it.p1 ?? null }));
     if (componentes.every((c) => c.codigo)) paquetes.push({ comision1, comision2, productos: componentes }); else paquetesSinCodigo.push({ comision1, filas });
   }
   return { productos: [...resultado.values()], paquetes, paquetesSinCodigo, actualizados, nuevos, sinEmparejar, comisionConservada, comisionParcial, sinComisionNueva, tiendaConservada, tiendaRetirada };
