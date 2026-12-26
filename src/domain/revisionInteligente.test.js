@@ -117,13 +117,13 @@ test('descartar una posible Provis no la vuelve a proponer, y marcarla quita el 
 
 test('las ventas bajo el precio real de un vendedor se aceptan juntas, salvo las de diferencia alta', () => {
   const datos = datosCon([], [
-    venta({ id: 'a', precioVenta: 950 }), venta({ id: 'b', precioVenta: 900 }), venta({ id: 'alta', precioVenta: 500 }), venta({ precioVenta: 1100 }),
+    venta({ id: 'a', precioVenta: 950, codigoCliente: '20000001' }), venta({ id: 'b', precioVenta: 900, codigoCliente: '20000001' }), venta({ id: 'alta', precioVenta: 500 }), venta({ precioVenta: 1100, codigoCliente: '20000001' }),
     venta({ id: 'otro', codigoVendedor: '02', precioVenta: 950 }), venta({ id: 'consulta', precioVenta: 950, consulta: { a: 'Vendedor', pregunta: '¿?' } }),
   ]);
   const { lineas } = ver(datos);
   assert.deepEqual([...vendedoresBajoPrecio(lineas).keys()], ['01']);
   const g = grupoBajoPrecio(lineas, '01');
-  assert.deepEqual([g.ventas.map((l) => l.id), g.diferencia, g.altas, g.aFavor], [['a', 'b'], -150, 1, 100]);
+  assert.deepEqual([g.ventas.map((l) => l.id), g.diferencia, g.altas, g.compensado], [['a', 'b'], -150, 1, 100]);
   assert.equal(grupoBajoPrecio(lineas, '02'), null);
 });
 

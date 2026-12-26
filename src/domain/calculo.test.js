@@ -161,9 +161,24 @@ test('el sobreprecio negativo que no se compensa se descuenta, y la tarjeta Prov
   const m = Object.fromEntries(liq.filas.map((f) => [f.codigo, f.monto]));
   assert.equal(m.PROVISION_DEPOSITO, -50000);
   assert.equal(m.SUBTOTAL, 50000);
-  assert.equal(m.RETENCION, -25000);
+  // Se retiene sobre lo que queda después de restar el sobreprecio: 50 % de 350,00.
+  assert.equal(m.RETENCION, -17500);
   assert.equal(m.SOBREPRECIO, -15000);
-  assert.equal(liq.totalAPagar, 10000);
+  assert.equal(liq.totalAPagar, 17500);
+});
+
+test('el sobreprecio sin compensar se resta antes de la retención, que nunca pasa a favor por él', () => {
+  const de = (comision, sobreprecio, montos = {}) => {
+    const liq = calcularLiquidacion({ lineas: [{ total: 1000, comision, sobreprecio, estado: 'calculada' }], conceptos: config.conceptos, montos });
+    return [liq.filas.find((f) => f.codigo === 'RETENCION').monto + 0, liq.totalAPagar];
+  };
+  assert.deepEqual(de(100, -100), [0, 0], 'S/ 1 de comisión y S/ 1 menos de precio dan cero');
+  assert.deepEqual(de(300, -100), [-100, 100]);
+  assert.deepEqual(de(100, 500), [-50, 50], 'a favor no se paga');
+  assert.deepEqual(de(100, -300), [0, -200]);
+  assert.deepEqual(de(0, -300), [0, -300]);
+  assert.deepEqual(de(-200, -300), [100, -400], 'una devolución sigue devolviendo su retención');
+  assert.deepEqual(de(300, -100, { SOBREPRECIO: 100 }), [-150, 50], 'lo elegido del Excel de comisiones sigue su orden');
 });
 
 test('una nota de crédito de otro periodo resta con el nivel que se pagó en ese periodo', () => {

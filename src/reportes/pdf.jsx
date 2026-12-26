@@ -332,7 +332,7 @@ function PaginaResumen({ r, s, c }) {
         [r.nombreTotal, soles(r.totales.totalAPagar)],
         ['Comisiones', soles(r.totales.comisiones)],
         ['Ventas del periodo', soles(r.totales.ventas)],
-        ['Sobreprecio', soles(r.totales.sobreprecio), 'Si es negativo, se descuenta'],
+        ['Sobreprecio sin compensar', soles(r.totales.sinCompensar), 'Se descuenta a los vendedores'],
       ]} />
 
       <Seccion s={s} titulo="Liquidación por vendedor" />
@@ -476,7 +476,7 @@ function PaginaVendedor({ r, s, c, v, indice }) {
           <Seccion s={s} titulo="Liquidación" />
           <Conceptos s={s} filas={v.filas} />
           <View style={s.sobreprecio}>
-            <Text style={s.datoEtiqueta}>Saldo de sobreprecio (si es negativo, se descuenta)</Text>
+            <Text style={s.datoEtiqueta}>Saldo de sobreprecio de todas sus ventas</Text>
             <Text style={s.datoEtiqueta}>{soles(v.sobreprecio)}</Text>
           </View>
           {v.provis?.deposito > 0 && (

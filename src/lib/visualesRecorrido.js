@@ -49,15 +49,15 @@ function recargo() {
     + v('chips', formas.map(([n, si], i) => s(`chip rv-chip--${si ? 'si' : 'no'}`, `${s('chip-n', n)}${si ? '+ 5 %' : 'Sin recargo'}`, orden(i))).join('')));
 }
 
-/** El sobreprecio se compensa entre ventas; si queda negativo, se descuenta. */
+/** El sobreprecio se compensa entre los productos de una compra; si queda negativo, se descuenta. */
 function sobreprecio() {
   const fila = (signo, monto, texto, ancho, i) => v(`sp-fila rv-sp--${signo}`,
     s('sp-texto', texto) + v('sp-pista', v('sp-barra', '', `width:${ancho}%;${orden(i)}`)) + s('sp-monto', monto));
   return v('sp',
-    fila('mas', '+ S/ 300', 'Ventas sobre el precio real', 100, 0)
-    + fila('menos', '− S/ 150', 'Movilidad y un obsequio', 50, 1)
+    fila('mas', '+ S/ 300', 'Productos sobre el precio real', 100, 0)
+    + fila('menos', '− S/ 150', 'Un producto más barato y un obsequio', 50, 1)
     + v('sp-total', `${s('sp-texto', '<strong>Saldo a favor</strong>')}${s('sp-ok', 'Sin descuento')}${s('sp-monto', '<strong>+ S/ 150</strong>')}`))
-    + v('pie', 'Si el saldo del periodo es negativo, se descuenta al vendedor.');
+    + v('pie', 'Si la compra queda en contra, se descuenta al vendedor.');
 }
 
 /** Del total de comisiones al total a pagar, en cascada. */

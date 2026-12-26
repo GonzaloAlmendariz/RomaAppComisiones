@@ -522,7 +522,7 @@ persona confirma. Ninguna propuesta cambia un pago por sí sola.
   ventas anteriores o más y 80 % de ellas Provis. SIEERP no las distingue y un mismo producto se vende de las dos
   formas, así que nunca se marcan solas. "Ninguna es Provis" deja de proponerlas.
 - **Bajo el precio real, por vendedor:** se aceptan juntas las que solo tienen ese motivo. Antes se dice si el
-  sobreprecio del vendedor alcanza o cuánto se le descontaría. Una diferencia mayor de 20 % queda aparte, porque
+  compras del vendedor las compensan o cuánto se le descontaría. Una diferencia mayor de 20 % queda aparte, porque
   puede ser un error de digitación. Si casi todas las ventas de un producto están por debajo, se propone comprobar su
   precio en la lista.
 - **Devoluciones que coinciden:** mismo vendedor, producto y precio que su venta, sin devolver más de lo vendido entre
@@ -533,6 +533,32 @@ persona confirma. Ninguna propuesta cambia un pago por sí sola.
 - **Decisiones anteriores:** mismo producto y mismo motivo. Informan y no cambian la recomendación. No se muestran
   bajo el precio mínimo ni en devoluciones: ahí cada venta necesita su aprobación o su propia venta.
 - **Motivo de una decisión:** opcional, se guarda con ella y se quita con ella. Una carga nueva no lo borra.
+
+### Compra del cliente (2026-12-26)
+
+Definido por Gonzalo con la encargada. Ella no revisa producto por producto: reúne lo que un cliente llevó en un día y
+mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo marca con un color por compra.
+
+- **Compra** (`src/domain/compras.js`): mismo vendedor, cliente y día, en uno o varios documentos. Sin un cliente
+  identificado, cada documento es una compra. Una nota de crédito va con la compra que devuelve.
+- **Compensación:** lo vendido por debajo del precio real se compensa solo dentro de la compra. Lo que falta se
+  descuenta y lo que sobra queda para la empresa. Todos los productos conservan su comisión. Antes se compensaba entre
+  todas las ventas del vendedor en el periodo. Un periodo ya cerrado conserva lo que se pagó.
+- **Decide la encargada:** puede unir otra compra o separar un documento. Lo habitual es que sea el mismo cliente. Si es
+  de otro, se pide el motivo. Queda en el historial y se puede deshacer. Se guarda en `periodo.compras`, por documento,
+  así que volver a cargar las ventas no lo pierde.
+- **Obsequio:** un producto a precio cero se puede registrar con su precio de lista como precio real. La app dice si la
+  compra lo cubre. No se marca solo, porque también puede ser una venta Provis o un error.
+- **Devolución sin su venta en el periodo:** no descuenta, porque el sobreprecio que devuelve nunca se le pagó al vendedor.
+- **Retención:** Gonzalo eligió que lo que no se compensa se reste antes de la retención. Con S/ 1 menos de precio y S/ 1
+  de comisión, el vendedor recibe cero. La fila "Sobreprecio sin compensar" conserva su lugar, para que la liquidación
+  siga el orden del Excel. Si se eligió el sobreprecio del Excel de comisiones, se retiene como en el Excel.
+- **Pantalla completa:** se pasa de una compra a otra. Primero el resultado, los productos por documento y el pago.
+  Después, el producto elegido: su motivo, el precio, la compensación y lo que deja. "Marcar las de la compra" no toca las
+  que necesitan un dato.
+- **Panel lateral:** el número del documento abre la compra completa.
+- **Excel de entrega:** las ventas van ordenadas por compra, con su número y un fondo que alterna. La primera fila de
+  cada una dice cuánto faltó compensar, con su fórmula.
 
 ### Borradores (2026-12-24)
 

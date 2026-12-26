@@ -23,7 +23,7 @@ await Promise.all([
   flujo('bajo el precio real', '/revisar', async (p, comprobar) => {
     await quedan(p, 10);
     await p.getByRole('button', { name: /^Bajo el precio real, por vendedor/ }).click();
-    await p.getByRole('heading', { name: /compensa sus ventas bajo el precio real/ }).waitFor();
+    await p.getByRole('heading', { name: /^A .* se le descontarían S\/ / }).waitFor();
     comprobar('la lista queda con las ventas del grupo', await p.locator('tbody tr[data-index]').count() === 2);
     await p.getByRole('button', { name: 'Marcar las 2 como revisadas' }).click();
     await quedan(p, 8);

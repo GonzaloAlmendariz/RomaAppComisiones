@@ -31,7 +31,8 @@ const numeroDe = (celda) => (celda.formula ? celda.result ?? 0 : celda.value ?? 
 function recalcular(libro, hoja, formula) {
   const redondo = (x) => (Math.sign(x) * Math.round(Number((Math.abs(x) * 100).toPrecision(15)))) / 100;
   const sumar = (...xs) => xs.flat().reduce((a, x) => a + x, 0);
-  const funciones = { SUM: sumar, SUBTOTAL: (_, ...xs) => sumar(...xs), MIN: (...xs) => Math.min(...xs.flat()), ROUND: redondo };
+  const funciones = { SUM: sumar, SUBTOTAL: (_, ...xs) => sumar(...xs), MIN: (...xs) => Math.min(...xs.flat()), MAX: (...xs) => Math.max(...xs.flat()), ROUND: redondo,
+    SUMIF: (donde, criterio, montos) => sumar(donde.map((x, i) => (x === criterio ? montos[i] : 0))) };
   const valor = (h, celda) => {
     if (celda.formula) return recalcular(libro, h, celda.formula);
     assert.ok(celda.value === null || typeof celda.value === 'number', `${h.name} ${celda.address}: ${celda.value} no es una cifra`);
@@ -44,13 +45,13 @@ function recalcular(libro, hoja, formula) {
       const otra = libro.getWorksheet(nombre.replace(/''/g, "'"));
       return guardar(valor(otra, otra.getCell(`${col}${n}`)));
     })
-    .replace(/\b([A-Z]+)(\d+):([A-Z]+)(\d+)\b/g, (_, col, a, col2, b) => {
+    .replace(/\$?\b([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)\b/g, (_, col, a, col2, b) => {
       assert.equal(col, col2);
       return guardar(Array.from({ length: b - a + 1 }, (_x, i) => valor(hoja, hoja.getCell(`${col}${Number(a) + i}`))));
     })
     .replace(/\b[A-Z]+\d+\b/g, (d) => guardar(valor(hoja, hoja.getCell(d))))
     .replace(/(\d)%/g, '$1/100')
-    .replace(/\b(SUM|SUBTOTAL|MIN|ROUND)\(/g, 'f.$1(');
+    .replace(/\b(SUMIF|SUM|SUBTOTAL|MIN|MAX|ROUND)\(/g, 'f.$1(');
   assert.match(js, /^[-+*/(),.\d\sfc[\]A-Z]+$/, formula);
   return new Function('c', 'f', `return ${js}`)(celdas, funciones);
 }
@@ -198,12 +199,12 @@ test('cambiar una venta en el Excel llega hasta el total del periodo', async () 
 });
 
 /** La hoja de un vendedor como tabla: el texto o la cifra de cada celda, por fila. */
-const filasDe = (hoja) => { const t = []; hoja.eachRow({ includeEmpty: true }, (r) => t.push(Array.from({ length: 13 }, (_, i) => { const c = r.getCell(i + 1); return c.isMerged && c.master !== c ? null : c.formula ? c.result ?? 0 : c.value; }))); return t; };
+const filasDe = (hoja) => { const t = []; hoja.eachRow({ includeEmpty: true }, (r) => t.push(Array.from({ length: 15 }, (_, i) => { const c = r.getCell(i + 1); return c.isMerged && c.master !== c ? null : c.formula ? c.result ?? 0 : c.value; }))); return t; };
 
 test('la hoja del vendedor va en el orden de su Excel: ventas, cálculo y liquidación al pie', async () => {
   const filas = filasDe((await leer(reporte)).getWorksheet('21 Rosa Medina Paz'));
   const encabezado = filas.findIndex((f) => f[0] === 'Fecha');
-  assert.deepEqual(filas[encabezado], ['Fecha', 'Documento', 'Código', 'Producto', 'Cantidad', 'Precio de venta', 'Total de la venta', 'Precio real', 'Comisión 1', 'Comisión 2', 'Comisión', 'Sobreprecio', 'Observaciones']);
+  assert.deepEqual(filas[encabezado], ['Fecha', 'Documento', 'Código', 'Producto', 'Cantidad', 'Precio de venta', 'Total de la venta', 'Precio real', 'Comisión 1', 'Comisión 2', 'Comisión', 'Sobreprecio', 'Compra', 'Sobreprecio sin compensar', 'Observaciones']);
   const rosa = reporte.vendedores.find((v) => v.codigo === '21');
   const total = filas.findIndex((f) => f[0] === 'Total');
   assert.equal(total, encabezado + rosa.detalle.length + 1, 'las ventas van seguidas, sin filas en medio');
@@ -223,7 +224,7 @@ test('una venta Provis lleva PR y su comisión en la Comisión 1, y una rebajada
   const libro = await leer(armarReporte({ datos, periodo: p, calculo: calcularPeriodo(datos, p), codigos: ['21'] }));
   comprobarFormulas(libro);
   const hoja = libro.worksheets[0];
-  const venta = (obs) => { let r; hoja.eachRow((x) => { if (new RegExp(obs).test(x.getCell(13).value)) r = x; }); return r; };
+  const venta = (obs) => { let r; hoja.eachRow((x) => { if (new RegExp(obs).test(x.getCell(15).value)) r = x; }); return r; };
   const pr = venta('^PR');
   assert.deepEqual([9, 10, 11].map((c) => numeroDe(pr.getCell(c))), [2, 0, 6]);
   const tienda = venta('Rebaja por precio de tienda');

@@ -60,7 +60,7 @@
 .caso .caso__titulo h2 { font-size: var(--texto-titulo); letter-spacing: var(--tracking-titulo); }
 .caso__cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espacio-3) var(--espacio-4); margin: var(--espacio-3) 0 0; }
 .caso__cifras dt { font-size: var(--texto-nota); color: var(--color-tinta-2); }
-.caso__cifras dd { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; }
+.caso__cifras dd { margin: 0; font-weight: var(--peso-fuerte); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
 .caso-motivos { display: grid; border-radius: var(--radio-tarjeta); background: var(--color-advertencia-fondo); }
 .caso-motivo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espacio-1) var(--espacio-3); align-items: center; padding: var(--espacio-4); color: var(--color-advertencia-texto); }
@@ -138,3 +138,77 @@
   .caso-vendedores__avance { padding: var(--espacio-3) var(--espacio-2); text-align: center; }
   .caso { grid-template-columns: minmax(0, 1fr) calc(var(--ancho-busqueda) - var(--espacio-3)); }
 }
+
+/* ───────── Compra completa ───────── */
+.enlace-documento { border: 0; padding: 0; background: transparent; font: inherit; color: var(--color-primario); font-weight: var(--peso-medio); text-align: start; text-decoration: underline; text-underline-offset: var(--espacio-1); cursor: pointer; min-block-size: var(--alto-chip); border-radius: var(--radio-interior); }
+.enlace-documento:hover { color: var(--color-primario-fuerte); }
+.compensacion-compra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espacio-3) var(--espacio-4); color: var(--color-tinta-1); }
+.compensacion-compra > p { flex: 1 1 calc(var(--espacio-9) * 5); text-wrap: pretty; }
+.caso-motivos > .compensacion-compra { margin: 0 var(--espacio-4); padding-block: var(--espacio-3) var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
+.guia > .compensacion-compra { padding: var(--espacio-3) var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
+.compra__resultado { display: grid; gap: var(--espacio-1); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
+.compra__resultado--exito { background: var(--color-exito-fondo); }
+.compra__resultado--exito h3 { color: var(--color-exito-texto); }
+.compra__resultado--advertencia { background: var(--color-advertencia-fondo); }
+.compra__resultado--advertencia h3 { color: var(--color-advertencia-texto); }
+.compra__marco { overflow-x: auto; }
+.compra__tabla tbody th { min-inline-size: calc(var(--espacio-9) * 4); }
+.compra__tabla tbody th strong { font-weight: var(--peso-fuerte); }
+.compra__tabla a { color: var(--color-primario); }
+.compra__tabla .lista-chips { margin-block-start: var(--espacio-1); }
+.compra__tabla :is(th, td):first-child { padding-inline-start: var(--espacio-2); }
+.compra__tabla :is(th, td):last-child { padding-inline-end: var(--espacio-2); }
+.compra__producto--actual > * { background: var(--color-primario-suave); }
+.compra__producto--excluido { color: var(--color-tinta-3); }
+.compra__contra { color: var(--color-peligro-texto); font-weight: var(--peso-medio); }
+.compra__tabla .compra__balance { inline-size: calc(var(--espacio-9) * 2); }
+/* En una ventana angosta la barra cede su lugar para que las cifras se vean sin desplazar la tabla. */
+@container (max-width: 40rem) {
+  .compra__tabla tbody th { min-inline-size: 0; }
+  .compra__tabla .compra__balance { inline-size: 0; padding-inline: 0; }
+  .compra__tabla .compra__balance > * { display: none; }
+}
+.compra__tabla tfoot > tr > * { border-block: 1px solid var(--color-borde-fuerte) 0; }
+.balance { position: relative; display: block; inline-size: calc(var(--espacio-9) * 2); block-size: var(--espacio-5); }
+.balance::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 50%; inline-size: 1px; background: var(--color-borde-fuerte); }
+.balance__barra { position: absolute; inset-block: var(--espacio-1); min-inline-size: 2px; border-radius: var(--radio-pieza); }
+.balance__barra--favor { inset-inline-start: 50%; background: var(--color-dato-listo); }
+.balance__barra--contra { inset-inline-end: 50%; background: var(--color-dato-negativo); }
+.compra__notas { display: grid; gap: var(--espacio-2); }
+.resultado-venta { display: grid; gap: var(--espacio-2); }
+.resultado-venta h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
+
+
+/* Precio, compensación y pago: las tres respuestas que se necesitan para decidir. */
+.lectura-venta { list-style: none; margin-block: var(--espacio-4) 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espacio-2); }
+.lectura-venta > li { display: grid; }
+.lectura-venta__pieza { display: grid; align-content: start; gap: var(--espacio-1); padding: var(--espacio-4); border: 0; border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); font: inherit; color: var(--color-tinta-1); text-align: start; cursor: pointer; }
+.lectura-venta__pieza:hover { background: var(--color-superficie-3); }
+.lectura-venta__nombre { display: flex; align-items: center; gap: var(--espacio-2); font-size: var(--texto-nota); color: var(--color-tinta-2); }
+.lectura-venta__pieza strong { font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); text-wrap: balance; }
+.lectura-venta__texto { font-size: var(--texto-nota); color: var(--color-tinta-2); text-wrap: pretty; }
+.lectura-venta__pieza--contra strong { color: var(--color-peligro-texto); }
+.lectura-venta__pieza--favor strong { color: var(--color-exito-texto); }
+.lectura-venta__pieza--atencion strong { color: var(--color-advertencia-texto); }
+.detalle-plegable--caso { margin-block-start: var(--espacio-5); padding-block: var(--espacio-3); }
+.detalle-plegable--caso > .cuenta-venta { margin-block-start: var(--espacio-3); }
+.compra { display: grid; gap: var(--espacio-4); }
+.compra h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
+.compra__documento > th { padding-block: var(--espacio-3) var(--espacio-1); font-size: var(--texto-nota); }
+.compra__documento > th > div, .compra__documento > th > div > span { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-2); }
+.compra__documento .icono { color: var(--color-primario); }
+.compra__pago { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
+.caso__producto { margin-block-start: var(--espacio-6); padding-block: var(--espacio-5) var(--espacio-4); border-block-start: 1px solid var(--color-borde-fuerte); }
+.caso-decision__cabecera { display: grid; gap: var(--espacio-1); }
+.obsequio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espacio-3) var(--espacio-4); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-info-fondo); }
+.obsequio > div { flex: 1 1 calc(var(--espacio-9) * 5); display: grid; gap: var(--espacio-1); text-wrap: pretty; }
+
+/* ───────── Unir compras ───────── */
+.unir-compra { display: grid; gap: var(--espacio-5); }
+.unir-compra fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.unir-compra__opcion { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-3); padding: var(--espacio-3); border-block-end: 1px solid var(--color-borde); cursor: pointer; }
+.unir-compra__opcion:hover { background: var(--color-superficie-2); }
+.unir-compra__opcion:has(:checked) { background: var(--color-primario-suave); }
+.unir-compra__opcion > span { display: grid; font-variant-numeric: tabular-nums; }
+.unir-compra__opcion .fin { text-align: end; }
+.unir-compra__resultado { display: grid; gap: var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }

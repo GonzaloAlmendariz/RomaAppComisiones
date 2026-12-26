@@ -8,6 +8,7 @@ import { preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 import { calculoCongelado } from './cierre.js';
 import { enConsulta } from './consultas.js';
 import { cuotaDelVendedor, NIVEL_SIN_CUOTA } from './cuotas.js';
+import { comprasDelPeriodo, faltaPorCompensar, porCompra } from './compras.js';
 import { ventasEnPaquete } from './paquetes.js';
 import { clientesPorConfirmar, esClientePropio } from './clientes.js';
 import { comisionSegunNivel, CONCEPTO_PROVIS, recargoDe } from './reglas.js';
@@ -149,7 +150,7 @@ export function calcularLinea(linea, { periodo, config, productos, vendedores, n
   const precioLista = escalon === 'P2' ? precios.p2 : escalon === 'P1' || escalon === 'BAJO_P1' ? precios.p1 : precios.p3;
 
   // A precio cero (Provis, obsequio) no hay sobreprecio, salvo que se indique el precio real:
-  // así se registra un obsequio que el vendedor compensa con el sobreprecio de otras ventas.
+  // así se registra un obsequio que cubre el sobreprecio de la compra.
   const sinPrecioVenta = linea.precioVenta === 0 || (provis && linea.precioVenta > 0 && linea.precioVenta <= COSTO_SIMBOLICO);
   let precioReal = null;
   if (tieneValor(corr.precioReal)) precioReal = corr.precioReal;
@@ -275,7 +276,7 @@ function provisDe({ vigentes, conceptos, montos, bajoCuota }) {
  * @param cuotas   cuotas que se le exigen (ya proporcionales a sus días trabajados)
  * @param cuota    detalle de cuotaDelVendedor: días, cuotas completas y nivel concedido
  * @param montos   { [codigoConcepto]: céntimos } ingresados para este vendedor. En «Sobreprecio sin compensar», lo que
- *                 se eligió descontar en lugar del saldo de sus ventas: 0 si no se descuenta
+ *                 se eligió descontar en lugar de lo que sus compras no compensan: 0 si no se descuenta
  * @param retencion porcentaje propio de este vendedor, o null si lleva el del periodo
  */
 export function calcularLiquidacion({ lineas, conceptos: delPeriodo, cuotas = [], cuota = null, montos = {}, retencion = null }) {
@@ -288,6 +289,12 @@ export function calcularLiquidacion({ lineas, conceptos: delPeriodo, cuotas = []
   // Sin alcanzar la cuota solo se paga lo que va a la tarjeta Provis: el exceso no pasa al resto del pago.
   const comisiones = sumar(vigentes.map((l) => l.comision)) - provis.exceso + provis.agregado;
   const sobreprecio = sumar(vigentes.map((l) => l.sobreprecio));
+  // El sobreprecio de un cliente no cubre lo vendido por debajo a otro: se compensa dentro de cada compra (compras.js).
+  const sinCompensar = sumar([...porCompra(vigentes, (l) => l.compra).values()].map(faltaPorCompensar));
+
+  // Lo que no se compensó se resta de la comisión antes de retener: no se retiene un monto que se va a descontar. Si
+  // se eligió el descuento del Excel de comisiones, la cuenta sigue el orden del Excel y se retiene todo el subtotal.
+  const porDescontar = conceptos.some((c) => c.tipo === 'sobreprecio' && !tieneValor(montos[c.codigo])) ? sinCompensar : 0;
 
   let acumulado = 0;
   let base = 0;
@@ -295,12 +302,13 @@ export function calcularLiquidacion({ lineas, conceptos: delPeriodo, cuotas = []
     let monto = 0;
     // De dónde sale el monto, para poder explicarlo: lo ingresado antes del tope o la base del porcentaje.
     const ingresado = c.codigo === CONCEPTO_PROVIS ? montos[c.codigo] ?? provis.ventas : montos[c.codigo] ?? c.predeterminado ?? 0;
-    const origen = c.tipo === 'monto' ? { ingresado } : c.tipo === 'porcentaje' ? { base } : {};
+    const descontado = c.tipo === 'porcentaje' ? Math.min(Math.max(0, base), porDescontar) : 0;
+    const origen = c.tipo === 'monto' ? { ingresado } : c.tipo === 'porcentaje' ? { base: base - descontado, ...(descontado ? { descontado } : {}) } : {};
     if (c.tipo === 'comisiones') monto = comisiones;
     else if (c.tipo === 'monto') {
       monto = (tieneValor(c.maximo) ? Math.min(ingresado, c.maximo) : ingresado) * (c.signo ?? 1);
-    } else if (c.tipo === 'sobreprecio') monto = tieneValor(montos[c.codigo]) ? -montos[c.codigo] + 0 : Math.min(0, sobreprecio);
-    else if (c.tipo === 'porcentaje') monto = (c.signo ?? 1) * porcentaje(base, c.porcentaje) + 0;
+    } else if (c.tipo === 'sobreprecio') monto = tieneValor(montos[c.codigo]) ? -montos[c.codigo] + 0 : -sinCompensar + 0;
+    else if (c.tipo === 'porcentaje') monto = (c.signo ?? 1) * porcentaje(base - descontado, c.porcentaje) + 0;
 
     if (c.tipo === 'subtotal') { base = acumulado; monto = acumulado; }
     else if (c.tipo === 'total') monto = acumulado;
@@ -314,6 +322,7 @@ export function calcularLiquidacion({ lineas, conceptos: delPeriodo, cuotas = []
     ventas,
     comisiones,
     sobreprecio,
+    sinCompensar,
     provis,
     // El nivel que cuenta es el mayor entre el alcanzado y el concedido por consideración.
     nivelAlcanzado,
@@ -486,9 +495,11 @@ function calcular(datos, periodo) {
 
   const excedidas = devolucionesExcedidas(datos, periodo);
 
+  const compras = comprasDelPeriodo(periodo);
+
   const lineas = periodo.lineas.map((l) => {
     const origen = origenNC(l);
-    const r = calcularLinea(l, { ...ctx, nivel: origen?.nivel ?? nivelDe(l.codigoVendedor), original: origen?.original, devolucion: excedidas.get(l.id) });
+    const r = { ...calcularLinea(l, { ...ctx, nivel: origen?.nivel ?? nivelDe(l.codigoVendedor), original: origen?.original, devolucion: excedidas.get(l.id) }), compra: compras.get(l.id) };
     return origen?.periodo ? { ...r, periodoOrigen: origen.periodo } : r;
   });
 

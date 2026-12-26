@@ -251,10 +251,12 @@ const cambioDeDatos = () => flujo('cambio de datos', '/guia?tarea=revisar-venta'
 
 const decidirTodo = async (p) => {
   const pendientes = p.locator('.riel__contador');
-  for (let i = 0; i < 12 && await pendientes.count(); i += 1) {
-    const antes = await pendientes.getAttribute('aria-label');
+  for (let i = 0; i < 20 && await pendientes.count(); i += 1) {
+    // Excluir una venta puede dejar por revisar otra del mismo cliente: el contador no siempre baja, pero la venta abierta cambia.
+    const estado = () => [document.querySelector('.riel__contador')?.getAttribute('aria-label'), document.querySelector('.inspector h2')?.textContent].join();
+    const antes = await p.evaluate(estado);
     await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
-    await p.waitForFunction((a) => document.querySelector('.riel__contador')?.getAttribute('aria-label') !== a, antes);
+    await p.waitForFunction((a) => [document.querySelector('.riel__contador')?.getAttribute('aria-label'), document.querySelector('.inspector h2')?.textContent].join() !== a, antes);
   }
 };
 

@@ -23,6 +23,9 @@ const ACCIONES = {
   'aceptar-bajo-precio': ['ventas', 'Ventas bajo el precio real marcadas como revisadas'],
   'aceptar-devoluciones': ['ventas', 'Devoluciones marcadas como revisadas'],
   'cliente-cuenta': ['ventas', 'Cliente confirmado: sus ventas cuentan'],
+  'unir-compras': ['ventas', 'Compras unidas'],
+  'separar-compra': ['ventas', 'Documento separado de una compra'],
+  'registrar-obsequio': ['ventas', 'Obsequio cubierto por su compra'],
   'anotar-motivo': ['ventas', 'Motivo anotado'],
   'quitar-revision': ['ventas', 'Revisión quitada'],
   'excluir-linea': ['ventas', 'Venta excluida'],
@@ -199,7 +202,7 @@ export function completarRegistros(anterior, nuevos, { persona = '', idPeriodo =
     const id = e.periodo ?? (venta ? periodoDeVenta(nuevos, venta) : null) ?? idPeriodo;
     const [pa, pn] = [periodoCon(anterior, id), periodoCon(nuevos, id)];
     let cambios = e.cambios ?? [];
-    if (e.accion === 'corregir-linea' || e.accion === 'quitar-correccion') cambios = lineasAhora ? diferencias(lineasAntes?.get(venta), lineasAhora.get(venta), CORRECCION) : [];
+    if (e.accion === 'corregir-linea' || e.accion === 'registrar-obsequio' || e.accion === 'quitar-correccion') cambios = lineasAhora ? diferencias(lineasAntes?.get(venta), lineasAhora.get(venta), CORRECCION) : [];
     else if (e.producto && pa && pn) cambios = cambiosDeProducto(anterior, nuevos, id, e.producto);
     else if (e.accion === 'editar-vendedor' || e.accion === 'registrar-vendedor') cambios = cambiosDeVendedor(anterior, nuevos, id, e.vendedor);
     else if (e.accion === 'editar-local' || e.accion === 'registrar-local') cambios = cambiosDeLocal(anterior, nuevos, e.local);
@@ -269,6 +272,7 @@ function notasDe(e) {
   if (e.accion === 'quitar-local') return [e.loTenian && `Lo tenían: ${e.loTenian.join(', ')}.`];
   if (e.accion === 'reabrir-periodo') return ['Se borraron los vistos buenos. Lo pagado en el cierre se conserva.'];
   if (e.accion === 'restaurar-copia') return [e.copia && `Copia del ${fechaHora(e.copia)}. Lo registrado después de esa fecha está en la copia que se guardó antes de restaurar.`];
+  if (e.accion === 'unir-compras') return [e.con && `Con ${e.con}${e.otroCliente ? ', de otro cliente' : ''}.`, e.motivo && `Motivo: ${e.motivo}`];
   if (e.accion === 'consultar-linea') return [e.nota && `Pregunta: ${e.nota}`];
   if (e.accion === 'responder-consulta') return [e.nota && `Respuesta: ${e.nota}`];
   return [

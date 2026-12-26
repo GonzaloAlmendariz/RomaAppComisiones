@@ -2,6 +2,7 @@
 // solo los dibujan: así los dos documentos dicen exactamente lo mismo.
 
 import { ESTADO_LINEA, nombreTotal } from './calculo.js';
+import { compraDe, porCompra, resumirCompra } from './compras.js';
 import { productosDelPeriodo } from './listasPrecios.js';
 import { explicarNivel, liquidacionAgregada } from './analisis.js';
 import { explicarCalculo } from './explicacion.js';
@@ -129,6 +130,20 @@ function venta(l, productoPorConfirmar, recargos) {
   };
 }
 
+/**
+ * Ventas de un vendedor por compra: las de un mismo cliente y día van seguidas y llevan un mismo número, y la primera
+ * dice cuánto le faltó compensar a la compra. Si el periodo se cerró cuando se compensaba entre todas, no lleva ese monto.
+ */
+function ordenarPorCompra(lineas, conMonto) {
+  const compras = [...porCompra(lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA), compraDe)].map(([clave, ventas]) => resumirCompra(clave, ventas))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.clave.localeCompare(b.clave));
+  const enOrden = (a, b) => a.fecha.localeCompare(b.fecha) || `${a.serie}-${a.numero}`.localeCompare(`${b.serie}-${b.numero}`);
+  return [
+    ...compras.flatMap((c, n) => [...c.ventas].sort(enOrden).map((linea, i) => ({ linea, compra: n + 1, sinCompensar: conMonto && i === 0 ? 0 - c.falta : null }))),
+    ...lineas.filter((l) => l.estado === ESTADO_LINEA.EXCLUIDA).sort(enOrden).map((linea) => ({ linea, compra: null, sinCompensar: null })),
+  ];
+}
+
 /** La nota de cada monto va en su fila. Si el monto es cero, no se imprime. */
 const conNotas = (filas, notas = {}) => filas.map((f) => (f.monto && notas[f.codigo] ? { ...f, nota: notas[f.codigo] } : f));
 
@@ -174,12 +189,13 @@ export function armarReporte({ datos, periodo, calculo, codigos = null, elaborad
       ventas: suma('ventas'),
       comisiones: suma('comisiones'),
       sobreprecio: suma('sobreprecio'),
+      sinCompensar: incluidos.reduce((a, l) => a - (l.filas.find((f) => f.tipo === 'sobreprecio')?.monto ?? 0), 0),
       totalAPagar: suma('totalAPagar'),
       filas: liquidacionAgregada(incluidos),
     },
     vendedores: incluidos.map((l) => {
-      const detalle = (lineasDe.get(l.codigoVendedor) ?? []).map((x) => venta(x, dudosos.has(x.codigoProducto), periodo.config.recargos ?? []))
-        .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.documento.localeCompare(b.documento));
+      const detalle = ordenarPorCompra(lineasDe.get(l.codigoVendedor) ?? [], l.sinCompensar !== undefined)
+        .map(({ linea: x, ...compra }) => ({ ...venta(x, dudosos.has(x.codigoProducto), periodo.config.recargos ?? []), ...compra }));
       return {
         codigo: l.codigoVendedor,
         nombre: l.vendedor.nombre,
@@ -188,6 +204,7 @@ export function armarReporte({ datos, periodo, calculo, codigos = null, elaborad
         ventas: l.ventas,
         comisiones: l.comisiones,
         sobreprecio: l.sobreprecio,
+        porCompra: l.sinCompensar !== undefined,
         totalAPagar: l.totalAPagar,
         avance: l.avanceCuota,
         nivel: textoNivel(l),

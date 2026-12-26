@@ -131,7 +131,7 @@ export function explicarVenta(l) {
     resultado: t('Comisión de la venta', l.comision),
   });
 
-  // 4. Sobreprecio: no cambia la comisión de la venta, se compensa entre todas las del periodo
+  // 4. Sobreprecio: no cambia la comisión de la venta, se compensa dentro de su compra
   const sobre = { id: 'sobreprecio', titulo: 'Sobreprecio', operaciones: [], resultado: t('Sobreprecio', l.sobreprecio) };
   if (l.precioReal === null) {
     sobre.texto = l.sobreprecio === null ? 'No se puede calcular sin el precio real.' : 'A precio cero no hay sobreprecio.';
@@ -202,21 +202,22 @@ function pasoComisiones(liq, lineas, fila) {
   };
 }
 
-function pasoSobreprecio(liq, lineas, fila, porConfirmar) {
+function pasoSobreprecio(liq, lineas, fila) {
   const montos = lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA).map((l) => l.sobreprecio);
   const sinDato = montos.filter((m) => m === null).length;
   const seguimiento = seguimientoDelSobreprecio(lineas.filter((l) => l.estado !== ESTADO_LINEA.EXCLUIDA));
   return {
     id: 'sobreprecio', titulo: 'Sobreprecio',
-    texto: fila.elegido ? `El saldo de sobreprecio de sus ventas es ${soles(liq.sobreprecio)}. Se eligió lo que descuenta el Excel de comisiones: ${soles(Math.abs(fila.monto))}.` : `En cada venta, el sobreprecio es la diferencia entre el precio de venta y el precio real, por la cantidad. Las ventas por encima del precio real compensan las ventas por debajo. ${
-      liq.sobreprecio < 0 ? 'El saldo es negativo, así que se descuenta.' : 'El saldo no es negativo, así que no se descuenta ni se paga.'}`,
+    texto: fila.elegido ? `El saldo de sobreprecio de sus ventas es ${soles(liq.sobreprecio)}. Se eligió lo que descuenta el Excel de comisiones: ${soles(Math.abs(fila.monto))}.` : `En cada venta, el sobreprecio es la diferencia entre el precio de venta y el precio real, por la cantidad. ${liq.sinCompensar === undefined
+      ? `Las ventas por encima del precio real compensan las ventas por debajo. ${liq.sobreprecio < 0 ? 'El saldo es negativo, así que se descuenta.' : 'El saldo no es negativo, así que no se descuenta ni se paga.'}`
+      : `Se compensa dentro de cada compra: lo que un cliente llevó en un día. ${liq.sinCompensar ? 'Se descuenta lo que las compras no compensaron.' : 'Todas las compras se compensaron, así que no se descuenta nada.'} Lo que sobra no se paga.`}`,
     seguimiento,
     operaciones: [operacion([
       t('Por encima del precio real', sumar(montos.filter((m) => m > 0))),
       t('Por debajo del precio real', Math.abs(sumar(montos.filter((m) => m < 0))), 'soles', { operador: '−' }),
     ], 'Saldo de sobreprecio', liq.sobreprecio)],
     avisos: sinDato ? [sinDato === 1 ? '1 venta sin precio real no entra en esta suma.' : `${sinDato} ventas sin precio real no entran en esta suma.`] : [],
-    provisional: porConfirmar && liq.sobreprecio < 0 && !fila.elegido ? 'Falta confirmar si se descuenta antes o después de la retención. Hoy se descuenta después.' : null,
+    provisional: null,
     resultado: t('Se descuenta', Math.abs(fila.monto)),
   };
 }
@@ -224,12 +225,17 @@ function pasoSobreprecio(liq, lineas, fila, porConfirmar) {
 function pasoPorcentaje(fila, de, nombreBase, porConfirmar) {
   // Con una base negativa el porcentaje cambia de signo y termina sumando.
   const monto = Math.abs(fila.monto) * Math.sign(fila.base || 1);
+  const { descontado = 0 } = fila;
+  const calculada = operacion([t(descontado ? 'Monto con retención' : nombreBase, fila.base, 'soles', descontado ? {} : { de }), por('Porcentaje', fila.porcentaje, 'porcentaje')], fila.nombre, monto);
   return {
     id: fila.codigo, titulo: fila.nombre, avisos: [],
     texto: fila.base < 0
       ? `Se calcula sobre el ${nombreBase.toLowerCase()}. Como es negativo, el resultado reduce lo que debe el vendedor.`
-      : `Se calcula sobre el ${nombreBase.toLowerCase()} y se separa del pago.`,
-    operaciones: [operacion([t(nombreBase, fila.base, 'soles', { de }), por('Porcentaje', fila.porcentaje, 'porcentaje')], fila.nombre, monto)],
+      : descontado ? `Al ${nombreBase.toLowerCase()} se le resta primero el sobreprecio sin compensar. La retención se calcula sobre lo que queda.`
+        : `Se calcula sobre el ${nombreBase.toLowerCase()} y se separa del pago.`,
+    operaciones: descontado
+      ? [operacion([t(nombreBase, fila.base + descontado, 'soles', { de }), masMenos('Sobreprecio sin compensar', -descontado)], 'Monto con retención', fila.base), calculada]
+      : [calculada],
     provisional: porConfirmar && fila.base < 0 ? 'Falta confirmar si se retiene cuando el subtotal es negativo.' : null,
     resultado: t(fila.nombre, monto),
   };
@@ -272,7 +278,7 @@ export function explicarCalculo(liq, lineas, { porConfirmar = false } = {}) {
         pasos.push(paso);
         de = paso.id;
       } else if (f.tipo === 'sobreprecio') {
-        const paso = pasoSobreprecio(liq, lineas, f, porConfirmar);
+        const paso = pasoSobreprecio(liq, lineas, f);
         pasos.push(paso);
         de = paso.id;
       }

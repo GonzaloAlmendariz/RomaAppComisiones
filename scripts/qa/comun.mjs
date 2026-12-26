@@ -246,6 +246,20 @@ export function rutas() {
       },
     },
     { id: 'completa', url: '/revisar?vista=completa' },
+    {
+      id: 'completa-unir', url: '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', dialogo: true,
+      preparar: async (p) => { await p.getByRole('button', { name: 'Unir con otra compra' }).click(); await p.locator('.unir-compra__opcion').last().click(); await p.getByRole('button', { name: 'Unir compras' }).click(); },
+    },
+    {
+      id: 'revisar-compra', url: '/revisar?obs=SOBREPRECIO_NEGATIVO', dialogo: true,
+      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.locator('.inspector .enlace-documento').click(); await p.locator('.panel .compra').waitFor(); },
+    },
+    { id: 'completa-precio-cero', url: '/revisar?vista=completa&obs=PRECIO_CERO' },
+    { id: 'completa-bajo-precio', url: '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO' },
+    {
+      id: 'practica-boleta-devuelta', url: '/revisar?obs=NOTA_DE_CREDITO', dialogo: true, antes: practicando,
+      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.locator('.inspector .enlace-documento').click(); await p.locator('.panel .compra').waitFor(); },
+    },
     { id: 'completa-sin-precio', url: '/revisar?vista=completa&obs=SIN_PRECIO_REAL' },
     { id: 'completa-nota-credito', url: '/revisar?vista=completa&obs=NOTA_DE_CREDITO' },
     { id: 'completa-cerrado', url: '/revisar?vista=completa', periodo: '2026-08' },
@@ -266,7 +280,7 @@ export function rutas() {
     },
     {
       id: 'completa-fin-vendedor', url: '/revisar?vista=completa&obs=VENDEDOR_DESCONOCIDO',
-      preparar: async (p) => { await p.getByRole('button', { name: 'Caso siguiente' }).click(); await p.locator('.caso-cierre').waitFor(); },
+      preparar: async (p) => { await p.getByRole('button', { name: 'Compra siguiente' }).click(); await p.locator('.caso-cierre').waitFor(); },
     },
     { id: 'montos', url: '/vendedores?vista=montos' },
     {

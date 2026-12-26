@@ -66,7 +66,7 @@ test('contextoDeVenta reúne el documento, el producto y el sobreprecio del vend
   assert.equal(c.documento.sobreprecio, 200);
   assert.deepEqual(c.producto.ventas.map((l) => l.id), ['d', 'c']);
   assert.deepEqual([c.producto.minimo, c.producto.maximo], [900, 1200]);
-  assert.deepEqual(c.vendedor, { aFavor: 500, enContra: -700, saldo: -200 });
+  assert.deepEqual([c.compra.aFavor, c.compra.enContra, c.compra.resultado], [500, 300, 200]);
   assert.equal(contextoDeVenta([lineas[0]], lineas[0]).producto.minimo, null);
 });
 

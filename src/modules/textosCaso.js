@@ -6,7 +6,7 @@ import { TEXTO_OBS } from '../domain/observaciones.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaHora, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 
-const porUnidad = (l) => `por ${{ MTK: 'm²', UND: 'unidad', MTLIN: 'metro lineal', BOLSA: 'bolsa' }[l.unidad] ?? (nombreUnidad(l.unidad) || 'unidad')}`;
+export const porUnidad = (l) => `por ${{ MTK: 'm²', UND: 'unidad', MTLIN: 'metro lineal', BOLSA: 'bolsa' }[l.unidad] ?? (nombreUnidad(l.unidad) || 'unidad')}`;
 
 /** «Son S/ 0,20 menos por m² y S/ 4,00 en total.» */
 function diferencia(l) {
@@ -17,7 +17,7 @@ function diferencia(l) {
 /**
  * @param contexto { periodo, vendedor, saldo, devuelta, delProducto }
  *   vendedor    el registrado con ese código, o undefined
- *   saldo       sobreprecio del vendedor en el periodo
+ *   saldo       sobreprecio de la compra completa
  *   devuelta    ventaDevuelta() de una nota de crédito
  *   delProducto cuántas ventas del periodo tienen ese código de producto
  */
@@ -30,8 +30,8 @@ export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, 
     case 'SOBREPRECIO_NEGATIVO':
       if (!comparable) break;
       return `Se vendió a ${soles(l.precioVenta)} y el precio real es ${soles(l.precioReal)}. ${diferencia(l)} ${saldo < 0
-        ? `El sobreprecio del vendedor en el periodo suma ${soles(saldo)}. Si termina así, se le descuenta.`
-        : `Por ahora se compensa: el sobreprecio del vendedor en el periodo suma ${soles(saldo)}.`}`;
+        ? `En la compra completa faltan ${soles(-saldo)} por compensar.`
+        : 'La compra completa lo compensa.'}`;
     case 'SIN_PRECIO_REAL':
       return `La lista de precios no tiene el precio del producto ${l.codigoProducto}. Se vendió a ${soles(l.precioVenta)}, y sin el precio real no se puede calcular el sobreprecio.`;
     case 'SIN_COMISION_CONFIGURADA':

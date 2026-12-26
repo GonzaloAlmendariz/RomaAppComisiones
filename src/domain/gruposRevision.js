@@ -34,20 +34,20 @@ export function vendedoresBajoPrecio(lineas) {
 
 /**
  * Ventas bajo el precio real de un vendedor, con su compensación en el periodo.
- * @returns null si no hay dos o más; si no, { ventas, diferencia, aFavor, enContra, porDescontar, altas, productos }
+ * @returns null si no hay dos o más; si no, { ventas, diferencia, compensado, enContra, porDescontar, altas, productos }
  *   diferencia    lo vendido por debajo en estas ventas (negativo)
- *   aFavor, enContra, porDescontar   de todas las ventas del vendedor en el periodo
+ *   compensado, enContra, porDescontar   de todas las ventas del vendedor en el periodo
  *   elegido       lo que se descuenta según el Excel de comisiones, si se eligió ese monto
  *   altas         cuántas quedan aparte por tener una diferencia alta
  */
 export function grupoBajoPrecio(lineas, codigoVendedor, liq = null) {
   const ventas = vendedoresBajoPrecio(lineas).get(codigoVendedor);
   if (!ventas) return null;
-  const { aFavor, enContra, porDescontar } = seguimientoDelSobreprecio(lineas.filter((l) => l.codigoVendedor === codigoVendedor));
+  const { compensado, enContra, porDescontar } = seguimientoDelSobreprecio(lineas.filter((l) => l.codigoVendedor === codigoVendedor));
   // Si se eligió el descuento del Excel, vale ese y no el saldo de sus ventas.
   const elegido = liq?.filas.find((f) => f.tipo === 'sobreprecio' && f.elegido);
   return {
-    ventas, aFavor, enContra, porDescontar, ...(elegido ? { elegido: -elegido.monto + 0 } : {}),
+    ventas, compensado, enContra, porDescontar, ...(elegido ? { elegido: -elegido.monto + 0 } : {}),
     diferencia: sumar(ventas.map((l) => l.sobreprecio)),
     altas: lineas.filter((l) => l.codigoVendedor === codigoVendedor && soloPor(l, OBS.SOBREPRECIO_NEGATIVO) && diferenciaAlta(l)).length,
     productos: preciosPorComprobar(lineas, ventas),

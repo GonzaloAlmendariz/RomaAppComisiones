@@ -149,10 +149,13 @@ export function PromocionDeLaVenta({ linea, periodo, className = 'guia__item' })
   );
 }
 
-/** Datos ya cargados que ayudan a decidir. Se abre el que responde al motivo de la venta. */
-export function CompararVenta({ linea, calculo }) {
+/**
+ * Datos ya cargados que ayudan a decidir. Se abre el que responde al motivo de la venta.
+ * enCaso: a pantalla completa, donde la compra ya tiene su lugar
+ */
+export function CompararVenta({ linea, calculo, enCaso = false }) {
   const { datos } = useDatos();
-  const { documento: doc, producto, vendedor } = useMemo(() => contextoDeVenta(calculo.lineas, linea), [calculo, linea]);
+  const { documento: doc, producto, compra } = useMemo(() => contextoDeVenta(calculo.lineas, linea), [calculo, linea]);
   const devuelta = useMemo(() => ventaDevuelta(datos.periodos, linea), [datos, linea]);
   const tiene = (...obs) => linea.observaciones.some((o) => obs.includes(o));
   const porCompensar = tiene('SOBREPRECIO_NEGATIVO', 'PRECIO_CERO');
@@ -165,7 +168,7 @@ export function CompararVenta({ linea, calculo }) {
           <Origen devuelta={devuelta} linea={linea} />
         </details>
       )}
-      {doc.ventas.length > 0 ? (
+      {enCaso ? null : doc.ventas.length > 0 ? (
         <details className="detalle-plegable" open={porCompensar}>
           <summary>{plural(doc.ventas.length, 'venta más', 'ventas más')} en el mismo documento</summary>
           <p className="nota">Sobreprecio de todo el documento: <strong>{soles(doc.sobreprecio)}</strong></p>
@@ -179,15 +182,15 @@ export function CompararVenta({ linea, calculo }) {
           <Ventas ventas={producto.ventas} detalle={(l) => ({ titulo: `${documento(l)}, ${fechaCorta(l.fecha)}`, nota: nombrePropio(l.nombreVendedor) })} />
         </details>
       ) : <p className="nota">No hay más ventas de este producto en el periodo.</p>}
-      {porCompensar && (
+      {porCompensar && !enCaso && (
         <details className="detalle-plegable" open>
-          <summary>Sobreprecio del vendedor en el periodo</summary>
+          <summary>Sobreprecio de la compra</summary>
           <Ficha filas={[
-            ['A favor', <Monto key="f" centimos={vendedor.aFavor} simbolo />],
-            ['En contra', <Monto key="c" centimos={vendedor.enContra} simbolo />],
-            ['Resultado', <Monto key="s" centimos={vendedor.saldo} simbolo fuerte />],
+            ['A favor', <Monto key="f" centimos={compra.aFavor} simbolo />],
+            ['En contra', <Monto key="c" centimos={-compra.enContra} simbolo />],
+            ['Resultado', <Monto key="s" centimos={compra.resultado} simbolo fuerte />],
           ]} />
-          <p className="nota">{vendedor.saldo < 0 ? 'Por ahora no alcanza a compensar. Si el periodo termina así, se le descuenta.' : 'Por ahora compensa lo vendido bajo el precio real.'}</p>
+          <p className="nota">{compra.resultado < 0 ? 'No alcanza a compensar lo vendido bajo el precio real.' : 'Compensa lo vendido bajo el precio real.'}</p>
         </details>
       )}
     </section>
