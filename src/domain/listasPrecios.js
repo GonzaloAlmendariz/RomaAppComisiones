@@ -636,7 +636,8 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
 
   for (const item of lista.items) {
     const existente = registrado(item);
-    if (sinAplicar.has(existente?.codigo ?? item.codigo)) continue;
+    const codigo = existente?.codigo ?? (item.codigo && codigoNuevo(item.codigo));
+    if (sinAplicar.has(codigo)) continue;
     const precios = {
       precioBase: item.p3 ?? item.p2 ?? item.p1 ?? null,
       precioTienda: item.p2 ?? null,
@@ -675,9 +676,9 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
         origen,
       });
       actualizados.push(existente.codigo);
-    } else if (item.codigo) {
+    } else if (codigo) {
       const nuevo = {
-        codigo: codigoNuevo(item.codigo),
+        codigo,
         descripcion: item.descripcion,
         unidad: 'UND',
         linea: '',
@@ -690,8 +691,8 @@ export function aplicarListaPrecios(productos, lista, { origen = '', desde = nul
         ...(item.sap ? { sap: String(item.sap) } : {}),
         origen,
       };
-      resultado.set(nuevo.codigo, nuevo);
-      nuevos.push(nuevo.codigo);
+      resultado.set(codigo, nuevo);
+      nuevos.push(codigo);
     } else {
       sinEmparejar.push(item);
     }

@@ -88,6 +88,8 @@ test('un producto nuevo de la lista se reconoce en las ventas aunque el Excel le
   const r = aplicarListaPrecios([], { items: [item('9001', 900, 950, 1000)] }, { vendidos: ['0009001', '0009001'] });
   assert.deepEqual(r.nuevos, ['0009001']);
   assert.equal(vendidosSinLista([linea('1', '0009001', 1000)], { items: [] }, r).length, 0);
+  // Dejarlo fuera también vale con el código de las ventas.
+  assert.deepEqual(aplicarListaPrecios([], { items: [item('9001', 900, 950, 1000)] }, { vendidos: ['0009001'], sinAplicar: new Set(['0009001']) }).nuevos, []);
   // Si dos códigos vendidos solo difieren en los ceros, no se adivina.
   assert.deepEqual(aplicarListaPrecios([], { items: [item('9001', 900, 950, 1000)] }, { vendidos: ['0009001', '09001'] }).nuevos, ['9001']);
 });
