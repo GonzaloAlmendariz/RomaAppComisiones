@@ -106,6 +106,11 @@ const respuestas = async (movimiento) => {
   await probar('abrir una venta', () => p.locator('tbody tr[data-index="1"]').click(), 'tabla__abrir');
   await probar('pasar a la venta siguiente', () => p.getByRole('button', { name: 'Venta siguiente' }).click(), 'inspector__cuerpo');
   await probar('resolver una venta', () => p.locator('.accion-recomendada button').click(), 'aviso');
+  await p.goto(`${new URL(p.url()).origin}/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO`);
+  await p.locator('.compensa').waitFor();
+  await probar('pasar a la compra siguiente', () => p.getByRole('button', { name: 'Compra siguiente' }).click(), 'compra__');
+  await p.goBack();
+  await p.locator('.riel').waitFor();
   await probar('cambiar de pantalla', () => p.locator('.riel').getByRole('link', { name: 'Vendedores' }).click(), 'encabezado');
   await probar('cambiar de periodo', async () => { await p.locator('.selector-periodo__boton').click(); await p.locator('.selector-periodo__lista li button').nth(1).click(); }, 'principal');
   await contexto.close();

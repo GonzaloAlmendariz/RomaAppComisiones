@@ -242,7 +242,7 @@ function Caso({ linea, periodo, calculo, editable, nombre, onResuelta, arrastre 
           <p className="encabezado__antetitulo">{compra.primera.tipoDoc === 'NC' ? 'Devolución' : 'Compra'} del {fecha(compra.fecha)}</p>
           <div className="caso__titulo"><h2 id="caso-titulo">{compra.clientes.length ? enLista(compra.clientes.map(nombrePropio)) : 'Cliente sin nombre'}</h2></div>
           <dl className="caso__cifras">
-            <div><dt>{compra.documentos.length === 1 ? 'Documento' : 'Documentos'}</dt><dd>{enLista(compra.documentos.map((d) => `${TIPOS_DOC[d.ventas[0].tipoDoc]} ${d.ventas[0].serie}-${d.ventas[0].numero}`))}</dd></div>
+            <div><dt>{compra.documentos.length === 1 ? 'Documento' : 'Documentos'}</dt><dd>{compra.documentos.map((d) => <span key={d.clave} className="caso__documento">{TIPOS_DOC[d.ventas[0].tipoDoc]} {d.ventas[0].serie}-{d.ventas[0].numero}</span>)}</dd></div>
             <div><dt>Productos</dt><dd>{compra.ventas.length}</dd></div>
             <div><dt>Total de la compra</dt><dd>{soles(compra.total)}</dd></div>
             <div><dt>Comisión</dt><dd>{soles(compra.comision)}</dd></div>

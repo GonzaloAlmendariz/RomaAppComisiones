@@ -575,6 +575,8 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   await panel.waitFor({ state: 'detached' });
   await p.locator('.compra__documento', { hasText: 'Movilidad de una entrega' }).first().waitFor();
   comprobar('la compra unida sigue a la vista', (await documentos.count()) > antes.documentos);
+  await p.waitForTimeout(600);
+  comprobar('al unir, el resultado vuelve a la vista', await p.locator('.compra__resultado').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
   await p.locator('.compra__documento', { hasText: 'Movilidad de una entrega' }).first().getByRole('button', { name: /^Separar/ }).click();
   await p.waitForFunction((n) => document.querySelectorAll('.compra__documento').length === n, antes.documentos);
   comprobar('separarla devuelve el resultado anterior', (await titulo()) === antes.titulo);

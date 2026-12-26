@@ -146,11 +146,31 @@
 .compensacion-compra > p { flex: 1 1 calc(var(--espacio-9) * 5); text-wrap: pretty; }
 .caso-motivos > .compensacion-compra { margin: 0 var(--espacio-4); padding-block: var(--espacio-3) var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
 .guia > .compensacion-compra { padding: var(--espacio-3) var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
-.compra__resultado { display: grid; gap: var(--espacio-1); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
-.compra__resultado--exito { background: var(--color-exito-fondo); }
+.compra__resultado { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espacio-4) var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
+.compra__resultado p { color: var(--color-tinta-2); text-wrap: pretty; }
+.compra__sello { display: grid; place-items: center; inline-size: var(--espacio-8); block-size: var(--espacio-8); border-radius: var(--radio-interior); background: var(--color-superficie-1); color: var(--color-primario); }
+.compra__resultado--exito .compra__sello { background: var(--color-exito-fondo); color: var(--color-exito-texto); }
 .compra__resultado--exito h3 { color: var(--color-exito-texto); }
-.compra__resultado--advertencia { background: var(--color-advertencia-fondo); }
+.compra__resultado--advertencia .compra__sello { background: var(--color-advertencia-fondo); color: var(--color-advertencia-texto); }
 .compra__resultado--advertencia h3 { color: var(--color-advertencia-texto); }
+.compensa { grid-column: 1 / -1; margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--espacio-2) var(--espacio-4); }
+.compensa__fila { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.compensa__fila > dt { font-size: var(--texto-nota); color: var(--color-tinta-2); }
+.compensa__fila > dd { margin: 0; }
+.compensa__pista { position: relative; display: flex; block-size: var(--espacio-5); border-radius: var(--radio-pieza); background: var(--color-dato-pista); }
+.compensa__tramo { flex: none; min-inline-size: 2px; border-inline-end: 1px solid var(--color-superficie-2); transition: inline-size var(--duracion-presentacion-barra) var(--curva-salida), opacity var(--duracion-normal) var(--curva-salida); }
+.compensa__tramo:first-child { border-start-start-radius: var(--radio-pieza); border-end-start-radius: var(--radio-pieza); }
+.compensa__fila--contra .compensa__tramo { background: var(--color-dato-negativo); }
+.compensa__fila--favor .compensa__tramo { background: var(--color-dato-listo); }
+.compensa__falta { flex: none; border: 1px dashed var(--color-advertencia); border-radius: var(--radio-pieza); background: var(--color-advertencia-fondo); transition: inline-size var(--duracion-presentacion-barra) var(--curva-salida); }
+.compensa__limite { position: absolute; inset-block: calc(var(--espacio-8) * -1) calc(var(--espacio-1) * -1); border-inline-start: 1px dashed var(--color-tinta-2); transition: inset-inline-start var(--duracion-presentacion-barra) var(--curva-salida); }
+.compensa__monto { font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; text-align: end; }
+@starting-style { .compensa__tramo, .compensa__falta { inline-size: 0; } }
+@container (max-width: 40rem) {
+  .compensa { grid-template-columns: minmax(0, 1fr) auto; }
+  .compensa__pista { grid-row: 2; grid-column: 1 / -1; }
+  .compensa__limite { inset-block: calc(var(--espacio-1) * -1); }
+}
 .compra__marco { overflow-x: auto; }
 .compra__tabla tbody th { min-inline-size: calc(var(--espacio-9) * 4); }
 .compra__tabla tbody th strong { font-weight: var(--peso-fuerte); }
@@ -158,6 +178,10 @@
 .compra__tabla .lista-chips { margin-block-start: var(--espacio-1); }
 .compra__tabla :is(th, td):first-child { padding-inline-start: var(--espacio-2); }
 .compra__tabla :is(th, td):last-child { padding-inline-end: var(--espacio-2); }
+.compra__producto > * { transition: background-color var(--duracion-rapida) var(--curva-salida); }
+.compra__producto[data-actual] > * { background: var(--color-superficie-2); }
+[data-senalado] .compensa__tramo:not([data-actual]), [data-senalado] .balance__barra { opacity: 0.25; }
+[data-senalado] [data-actual] .balance__barra { opacity: 1; }
 .compra__producto--actual > * { background: var(--color-primario-suave); }
 .compra__producto--excluido { color: var(--color-tinta-3); }
 .compra__contra { color: var(--color-peligro-texto); font-weight: var(--peso-medio); }
@@ -174,6 +198,7 @@
 .balance__barra { position: absolute; inset-block: var(--espacio-1); min-inline-size: 2px; border-radius: var(--radio-pieza); }
 .balance__barra--favor { inset-inline-start: 50%; background: var(--color-dato-listo); }
 .balance__barra--contra { inset-inline-end: 50%; background: var(--color-dato-negativo); }
+.balance__barra { transition: opacity var(--duracion-normal) var(--curva-salida); }
 .compra__notas { display: grid; gap: var(--espacio-2); }
 .resultado-venta { display: grid; gap: var(--espacio-2); }
 .resultado-venta h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
@@ -196,6 +221,7 @@
 .compra h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 .compra__documento > th { padding-block: var(--espacio-3) var(--espacio-1); font-size: var(--texto-nota); }
 .compra__documento > th > div, .compra__documento > th > div > span { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-2); }
+.compra__documento .boton { margin-inline-end: calc(var(--espacio-3) * -1); }
 .compra__documento .icono { color: var(--color-primario); }
 .compra__pago { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
 .caso__producto { margin-block-start: var(--espacio-6); padding-block: var(--espacio-5) var(--espacio-4); border-block-start: 1px solid var(--color-borde-fuerte); }
@@ -212,3 +238,7 @@
 .unir-compra__opcion > span { display: grid; font-variant-numeric: tabular-nums; }
 .unir-compra__opcion .fin { text-align: end; }
 .unir-compra__resultado { display: grid; gap: var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
+
+.caso__documento { display: block; white-space: nowrap; }
+.caso__cifras:has(.caso__documento) { grid-template-columns: minmax(max-content, 1fr) repeat(3, minmax(0, 1fr)); }
+.compra__sello .icono { inline-size: var(--icono-grande); block-size: var(--icono-grande); }

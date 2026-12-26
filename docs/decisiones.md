@@ -78,6 +78,9 @@ movimiento se limitaba a diálogos, avisos y lo que cambia al guardar.
 | Abrir una pantalla | Los bloques entran en orden y las barras se descubren desde su base |
 | Cambiar de periodo | El contenido entra desde la derecha si es posterior y desde la izquierda si es anterior |
 | Filtrar, ordenar o resolver | Cada fila se desliza desde su lugar anterior |
+| Pasar a otra compra | Entra desde el lado hacia el que se avanza. Se descubre lo vendido por debajo, después lo que lo cubre y al final el pago |
+| Unir o separar una compra | Las barras de la compensación cambian de largo hasta su nuevo valor y el resultado vuelve a la vista |
+| Señalar un producto de la compra | Su tramo queda en color en la compensación y los demás se atenúan |
 | Pasar a otra venta o a otro paso del cálculo | El contenido entra desde el lado hacia el que se avanza |
 | Guardar | Se ilumina la fila que cambió, después el subtotal y el total. El aviso traza su marca |
 | Pasar de los datos propios a los de ejemplo, o volver | Un telón cubre la pantalla, el rótulo pasa de "Tus datos" a "Datos de ejemplo" y al retirarse ya están los otros datos |

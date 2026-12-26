@@ -86,6 +86,24 @@
   details[open]::details-content { block-size: auto; opacity: 1; }
 }
 
+/* La compra se lee en orden: el resultado, lo que falta cubrir, lo que lo cubre, cada producto y el pago. */
+.compra > *, .caso__cabecera { animation: entra-bloque var(--duracion-lenta) var(--curva-salida) backwards; }
+.compra__sello { animation: marca-salta var(--duracion-presentacion-barra) var(--curva-fuerte) backwards; animation-delay: calc(var(--duracion-escalon) * 2); }
+.compensa__pista { animation: descubre var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 3); }
+.compensa__fila--favor .compensa__pista { animation-delay: calc(var(--duracion-escalon) * 9); }
+.compensa__limite { animation: aparece var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 16); }
+.compra__tabla > tbody { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 4); }
+.compra__tabla > tbody:nth-of-type(n + 2) { animation-delay: calc(var(--duracion-escalon) * 7); }
+.balance__barra--favor { animation: descubre var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 9); }
+.balance__barra--contra { animation: descubre-izquierda var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 9); }
+.compra__pago .operacion__fila { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 6); }
+.compra__pago .operacion__fila:nth-child(2) { animation-delay: calc(var(--duracion-escalon) * 9); }
+.compra__pago .operacion__fila:nth-child(n + 3) { animation-delay: calc(var(--duracion-escalon) * 12); }
+.compra__pago .operacion__fila--resultado { animation-delay: calc(var(--duracion-escalon) * 15); }
+.unir-compra__resultado { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; }
+@keyframes descubre-izquierda { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes aparece { from { opacity: 0; } }
+
 /* ───────── Confirmar ───────── */
 .aviso__marca { display: grid; color: var(--color-acento); animation: marca-salta var(--duracion-presentacion-barra) var(--curva-fuerte) backwards; }
 .aviso__marca .icono { inline-size: var(--icono-grande); block-size: var(--icono-grande); }
