@@ -157,12 +157,12 @@
 .compensa__fila { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .compensa__fila > dt { font-size: var(--texto-nota); color: var(--color-tinta-2); }
 .compensa__fila > dd { margin: 0; }
-.compensa__pista { position: relative; display: flex; block-size: var(--espacio-5); border-radius: var(--radio-pieza); background: var(--color-dato-pista); }
+.compensa__pista { position: relative; display: flex; block-size: var(--espacio-5); border-radius: var(--radio-interior); background: var(--color-dato-pista); }
 .compensa__tramo { flex: none; min-inline-size: 2px; border-inline-end: 1px solid var(--color-superficie-2); transition: inline-size var(--duracion-presentacion-barra) var(--curva-salida), opacity var(--duracion-normal) var(--curva-salida); }
-.compensa__tramo:first-child { border-start-start-radius: var(--radio-pieza); border-end-start-radius: var(--radio-pieza); }
+.compensa__tramo:first-child { border-start-start-radius: var(--radio-interior); border-end-start-radius: var(--radio-interior); }
 .compensa__fila--contra .compensa__tramo { background: var(--color-dato-negativo); }
 .compensa__fila--favor .compensa__tramo { background: var(--color-dato-listo); }
-.compensa__falta { flex: none; border: 1px dashed var(--color-advertencia); border-radius: var(--radio-pieza); background: var(--color-advertencia-fondo); transition: inline-size var(--duracion-presentacion-barra) var(--curva-salida); }
+.compensa__falta { flex: none; border: 1px dashed var(--color-advertencia); border-radius: var(--radio-interior); background: var(--color-advertencia-fondo); transition: inline-size var(--duracion-presentacion-barra) var(--curva-salida); }
 .compensa__limite { position: absolute; inset-block: calc(var(--espacio-8) * -1) calc(var(--espacio-1) * -1); border-inline-start: 1px dashed var(--color-tinta-2); transition: inset-inline-start var(--duracion-presentacion-barra) var(--curva-salida); }
 .compensa__monto { font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; text-align: end; }
 @starting-style { .compensa__tramo, .compensa__falta { inline-size: 0; } }
@@ -221,7 +221,6 @@
 .compra h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 .compra__documento > th { padding-block: var(--espacio-3) var(--espacio-1); font-size: var(--texto-nota); }
 .compra__documento > th > div, .compra__documento > th > div > span { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-2); }
-.compra__documento .boton { margin-inline-end: calc(var(--espacio-3) * -1); }
 .compra__documento .icono { color: var(--color-primario); }
 .compra__pago { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
 .caso__producto { margin-block-start: var(--espacio-6); padding-block: var(--espacio-5) var(--espacio-4); border-block-start: 1px solid var(--color-borde-fuerte); }
