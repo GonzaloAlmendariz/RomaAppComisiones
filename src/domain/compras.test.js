@@ -53,7 +53,23 @@ test('la encargada une compras de otro cliente y las separa', () => {
   // Un documento que la app juntó sola también se puede separar.
   const juntos = [juego[0], ['mueble', '2', 'A1', 20000, 14000]];
   const documento = compraCompleta(calcular(juntos).c.lineas, calcular(juntos).linea('mueble')).documentos[1].clave;
-  assert.equal(calcular(juntos, separarDeCompra(ID, documento)).liq.sinCompensar, 4000);
+  const separar = separarDeCompra(ID, documento);
+  assert.equal(calcular(juntos, separar).liq.sinCompensar, 4000);
+  // También después de volver a unirlo.
+  const grupo = compraCompleta(calcular(juntos).c.lineas, calcular(juntos).linea('espejo')).clave;
+  const deNuevo = (d) => unirACompra(ID, [documento], grupo)(separar(d));
+  assert.equal(calcular(juntos, deNuevo).liq.sinCompensar, 0);
+  assert.equal(calcular(juntos, (d) => separar(deNuevo(d))).liq.sinCompensar, 4000);
+});
+
+test('se puede separar el documento al que se unieron otros', () => {
+  // Sin cliente identificado, la clave de la compra es la del propio documento.
+  const ventas = [['espejo', '1', '', 15000, 19000], ['mueble', '2', '', 20000, 14000]];
+  const { c, linea } = calcular(ventas);
+  const [primero, segundo] = ['espejo', 'mueble'].map((id) => compraCompleta(c.lineas, linea(id)));
+  const unir = unirACompra(ID, [segundo.documentos[0].clave], primero.clave);
+  assert.equal(calcular(ventas, unir).liq.sinCompensar, 0);
+  assert.equal(calcular(ventas, (d) => separarDeCompra(ID, primero.documentos[0].clave)(unir(d))).liq.sinCompensar, 4000);
 });
 
 test('un obsequio toma su precio de lista y lo cubre la compra', () => {

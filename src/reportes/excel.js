@@ -305,9 +305,10 @@ function formulasDeConceptos(filas, celdas, rango, porCompra) {
     if (f.tipo === 'monto') return f.maximo && f.ingresado > f.maximo ? `${f.monto < 0 ? '-' : ''}MIN(${f.ingresado / 100},${f.maximo / 100})` : null;
     if (f.tipo === 'porcentaje') {
       if (base === null || filas[base].monto !== f.base + (f.descontado ?? 0)) return null;
-      // Antes de retener se resta el sobreprecio sin compensar, que está en su propia fila.
+      // Antes de retener se resta el sobreprecio sin compensar, que está en su propia fila. Un periodo cerrado con la
+      // regla anterior conserva la suya: se retuvo sobre todo el subtotal.
       const sobre = filas.findIndex((x) => x.tipo === 'sobreprecio');
-      if (filas[sobre] && !filas[sobre].elegido && filas[base].monto > 0) return `-ROUND(MAX(0,${celdas[base]}+${celdas[sobre]})*${f.porcentaje}%,2)`;
+      if (porCompra && filas[sobre] && !filas[sobre].elegido && filas[base].monto > 0) return `-ROUND(MAX(0,${celdas[base]}+${celdas[sobre]})*${f.porcentaje}%,2)`;
       return `${f.monto * f.base > 0 ? '' : '-'}ROUND(${celdas[base]}*${f.porcentaje}%,2)`;
     }
     const suma = i > inicio ? `ROUND(SUM(${celdas[inicio]}:${celdas[i - 1]}),2)` : null;

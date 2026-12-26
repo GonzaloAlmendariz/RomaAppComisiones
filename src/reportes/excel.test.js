@@ -250,3 +250,23 @@ test('con lo elegido del Excel de comisiones, las fórmulas y el cierre dan el m
   assert.equal(cerrado.estado, 'cerrado');
   assert.deepEqual(calcularPeriodo(datosElegidos, cerrado).liquidaciones.map((l) => l.totalAPagar), conElegido.liquidaciones.map((l) => l.totalAPagar));
 });
+
+test('un periodo cerrado con la regla anterior conserva en el Excel lo que se pagó', async () => {
+  const calculo = calcularPeriodo(datos, periodo);
+  // Así quedaron guardados: sin compra en cada venta, un solo saldo por vendedor y la retención sobre todo el subtotal.
+  const lineas = calculo.lineas.map(({ compra, ...l }) => (l.sobreprecio > 0 ? { ...l, sobreprecio: 0 } : l));
+  const liquidaciones = calculo.liquidaciones.map(({ sinCompensar, ...liq }) => {
+    const sobreprecio = lineas.filter((l) => l.codigoVendedor === liq.codigoVendedor && l.estado !== 'excluida').reduce((a, l) => a + l.sobreprecio, 0);
+    let acumulado = 0;
+    let base = 0;
+    const filas = liq.filas.map(({ descontado, ...f }) => {
+      if (f.tipo === 'subtotal' || f.tipo === 'total') { base = acumulado; return { ...f, monto: acumulado }; }
+      const fila = f.tipo === 'sobreprecio' ? { ...f, monto: Math.min(0, sobreprecio) } : f.tipo === 'porcentaje' ? { ...f, base, monto: -Math.round(base * f.porcentaje / 100) + 0 } : f;
+      acumulado += fila.monto;
+      return fila;
+    });
+    return { ...liq, sobreprecio, filas, totalAPagar: acumulado };
+  });
+  assert.ok(liquidaciones.some((l) => l.filas.some((f) => f.tipo === 'sobreprecio' && f.monto < 0) && l.filas.some((f) => f.tipo === 'porcentaje' && f.monto < 0)));
+  comprobarFormulas(await leer(armarReporte({ datos, periodo, calculo: { ...calculo, lineas, liquidaciones } })));
+});
