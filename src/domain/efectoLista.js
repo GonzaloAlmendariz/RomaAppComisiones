@@ -1,9 +1,11 @@
 // Lo que conviene ver de una lista de precios antes de aplicarla: qué ventas ya cargadas cambian de comisión y
 // qué precios se alejan de lo conocido. Funciones puras: nada de esto cambia los datos.
 
+import { productosSinRegistrar } from './analisis.js';
 import { preciosEnFecha } from './listasPrecios.js';
 import { OBS } from './observaciones.js';
 import { vecesInusual } from './registro.js';
+import { sinCeros } from './sieerp.js';
 
 const tieneValor = (v) => v !== null && v !== undefined;
 
@@ -118,3 +120,28 @@ export function preciosPorComprobar(productos, resultado, lineas, desde) {
 }
 
 export const nombrePrecio = (campo) => PRECIOS.find(([c]) => c === campo)?.[1] ?? campo;
+
+export const AUSENTE = { REPETIDO: 'repetido', ERROR: 'error', SIN_CODIGO: 'sin-codigo', PROMOCION: 'promocion', FUERA: 'fuera' };
+
+const palabras = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join(' ');
+
+/**
+ * Productos vendidos en el periodo que siguen sin precio después de aplicar la lista, con el motivo.
+ * @param lineas    ventas del periodo
+ * @param lista     lo que devuelve leerHojasDePrecios
+ * @param resultado lo que devuelve aplicarListaPrecios
+ * @returns {{ codigo, descripcion, ventas, motivo: string, fila?: number, mensaje?: string }[]}
+ */
+export function vendidosSinLista(lineas, lista, resultado) {
+  const es = (codigo) => (it) => Boolean(it.codigo) && sinCeros(it.codigo) === sinCeros(codigo);
+  return productosSinRegistrar(lineas, resultado.productos).map((p) => {
+    const mismo = es(p.codigo);
+    const con = (motivo, it, mas) => it && { ...p, motivo, fila: it.fila, ...mas };
+    const error = lista.errores?.find(mismo);
+    return con(AUSENTE.REPETIDO, lista.repetidos?.flat().find(mismo))
+      ?? con(AUSENTE.ERROR, error, { mensaje: error?.mensaje })
+      ?? con(AUSENTE.SIN_CODIGO, resultado.sinEmparejar.find((it) => palabras(it.descripcion) === palabras(p.descripcion)))
+      ?? con(AUSENTE.PROMOCION, lista.promociones?.flatMap((x) => x.filas).find(mismo))
+      ?? { ...p, motivo: AUSENTE.FUERA };
+  });
+}

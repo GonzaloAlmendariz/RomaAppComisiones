@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useConsulta } from '../lib/consulta.js';
 import { nombreLinea, productosSinRegistrar } from '../domain/analisis.js';
@@ -14,6 +14,7 @@ import { quitarListaGuardada, registrar, todos } from '../store/mutators.js';
 import { Banner } from '../ui/formulario.jsx';
 import { Boton, Chip, DataTable, EmptyState, Monto, ordenarFilas, PageHeader, Region, SinDato } from '../ui/ui.jsx';
 import { BarraLista, Busqueda, FiltroLista } from '../ui/lista.jsx';
+import { archivoEnCamino, llevarArchivo } from '../lib/archivoEnCamino.js';
 import { ActualizarLista } from './config/ActualizarLista.jsx';
 import { ListaInicial } from './config/ListaInicial.jsx';
 import { QuitarLista } from './config/QuitarLista.jsx';
@@ -28,6 +29,8 @@ export default function Productos() {
   const { periodo, calculo } = usePeriodo();
   const [params, cambiar] = useConsulta(['producto', 'editar', 'nuevo', 'actualizar', 'inicial', 'quitar']);
   const [ordenElegido, setOrden] = useState(null);
+  const [traspaso, setTraspaso] = useState(archivoEnCamino); // el archivo elegido en otro panel o en Carga de ventas
+  useEffect(() => { llevarArchivo(null); }, []);
   const q = params.get('q') ?? '';
   const filtro = params.get('filtro') ?? '';
   const linea = params.get('linea') ?? '';
@@ -167,14 +170,16 @@ export default function Productos() {
 
   const descartar = (l) => mutate(todos(quitarListaGuardada(l.id), registrar({ accion: 'descartar-lista-precios', periodo: periodo.id, lista: l.nombre, desde: l.desde })), { mensaje: `Descartaste ${l.nombre}.` });
   // Se guardó para otro periodo. Si ya está abierto, se sigue ahí con la misma lista.
-  const alGuardarLista = (l, otro) => (otro ? navegar(rutaDe('productos', { periodo: otro.id, actualizar: '1', guardada: l.id })) : cambiar({ actualizar: '', guardada: '' }));
+  const alGuardarLista = (l, otro) => { setTraspaso(null); return otro ? navegar(rutaDe('productos', { periodo: otro.id, actualizar: '1', guardada: l.id })) : cambiar({ actualizar: '', guardada: '' }); };
+
+  const pasar = (file, cambios) => { setTraspaso(file); cambiar(cambios); };
 
   const origenes = [...new Set(productos.map((p) => p.origen).filter(Boolean))];
 
   return (
     <div className="pagina pagina--workbench">
       <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Catálogo de productos"
-        acciones={!cerrado && <Boton variante="primario" icono={IconProducto} data-recorrido="agregar-producto" onClick={() => cambiar({ nuevo: '1', codigo: '', editar: '' })}>Agregar producto</Boton>} />
+        acciones={!cerrado && <Boton icono={IconProducto} data-recorrido="agregar-producto" onClick={() => cambiar({ nuevo: '1', codigo: '', editar: '' })}>Agregar producto</Boton>} />
       <div className="lista-cabecera lista-cabecera--compacta">
         <div>
           <p>
@@ -197,8 +202,8 @@ export default function Productos() {
         </div>
         {cerrado ? <Chip>Periodo cerrado, solo lectura</Chip> : (
           <div className="lista-cabecera__acciones">
-            <Boton data-recorrido="completar-excel" onClick={() => cambiar({ inicial: '1', editar: '', nuevo: '' })}>Completar con el Excel de comisiones</Boton>
-            <Boton icono={IconCargar} data-recorrido="actualizar-lista" onClick={() => cambiar({ actualizar: '1', editar: '', nuevo: '' })}>Actualizar con archivo de logística</Boton>
+            <Boton data-recorrido="completar-excel" onClick={() => pasar(null, { inicial: '1', editar: '', nuevo: '' })}>Completar con el Excel de comisiones</Boton>
+            <Boton variante="primario" icono={IconCargar} data-recorrido="actualizar-lista" onClick={() => pasar(null, { actualizar: '1', editar: '', nuevo: '' })}>Cargar lista de precios</Boton>
           </div>
         )}
       </div>
@@ -213,12 +218,26 @@ export default function Productos() {
           <strong>{l.nombre} está guardada para el periodo {nombrePeriodo(periodoDeFecha(l.desde)).replace(/^D/, 'd')}.</strong> Cuando lo abras, la app te propone aplicarla.
         </Banner>
       ))}
-      {!cerrado && productos.length > 0 && sinRegistrar.slice(0, 3).map((x) => (
-        <Banner key={x.codigo} accion={<Boton onClick={() => cambiar({ nuevo: '1', codigo: x.codigo, editar: '' })}>Registrar producto</Boton>}>
-          <strong>El producto {x.codigo} no está en la lista.</strong> {x.descripcion} aparece en {plural(x.ventas, 'venta', 'ventas')} de este periodo.
-        </Banner>
-      ))}
-      {!cerrado && productos.length > 0 && sinRegistrar.length > 3 && <p className="nota">Y {plural(sinRegistrar.length - 3, 'producto más', 'productos más')} sin registrar.</p>}
+      {!cerrado && productos.length > 0 && sinRegistrar.length > 0 && (
+        <div className="formulario-panel">
+          <Banner>
+            <strong>{plural(sinRegistrar.length, 'producto vendido no está', 'productos vendidos no están')} en la lista de precios.</strong> {sinRegistrar.length === 1 ? 'Tiene' : 'Tienen'} ventas en SIEERP, pero su código no figura en el catálogo. Sin precio ni comisión, esas ventas quedan en Por revisar. Carga la lista que {sinRegistrar.length === 1 ? 'lo incluya o regístralo' : 'los incluya o regístralos'} aquí. Al cargarla, la app dice por qué falta cada uno.
+          </Banner>
+          <details className="detalle-plegable" open={sinRegistrar.length <= 3} data-recorrido="sin-registrar">
+            <summary>{sinRegistrar.length === 1 ? 'Ver el producto' : `Ver los ${numero(sinRegistrar.length, 0)} productos`}</summary>
+            <table className="tabla-cambios" aria-label="Productos vendidos sin registrar">
+              <thead><tr><th scope="col">Producto</th><th scope="col" className="fin">Ventas</th><th scope="col"><span className="solo-lectores">Registrar</span></th></tr></thead>
+              <tbody>{sinRegistrar.map((x) => (
+                <tr key={x.codigo}>
+                  <td className="tabla-cambios__producto"><strong>{x.descripcion}</strong><span className="nota">Código {x.codigo}</span></td>
+                  <td className="fin">{numero(x.ventas, 0)}</td>
+                  <td className="fin"><Boton aria-label={`Registrar ${x.descripcion}`} onClick={() => cambiar({ nuevo: '1', codigo: x.codigo, editar: '' })}>Registrar producto</Boton></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </details>
+        </div>
+      )}
 
       <BarraLista etiqueta="Filtros de productos" visibles={filas.length} total={productos.length} unidad={['producto', 'productos']}
         filtrada={Boolean(q || filtro || linea)} onQuitar={quitarFiltros}>
@@ -235,8 +254,8 @@ export default function Productos() {
             vacio={(
               <EmptyState icono={productos.length ? IconBuscar : IconProducto} titulo={productos.length ? 'Ningún producto coincide con la búsqueda y los filtros' : 'La lista de precios no tiene productos'}
                 accion={productos.length > 0 ? <Boton onClick={quitarFiltros}>Ver todos los productos</Boton>
-                  : !cerrado && <Boton variante="primario" onClick={() => cambiar({ inicial: '1', editar: '', nuevo: '' })}>Completar con el Excel de comisiones</Boton>}>
-                {!productos.length && !cerrado && `Para empezar, usa el Excel de comisiones: trae el precio real y la comisión de cada producto vendido.${sinRegistrar.length ? ` Las ventas del periodo tienen ${plural(sinRegistrar.length, 'producto', 'productos')} sin registrar.` : ''}`}
+                  : !cerrado && <Boton variante="primario" icono={IconCargar} onClick={() => pasar(null, { actualizar: '1', editar: '', nuevo: '' })}>Cargar lista de precios</Boton>}>
+                {!productos.length && !cerrado && `Para empezar, elige el Excel con la lista de precios que envió logística. Los productos que no trae se pueden completar después con el Excel de comisiones.${sinRegistrar.length ? ` Las ventas del periodo tienen ${plural(sinRegistrar.length, 'producto', 'productos')} sin registrar.` : ''}`}
                 {productos.length > 0 && q && 'Busca con una parte del código o de la descripción.'}
               </EmptyState>
             )} />
@@ -255,9 +274,10 @@ export default function Productos() {
       <PanelProducto key={ultimaClave.current} abierto={panelAbierto} original={original?.codigo ?? null} inicial={inicial} previo={original} recuperado={lugar.state?.borrador} urlPanel={`${lugar.pathname}${lugar.search}`} calculo={calculo}
         porConfirmar={original?.porConfirmar ? original : null} productos={productos} recargo={recargo} lineas={lineasSieerp} periodo={periodo} soloLectura={cerrado} onGuardado={alGuardar}
         onCerrar={() => (lugar.state?.volver ? navegar(lugar.state.volver) : cambiar({ editar: '', nuevo: '', codigo: '' }))} />
-      <ListaInicial key={inicialAbierta ? 'lista-abierta' : 'lista-cerrada'} abierto={inicialAbierta} periodo={periodo} productos={productos} onCerrar={() => cambiar({ inicial: '' })} />
-      <ActualizarLista key={actualizando ? `abierto|${periodo.id}|${params.get('guardada') ?? ''}` : 'cerrado'} abierto={actualizando} periodo={periodo} productos={productos} guardada={guardada} onGuardada={alGuardarLista}
-        onCerrar={() => cambiar({ actualizar: '', guardada: '' })} />
+      <ListaInicial key={inicialAbierta ? 'lista-abierta' : 'lista-cerrada'} abierto={inicialAbierta} periodo={periodo} productos={productos} archivoElegido={traspaso}
+        onListaDePrecios={(file) => pasar(file, { inicial: '', actualizar: '1' })} onCerrar={() => pasar(null, { inicial: '' })} />
+      <ActualizarLista key={actualizando ? `abierto|${periodo.id}|${params.get('guardada') ?? ''}` : 'cerrado'} abierto={actualizando} periodo={periodo} productos={productos} guardada={guardada} onGuardada={alGuardarLista} archivoElegido={guardada ? null : traspaso}
+        onExcelDeComisiones={(file) => pasar(file, { actualizar: '', guardada: '', inicial: '1' })} onCerrar={() => pasar(null, { actualizar: '', guardada: '' })} />
       <QuitarLista key={periodo.id} lista={porQuitar} periodo={periodo} calculo={calculo} onCerrar={() => cambiar({ quitar: '' })} />
     </div>
   );

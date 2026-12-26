@@ -92,7 +92,7 @@ export const RECORRIDOS = {
     { en: 'ficha-precios', titulo: 'Mira cuánto paga cada precio', texto: 'La tabla muestra la comisión de una unidad vendida al precio público (P3), al de tienda (P2) o al mínimo (P1), según el nivel del vendedor.', visual: 'escalones' },
     { en: 'ficha-ventas', titulo: 'Ve a una de sus ventas', texto: 'Haz clic en el número de documento para abrir la venta. Primero están las que faltan revisar.' },
     { en: 'ficha-historial', titulo: 'Comprueba cuándo cambió un precio', texto: 'Busca la fecha en esta tabla. Cada fila dice qué lista cambió el monto.' },
-    { en: 'actualizar-lista', titulo: 'Carga una lista nueva', texto: 'Haz clic aquí y elige el Excel de logística. Confirma desde cuándo rige. Las ventas anteriores conservan su precio.' },
+    { en: 'actualizar-lista', titulo: 'Carga una lista nueva', texto: 'Haz clic aquí y elige el Excel de la lista de precios. Confirma desde cuándo rige. Las ventas anteriores conservan su precio.' },
   ],
   reglas: [
     { en: 'reglas-calculo', titulo: 'Cambia el recargo', texto: 'Escribe el porcentaje que se suma al precio real cuando el cliente paga con tarjeta o con Cálidda. Al guardar se recalculan las comisiones del periodo.', visual: 'recargo' },

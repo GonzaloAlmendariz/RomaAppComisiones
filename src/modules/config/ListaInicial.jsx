@@ -5,7 +5,8 @@ import { nombrePeriodo } from '../../domain/periodo.js';
 import { fecha, numero, plural, soles } from '../../lib/formato.js';
 import { useAnotarFalla, useConservarExcel, useDatos } from '../../store/DatosContext.jsx';
 import { reemplazarProductos, registrar, todos } from '../../store/mutators.js';
-import { ACEPTA_EXCEL, Casillas, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
+import { IconInfo } from '../../lib/icons.js';
+import { ACEPTA_EXCEL, Banner, Casillas, PanelLateral, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
 
 const MUESTRA = 40;
@@ -26,8 +27,9 @@ const enPeriodo = (p) => nombrePeriodo(p).replace(/^D/, 'd');
 /**
  * Completa la lista de precios del periodo con los precios y comisiones del Excel de comisiones, y la de los
  * otros periodos sin cerrar a los que también les faltan. Cada uno usa las ventas hasta su último día.
+ * @param onListaDePrecios (archivo) se eligió una lista de precios: se sigue en el panel que las aplica
  */
-export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
+export function ListaInicial({ abierto, onCerrar, periodo, productos, archivoElegido = null, onListaDePrecios }) {
   const { datos, mutate } = useDatos();
   const [archivo, setArchivo] = useState('');
   const [listas, setListas] = useState(null);
@@ -40,7 +42,6 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
   const cancelar = useRef(null);
   const original = useRef(null);
   const conservarExcel = useConservarExcel();
-  useEffect(() => () => cancelar.current?.(), []);
 
   const otros = datos.periodos.filter((p) => p.id !== periodo.id && p.estado !== 'cerrado');
 
@@ -53,8 +54,17 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
     setError('');
     setSinCompletar([]);
     setLeyendo(true);
-    cancelar.current = leerEnSegundoPlano(file, [periodo, ...otros], (r) => { setListas(r.listas ?? null); setError(r.error ?? ''); setLeyendo(false); });
+    cancelar.current = leerEnSegundoPlano(file, [periodo, ...otros], (r) => {
+      if (r.esListaDePrecios) { onListaDePrecios(file); return; }
+      setListas(r.listas ?? null);
+      setError(r.error ?? '');
+      setLeyendo(false);
+    });
   };
+  useEffect(() => {
+    if (abierto && archivoElegido) leer(archivoElegido);
+    return () => cancelar.current?.();
+  }, []);
 
   const resultado = useMemo(() => (leido && !leido.error ? completarLista(productos, leido.productos) : null), [leido, productos]);
   const enOtros = useMemo(() => (listas ? otros.filter((p) => listas[p.id]?.productos.length)
@@ -72,7 +82,7 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
   };
 
   return (
-    <PanelLateral abierto={abierto} onCerrar={onCerrar} ancho="amplio" titulo="Completar la lista de precios"
+    <PanelLateral abierto={abierto} onCerrar={onCerrar} ancho="amplio" titulo="Completar con el Excel de comisiones"
       pie={(
         <>
           <Boton onClick={onCerrar}>Cancelar</Boton>
@@ -83,6 +93,7 @@ export function ListaInicial({ abierto, onCerrar, periodo, productos }) {
         </>
       )}>
       <div className="formulario-panel" data-recorrido="lista-inicial" aria-busy={leyendo}>
+        {archivoElegido?.name === archivo && <Banner tono="info" icono={IconInfo}><strong>El archivo es el Excel de comisiones.</strong> Se abrió aquí, donde corresponde, para completar los datos que faltan.</Banner>}
         <p>Se toman el último precio y la última comisión de cada producto en el Excel de comisiones, sin contar las ventas posteriores al {fecha(periodo.hasta)}. Los datos que ya están en la lista no se reemplazan.</p>
         <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(resultado)} onArchivo={leer} titulo={leyendo ? 'Leyendo el archivo' : archivo || 'Elige o arrastra el Excel de comisiones'}
           detalle={resultado ? `${plural(leido.ventas, 'venta', 'ventas')} del ${fecha(leido.desde)} al ${fecha(leido.hasta)}` : 'Es el archivo con una hoja por vendedor. La lectura puede tardar unos segundos'} />
