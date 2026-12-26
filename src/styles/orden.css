@@ -121,6 +121,9 @@
   display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-5); border-radius: var(--radio-superficie); background: var(--color-superficie-1);
 }
+.filtros-revision { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3) var(--espacio-5); }
+.filtros-revision > .barra-vista { flex: 1 1 auto; }
+.filtros-revision > .grupo-ventas { flex: 1 1 100%; }
 .franja-revision__cifra { min-inline-size: 5ch; font-size: var(--texto-titulo); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); color: var(--color-primario); font-variant-numeric: tabular-nums; }
 .franja-revision__detalle { font-size: var(--texto-nota); color: var(--color-tinta-2); font-variant-numeric: tabular-nums; }
 

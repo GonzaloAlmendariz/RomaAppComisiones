@@ -45,15 +45,16 @@ export function borradorDe(original, tramo = original?.vigencias?.at(-1)?.desde 
 const precioDe = (p, desde) => { const c = preciosEnFecha(p, desde).precioBase; return c === null || c === undefined ? 'sin precio público' : soles(c); };
 const enRige = (rige) => rige || '9999-12-31';
 
-export function PanelProducto({ abierto, original, previo: registrado, porConfirmar, inicial: ultimo, recuperado, urlPanel, calculo, productos, recargo, lineas, onCerrar, onGuardado, periodo, soloLectura }) {
+/** @param tramo  precio con que se abre (desde cuándo rige); sin indicarlo, el último */
+export function PanelProducto({ abierto, original, previo: registrado, porConfirmar, inicial: ultimo, tramo: pedido = ultimo.tramo, recuperado, urlPanel, calculo, productos, recargo, lineas, onCerrar, onGuardado, periodo, soloLectura }) {
   const { datos, mutate } = useDatos();
   const siguiente = original ? datos.periodos.find((p) => p.desde > periodo.hasta && p.estado !== 'cerrado' && p.productos?.some((x) => x.codigo === original)) : null;
   const vigencias = registrado?.vigencias ?? [];
   // Cada precio tiene su propio borrador: pasar de uno a otro no mezcla sus montos.
   const idDe = (t) => (original ? `${original}${t === ultimo.tramo ? '' : `|${t || 'inicio'}`}` : `nuevo|${ultimo.codigo}`);
-  // Al abrir se elige el precio que tiene algo escrito sin guardar. Si no hay ninguno, el último.
+  // Al abrir se elige el precio que tiene algo escrito sin guardar. Si no hay ninguno, el que se pidió.
   const alAbrir = () => recuperado?.tramo ?? (original && !soloLectura
-    ? [ultimo.tramo, NUEVO, '', ...vigencias.map((v) => v.desde)].find((t) => tieneBorrador(datos, { tipo: 'producto', periodo: periodo.id, id: idDe(t) })) : null) ?? ultimo.tramo;
+    ? [pedido, ultimo.tramo, NUEVO, '', ...vigencias.map((v) => v.desde)].find((t) => tieneBorrador(datos, { tipo: 'producto', periodo: periodo.id, id: idDe(t) })) : null) ?? pedido;
   const [eleccion, setEleccion] = useState(() => ({ abierto, tramo: alAbrir() }));
   let { tramo } = eleccion;
   if (eleccion.abierto !== abierto) { if (abierto) tramo = alAbrir(); setEleccion({ abierto, tramo }); }
@@ -157,7 +158,7 @@ export function PanelProducto({ abierto, original, previo: registrado, porConfir
           {original && (registrado.precioBase != null || vigencias.length > 0) && !soloLectura && (
             <>
               <div className="campo--completo" data-recorrido="motivo-precio">
-                <Segmentado etiqueta="Motivo del cambio" valor={nuevo ? NUEVO : 'corregir'} onCambio={(v) => setTramo(v === NUEVO ? NUEVO : ultimo.tramo)}
+                <Segmentado etiqueta="Motivo del cambio" valor={nuevo ? NUEVO : 'corregir'} onCambio={(v) => setTramo(v === NUEVO ? NUEVO : pedido)}
                   opciones={[['corregir', 'El precio registrado está mal'], [NUEVO, 'El precio cambió desde una fecha']]} />
               </div>
               {nuevo && <CampoFecha etiqueta="Rige desde" valor={b.rige} onCambio={cambiar('rige')} min={sumarDias(periodo.desde, 1)} max={periodo.hasta} error={intentado || b.rige ? errores.rige : undefined} />}

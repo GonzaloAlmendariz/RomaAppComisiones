@@ -563,14 +563,26 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
 - **Retención:** Gonzalo eligió que lo que no se compensa se reste antes de la retención. Con S/ 1 menos de precio y S/ 1
   de comisión, el vendedor recibe cero. La fila "Sobreprecio sin compensar" conserva su lugar, para que la liquidación
   siga el orden del Excel. Si se eligió el sobreprecio del Excel de comisiones, se retiene como en el Excel.
-- **Pantalla completa:** se pasa de una compra a otra. Al abrirla se ve el resultado, el pago al vendedor con su cuenta y
-  los productos por documento. El detalle de un producto se abre debajo de su fila, como en una tabla agrupada de Excel.
-  A la derecha va primero la decisión sobre la compra entera y después la del producto elegido. "Marcar 3 como
-  revisados" no toca los que necesitan un dato, y no aparece si falta un precio real. Hay una sola acción principal.
-- **Fila de compras:** en ámbar, las que tienen algo por resolver (un dato, un monto sin compensar o una posible
-  exclusión). En azul, las que solo falta confirmar. La cantidad de cada una se lee al lado.
+- **Pantalla completa:** se lee de arriba abajo y de izquierda a derecha, en el orden en que se decide. Arriba, los
+  vendedores con su avance. A la izquierda, las compras del elegido. Al centro, la compra: resultado, pago, productos por
+  documento y, debajo de ellos, el detalle del producto elegido. A la derecha, el motivo y la decisión. El detalle no se
+  abre entre los productos, para que la compra se vea entera. "Marcar 3 como revisados" no toca los que necesitan un dato,
+  y no aparece si falta un precio real. Lo recomendado es el único botón lleno y lo demás va en una lista.
+- **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
+  dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa
+  a icono. Reemplaza la hilera de números, que no decía de quién era cada compra.
+- **Ventana baja:** hasta 45rem de alto, la cabecera de la compra va en una línea y se reducen los espacios, para que los
+  productos se vean sin desplazar en la laptop de la encargada.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
-- **Panel lateral:** el número del documento abre la compra completa.
+- **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras. El
+  panel muestra la misma compra que la pantalla completa. Por su ancho, abre el detalle debajo de la fila del producto y
+  pone los dos precios bajo su nombre. El avance y el número del menú siguen contando ventas, porque
+  la decisión se guarda por venta. Al resolver una se sigue con las otras de la compra y después con la compra siguiente.
+  En Vendedores la lista es por venta, porque es la de la liquidación, y el panel también abre la compra.
+- **Acciones del panel:** al pie queda solo la recomendada. Las demás van con el producto, para que en una laptop el
+  detalle conserve su espacio.
+- **Producto desde la revisión:** "Editar producto" abre el mismo formulario del catálogo encima de la compra, en el
+  precio que rige en la fecha de la venta. Al guardar o cerrar se sigue en la misma compra.
 - **Excel de entrega:** las ventas van ordenadas por compra, con su número y un fondo que alterna. La primera fila de
   cada una dice cuánto faltó compensar, con su fórmula.
 
@@ -586,7 +598,7 @@ Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la 
 - **Salida:** solo se quita al guardar o con "Descartar borrador", la única acción que pide
   confirmación. Estos formularios dicen "Cerrar" y no "Cancelar", porque cerrar no descarta.
 - **A la vista:** bloque en la venta con lo escrito, su fecha y "Continuar"; "Con borrador" en la
-  lista y como filtro de motivo; un punto en la pieza del caso a pantalla completa.
+  lista y como filtro de motivo; un punto en la compra a pantalla completa.
 - **Sin efecto en los datos:** no cambia montos ni estados. Va en las copias de seguridad.
 - Solo guarda los campos que cambiaron. Si una carga cambia los demás, el formulario usa los vigentes.
 - Una respuesta a medias se guarda con la venta al marcarla como revisada o excluirla.

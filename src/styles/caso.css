@@ -1,75 +1,85 @@
-/* Revisión a pantalla completa: vendedores a la izquierda, el caso al centro y la decisión a la derecha.
-   Solo se desplaza el detalle del caso; la decisión y el paso a otro caso quedan siempre a la vista. */
+/* Revisión a pantalla completa: arriba los vendedores. Debajo, las compras del elegido, la compra y la decisión.
+   Cada columna se desplaza por su cuenta, así que el lugar y la decisión quedan siempre a la vista. */
 .shell--completa { grid-template-columns: minmax(0, 1fr); }
 .shell--completa > .riel { display: none; }
 .shell--completa > .aviso { inset-inline-start: calc(var(--ancho-riel) + var(--espacio-6)); }
 .pagina--completa { overscroll-behavior-x: none; }
 .enlace-volver--boton { border: 0; padding: 0; background: transparent; font: inherit; font-weight: var(--peso-medio); cursor: pointer; }
 .inspector__botones { display: flex; flex: none; }
-.revision-completa { flex: 1; min-block-size: 0; display: grid; grid-template-columns: var(--ancho-riel) minmax(0, 1fr); gap: var(--espacio-4); }
+.revision-completa { flex: 1; min-block-size: 0; display: grid; grid-template: auto minmax(0, 1fr) / var(--ancho-riel) minmax(0, 1fr); gap: var(--espacio-3) var(--espacio-4); }
 
 /* ───────── Vendedores ───────── */
-.caso-vendedores { display: flex; flex-direction: column; min-block-size: 0; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
-.caso-vendedores__avance { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border-block-end: 1px solid var(--color-borde); }
+.caso-vendedores { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-inline-size: 0; }
+.caso-vendedores__avance { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espacio-3); }
+.caso-vendedores__avance p { display: flex; align-items: baseline; gap: var(--espacio-1); white-space: nowrap; }
 .caso-vendedores__avance strong { font-size: var(--texto-titulo); line-height: 1; color: var(--color-primario); font-variant-numeric: tabular-nums; }
-.caso-vendedores ul { list-style: none; margin: 0; padding: var(--espacio-2); display: grid; gap: var(--espacio-1); align-content: start; overflow-y: auto; min-block-size: 0; }
+.caso-vendedores ul { list-style: none; margin: calc(var(--espacio-1) * -1); padding: var(--espacio-1); display: flex; gap: var(--espacio-1); overflow-x: auto; min-inline-size: 0; scrollbar-width: thin; }
+.caso-vendedores li { flex: 0 0 auto; }
 .caso-vendedor {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--espacio-3); inline-size: 100%; padding: var(--espacio-2);
-  border: 0; border-radius: var(--radio-control); background: transparent; text-align: start; cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida);
+  position: relative; isolation: isolate; display: grid; justify-items: start; align-content: center; min-block-size: var(--alto-estandar); padding: var(--espacio-1) var(--espacio-3) var(--espacio-2); text-align: start;
+  border: 0; border-radius: var(--radio-control); background: transparent; white-space: nowrap; cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida);
 }
-.caso-vendedor:hover { background: var(--color-superficie-2); }
-.caso-vendedor[aria-current] { background: var(--color-primario); color: var(--color-sobre-primario); }
+.caso-vendedor:hover { background: var(--color-superficie-1); }
+.caso-vendedor strong { font-weight: var(--peso-medio); line-height: var(--interlineado-ajustado); }
+.caso-vendedor .nota { font-variant-numeric: tabular-nums; line-height: var(--interlineado-ajustado); }
+/* El fondo propio llega cuando el que se desliza desde el anterior ya está en su lugar. */
+.caso-vendedor[aria-current] { background: var(--color-primario); color: var(--color-sobre-primario); transition-delay: var(--duracion-lenta); }
 .caso-vendedor[aria-current] :is(.nota, .caso-vendedor__completo) { color: var(--color-riel-tinta-2); }
-.caso-vendedor__texto { display: grid; min-inline-size: 0; }
-.caso-vendedor__texto strong { font-weight: var(--peso-medio); overflow-wrap: anywhere; line-height: var(--interlineado-ajustado); }
+.caso-vendedor__fondo { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-primario); }
 .caso-vendedor__completo { color: var(--color-exito); }
+.caso-vendedor__avance { position: absolute; inset-inline: var(--espacio-3); inset-block-end: var(--espacio-1); block-size: calc(var(--espacio-1) / 2); border-radius: var(--radio-pieza); overflow: hidden; background: var(--color-dato-pista); }
+.caso-vendedor__avance > span { display: block; block-size: 100%; background: var(--color-dato-listo); transform-origin: left; transition: transform var(--duracion-presentacion-barra) var(--curva-salida); }
 
-/* ───────── Paso de un caso a otro ───────── */
-.caso-escenario { display: flex; flex-direction: column; gap: var(--espacio-3); min-inline-size: 0; min-block-size: 0; }
-.caso-navegacion { display: flex; align-items: center; gap: var(--espacio-2); min-block-size: var(--alto-estandar); }
+/* ───────── Compras del vendedor ───────── */
+.caso-compras { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
+.caso-navegacion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); padding: var(--espacio-3) var(--espacio-3) var(--espacio-2) var(--espacio-4); }
 .caso-navegacion .boton-icono { flex: none; border: 1px solid var(--color-borde-fuerte); background: var(--color-superficie-1); color: var(--color-primario); }
-.caso-navegacion__lugar { min-inline-size: 12ch; text-align: center; font-variant-numeric: tabular-nums; }
-.caso-fila { display: flex; align-items: center; gap: var(--espacio-4); min-inline-size: 0; margin-inline-start: auto; }
-.caso-fila__leyenda { display: flex; gap: var(--espacio-3); font-size: var(--texto-nota); color: var(--color-tinta-2); white-space: nowrap; }
+.caso-navegacion__lugar { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
+.caso-fila { display: flex; flex-direction: column; min-block-size: 0; }
+.caso-fila__leyenda { display: flex; flex-wrap: wrap; gap: 0 var(--espacio-3); padding: 0 var(--espacio-4) var(--espacio-3); border-block-end: 1px solid var(--color-borde); font-size: var(--texto-nota); color: var(--color-tinta-2); white-space: nowrap; }
 .caso-fila__leyenda > span { display: flex; align-items: center; gap: var(--espacio-1); }
-.caso-fila__leyenda > span > span { inline-size: var(--espacio-3); block-size: var(--espacio-3); border-radius: var(--radio-pieza); }
+.caso-fila__leyenda > span > span { inline-size: var(--espacio-2); block-size: var(--espacio-2); border-radius: 50%; }
 .caso-fila__leyenda .caso-pieza--pendiente { background: var(--color-advertencia); }
 .caso-fila__leyenda .caso-pieza--confirmar { background: var(--color-primario); }
-.caso-piezas { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--espacio-1); min-inline-size: 0; }
-.caso-pieza {
-  display: grid; place-items: center; inline-size: var(--alto-marca); block-size: var(--alto-marca); padding: 0; border: 2px solid transparent; border-radius: var(--radio-interior);
-  font-size: var(--texto-pie); font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; cursor: pointer;
-  transition: background-color var(--duracion-lenta) var(--curva-salida), color var(--duracion-lenta) var(--curva-salida), transform var(--duracion-rapida) var(--curva-salida);
+.caso-piezas { position: relative; list-style: none; margin: 0; padding: var(--espacio-2); display: grid; align-content: start; gap: var(--espacio-1); min-block-size: 0; overflow-y: auto; }
+.caso-compra {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espacio-2); inline-size: 100%; padding: var(--espacio-2);
+  border: 0; border-radius: var(--radio-control); background: transparent; text-align: start; cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida);
 }
-.caso-piezas__mas { align-self: center; color: var(--color-tinta-3); }
-.caso-pieza:active { transform: scale(0.94); }
+.caso-compra:hover { background: var(--color-superficie-2); }
+.caso-compra__fondo { position: absolute; inset: 0; z-index: -1; border: 2px solid var(--color-primario); border-radius: inherit; background: var(--color-primario-suave); }
+.caso-compra__texto { display: grid; min-inline-size: 0; }
+.caso-compra__texto strong { overflow: hidden; font-weight: var(--peso-medio); white-space: nowrap; text-overflow: ellipsis; }
+.caso-compra__pie { display: flex; justify-content: space-between; gap: var(--espacio-2); font-size: var(--texto-nota); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.caso-pieza {
+  position: relative; display: grid; place-items: center; inline-size: var(--alto-marca); block-size: var(--alto-marca); border-radius: var(--radio-interior);
+  font-size: var(--texto-pie); font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; animation: pieza-decidida var(--duracion-lenta) var(--curva-salida);
+}
+@keyframes pieza-decidida { from { transform: scale(0.7); opacity: 0; } }
 .caso-pieza--pendiente { background: var(--color-advertencia-fondo); color: var(--color-advertencia-texto); }
 .caso-pieza--confirmar { background: var(--color-primario-suave); color: var(--color-primario); }
 .caso-pieza--consulta { background: var(--color-info-fondo); color: var(--color-info-texto); }
 .caso-pieza--listo { background: var(--color-exito-fondo); color: var(--color-exito-texto); }
 .caso-pieza--corregido { background: var(--color-corregido-fondo); color: var(--color-corregido-texto); }
 .caso-pieza--excluido { background: var(--color-superficie-3); color: var(--color-neutro-texto); }
-.caso-pieza--borrador { position: relative; }
 .caso-pieza--borrador::after { content: ''; position: absolute; inset-block-start: 0; inset-inline-end: 0; inline-size: var(--espacio-2); block-size: var(--espacio-2); border-radius: 50%; background: var(--color-primario); }
-.caso-pieza[aria-current] { border-color: var(--color-primario); }
 
 /* ───────── El caso ───────── */
-.caso-marco { flex: 1; min-block-size: 0; overflow: hidden; }
+.caso-marco { min-inline-size: 0; min-block-size: 0; overflow: hidden; }
 .caso-lamina { block-size: 100%; touch-action: pan-y; }
 .caso { block-size: 100%; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--ancho-inspector) - var(--espacio-8)); gap: var(--espacio-4); }
 .caso__detalle { container-type: inline-size; min-inline-size: 0; overflow-y: auto; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
 .caso__detalle > * { margin-inline: var(--espacio-5); }
 .caso__detalle:focus { outline: none; }
 .caso :is(h2, h3) { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); }
-.caso__cabecera { padding-block: var(--espacio-5) var(--espacio-4); display: grid; gap: var(--espacio-1); cursor: grab; user-select: none; }
+.caso__cabecera { padding-block: var(--espacio-4) var(--espacio-3); display: grid; gap: var(--espacio-1); cursor: grab; user-select: none; }
 .caso__cabecera:active { cursor: grabbing; }
 .caso .caso__cabecera h2 { font-size: var(--texto-titulo); letter-spacing: var(--tracking-titulo); }
 
-.caso-motivos { display: grid; border-radius: var(--radio-tarjeta); background: var(--color-advertencia-fondo); }
-.caso-motivo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espacio-1) var(--espacio-3); align-items: center; padding: var(--espacio-4); color: var(--color-advertencia-texto); }
-.caso-motivo + .caso-motivo { padding-block-start: 0; }
-.caso-motivo .icono { inline-size: var(--icono-grande); block-size: var(--icono-grande); }
-.caso-motivo p { grid-column: 2; color: var(--color-tinta-1); max-inline-size: 75ch; text-wrap: pretty; }
+.caso-motivos { display: grid; gap: var(--espacio-3); padding: var(--espacio-3); border-radius: var(--radio-tarjeta); background: var(--color-advertencia-fondo); }
+.caso-motivo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espacio-1) var(--espacio-2); align-items: center; color: var(--color-advertencia-texto); }
+.caso-motivo h4 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
+.caso-motivo p { grid-column: 1 / -1; color: var(--color-tinta-1); text-wrap: pretty; }
 
 .caso-bloque { padding-block: var(--espacio-5) 0; }
 .caso-bloque__cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: var(--espacio-3); margin-block-end: var(--espacio-3); }
@@ -110,6 +120,7 @@
 .escala__punto--otra { inline-size: var(--espacio-2); block-size: var(--espacio-2); margin: calc(var(--espacio-2) / -2) 0 0 calc(var(--espacio-2) / -2); border-radius: 50%; background: var(--color-dato-magnitud); opacity: 0.6; }
 
 /* ───────── Decisión ───────── */
+.caso-decision > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--espacio-2); }
 .caso-decision { display: grid; align-content: start; gap: var(--espacio-4); padding: var(--espacio-5); overflow-y: auto; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
 /* Primero lo que corresponde a la compra entera. Después, lo que es solo del producto elegido. */
 .caso-paso { display: grid; gap: var(--espacio-3); }
@@ -123,6 +134,12 @@
 .caso-acciones { display: grid; gap: var(--espacio-2); }
 .caso-acciones > span, .caso-acciones .boton { display: flex; inline-size: 100%; }
 .caso-acciones .boton { justify-content: flex-start; }
+.caso-acciones__otras { display: grid; border: 1px solid var(--color-borde-fuerte); border-radius: var(--radio-control); overflow: hidden; }
+.caso-acciones__otras:empty { display: none; }
+.caso-acciones__otras > span { display: flex; }
+.caso-acciones__otras > span + span { border-block-start: 1px solid var(--color-borde); }
+.caso-acciones__otras .boton:is(.boton--secundario, .boton--peligro) { border: 0; border-radius: 0; }
+.caso-acciones__otras .boton:focus-visible { outline-offset: -2px; }
 .caso-efecto { min-block-size: calc(var(--espacio-6) * 2); padding-block-start: var(--espacio-3); border-block-start: 1px solid var(--color-borde); font-size: var(--texto-nota); color: var(--color-tinta-2); font-variant-numeric: tabular-nums; text-wrap: pretty; }
 .caso-efecto strong { color: var(--color-tinta-1); white-space: nowrap; }
 
@@ -134,22 +151,19 @@
 
 /* ───────── Menos ancho ───────── */
 @media (max-width: 80rem) {
-  /* De cada vendedor quedan sus iniciales: el nombre aparece al señalarlas y en el nombre accesible. */
-  .revision-completa { grid-template-columns: calc(var(--espacio-9) * 1.6) minmax(0, 1fr); }
-  .caso-vendedor { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-  .caso-vendedor__texto, .caso-vendedor__completo, .caso-vendedores__avance span { display: none; }
-  .caso-vendedores__avance { padding: var(--espacio-3) var(--espacio-2); text-align: center; }
+  .revision-completa { grid-template-columns: calc(var(--ancho-riel) - var(--espacio-6)) minmax(0, 1fr); }
   .caso { grid-template-columns: minmax(0, 1fr) calc(var(--ancho-busqueda) - var(--espacio-3)); }
+}
+@media (max-width: 70rem) {
+  .revision-completa { grid-template-columns: calc(var(--espacio-9) * 4.5) minmax(0, 1fr); gap: var(--espacio-3); }
+  .caso { gap: var(--espacio-3); }
+  .caso-navegacion { gap: var(--espacio-1); padding-inline: var(--espacio-3) var(--espacio-2); }
+  .caso { grid-template-columns: minmax(0, 1fr) calc(var(--espacio-9) * 5.5); }
+  .caso-vendedores__avance .medidor { display: none; }
 }
 
 /* ───────── Compra completa ───────── */
-.enlace-documento { border: 0; padding: 0; background: transparent; font: inherit; color: var(--color-primario); font-weight: var(--peso-medio); text-align: start; text-decoration: underline; text-underline-offset: var(--espacio-1); cursor: pointer; min-block-size: var(--alto-chip); border-radius: var(--radio-interior); }
-.enlace-documento:hover { color: var(--color-primario-fuerte); }
-.compensacion-compra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espacio-3) var(--espacio-4); color: var(--color-tinta-1); }
-.compensacion-compra > p { flex: 1 1 calc(var(--espacio-9) * 5); text-wrap: pretty; }
-.caso-motivos > .compensacion-compra { margin: 0 var(--espacio-4); padding-block: var(--espacio-3) var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
-.guia > .compensacion-compra { padding: var(--espacio-3) var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
-.compra__resultado { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espacio-4) var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
+.compra__resultado { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
 .compra__resultado p { color: var(--color-tinta-2); text-wrap: pretty; }
 .compra__sello { display: grid; place-items: center; inline-size: var(--espacio-8); block-size: var(--espacio-8); border-radius: var(--radio-interior); background: var(--color-superficie-1); color: var(--color-primario); }
 .compra__resultado--exito .compra__sello { background: var(--color-exito-fondo); color: var(--color-exito-texto); }
@@ -169,10 +183,10 @@
 .compensa__limite { position: absolute; inset-block: calc(var(--espacio-8) * -1) calc(var(--espacio-1) * -1); border-inline-start: 1px dashed var(--color-tinta-2); transition: inset-inline-start var(--duracion-presentacion-barra) var(--curva-salida); }
 .compensa__monto { font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; text-align: end; }
 @starting-style { .compensa__tramo, .compensa__falta { inline-size: 0; } }
-@container (max-width: 40rem) {
-  .compensa { grid-template-columns: minmax(0, 1fr) auto; }
-  .compensa__pista { grid-row: 2; grid-column: 1 / -1; }
-  .compensa__limite { inset-block: calc(var(--espacio-1) * -1); }
+/* Con ancho suficiente, el resultado y sus barras se leen en la misma línea. */
+@container (min-width: 40rem) {
+  .compra__resultado:has(.compensa) { grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr); }
+  .compra__resultado > .compensa { grid-column: 3; }
 }
 .compra__marco { overflow-x: auto; }
 .compra__tabla tbody th { min-inline-size: calc(var(--espacio-9) * 4); }
@@ -195,6 +209,15 @@
   .compra__tabla .compra__balance { inline-size: 0; padding-inline: 0; }
   .compra__tabla .compra__balance > * { display: none; }
 }
+.compra__tabla tbody th .compra__precios { display: none; }
+.compra__tabla thead th { white-space: nowrap; }
+@container (40rem < width <= 45rem) { .compra__tabla :is(.compra__balance, .balance) { inline-size: calc(var(--espacio-9) * 1.25); } }
+/* Sin lugar para las columnas de precio, los dos precios van debajo del producto. */
+@container (max-width: 40rem) {
+  .compra__tabla :is(thead, tbody, tfoot) > tr > :is(.compra__precio, .compra__comision) { inline-size: 0; padding-inline: 0; font-size: 0; }
+  .compra__tabla :is(.compra__precio, .compra__comision) > * { display: none; }
+  .compra__tabla tbody th .compra__precios { display: block; }
+}
 .compra__tabla tfoot > tr > * { border-block: 1px solid var(--color-borde-fuerte) 0; }
 .balance { position: relative; display: block; inline-size: calc(var(--espacio-9) * 2); block-size: var(--espacio-5); }
 .balance::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 50%; inline-size: 1px; background: var(--color-borde-fuerte); }
@@ -207,7 +230,6 @@
 .resultado-venta h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 
 
-.caso .detalle-plegable--caso { padding: var(--espacio-3); background: var(--color-superficie-1); }
 .caso-mas { display: grid; gap: var(--espacio-5); padding-block-start: var(--espacio-4); }
 .caso-mas h3 { margin-block-end: var(--espacio-2); }
 .compra { display: grid; gap: var(--espacio-4); }
@@ -215,6 +237,25 @@
 .compra__documento > th { padding-block: var(--espacio-3) var(--espacio-1); font-size: var(--texto-nota); }
 .compra__documento > th > div, .compra__documento > th > div > span { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-2); }
 .compra__documento .icono { color: var(--color-primario); }
+.inspector__venta { display: grid; gap: var(--espacio-4); }
+.inspector__venta > .chip { justify-self: start; }
+.inspector--compra { container-type: inline-size; }
+.inspector--compra .compra__tabla :is(th, td).fin { padding-inline: var(--espacio-1); }
+.inspector--compra .compra__tabla .compra__producto > th { padding-inline: var(--espacio-6) 0; }
+.inspector--compra .compra__producto .compra__flecha { inset-inline-start: 0; }
+.inspector--compra .compra__documento > th, .inspector--compra .compra__producto > th { white-space: normal; }
+.inspector--compra .inspector__acciones { padding-block: var(--espacio-3); }
+.inspector__acciones--venta { padding: 0; border: 0; }
+/* En una ventana baja se desplaza el panel entero y lo recomendado sigue al pie. */
+@media (max-height: 45rem) {
+  .inspector--compra { overflow-y: auto; }
+  .inspector--compra > * { flex: none; }
+  .inspector--compra > .inspector__cuerpo { overflow: visible; }
+  .inspector--compra > .inspector__acciones { position: sticky; inset-block-end: 0; z-index: 1; background: var(--color-superficie-1); }
+}
+.tabla .celda-compra .nota { white-space: normal; }
+.celda-estado .chip { white-space: nowrap; }
+.inspector__producto { grid-column: 1 / -1; font-weight: var(--peso-fuerte); }
 .obsequio { display: grid; gap: var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-info-fondo); text-wrap: pretty; }
 
 /* ───────── Unir compras ───────── */
@@ -246,9 +287,26 @@
 .compra__producto:not(.compra__producto--actual):hover > * { background: var(--color-superficie-2); }
 .compra__tabla .compra__detalle > td { padding: var(--espacio-3) var(--espacio-3) var(--espacio-4); background: var(--color-primario-suave); text-align: start; white-space: normal; }
 .compra__producto--actual > * { border-block-end-color: transparent; }
-.caso-detalle { display: grid; gap: var(--espacio-3); }
-.caso-detalle .caso-bloque { padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-1); }
+.caso-detalle { display: grid; gap: var(--espacio-3); margin-block: var(--espacio-5); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
+.caso-decision > .caso-paso:last-child { animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
+@keyframes detalle-entra { from { opacity: 0; transform: translateY(var(--espacio-2)); } }
+.caso-detalle .caso-bloque { padding: 0; }
 .caso-mas .caso-bloque { padding: 0; }
 .caso__cabecera p { color: var(--color-tinta-2); }
 .caso__total { font-variant-numeric: tabular-nums; white-space: nowrap; }
-@media (max-width: 85rem) { .caso-fila__leyenda { display: none; } }
+
+/* En una ventana baja, los productos tienen que verse sin desplazar: la cabecera va en una línea y todo queda más junto. */
+@media (max-height: 45rem) {
+  .caso__cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-3); padding-block: var(--espacio-3) var(--espacio-2); }
+  .caso .caso__cabecera h2 { font-size: var(--texto-seccion); }
+  .caso .compra { gap: var(--espacio-2); }
+  .caso .compra__resultado { gap: var(--espacio-1) var(--espacio-3); padding-block: var(--espacio-2); }
+  .caso .compra__pago { margin-block-end: 0; padding-block-start: 0; }
+  .caso .compra__pago > summary { min-block-size: var(--alto-marca); }
+  .caso .compra__documento > th { padding-block: var(--espacio-1); }
+  .caso-decision { gap: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4); }
+  .caso-navegacion { padding-block-start: var(--espacio-2); }
+  .caso-fila__leyenda { display: none; }
+  .inspector--compra .inspector__cabecera { padding-block: var(--espacio-2); }
+  .franja-revision { padding-block: var(--espacio-1); }
+}

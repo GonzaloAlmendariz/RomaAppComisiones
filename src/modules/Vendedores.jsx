@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConsulta } from '../lib/consulta.js';
-import { ESPERA_CAUSA, esperaDelTotal } from '../lib/movimiento.js';
+import { esperaDelTotal } from '../lib/movimiento.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { nombrePropio, cantidad, fechaCorta, numero, plural, porcentajeTexto, soles, textoCuota } from '../lib/formato.js';
 import { IconAnterior, IconBuscar, IconComision, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconSiguiente, IconVendedor, IconVolver } from '../lib/icons.js';
@@ -31,7 +31,8 @@ import { comisionPorLineaProducto, conteoPorEstado, principalesYResto, situacion
 import { CalculoVendedor } from './CalculoVendedor.jsx';
 import { CompararExcel } from './CompararExcel.jsx';
 import { MontosVendedores } from './MontosVendedores.jsx';
-import { colaDeVentas, documento, EstadoLinea, ESTADOS_LINEA, InspectorLinea, ReglasPorConfirmar } from './comun.jsx';
+import { colaDeVentas, documento, EstadoLinea, ESTADOS_LINEA, ReglasPorConfirmar } from './comun.jsx';
+import { InspectorCompra } from './InspectorCompra.jsx';
 
 export const SEGMENTOS_ESTADO = [
   ['calculada', 'listo'], ['corregida', 'corregido'], ['por-revisar', 'pendiente'], ['excluida', 'excluido'],
@@ -481,7 +482,7 @@ export function DetalleVendedor() {
       id: `com${n}`, prioridad: 2, titulo: `Con nivel ${n}`, alinear: 'fin', valor: (l) => porNivel[n].porVenta.get(l.id), celda: (l) => <Monto centimos={porNivel[n].porVenta.get(l.id)} />,
     })) : []),
     { id: 'sp', prioridad: 3, titulo: 'Sobreprecio', alinear: 'fin', valor: (l) => l.sobreprecio, celda: (l) => <Monto centimos={l.sobreprecio} /> },
-    { id: 'estado', titulo: 'Estado', valor: (l) => l.estado, celda: (l) => <EstadoLinea estado={l.estado} /> },
+    { id: 'estado', titulo: 'Estado', valor: (l) => l.estado, celda: (l) => <span className="celda-estado"><EstadoLinea estado={l.estado} /></span> },
   ];
 
   // Las posibles Provis van en su orden, de la más probable a la menos, con su casilla y su motivo.
@@ -621,10 +622,10 @@ export function DetalleVendedor() {
             onCerrar={() => cambiar({ editar: '' })} />
         </div>
       ) : vista === 'calculo' ? (
-        <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
+        <div className={`area ${elegida ? 'area--con-inspector area--ficha' : ''}`}>
           <CalculoVendedor key={codigo} liq={liq} lineas={lineas} periodo={periodo} numero={Number(params.get('paso')) || null} linea={idLinea}
             onNumero={(n) => cambiar({ paso: n ? String(n) : '', linea: '' })} onElegirVenta={(id) => cambiar({ linea: id })} />
-          {elegida && <InspectorLinea linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} />}
+          {elegida && <InspectorCompra linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} />}
         </div>
       ) : (
         <>
@@ -642,7 +643,7 @@ export function DetalleVendedor() {
               Todavía no alcanza el nivel 1 de la cuota. Con el nivel 1, sus ventas sumarían {soles(porNivel[1].total)} de comisión. Con el nivel 2, {soles(porNivel[2].total)}.
             </p>
           )}
-          <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
+          <div className={`area ${elegida ? 'area--con-inspector area--ficha' : ''}`}>
             <Region key={codigo} desplazable data-recorrido="ventas-vendedor">
               <DataTable etiqueta={`Ventas de ${nombrePropio(liq.vendedor.nombre)}`} columnas={columnas} filas={filas} seleccion={idLinea}
                 onSeleccionar={(id) => cambiar({ linea: id })} accion={(l) => (l.estado === 'por-revisar' ? 'Revisar' : 'Ver')} orden={orden} onOrden={setOrden}
@@ -663,7 +664,7 @@ export function DetalleVendedor() {
                   sp: <Monto centimos={suma('sobreprecio')} fuerte />,
                 }} />
             </Region>
-            {elegida && <InspectorLinea linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} {...cola} />}
+            {elegida && <InspectorCompra linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} {...cola} />}
           </div>
         </>
       )}

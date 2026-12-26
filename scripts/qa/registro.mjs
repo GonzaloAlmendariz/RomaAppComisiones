@@ -111,7 +111,7 @@ const actualizarVentas = () => flujo('actualización', '/carga', async (p) => {
   await p.locator('tbody tr[data-index="0"]').click();
   comprobar('muestra solo lo que llegó con la carga', (await p.locator('tbody tr[data-index]').count()) === 1);
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
-  await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
+  await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
   await cargar('semana-2.xlsx', [venta(elena), { ...baja, Precio: 16, Total: 160 }]);
   await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
@@ -135,7 +135,7 @@ const historialCargas = () => flujo('historial', '/carga', async (p) => {
   await filas.first().getByRole('button', { name: /6 archivos/ }).first().click();
   comprobar('los archivos del día se pliegan', (await filas.count()) === 1, String(await filas.count()));
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').waitFor();
+  await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').waitFor();
   comprobar('la venta de la carga que salió sigue por revisar', (await p.evaluate(() => document.querySelector('.riel__contador').textContent)) === String(antes + 6), await p.locator('.riel__contador').innerText());
   await p.goBack();
   await deshacer(p);
@@ -149,8 +149,8 @@ const historialCargas = () => flujo('historial', '/carga', async (p) => {
   await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-08`);
   await filas.first().click();
   await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
-  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').waitFor();
-  comprobar('una carga abre su propio periodo', (await p.locator('tbody tr[data-index]').count()) === 5 && !p.url().includes('2026-08'), p.url());
+  await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').waitFor();
+  comprobar('una carga abre su propio periodo', (await p.locator('tbody tr[data-index]').count()) === 1 && /4 productos más/.test(await p.locator('tbody tr[data-index]').innerText()) && !p.url().includes('2026-08'), p.url());
 });
 
 // La vista previa de deshacer una carga, lo que pasa con lo ya trabajado y su vuelta con otra carga.
@@ -168,9 +168,9 @@ const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
   const baja = venta({ NroDoc: '0000009', Precio: 17 });
   await cargar('semana-1.xlsx', [venta(), baja]);
   await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
-  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
-  await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
+  await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
   await cargar('semana-2.xlsx', [venta(), { ...baja, Precio: 16, Total: 160 }, venta({ NroDoc: '0000010' })]);
 
@@ -230,11 +230,11 @@ const repartoYAusentes = () => flujo('reparto', '/carga', async (p) => {
   comprobar('propone señalar la ausente', await p.getByRole('radio', { name: 'Pasar a Por revisar' }).isChecked());
   await boton.click();
   await p.getByRole('button', { name: /de esta carga/ }).click();
-  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
   const detalle = await p.locator('.inspector').innerText();
   comprobar('la ausente espera una decisión', /Ausente en el archivo/.test(detalle) && /0000102/.test(detalle), detalle);
   await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
-  await p.getByText(/Sin ventas por revisar con el filtro Carga/).waitFor();
+  await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
 });
 
 // La marca "PR" del Excel llega después que las ventas: se agrega sin repetirlas y se puede deshacer.
@@ -348,7 +348,7 @@ const continuidad = () => flujo('continuidad', '/vendedores/02?vista=lineas&esta
   await p.locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Venta siguiente' }).click();
   await p.locator('.inspector__navegacion', { hasText: 'Venta 2 de' }).waitFor();
-  comprobar('«siguiente» es la fila de abajo, también con otro orden', (await p.locator('.inspector__titulo').innerText()) === orden[1], `${orden.slice(0, 2).join(', ')}; abrió ${await p.locator('.inspector__titulo').innerText()}`);
+  comprobar('«siguiente» es la fila de abajo, también con otro orden', (await p.locator('.inspector .compra__producto--actual strong').innerText()) === orden[1], `${orden.slice(0, 2).join(', ')}; abrió ${await p.locator('.inspector .compra__producto--actual strong').innerText()}`);
   const antes = abierta();
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
   await p.waitForFunction((v) => new URL(window.location.href).searchParams.get('linea') !== v, antes);
@@ -559,7 +559,7 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   const titulo = () => p.locator('.compra__resultado h3').first().innerText();
   const antes = { titulo: await titulo(), documentos: await documentos.count() };
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
-  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.compra__producto--actual + .compra__detalle').isVisible());
+  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.caso-detalle').isVisible() && (await p.locator('.caso-decision').innerText()).includes(await p.locator('.compra__producto--actual strong').innerText()));
 
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
   await panel.waitFor();
@@ -587,14 +587,50 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   await p.waitForTimeout(500);
   comprobar('otro producto se abre en la misma compra', caso() !== venta && (await documentos.count()) === antes.documentos, p.url());
   await p.keyboard.press('Escape');
-  const enlace = p.locator('.inspector .enlace-documento');
-  await enlace.click();
-  await panel.locator('.compra').waitFor();
-  comprobar('el número del documento abre la compra', (await panel.locator('.compra__producto').count()) > 1);
-  await p.keyboard.press('Escape');
-  await panel.waitFor({ state: 'detached' });
-  comprobar('Esc cierra la compra y devuelve el foco', await enlace.evaluate((e) => e === document.activeElement));
+  await p.locator('.inspector .compra').waitFor();
+  comprobar('la lista abre la misma compra en el panel', (await p.locator('.inspector .compra__producto').count()) > 1);
 });
+
+// La lista es por compra: se resuelve todo lo de una antes de pasar a la siguiente.
+const listaDeCompras = () => flujo('lista de compras', '/revisar', async (p) => {
+  const actual = () => new URL(p.url()).searchParams.get('linea');
+  const lugar = () => p.locator('.inspector__navegacion strong').innerText();
+  await p.locator('tbody tr[data-index="0"]').click();
+  const cliente = await p.locator('.inspector').innerText();
+  comprobar('el panel dice el resultado de la compra', /precio real|compensa/i.test(cliente), cliente.slice(0, 200));
+  const primera = actual();
+  await p.locator('.inspector .accion-recomendada button').click();
+  await p.waitForFunction((v) => new URL(location.href).searchParams.get('linea') !== v, primera);
+  comprobar('al resolver una venta se sigue en la misma compra', (await lugar()) === '1' && (await p.locator('.inspector .compra__producto').count()) > 1, await lugar());
+});
+
+// Precio, comisión y datos de un producto se cambian encima de la revisión, sin perder el lugar ni lo escrito.
+const productoEnRevision = (nombre, url, abrir) => () => flujo(`producto en ${nombre}`, url, async (p) => {
+  const actual = () => new URL(p.url()).searchParams.get('linea');
+  const panel = p.locator('.panel');
+  const editar = p.getByRole('button', { name: 'Editar producto' });
+  await abrir(p);
+  await editar.click();
+  await panel.waitFor();
+  const venta = actual();
+  await panel.getByLabel(/^Comisión 1/).fill('7,50');
+  await p.waitForTimeout(700);
+  await panel.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('cerrar vuelve a la misma venta', actual() === venta, p.url());
+  await editar.click();
+  comprobar('lo escrito quedó como borrador', (await panel.getByLabel(/^Comisión 1/).inputValue()) === '7,50');
+  await panel.getByLabel('Precio público (P3)').fill('480');
+  await panel.getByRole('button', { name: 'Guardar cambios' }).click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('guardar sigue en la misma venta', actual() === venta, p.url());
+  comprobar('la compra usa el precio nuevo', /480,00|504,00/.test(await p.locator('.compra__producto--actual').innerText()), await p.locator('.compra__producto--actual').innerText());
+  await deshacer(p);
+  await panel.waitFor();
+  comprobar('deshacer devuelve el formulario', (await panel.getByLabel('Precio público (P3)').inputValue()).startsWith('480'));
+});
+const productoEnLista = productoEnRevision('la lista', '/revisar?obs=SIN_COMISION_CONFIGURADA', (p) => p.locator('tbody tr[data-index="0"]').click());
+const productoEnCompleta = productoEnRevision('pantalla completa', '/revisar?vista=completa&obs=SIN_COMISION_CONFIGURADA', (p) => p.locator('.compra').waitFor());
 
 const obsequio = () => flujo('obsequio', '/revisar?vista=completa&obs=PRECIO_CERO', async (p) => {
   await p.getByRole('button', { name: 'Registrar como obsequio' }).click();
@@ -602,6 +638,20 @@ const obsequio = () => flujo('obsequio', '/revisar?vista=completa&obs=PRECIO_CER
   await deshacer(p);
   await p.getByRole('button', { name: 'Registrar como obsequio' }).waitFor();
   comprobar('un obsequio se registra y se deshace', true);
+});
+
+// En una laptop con la pantalla ampliada, el detalle conserva un alto legible y se llega al final con la rueda.
+const ventanaBaja = () => flujo('ventana baja', '/productos?producto=9100018', async (p) => {
+  await p.setViewportSize({ width: 1280, height: 480 });
+  const cuerpo = p.locator('.inspector__cuerpo');
+  await cuerpo.waitFor();
+  const alto = (await cuerpo.boundingBox()).height;
+  comprobar('el detalle conserva su alto', alto > 180, `${Math.round(alto)} px`);
+  await p.locator('.encabezado').hover();
+  await p.mouse.wheel(0, 2000);
+  await p.waitForTimeout(300);
+  const final = await p.locator('.inspector').boundingBox();
+  comprobar('la pantalla baja hasta el final del detalle', final.y + final.height <= 480 && await p.evaluate(() => { const e = document.querySelector('.pagina'); return e.scrollTop > 0 && e.scrollHeight - e.scrollTop - e.clientHeight < 2; }), JSON.stringify(final));
 });
 
 const catalogo = () => flujo('catálogo', '/productos', async (p) => {
@@ -631,7 +681,7 @@ const catalogo = () => flujo('catálogo', '/productos', async (p) => {
   comprobar('deshacer devuelve lo escrito en el producto', (await p.locator('.panel').getByLabel('Marca').inputValue()) === 'OTRA MARCA');
   await p.goto(`${new URL(p.url()).origin}/productos?periodo=2026-09&producto=9100001`);
   await ficha.locator('.ventas-producto a').first().click();
-  await p.locator('.inspector[aria-label="Detalle de la venta"]').waitFor();
+  await p.locator('.inspector[aria-label="Detalle de la compra"]').waitFor();
   comprobar('la ficha abre una de sus ventas', (await p.locator('.inspector').innerText()).includes('9100001'));
 });
 
@@ -820,7 +870,7 @@ const devolverARevisar = () => flujo('devolver a revisar', '/revisar?obs=BAJO_PR
   const antes = await contador();
   await p.locator('tbody tr[data-index="0"]').click();
   const url = p.url();
-  comprobar('el panel dice de quién es la venta', /, \S+ \S+/.test(await p.locator('.inspector .encabezado__antetitulo').innerText()));
+  comprobar('el panel dice de quién es la venta', /Vendedor: \S+ \S+/.test(await p.locator('.inspector__cabecera').innerText()));
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
   await p.waitForFunction((u) => window.location.href !== u, url);
   await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
@@ -1067,7 +1117,7 @@ const versiones = () => flujo('versiones de una venta', '/carga?periodo=2026-09'
   comprobar('se puede contar las dos', await p.locator('.inspector').getByRole('button', { name: 'Contar las dos' }).isVisible());
   await p.locator('.inspector').getByRole('button', { name: 'Usar esta versión' }).click();
   await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
-  comprobar('al elegir una, ninguna sigue con ese motivo', await p.getByText(/Sin ventas por revisar con el filtro/).isVisible());
+  comprobar('al elegir una, ninguna sigue con ese motivo', await p.getByText(/Sin compras por revisar con el filtro/).isVisible());
   await p.goto(`${new URL(p.url()).origin}/carga?periodo=2026-09`);
   await cargarArchivo();
   comprobar('cargar otra vez el archivo respeta lo elegido', /^0\s+Nuevas/m.test(await p.locator('.resumen-cambios').innerText()) && /ya decidiste/.test(await p.locator('[data-recorrido="carga-comparacion"]').innerText()));
@@ -1117,7 +1167,7 @@ const efectoDeLista = () => flujo('efecto de la lista', '/productos?periodo=2026
   await p.setInputFiles('.zona-archivo input', archivo('una-venta.xlsx', [venta({ NroDoc: '0000401', Fecha: '2026-08-24', Precio: 17, cdVend: '05', NOMBRE_VENDEDOR: 'LUIS PAREDES SOTO' })]));
   await p.locator('.carga__acciones .boton--primario').click();
   await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
-  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Marcar como revisada' }).click();
   await p.locator('.riel__guardado', { hasText: 'Guardado' }).waitFor();
   await p.goto(`${new URL(p.url()).origin}/productos?periodo=2026-09&actualizar=1`);
@@ -1136,7 +1186,7 @@ const efectoDeLista = () => flujo('efecto de la lista', '/productos?periodo=2026
   await panel.locator('.panel__pie .boton--primario').click();
   await panel.waitFor({ state: 'detached' });
   await p.goto(`${new URL(p.url()).origin}/revisar?periodo=2026-09&obs=CAMBIO_TRAS_REVISION`);
-  await p.getByRole('table', { name: 'Ventas por revisar' }).getByText('0000401').first().waitFor();
+  await p.getByRole('table', { name: 'Compras por revisar' }).getByText('0000401').first().waitFor();
 });
 
 // Una lista que rige después se guarda, se propone en su periodo y se puede quitar completa.
@@ -1260,7 +1310,7 @@ const columnaPropia = () => flujo('columna con otro nombre', '/carga?periodo=202
 
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
-await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
+await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), ventanaBaja(), listaDeCompras(), productoEnLista(), productoEnCompleta(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), compraCompleta(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcularPeriodo } from './calculo.js';
 import { progresoRevision } from './analisis.js';
-import { casosPorVendedor, casoSiguiente, comprobarCaso, primerCaso, vendedorSiguiente } from './caso.js';
+import { casosPorVendedor, casoSiguiente, comprasPorRevisar, comprobarCaso, pendienteEnCompra, primerCaso, vendedorSiguiente } from './caso.js';
 import { datosDemo } from './demo.js';
 import { LISTA_OBS } from './observaciones.js';
 import { marcarRevisada } from '../store/mutators.js';
@@ -56,4 +56,21 @@ test('los casos son los mismos que cuenta el avance de la revisión', () => {
   const despues = total(marcarRevisada(periodo.id, g[0].casos[0].id)(datos));
   assert.equal(despues[0].casos.length, g[0].casos.length);
   assert.equal(despues[0].pendientes, g[0].pendientes - 1);
+});
+
+test('la lista reúne por compra, completa, todo lo que está por revisar', () => {
+  const datos = datosDemo();
+  const { lineas } = calcularPeriodo(datos, datos.periodos.at(-1));
+  const compras = comprasPorRevisar(lineas);
+  const pendientes = lineas.filter((l) => l.estado === 'por-revisar');
+  assert.equal(compras.reduce((a, c) => a + c.pendientes.length, 0), pendientes.length);
+  assert.ok(compras.length < pendientes.length);
+  assert.ok(compras.some((c) => c.ventas.length > c.pendientes.length));
+});
+
+test('después de resolver una venta sigue otra de la misma compra, salvo la que está en consulta', () => {
+  const compra = { pendientes: [{ id: 'a', observaciones: [] }, { id: 'b', observaciones: ['EN_CONSULTA'], consulta: { pregunta: '¿?' } }, { id: 'c', observaciones: [] }] };
+  assert.equal(pendienteEnCompra(compra, new Set(['a'])).id, 'c');
+  assert.equal(pendienteEnCompra(compra, new Set(['a', 'c'])), null);
+  assert.equal(pendienteEnCompra(undefined, new Set()), null);
 });

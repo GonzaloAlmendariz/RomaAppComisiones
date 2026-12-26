@@ -18,7 +18,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Tienda en la que trabaja un vendedor | Local | sucursal, sede | Palabra de Gonzalo (2026-12-24). Un vendedor puede tener varios |
 | Columna `PUNTO_DE_VENTA` de SIEERP | Punto de venta | | Es como SIEERP nombra un local. Un local puede tener varios |
 | Una fila del archivo de SIEERP: un producto vendido | Venta | línea, línea de venta, ítem, registro, row, operación | Pedido del usuario (2026-09-28): lo que se revisa son ventas. Un documento puede agrupar varias ventas |
-| Lo que un vendedor le vendió a un cliente en un día, en uno o varios documentos | Compra | operación, grupo, pedido | Es la unidad de la revisión a pantalla completa. Reúne varias ventas |
+| Lo que un vendedor le vendió a un cliente en un día, en uno o varios documentos | Compra | operación, grupo, pedido | Es la unidad de la revisión: la lista, el panel lateral y la pantalla completa. Reúne varias ventas |
 | Producto que se entrega sin cobrar y cubre el sobreprecio de la compra | Obsequio | regalo, cortesía | |
 | Boleta, factura o nota de crédito | Documento | comprobante, ticket | |
 | BV | Boleta | BV (solo como dato en tablas) | |
