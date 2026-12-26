@@ -293,7 +293,6 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
   const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
   const recomendada = pendiente ? accionRecomendada(linea.observaciones) : null;
-  const variante = (id) => (id === recomendada ? 'primario' : 'secundario');
   // Una respuesta escrita y sin guardar se guarda con la decisión, que cierra la consulta.
   const conRespuesta = (fn) => {
     const escrita = enConsulta(linea) && escritos?.respuesta?.valor.respuesta.trim();
@@ -321,7 +320,9 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const retirarConsulta = () => mutate(todos(quitarConsulta(idPeriodo, linea.id), registrar({ accion: 'quitar-consulta', linea: linea.id })),
     { mensaje: `Quitaste la consulta de ${desc}.`, volver });
 
-  const accionesDisponibles = () => {
+  /** principal: false si la pantalla ya tiene una acción principal que incluye a esta venta. */
+  const accionesDisponibles = ({ principal = true } = {}) => {
+    const variante = (id) => (principal && id === recomendada ? 'primario' : 'secundario');
     const lista = [];
     if (recomendada === 'vendedor') {
       lista.push({ id: 'vendedor', boton: <Boton variante="primario" icono={IconVendedor} onClick={() => navegar(rutaDe('equipo', { periodo: idPeriodo, nuevo: '1', codigo: linea.codigoVendedor, nombre: linea.nombreVendedor }), { state: { volver: urlVenta } })}>Registrar vendedor</Boton> });

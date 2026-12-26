@@ -34,13 +34,13 @@ export const RECORRIDOS = {
   ],
   'revisar-completa': [
     { en: 'caso-vendedores', titulo: 'Elige un vendedor', texto: 'Haz clic en un vendedor para pasar a sus ventas por revisar.' },
-    { en: 'caso-fila', titulo: 'Pasa de una compra a otra', texto: 'Una compra reúne lo que un cliente llevó en un día, en uno o varios documentos. Haz clic en una pieza, usa las flechas del teclado o desliza. El número indica que falta revisarla.' },
-    { en: 'caso-compra', titulo: 'Mira la compra completa', texto: 'Arriba dice si unos productos compensan a otros. Haz clic en un producto para ver su detalle y decidir sobre él.' },
+    { en: 'caso-fila', titulo: 'Pasa de una compra a otra', texto: 'Una compra reúne lo que un cliente llevó en un día, en uno o varios documentos. Haz clic en un número, usa las flechas del teclado o desliza. En ámbar, las que tienen algo por resolver. En azul, las que solo falta confirmar.' },
+    { en: 'caso-compra', titulo: 'Mira la compra completa', texto: 'Arriba dice si unos productos compensan a otros y cuánto recibe el vendedor. Haz clic en un producto para abrir su detalle.' },
     { en: 'unir-compra', titulo: 'Une compras si hace falta', texto: 'Si el cliente completó su compra otro día, o apruebas que se compense con otro cliente, únelas aquí. Con "Separar" vuelven a quedar aparte.' },
     { en: 'caso-motivo', titulo: 'Lee el motivo', texto: 'Aquí dice por qué la venta está por revisar, con sus propios montos y fechas.' },
-    { en: 'caso-lectura', titulo: 'Lee el resumen', texto: 'Dice a qué precio se vendió frente al que correspondía, si la compra lo compensa y cuánto recibe el vendedor. Haz clic en uno para ver su detalle.' },
-    { en: 'caso-datos', titulo: 'Comprueba los datos', texto: 'Fíjate en los marcados. Son los que faltan o los que hay que confirmar.' },
-    { en: 'caso-decision', titulo: 'Decide', texto: 'El botón azul hace lo recomendado. Debajo ves cuánto cambia el pago si excluyes la venta. Al decidir se abre la siguiente de la compra.' },
+    { en: 'caso-pago', titulo: 'Mira el pago', texto: 'Es lo que recibe el vendedor por la compra. Ábrelo para ver la cuenta, con la comisión, lo que falta compensar y la retención.' },
+    { en: 'caso-datos', titulo: 'Abre los demás datos', texto: 'Aquí están el cálculo paso a paso, otras ventas para comparar y los datos de SIEERP.' },
+    { en: 'caso-decision', titulo: 'Decide', texto: 'Primero va lo que corresponde a la compra entera y después lo que es solo del producto elegido. El botón azul hace lo recomendado. Al decidir se abre lo que sigue.' },
   ],
   carga: [
     { en: 'carga-informacion', titulo: 'Comprueba si falta información', texto: 'Mira hasta qué fecha llegan las ventas y qué lista de precios rige. Si tienes una más reciente, cárgala. Con "Ver formato" ves qué columnas lleva cada archivo.' },

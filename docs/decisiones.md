@@ -563,9 +563,13 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
 - **Retención:** Gonzalo eligió que lo que no se compensa se reste antes de la retención. Con S/ 1 menos de precio y S/ 1
   de comisión, el vendedor recibe cero. La fila "Sobreprecio sin compensar" conserva su lugar, para que la liquidación
   siga el orden del Excel. Si se eligió el sobreprecio del Excel de comisiones, se retiene como en el Excel.
-- **Pantalla completa:** se pasa de una compra a otra. Primero el resultado, los productos por documento y el pago.
-  Después, el producto elegido: su motivo, el precio, la compensación y lo que deja. "Marcar las de la compra" no toca las
-  que necesitan un dato.
+- **Pantalla completa:** se pasa de una compra a otra. Al abrirla se ve el resultado, el pago al vendedor con su cuenta y
+  los productos por documento. El detalle de un producto se abre debajo de su fila, como en una tabla agrupada de Excel.
+  A la derecha va primero la decisión sobre la compra entera y después la del producto elegido. "Marcar 3 como
+  revisados" no toca los que necesitan un dato, y no aparece si falta un precio real. Hay una sola acción principal.
+- **Fila de compras:** en ámbar, las que tienen algo por resolver (un dato, un monto sin compensar o una posible
+  exclusión). En azul, las que solo falta confirmar. La cantidad de cada una se lee al lado.
+- **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
 - **Panel lateral:** el número del documento abre la compra completa.
 - **Excel de entrega:** las ventas van ordenadas por compra, con su número y un fondo que alterna. La primera fila de
   cada una dice cuánto faltó compensar, con su fórmula.

@@ -543,6 +543,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   comprobar('del fin de un vendedor se continúa con otro', (await p.locator('.caso-vendedor').nth(1).getAttribute('aria-current')) === 'true');
 
   const comparar = p.locator('.comparar a');
+  await p.getByText('Más datos de la venta').click();
   await p.locator('.comparaciones summary').first().click();
   if (await comparar.first().isVisible()) { await comparar.first().click(); await p.waitForTimeout(500); }
   const abierta = caso();
@@ -558,7 +559,7 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   const titulo = () => p.locator('.compra__resultado h3').first().innerText();
   const antes = { titulo: await titulo(), documentos: await documentos.count() };
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
-  comprobar('muestra lo que el producto le deja al vendedor', (await p.locator('.lectura-venta__pieza').count()) === 3 && /al vendedor/.test(await p.locator('.resultado-venta h3').innerText()));
+  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.compra__producto--actual + .compra__detalle').isVisible());
 
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
   await panel.waitFor();

@@ -1,12 +1,13 @@
 // Textos de un caso con los datos de su venta: por qué está por revisar y qué se sabe de cada dato.
 // El motivo en general está en domain/observaciones.js; aquí se dice con los montos y fechas del caso.
 
+import { obsequioPosible } from '../domain/compras.js';
 import { nombrePeriodo } from '../domain/periodo.js';
-import { TEXTO_OBS } from '../domain/observaciones.js';
+import { SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, fecha, fechaHora, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 
-export const porUnidad = (l) => `por ${{ MTK: 'm²', UND: 'unidad', MTLIN: 'metro lineal', BOLSA: 'bolsa' }[l.unidad] ?? (nombreUnidad(l.unidad) || 'unidad')}`;
+const porUnidad = (l) => `por ${{ MTK: 'm²', UND: 'unidad', MTLIN: 'metro lineal', BOLSA: 'bolsa' }[l.unidad] ?? (nombreUnidad(l.unidad) || 'unidad')}`;
 
 /** «Son S/ 0,20 menos por m² y S/ 4,00 en total.» */
 function diferencia(l) {
@@ -114,4 +115,13 @@ export function resumenDatos(datos) {
   if (!partes.length) return 'Todos los datos están completos';
   const texto = partes.join(' y ');
   return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** Qué conviene hacer ante un motivo. Si depende de la compra, lo que corresponde a esta. */
+export function recomendar(codigo, compra, linea) {
+  if (codigo === 'PRECIO_CERO' && obsequioPosible(linea, compra)) return 'Si es una venta Provis, usa "Marcar Provis". Si el precio cero es un error, corrige los montos.';
+  if (codigo !== 'SOBREPRECIO_NEGATIVO') return SUGERENCIA_OBS[codigo].texto;
+  return compra.falta
+    ? 'Pregunta al vendedor si otra compra lo justifica y únelas. Si ninguna lo justifica, márcala como revisada. Si el precio real está mal, corrígelo.'
+    : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
 }
