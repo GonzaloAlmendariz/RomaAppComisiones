@@ -604,6 +604,20 @@ const obsequio = () => flujo('obsequio', '/revisar?vista=completa&obs=PRECIO_CER
   comprobar('un obsequio se registra y se deshace', true);
 });
 
+// En una laptop con la pantalla ampliada, el detalle conserva un alto legible y se llega al final con la rueda.
+const ventanaBaja = () => flujo('ventana baja', '/productos?producto=9100018', async (p) => {
+  await p.setViewportSize({ width: 1280, height: 480 });
+  const cuerpo = p.locator('.inspector__cuerpo');
+  await cuerpo.waitFor();
+  const alto = (await cuerpo.boundingBox()).height;
+  comprobar('el detalle conserva su alto', alto > 180, `${Math.round(alto)} px`);
+  await p.locator('.encabezado').hover();
+  await p.mouse.wheel(0, 2000);
+  await p.waitForTimeout(300);
+  const final = await p.locator('.inspector').boundingBox();
+  comprobar('la pantalla baja hasta el final del detalle', final.y + final.height <= 480 && await p.evaluate(() => { const e = document.querySelector('.pagina'); return e.scrollTop > 0 && e.scrollHeight - e.scrollTop - e.clientHeight < 2; }), JSON.stringify(final));
+});
+
 const catalogo = () => flujo('catálogo', '/productos', async (p) => {
   const ficha = p.locator('.ficha-producto');
   const dato = (clave) => new URL(p.url()).searchParams.get(clave);
@@ -1260,7 +1274,7 @@ const columnaPropia = () => flujo('columna con otro nombre', '/carga?periodo=202
 
 // En grupos: todos los recorridos a la vez agotan el tiempo de espera.
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
-await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), confirmar(), completarDosPeriodos()]);
+await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), ventanaBaja(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
 await Promise.all([pantallaCompleta(), compraCompleta(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
