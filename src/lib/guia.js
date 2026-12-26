@@ -107,9 +107,9 @@ const TAREAS = [
   },
   {
     id: 'actualizar-precios', grupo: 'llegada', corrige: ['lista', 'fecha'], dice: ['llegó una lista de precios nueva', 'logística mandó los precios', 'subieron los precios', 'comunicado de precios', 'cambiar todos los precios', 'cambió la lista de precios', 'el excel de logística', 'nueva lista desde una fecha', 'los precios están viejos', 'precios desactualizados'],
-    titulo: 'Actualizar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
+    titulo: 'Cargar la lista de precios', resumen: 'Cargas el Excel de logística y cada venta usa el precio que regía en su fecha.', falta: abierto,
     pasos: [
-      { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la actualización', texto: 'Cuando logística envíe una lista nueva, haz clic en "Actualizar con archivo de logística", en el Catálogo de productos.' },
+      { modulo: 'productos', en: 'actualizar-lista', titulo: 'Abre la carga de la lista', texto: 'La lista de precios va en Catálogo de productos y las ventas de SIEERP, en Carga de ventas. Cuando logística envíe una lista, haz clic en "Cargar lista de precios". Si eliges el archivo en la pantalla equivocada, la app te lo dice y lo abre donde corresponde.' },
       { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Elige el Excel de logística', texto: 'Elige el archivo y confirma la fecha desde la que rige. Si el archivo no la dice, escríbela. Los precios de promociones van aparte y no se aplican al producto. Las ventas anteriores a esa fecha conservan su precio. Antes de aplicarla ves cuántas ventas cambian de comisión, de qué vendedores y cómo queda el total. Hasta entonces no cambia nada. Si rige en un periodo que todavía no abres, la app la guarda y te la propone al abrirlo.' },
       { modulo: 'productos', en: 'tabla-productos', titulo: 'Comprueba un precio', texto: 'Busca el producto y haz clic en él. Su ficha muestra el precio actual y las fechas en que cambió.' },
     ],
@@ -724,7 +724,7 @@ const TAREAS = [
     titulo: 'Empezar con tus datos', resumen: 'Quitas la demostración y queda abierto el periodo actual.', falta: (c) => (c.demo ? null : 'La app ya trabaja con tus datos.'),
     pasos: [
       { modulo: 'carga', titulo: 'Quita la demostración', texto: 'En Carga de ventas, haz clic en "Empezar con datos propios". Se van los vendedores, precios y ventas de ejemplo.' },
-      { modulo: 'productos', en: 'completar-excel', titulo: 'Llena la lista de precios', texto: 'En Catálogo de productos, usa "Completar con el Excel de comisiones".' },
+      { modulo: 'productos', en: 'actualizar-lista', titulo: 'Carga la lista de precios', texto: 'En Catálogo de productos, haz clic en "Cargar lista de precios" y elige el Excel que envió logística. Lo que falte se puede completar con tu Excel de comisiones.' },
       { modulo: 'carga', en: 'carga-archivo', titulo: 'Carga las ventas', texto: 'Vuelve a Carga de ventas y elige el Excel de SIEERP. La app te propone registrar a los vendedores que encuentre.' },
     ],
   },

@@ -7,7 +7,7 @@ import { sumar } from './dinero.js';
 import { conFilasPendientes } from './filasPendientes.js';
 import { letraDe, reconocerColumnas, simple } from './formatos.js';
 import { columnaDeObservaciones, decididaAntes, esMarcaPR, marcarDesdeExcel, sinMarcaPR } from './marcaProvis.js';
-import { esListaDePrecios, productosDelPeriodo } from './listasPrecios.js';
+import { productosDelPeriodo, traeListaDePrecios } from './listasPrecios.js';
 import { diasEntre, fechaEnPeriodo, hoyIso, periodoDeFecha, sumarDias } from './periodo.js';
 import { recargoDe } from './reglas.js';
 import { COLUMNAS_SIEERP, DATO_DE_COLUMNA, leerCargaSieerp, NECESARIAS_PARA_EL_PAGO, OBLIGATORIAS, sinCeros } from './sieerp.js';
@@ -37,12 +37,12 @@ const esEncabezado = (fila) => (fila ?? []).filter((c) => typeof c === 'string')
 
 const lista = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
 
+export const ES_LISTA_DE_PRECIOS = 'Este archivo es una lista de precios. Aquí van las ventas de SIEERP. La lista se carga en Catálogo de productos, con "Cargar lista de precios".';
+
 /** Qué es un archivo sin ventas de SIEERP, para decir dónde va. */
 function archivoSinVentas(hojas) {
   if (!hojas.some(({ data }) => data.some((f) => f?.some((c) => texto(c))))) return falla('El archivo está vacío. Descarga otra vez las ventas de SIEERP.');
-  if (hojas.some(({ data }) => data.some(esListaDePrecios))) {
-    return falla('Este archivo es una lista de precios. Se carga en Catálogo de productos, con el botón "Actualizar lista de precios".');
-  }
+  if (traeListaDePrecios(hojas)) return falla(ES_LISTA_DE_PRECIOS);
   return falla('El archivo no tiene las columnas del Excel de ventas de SIEERP. Revisa que sea el que descargaste de SIEERP.');
 }
 

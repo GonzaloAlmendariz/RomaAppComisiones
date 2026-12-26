@@ -50,7 +50,8 @@ const repartido = (d) => d !== null && d.ventas / d.total < MINIMO_COINCIDENCIA;
 /**
  * @param {{ data: unknown[][] }[]} hojas
  * @param {{ hasta?: string }} opciones  último día del periodo: un precio de ventas posteriores no es el suyo
- * @returns {{ productos: object[], ventas: number, desde?: string, hasta?: string, error?: string }}
+ * @returns {{ productos: object[], ventas: number, desde?: string, hasta?: string, error?: string, ajeno?: boolean }}
+ *   «ajeno»: no tiene ninguna hoja de comisiones, así que puede ser otro archivo
  *   cada producto con la forma de la lista de precios, más «porConfirmar» y «ventasDeBase»
  */
 export function leerListaInicial(hojas, { hasta: limite } = {}) {
@@ -105,7 +106,7 @@ export function leerListaInicial(hojas, { hasta: limite } = {}) {
     }
   }
   if (!ventas && posteriores) return { productos: [], ventas: 0, error: 'El Excel solo tiene ventas posteriores a este periodo. Elige uno que incluya sus ventas o las de periodos anteriores.' };
-  if (!ventas) return { productos: [], ventas: 0, error: 'El archivo no es el Excel de comisiones: no se encontró ninguna hoja con ventas y precio real.' };
+  if (!ventas) return { productos: [], ventas: 0, ajeno: true, error: 'El archivo no es el Excel de comisiones ni una lista de precios. El primero tiene una hoja por vendedor. La segunda, las columnas Código, P1, P2 y P3.' };
 
   const productos = [];
   for (const [codigo, p] of acumulado) {
