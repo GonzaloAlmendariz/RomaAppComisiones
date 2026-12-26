@@ -188,7 +188,7 @@
 .compra__suma tfoot tr { border-block-start: 1px solid var(--color-borde-fuerte); }
 .compra__suma tfoot :is(th, td) { padding-block: var(--espacio-2); font-weight: var(--peso-fuerte); }
 .compra__suma-barra { inline-size: 16%; }
-.compra__orden { flex: none; display: grid; place-items: center; inline-size: var(--espacio-6); block-size: var(--espacio-6); border-radius: var(--radio-pieza); background: var(--color-superficie-2); font-size: var(--texto-nota); font-weight: var(--peso-medio); }
+.compra__orden { flex: none; display: grid; place-items: center; inline-size: var(--espacio-6); block-size: var(--espacio-6); border-radius: var(--radio-interior); background: var(--color-superficie-2); font-size: var(--texto-nota); font-weight: var(--peso-medio); }
 .compra__orden--listo { background: var(--color-exito-fondo); color: var(--color-exito-texto); }
 .compra__orden--excluido { color: var(--color-tinta-3); }
 .en-revision { display: grid; gap: var(--espacio-1); }
@@ -196,6 +196,8 @@
 .en-revision__monto > strong { font-size: var(--texto-seccion); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .inspector__acciones > .en-revision { grid-column: 1 / -1; }
 .inspector__acciones .en-revision h3 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
+/* Con menos ancho sale primero el gráfico, que también está en cada producto, y después los precios. */
+@container (max-width: 40rem) { .compra__suma .compra__suma-barra { display: none; } .compra__suma :is(th, td) { padding-inline: var(--espacio-2); } .compra__suma thead .fin { white-space: normal; } }
 @container (max-width: 34rem) { .compra__suma :is(.compra__suma-precio, .compra__suma-barra) { display: none; } }
 .compra__contra { color: var(--color-peligro-texto); font-weight: var(--peso-medio); }
 .balance { position: relative; display: block; inline-size: min(100%, calc(var(--espacio-9) * 2)); block-size: var(--espacio-5); }

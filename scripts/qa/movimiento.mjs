@@ -107,7 +107,7 @@ const respuestas = async (movimiento) => {
   await probar('pasar a la compra siguiente, en el panel', () => p.getByRole('button', { name: 'Compra siguiente' }).click(), 'inspector__cuerpo');
   await probar('resolver una venta', () => p.getByRole('button', { name: 'Marcar como revisada' }).first().click(), 'aviso');
   await p.goto(`${new URL(p.url()).origin}/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO`);
-  await p.locator('.compensa').waitFor();
+  await p.locator('.compra__suma').waitFor();
   await probar('pasar a la compra siguiente', () => p.getByRole('button', { name: 'Compra siguiente' }).click(), 'compra__');
   await p.goBack();
   await p.locator('.riel').waitFor();
