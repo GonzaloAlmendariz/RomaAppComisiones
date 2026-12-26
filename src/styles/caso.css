@@ -143,12 +143,6 @@
 }
 
 /* ───────── Compra completa ───────── */
-.enlace-documento { border: 0; padding: 0; background: transparent; font: inherit; color: var(--color-primario); font-weight: var(--peso-medio); text-align: start; text-decoration: underline; text-underline-offset: var(--espacio-1); cursor: pointer; min-block-size: var(--alto-chip); border-radius: var(--radio-interior); }
-.enlace-documento:hover { color: var(--color-primario-fuerte); }
-.compensacion-compra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espacio-3) var(--espacio-4); color: var(--color-tinta-1); }
-.compensacion-compra > p { flex: 1 1 calc(var(--espacio-9) * 5); text-wrap: pretty; }
-.caso-motivos > .compensacion-compra { margin: 0 var(--espacio-4); padding-block: var(--espacio-3) var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
-.guia > .compensacion-compra { padding: var(--espacio-3) var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
 .compra__resultado { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espacio-4) var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-2); }
 .compra__resultado p { color: var(--color-tinta-2); text-wrap: pretty; }
 .compra__sello { display: grid; place-items: center; inline-size: var(--espacio-8); block-size: var(--espacio-8); border-radius: var(--radio-interior); background: var(--color-superficie-1); color: var(--color-primario); }
@@ -215,6 +209,28 @@
 .compra__documento > th { padding-block: var(--espacio-3) var(--espacio-1); font-size: var(--texto-nota); }
 .compra__documento > th > div, .compra__documento > th > div > span { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-2); }
 .compra__documento .icono { color: var(--color-primario); }
+.inspector__venta { display: grid; gap: var(--espacio-4); }
+.inspector__venta > .chip { justify-self: start; }
+/* En el panel lateral la tabla va sin la barra ni la comisión, que están en el pago y en el detalle. */
+.inspector--compra { container-type: inline-size; }
+.inspector--compra .compra__comision { display: none; }
+.inspector--compra .compra__tabla { font-size: var(--texto-nota); }
+.inspector--compra .compra__tabla :is(th, td).fin { padding-inline: var(--espacio-1); }
+.inspector--compra .compra__tabla .compra__producto > th { padding-inline: var(--espacio-6) 0; }
+.inspector--compra .compra__producto .compra__flecha { inset-inline-start: 0; }
+.inspector--compra .compra__documento > th, .inspector--compra .compra__producto > th { white-space: normal; }
+.inspector--compra .inspector__acciones { padding-block: var(--espacio-3); }
+.inspector__acciones--venta { padding: 0; border: 0; }
+/* En una ventana baja se desplaza el panel entero y lo recomendado sigue al pie. */
+@media (max-height: 45rem) {
+  .inspector--compra { overflow-y: auto; }
+  .inspector--compra > * { flex: none; }
+  .inspector--compra > .inspector__cuerpo { overflow: visible; }
+  .inspector--compra > .inspector__acciones { position: sticky; inset-block-end: 0; z-index: 1; background: var(--color-superficie-1); }
+}
+.tabla .celda-compra .nota { white-space: normal; }
+.celda-estado .chip { white-space: nowrap; }
+.inspector__producto { grid-column: 1 / -1; font-weight: var(--peso-fuerte); }
 .obsequio { display: grid; gap: var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-info-fondo); text-wrap: pretty; }
 
 /* ───────── Unir compras ───────── */

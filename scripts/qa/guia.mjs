@@ -253,10 +253,10 @@ const decidirTodo = async (p) => {
   const pendientes = p.locator('.riel__contador');
   for (let i = 0; i < 20 && await pendientes.count(); i += 1) {
     // Excluir una venta puede dejar por revisar otra del mismo cliente: el contador no siempre baja, pero la venta abierta cambia.
-    const estado = () => [document.querySelector('.riel__contador')?.getAttribute('aria-label'), document.querySelector('.inspector h2')?.textContent].join();
+    const estado = () => [document.querySelector('.riel__contador')?.getAttribute('aria-label'), new URL(window.location.href).searchParams.get('linea')].join();
     const antes = await p.evaluate(estado);
     await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
-    await p.waitForFunction((a) => [document.querySelector('.riel__contador')?.getAttribute('aria-label'), document.querySelector('.inspector h2')?.textContent].join() !== a, antes);
+    await p.waitForFunction((a) => [document.querySelector('.riel__contador')?.getAttribute('aria-label'), new URL(window.location.href).searchParams.get('linea')].join() !== a, antes);
   }
 };
 
@@ -275,7 +275,7 @@ const mesCompleto = () => flujo('un mes completo', '/revisar?obs=BAJO_PRECIO_MIN
   await p.locator('.driver-popover-close-btn').click();
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
   await p.getByRole('button', { name: 'Dejar en consulta' }).click();
   await p.getByLabel('Pregunta', { exact: true }).fill('Borrador de práctica');
   await p.reload();
@@ -284,7 +284,7 @@ const mesCompleto = () => flujo('un mes completo', '/revisar?obs=BAJO_PRECIO_MIN
   comprobar('un borrador de la práctica no se escribe en el equipo', !(await guardadoEnElEquipo(p)).includes('Borrador de práctica'));
 
   await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-  await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+  await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
   await decidirTodo(p);
   await p.locator('.riel').getByRole('link', { name: 'Reportes' }).click();
   await p.getByRole('button', { name: 'Enviar a visto bueno' }).click();

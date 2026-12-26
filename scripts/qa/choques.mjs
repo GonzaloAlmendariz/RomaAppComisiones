@@ -101,6 +101,11 @@ function medir() {
           const tapada = tapaA ? a : b;
           if (capa && !capa.contains(tapada)) continue;
         }
+        // Las dos quedan debajo del mismo punto de una capa opaca y una de ellas está detrás de esa capa: no se ven juntas.
+        if (tapaA && tapaB) {
+          const capa = capaOpaca(arriba);
+          if (capa && !(capa.contains(a) && capa.contains(b))) continue;
+        }
         hallazgos.push({ tipo: "choque", detalle: `${describir(a)} pisa a ${describir(b)} (${Math.round(x)}×${Math.round(y)} px)` });
       }
     }

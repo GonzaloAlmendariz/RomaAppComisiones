@@ -12,14 +12,10 @@ import { enConsulta } from '../domain/consultas.js';
 import { contextoDeVenta, ventaDevuelta } from '../domain/contexto.js';
 import { redondear } from '../domain/dinero.js';
 import { explicarVenta } from '../domain/explicacion.js';
-import { TIPOS_DOC } from '../domain/sieerp.js';
-import { SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
+import { TEXTO_OBS } from '../domain/observaciones.js';
 import { nombrePeriodo } from '../domain/periodo.js';
-import { cantidad, enLista, fecha, nombrePropio, numero, plural, soles } from '../lib/formato.js';
-import {
-  IconAnterior, IconComision, IconConsulta, IconCorregir, IconDocumento, IconExcluir, IconFecha, IconMarcarRevisada, IconObservacion, IconPlazo,
-  IconPerfil, IconPrecio, IconProducto, IconRegla, IconRevisar, IconSiguiente, IconVendedor, IconVolver,
-} from '../lib/icons.js';
+import { fecha, nombrePropio, numero, plural, soles } from '../lib/formato.js';
+import { IconAnterior, IconComision, IconConsulta, IconCorregir, IconDocumento, IconExcluir, IconFecha, IconMarcarRevisada, IconObservacion, IconPerfil, IconPrecio, IconProducto, IconRegla, IconRevisar, IconSiguiente, IconVendedor, IconVolver } from '../lib/icons.js';
 import { PASO_CAMBIO } from '../lib/movimiento.js';
 import { rutaDe } from '../navigation.js';
 import { excluirLinea } from '../store/mutators.js';
@@ -31,8 +27,8 @@ import { Boton, Chip, EmptyState, Ficha, IconButton, Monto, PageHeader } from '.
 import { Avatar, BarraSegmentada, EscalaPrecios, Medidor } from '../ui/viz.jsx';
 import { CambioVenta, CompararVenta, PromocionDeLaVenta, VersionesVenta } from './apoyoRevision.jsx';
 import { Antecedentes } from './antecedentes.jsx';
-import { DetalleCorreccion, NotaRevisada, EstadoLinea, ESTADOS_LINEA, useRevision } from './comun.jsx';
-import { CompraDelCaso, confirmables, DecisionDeLaCompra, ObsequioDeLaCompra, ResultadoVenta } from './compra.jsx';
+import { DetalleCorreccion, NotaRevisada, ESTADOS_LINEA, useRevision } from './comun.jsx';
+import { clienteDe, CompraDelCaso, confirmables, DecisionDeLaCompra, ObsequioDeLaCompra, ResultadoVenta } from './compra.jsx';
 import { datoDelCaso, ESTADO_DATO, explicarMotivo, recomendar, resumenDatos } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
@@ -194,7 +190,7 @@ function EfectoDelCaso({ linea, periodo, calculo, nombre }) {
 
 /** Qué hacer con la compra y con el producto elegido, o el formulario que se está llenando. */
 function Decision({ linea, compra, periodo, calculo, editable, nombre, onResuelta, onUnir }) {
-  const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion, motivo } = useRevision({ linea, periodo, calculo, editable, onResuelta });
+  const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion, panelProducto, motivo } = useRevision({ linea, periodo, calculo, editable, onResuelta });
   const escribiendo = Boolean(consultando || corrigiendo);
   const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
   const porRevisar = compra.ventas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length;
@@ -226,6 +222,7 @@ function Decision({ linea, compra, periodo, calculo, editable, nombre, onResuelt
         {!escribiendo && <DetalleCorreccion linea={linea} />}
         {!escribiendo && editable && <EfectoDelCaso linea={linea} periodo={periodo} calculo={calculo} nombre={nombre} />}
       </section>
+      {panelProducto}
     </aside>
   );
 }
@@ -283,7 +280,7 @@ function Caso({ linea, periodo, calculo, editable, nombre, onResuelta, arrastre 
     <div className="caso">
       <article className="caso__detalle" tabIndex={-1} aria-labelledby="caso-titulo">
         <header className="caso__cabecera" onPointerDown={arrastre}>
-          <h2 id="caso-titulo">{compra.clientes.length ? enLista(compra.clientes.map(nombrePropio)) : 'Cliente sin nombre'}</h2>
+          <h2 id="caso-titulo">{clienteDe(compra)}</h2>
           <p>{compra.primera.tipoDoc === 'NC' ? 'Devolución' : 'Compra'} del {fecha(compra.fecha)}, {plural(compra.ventas.length, 'producto', 'productos')}{compra.documentos.length > 1 ? ` en ${compra.documentos.length} documentos` : ''}, <span className="caso__total">{soles(compra.total)}</span></p>
         </header>
         <CompraDelCaso compra={compra} linea={linea} periodo={periodo} calculo={calculo} editable={editable} detalle={detalle} unir={unir} onUnir={setUnir} />

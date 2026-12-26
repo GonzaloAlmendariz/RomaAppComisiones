@@ -2,7 +2,8 @@
 // falta o hay que confirmar en cada una. Funciones puras sobre ventas ya calculadas.
 
 import { ESTADO_LINEA } from './calculo.js';
-import { compraDe, porCompra } from './compras.js';
+import { compraDe, porCompra, resumirCompra } from './compras.js';
+import { enConsulta } from './consultas.js';
 import { OBS } from './observaciones.js';
 
 const pendiente = (l) => l.estado === ESTADO_LINEA.POR_REVISAR;
@@ -35,6 +36,22 @@ export function casosPorVendedor(lineas, nombreDe, incluir = esCaso) {
 
 /** Por dónde se empieza con un vendedor: su primera venta por revisar o, si no queda ninguna, su primer caso. */
 export const primerCaso = (grupo) => grupo?.casos.find(pendiente) ?? grupo?.casos[0] ?? null;
+
+/**
+ * Las compras con algo por revisar, completas y en el orden en que llegaron sus ventas.
+ * @returns [{ ...resumen de la compra, id, pendientes }] pendientes: sus ventas por revisar
+ */
+export function comprasPorRevisar(lineas) {
+  return [...porCompra(lineas)]
+    .filter(([, ventas]) => ventas.some(pendiente))
+    .map(([clave, ventas]) => ({ ...resumirCompra(clave, ventas), id: clave, pendientes: ventas.filter(pendiente) }));
+}
+
+/**
+ * Lo que queda por decidir en la misma compra después de resolver una venta. Lo que está en consulta espera una
+ * respuesta, así que no detiene el paso a la compra siguiente.
+ */
+export const pendienteEnCompra = (compra, resueltas) => compra?.pendientes.find((l) => !resueltas.has(l.id) && !enConsulta(l)) ?? null;
 
 /** El vendedor siguiente que todavía tiene ventas por revisar, dando la vuelta a la lista. null si no queda ninguno. */
 export function vendedorSiguiente(grupos, codigo) {

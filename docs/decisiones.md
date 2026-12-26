@@ -570,7 +570,14 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
 - **Fila de compras:** en ámbar, las que tienen algo por resolver (un dato, un monto sin compensar o una posible
   exclusión). En azul, las que solo falta confirmar. La cantidad de cada una se lee al lado.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
-- **Panel lateral:** el número del documento abre la compra completa.
+- **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras. El
+  panel muestra la compra igual que la pantalla completa. El avance y el número del menú siguen contando ventas, porque
+  la decisión se guarda por venta. Al resolver una se sigue con las otras de la compra y después con la compra siguiente.
+  En Vendedores la lista es por venta, porque es la de la liquidación, y el panel también abre la compra.
+- **Acciones del panel:** al pie queda solo la recomendada. Las demás van con el producto, para que en una laptop el
+  detalle conserve su espacio.
+- **Producto desde la revisión:** "Editar producto" abre el mismo formulario del catálogo encima de la compra, en el
+  precio que rige en la fecha de la venta. Al guardar o cerrar se sigue en la misma compra.
 - **Excel de entrega:** las ventas van ordenadas por compra, con su número y un fondo que alterna. La primera fila de
   cada una dice cuánto faltó compensar, con su fórmula.
 

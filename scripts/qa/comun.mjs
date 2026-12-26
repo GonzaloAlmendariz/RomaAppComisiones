@@ -251,14 +251,18 @@ export function rutas() {
       preparar: async (p) => { await p.getByRole('button', { name: 'Unir con otra compra' }).click(); await p.locator('.unir-compra__opcion').last().click(); await p.getByRole('button', { name: 'Unir compras' }).click(); },
     },
     {
-      id: 'revisar-compra', url: '/revisar?obs=SOBREPRECIO_NEGATIVO', dialogo: true,
-      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.locator('.inspector .enlace-documento').click(); await p.locator('.panel .compra').waitFor(); },
+      id: 'revisar-compra', url: '/revisar?obs=SOBREPRECIO_NEGATIVO',
+      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.locator('.inspector .compra__resultado').waitFor(); },
+    },
+    {
+      id: 'revisar-producto', url: '/revisar?obs=SOBREPRECIO_NEGATIVO', dialogo: true,
+      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.getByRole('button', { name: 'Editar producto' }).click(); await p.locator('.panel').waitFor(); },
     },
     { id: 'completa-precio-cero', url: '/revisar?vista=completa&obs=PRECIO_CERO' },
     { id: 'completa-bajo-precio', url: '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO' },
     {
-      id: 'practica-boleta-devuelta', url: '/revisar?obs=NOTA_DE_CREDITO', dialogo: true, antes: practicando,
-      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.locator('.inspector .enlace-documento').click(); await p.locator('.panel .compra').waitFor(); },
+      id: 'practica-boleta-devuelta', url: '/revisar?obs=NOTA_DE_CREDITO', antes: practicando,
+      preparar: async (p) => { await p.locator('tbody tr[data-index="0"]').click(); await p.locator('.inspector .compra__resultado').waitFor(); },
     },
     { id: 'completa-sin-precio', url: '/revisar?vista=completa&obs=SIN_PRECIO_REAL' },
     { id: 'completa-nota-credito', url: '/revisar?vista=completa&obs=NOTA_DE_CREDITO' },
@@ -388,7 +392,7 @@ export function rutas() {
           await p.locator('[data-recorrido="carga-anteriores"] tbody').getByText(nombre).waitFor();
         }
         await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).click();
-        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.locator('.inspector').waitFor();
       },
     },
@@ -407,7 +411,7 @@ export function rutas() {
         await cargar('semana-1.xlsx', SEMANA_1);
         await cargar('semana-2.xlsx', [...SEMANA_2, { ...SEMANA_1[0], NroDoc: '0000019', Precio: 17, Total: 170 }]);
         await p.getByRole('button', { name: 'Revisar 1 venta de esta carga' }).or(p.getByRole('button', { name: /ventas de esta carga/ })).click();
-        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Marcar como revisada' }).click();
         await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
         await p.getByRole('button', { name: 'Deshacer la carga de semana-2.xlsx' }).click();
@@ -419,7 +423,7 @@ export function rutas() {
     {
       id: 'revisar-consulta', url: '/revisar?obs=BAJO_PRECIO_MINIMO',
       preparar: async (p) => {
-        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Dejar en consulta' }).click();
         await p.getByLabel('Pregunta', { exact: true }).waitFor();
       },
@@ -427,10 +431,11 @@ export function rutas() {
     {
       id: 'revisar-en-consulta', url: '/revisar?obs=SOBREPRECIO_NEGATIVO',
       preparar: async (p) => {
-        await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Dejar en consulta' }).click();
         await p.getByRole('button', { name: 'Guardar consulta' }).click();
-        await p.getByRole('button', { name: 'Venta anterior' }).click();
+        // Se siguió con otro producto de la compra: se vuelve al que quedó en consulta.
+        await p.locator('.compra__producto a').first().click();
         await p.getByLabel('Respuesta').waitFor();
       },
     },

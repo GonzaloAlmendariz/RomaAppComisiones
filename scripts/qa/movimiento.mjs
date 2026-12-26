@@ -100,12 +100,12 @@ const respuestas = async (movimiento) => {
     await p.waitForTimeout(1300);
     comprobar(`${nombre}: el movimiento termina`, !(await animadas()).length, (await animadas()).join(' | '));
   };
-  await probar('ordenar una tabla', () => p.getByRole('button', { name: 'Producto' }).click(), 'seleccionable');
+  await probar('ordenar una tabla', () => p.getByRole('button', { name: 'Sobreprecio', exact: true }).click(), 'seleccionable');
   await probar('abrir un filtro', () => p.locator('.filtro-lista__boton').first().click(), 'filtro-lista');
   await probar('filtrar', () => p.getByRole('option', { name: /Bajo el precio real/ }).click(), 'seleccionable');
   await probar('abrir una venta', () => p.locator('tbody tr[data-index="1"]').click(), 'tabla__abrir');
-  await probar('pasar a la venta siguiente', () => p.getByRole('button', { name: 'Venta siguiente' }).click(), 'inspector__cuerpo');
-  await probar('resolver una venta', () => p.locator('.accion-recomendada button').click(), 'aviso');
+  await probar('pasar a la compra siguiente, en el panel', () => p.getByRole('button', { name: 'Compra siguiente' }).click(), 'inspector__cuerpo');
+  await probar('resolver una venta', () => p.getByRole('button', { name: 'Marcar como revisada' }).first().click(), 'aviso');
   await p.goto(`${new URL(p.url()).origin}/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO`);
   await p.locator('.compensa').waitFor();
   await probar('pasar a la compra siguiente', () => p.getByRole('button', { name: 'Compra siguiente' }).click(), 'compra__');
@@ -128,7 +128,7 @@ const equipoLento = async () => {
     requestAnimationFrame(paso);
   });
   const medir = async (accion) => { await p.evaluate(() => { window.__cuadros.length = 0; }); await accion(); await p.waitForTimeout(700); return p.evaluate(() => [...window.__cuadros].sort((a, b) => b - a)); };
-  const ordenar = await medir(() => p.getByRole('button', { name: 'Producto' }).click());
+  const ordenar = await medir(() => p.getByRole('button', { name: 'Sobreprecio', exact: true }).click());
   const mediana = (c) => Math.round(c[Math.floor(c.length / 2)]);
   medidasLento = `ordenar: mediana ${mediana(ordenar)} ms por cuadro, el más largo ${Math.round(ordenar[0])} ms`;
   comprobar('equipo lento: el movimiento se ve continuo', mediana(ordenar) <= 34, medidasLento);
