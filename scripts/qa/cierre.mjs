@@ -18,7 +18,7 @@ const ir = async (ruta) => { await guardado(); await p.goto(new URL(ruta, p.url(
 
 try {
   comprobar('con ventas por revisar no se ofrece el envío', !(await boton('Enviar a visto bueno').count()));
-  await dejarRevisado(p, { reglas: true });
+  await dejarRevisado(p, { reglas: true, sinRevisar: true });
   await boton('Enviar a visto bueno').click();
   const cerrar = boton('Cerrar periodo');
   comprobar('no se cierra sin respuestas', await cerrar.isDisabled());
@@ -54,6 +54,9 @@ try {
 
   const antes = await totales();
   await cerrar.click();
+  const confirmacion = await p.getByRole('dialog').innerText();
+  comprobar('al cerrar se avisa de las ventas sin revisar, con su enlace', /Quedan \d+ ventas sin revisar, en \d+ compras\./.test(confirmacion) && await p.getByRole('dialog').getByRole('link', { name: 'Revisar ventas' }).isVisible(), confirmacion);
+  comprobar('el aviso no impide cerrar', await p.getByRole('dialog').getByRole('button', { name: 'Cerrar periodo' }).isEnabled());
   await p.getByRole('dialog').getByRole('button', { name: 'Cerrar periodo' }).click();
   await region('Periodo cerrado').waitFor();
   await ir('/configuracion/vendedores?editar=14&periodo=2026-09');

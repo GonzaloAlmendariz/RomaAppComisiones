@@ -593,8 +593,9 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
 - **Se revisan todas las ventas** (2026-12-26): la encargada mira todas las compras, no solo las que la app señala. La
   lista, la pantalla completa, el avance y el número del menú cuentan todas (`faltaRevisar`). La observación aparece solo
   donde la hay y el filtro separa las compras con y sin observaciones. Los productos de una compra se revisan en su
-  orden. Para el visto bueno y el cierre se sigue exigiendo solo resolver las observaciones, y los
-  reportes salen como borrador por la misma causa. En esas pantallas se dice "con observación" y no "por revisar".
+  orden. Para el visto bueno y el cierre se exige solo resolver las observaciones, y los reportes salen como borrador
+  por la misma causa. En esas pantallas se dice "con observación" y no "por revisar". Si quedan ventas sin revisar, al
+  cerrar se dice cuántas son y en cuántas compras, sin impedirlo (Gonzalo, 2026-12-26).
 - **Acciones del panel:** al pie queda solo la recomendada. Las demás van con el producto, para que en una laptop el
   detalle conserve su espacio.
 - **Producto desde la revisión:** "Editar producto" abre el mismo formulario del catálogo encima de la compra, en el
