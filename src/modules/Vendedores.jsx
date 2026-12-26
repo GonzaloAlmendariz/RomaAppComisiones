@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConsulta } from '../lib/consulta.js';
-import { ESPERA_CAUSA, esperaDelTotal } from '../lib/movimiento.js';
+import { esperaDelTotal } from '../lib/movimiento.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { nombrePropio, cantidad, fechaCorta, numero, plural, porcentajeTexto, soles, textoCuota } from '../lib/formato.js';
 import { IconAnterior, IconBuscar, IconComision, IconCorregir, IconCuota, IconExportar, IconHistorial, IconIr, IconPago, IconRevisar, IconSiguiente, IconVendedor, IconVolver } from '../lib/icons.js';
@@ -31,7 +31,8 @@ import { comisionPorLineaProducto, conteoPorEstado, principalesYResto, situacion
 import { CalculoVendedor } from './CalculoVendedor.jsx';
 import { CompararExcel } from './CompararExcel.jsx';
 import { MontosVendedores } from './MontosVendedores.jsx';
-import { colaDeVentas, documento, EstadoLinea, ESTADOS_LINEA, InspectorLinea, ReglasPorConfirmar } from './comun.jsx';
+import { colaDeVentas, documento, EstadoLinea, ESTADOS_LINEA, ReglasPorConfirmar } from './comun.jsx';
+import { InspectorCompra } from './InspectorCompra.jsx';
 
 export const SEGMENTOS_ESTADO = [
   ['calculada', 'listo'], ['corregida', 'corregido'], ['por-revisar', 'pendiente'], ['excluida', 'excluido'],
@@ -83,7 +84,7 @@ export function ListaVendedores() {
       celda: (l) => (
         <span className="celda-grafico">
           <BarraSegmentada etiqueta={`Ventas de ${nombrePropio(l.vendedor.nombre)}`} segmentos={segmentosEstado(lineasDe(l.codigoVendedor))} compacta leyenda={false} />
-          <span className="nota">{l.porRevisar ? plural(l.porRevisar, 'por revisar', 'por revisar') : 'Sin ventas por revisar'}</span>
+          <span className="nota">{l.porRevisar ? `${l.porRevisar} con observación` : 'Sin observaciones por resolver'}</span>
         </span>
       ) },
   ];
@@ -481,7 +482,7 @@ export function DetalleVendedor() {
       id: `com${n}`, prioridad: 2, titulo: `Con nivel ${n}`, alinear: 'fin', valor: (l) => porNivel[n].porVenta.get(l.id), celda: (l) => <Monto centimos={porNivel[n].porVenta.get(l.id)} />,
     })) : []),
     { id: 'sp', prioridad: 3, titulo: 'Sobreprecio', alinear: 'fin', valor: (l) => l.sobreprecio, celda: (l) => <Monto centimos={l.sobreprecio} /> },
-    { id: 'estado', titulo: 'Estado', valor: (l) => l.estado, celda: (l) => <EstadoLinea estado={l.estado} /> },
+    { id: 'estado', titulo: 'Estado', valor: (l) => l.estado, celda: (l) => <span className="celda-estado"><EstadoLinea estado={l.estado} /></span> },
   ];
 
   // Las posibles Provis van en su orden, de la más probable a la menos, con su casilla y su motivo.
@@ -505,7 +506,7 @@ export function DetalleVendedor() {
   return (
     <div className="pagina pagina--workbench">
       <PageHeader volver={volver} medio={<Avatar nombre={liq.vendedor.nombre} grande />} antetitulo={`${nombrePeriodo(periodo)}, código ${codigo}`} titulo={nombrePropio(liq.vendedor.nombre)}
-        estado={<>{liq.porRevisar ? <Chip tono="advertencia">{plural(liq.porRevisar, 'venta por revisar', 'ventas por revisar')}</Chip> : <Chip tono="exito">Sin ventas por revisar</Chip>}<ReglasPorConfirmar periodo={periodo} /></>}
+        estado={<>{liq.porRevisar ? <Chip tono="advertencia">{plural(liq.porRevisar, 'venta con observación', 'ventas con observación')}</Chip> : <Chip tono="exito">Sin observaciones por resolver</Chip>}<ReglasPorConfirmar periodo={periodo} /></>}
         acciones={(
           <>
             <Link className="boton boton--secundario" to={rutaDe('historial', { periodo: periodo.id, vendedor: codigo })}>
@@ -568,7 +569,7 @@ export function DetalleVendedor() {
             </div>
             <div className="franja__bloque">
               <Heroe etiqueta="Estado de las ventas" icono={IconRevisar} valor={plural(lineas.length, 'venta', 'ventas')}>
-                {liq.porRevisar ? `${liq.porRevisar} por revisar` : 'Ninguna por revisar'}
+                {liq.porRevisar ? `${liq.porRevisar} con observación` : 'Sin observaciones por resolver'}
               </Heroe>
               <Pano etiqueta="Estado de las ventas" segmentos={segmentosEstado(lineas)} />
               {liq.porRevisar > 0 && (
@@ -621,10 +622,10 @@ export function DetalleVendedor() {
             onCerrar={() => cambiar({ editar: '' })} />
         </div>
       ) : vista === 'calculo' ? (
-        <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
+        <div className={`area ${elegida ? 'area--con-inspector area--ficha' : ''}`}>
           <CalculoVendedor key={codigo} liq={liq} lineas={lineas} periodo={periodo} numero={Number(params.get('paso')) || null} linea={idLinea}
             onNumero={(n) => cambiar({ paso: n ? String(n) : '', linea: '' })} onElegirVenta={(id) => cambiar({ linea: id })} />
-          {elegida && <InspectorLinea linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} />}
+          {elegida && <InspectorCompra linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} />}
         </div>
       ) : (
         <>
@@ -642,7 +643,7 @@ export function DetalleVendedor() {
               Todavía no alcanza el nivel 1 de la cuota. Con el nivel 1, sus ventas sumarían {soles(porNivel[1].total)} de comisión. Con el nivel 2, {soles(porNivel[2].total)}.
             </p>
           )}
-          <div className={`area ${elegida ? 'area--con-inspector' : ''}`}>
+          <div className={`area ${elegida ? 'area--con-inspector area--ficha' : ''}`}>
             <Region key={codigo} desplazable data-recorrido="ventas-vendedor">
               <DataTable etiqueta={`Ventas de ${nombrePropio(liq.vendedor.nombre)}`} columnas={columnas} filas={filas} seleccion={idLinea}
                 onSeleccionar={(id) => cambiar({ linea: id })} accion={(l) => (l.estado === 'por-revisar' ? 'Revisar' : 'Ver')} orden={orden} onOrden={setOrden}
@@ -652,7 +653,7 @@ export function DetalleVendedor() {
                       ? <Boton variante="primario" icono={IconSiguiente} onClick={() => navegar(rutaDe('vendedores', { codigo: siguienteProvis, periodo: periodo.id, vista: 'lineas', estado: POSIBLES_PROVIS }))}>{`Continuar con ${nombrePropio(calculo.liquidaciones.find((l) => l.codigoVendedor === siguienteProvis)?.vendedor.nombre ?? siguienteProvis)}`}</Boton>
                       : <Boton variante="primario" onClick={() => cambiar({ estado: '', q: '' })}>Ver todas las ventas</Boton>} />
                 ) : (
-                  <EmptyState icono={q ? IconBuscar : IconRevisar} titulo={q ? `Ninguna venta coincide con "${q}"` : estado === 'por-revisar' ? `Sin ventas por revisar de ${nombrePropio(liq.vendedor.nombre)}` : 'Sin ventas en este estado'}
+                  <EmptyState icono={q ? IconBuscar : IconRevisar} titulo={q ? `Ninguna venta coincide con "${q}"` : estado === 'por-revisar' ? `Sin ventas con observación de ${nombrePropio(liq.vendedor.nombre)}` : 'Sin ventas en este estado'}
                     accion={<Boton variante="primario" onClick={() => cambiar({ estado: '', q: '' })}>Ver todas las ventas</Boton>} />
                 )}
                 pie={{
@@ -663,7 +664,7 @@ export function DetalleVendedor() {
                   sp: <Monto centimos={suma('sobreprecio')} fuerte />,
                 }} />
             </Region>
-            {elegida && <InspectorLinea linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} {...cola} />}
+            {elegida && <InspectorCompra linea={elegida} periodo={periodo} calculo={calculo} editable={!cerrado} onCerrar={() => cambiar({ linea: '' })} {...cola} />}
           </div>
         </>
       )}

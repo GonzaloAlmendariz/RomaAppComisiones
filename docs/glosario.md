@@ -18,7 +18,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Tienda en la que trabaja un vendedor | Local | sucursal, sede | Palabra de Gonzalo (2026-12-24). Un vendedor puede tener varios |
 | Columna `PUNTO_DE_VENTA` de SIEERP | Punto de venta | | Es como SIEERP nombra un local. Un local puede tener varios |
 | Una fila del archivo de SIEERP: un producto vendido | Venta | línea, línea de venta, ítem, registro, row, operación | Pedido del usuario (2026-09-28): lo que se revisa son ventas. Un documento puede agrupar varias ventas |
-| Lo que un vendedor le vendió a un cliente en un día, en uno o varios documentos | Compra | operación, grupo, pedido | Es la unidad de la revisión a pantalla completa. Reúne varias ventas |
+| Lo que un vendedor le vendió a un cliente en un día, en uno o varios documentos | Compra | operación, grupo, pedido | Es la unidad de la revisión: la lista, el panel lateral y la pantalla completa. Reúne varias ventas |
 | Producto que se entrega sin cobrar y cubre el sobreprecio de la compra | Obsequio | regalo, cortesía | |
 | Boleta, factura o nota de crédito | Documento | comprobante, ticket | |
 | BV | Boleta | BV (solo como dato en tablas) | |
@@ -69,21 +69,21 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Concepto | Palabra elegida | Vetadas |
 |---|---|---|
 | Venta calculada sin problemas | Calculada | ok, procesada, válida |
-| Venta que requiere decisión | Por revisar | alerta, excepción, incidencia, warning, flag |
-| Motivo por el que una venta está por revisar | Observación | error, issue, alerta |
+| Venta que nadie ha revisado todavía, con o sin observación | Por revisar | alerta, excepción, incidencia, warning, flag |
+| Lo que hay que resolver en una venta antes del cierre | Observación | error, issue, alerta, motivo de revisión |
 | El mismo producto de un documento, que el Excel trae más de una vez con datos distintos | Versiones de una misma venta | duplicado, conflicto | Si los datos son iguales, es una fila repetida |
 | Venta ya cargada que un archivo posterior no trae | Ausente | perdida, faltante, anulada (no se sabe si lo está) |
 | Vendedor cuya última venta cargada quedó atrás de las demás | Por confirmar | atrasado, incompleto, pendiente |
 | Vendedor sin ventas en esos días, confirmado por la persona | No vendió | inactivo, vacío |
 | Precio de una lista nueva que se aleja de lo conocido | Precio por comprobar | error, anomalía, atípico |
 | Venta con una pregunta sin decidir | En consulta | duda, ticket, comentario |
-| Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con ventas por revisar |
+| Texto o monto escrito que todavía no se guarda | Borrador | pendiente, temporal, autoguardado | También se llama borrador al reporte con observaciones por resolver |
 | Lo escrito que quedó sin guardar, reunido en el Inicio | Trabajo sin terminar | borradores pendientes | Cada uno se continúa o se descarta |
 | Tareas que esperan a que estén todas las ventas | Más adelante | bloqueadas, futuras | No se cuentan entre las pendientes |
 | Venta que alguien cambió a mano | Corregida | editada, modificada, overridden |
 | Venta que no cuenta para la comisión | Excluida | ignorada, descartada, eliminada |
 | Periodo recién abierto | En carga | draft, borrador |
-| Periodo con ventas por revisar | En revisión | pendiente, abierto |
+| Periodo con observaciones por resolver | En revisión | pendiente, abierto |
 | Periodo enviado a los vendedores | En visto bueno | en aprobación |
 | Vendedor que todavía no responde | Pendiente | en espera |
 | Vendedor que dio su visto bueno | Recibido | aprobado, firmado |

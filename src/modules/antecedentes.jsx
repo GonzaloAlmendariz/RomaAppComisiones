@@ -17,7 +17,7 @@ const FRASE = {
 };
 /** Valor del filtro de ventas de un vendedor que muestra las posibles Provis. */
 export const POSIBLES_PROVIS = 'posibles-provis';
-const TOPE = 20;
+const TOPE = 5;
 
 const lista = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
 
@@ -31,8 +31,8 @@ function resumen({ casos, conteo, siempre }) {
 
 function Casos({ titulo, casos, valor }) {
   return (
-    <details className="detalle-plegable">
-      <summary>{titulo}</summary>
+    <div className="bloque-datos">
+      <h4>{titulo}</h4>
       <ul className="comparar">
         {casos.slice(0, TOPE).map((c) => (
           <li key={`${c.periodo}|${c.linea.id}`}>
@@ -44,7 +44,7 @@ function Casos({ titulo, casos, valor }) {
         ))}
       </ul>
       {casos.length > TOPE && <p className="nota">Y {casos.length - TOPE} más, de fechas anteriores.</p>}
-    </details>
+    </div>
   );
 }
 
@@ -62,7 +62,7 @@ export function Antecedentes({ linea, periodo }) {
         <>
           <p>{resumen(parecidos)}</p>
           <p className="nota">Mismo producto y mismo motivo.{suyos > 0 && ` ${suyos === parecidos.casos.length ? (suyos === 1 ? 'Es de este vendedor.' : 'Son de este vendedor.') : `${suyos} ${suyos === 1 ? 'es' : 'son'} de este vendedor.`}`}</p>
-          <Casos titulo={parecidos.casos.length === 1 ? 'Ver la venta' : `Ver las ${parecidos.casos.length} ventas`} casos={parecidos.casos} valor={(c) => NOMBRE[c.decision]} />
+          <Casos titulo={parecidos.casos.length === 1 ? 'Venta' : 'Ventas'} casos={parecidos.casos} valor={(c) => NOMBRE[c.decision]} />
         </>
       )}
       {excluidas.length > 0 && <Casos titulo={`${plural(excluidas.length, 'venta excluida', 'ventas excluidas')} de este cliente`} casos={excluidas} valor={() => 'Excluida'} />}

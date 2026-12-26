@@ -38,7 +38,7 @@ export default function Resumen() {
   const navegar = useNavigate();
   const liq = calculo.liquidaciones;
   const conCuota = liq.filter((l) => l.cuotas.length);
-  const progreso = progresoRevision(calculo.lineas);
+  const progreso = progresoRevision(calculo.lineas, { cerrado: periodo.estado === 'cerrado' });
   const motivos = pendientesPorMotivo(calculo.lineas);
   const agregada = liquidacionAgregada(liq);
   const reparto = repartoComisiones(agregada);
@@ -78,11 +78,11 @@ export default function Resumen() {
 
         <section className="tarjeta" aria-label="Avance de la revisión">
           <Heroe etiqueta="Avance de la revisión" icono={IconRevisar} valor={progreso.total ? porcentajeTexto(progreso.fraccion) : 'Sin ventas'}>
-            {progreso.total > 0 && `${progreso.resueltas} de ${plural(progreso.total, 'venta resuelta', 'ventas resueltas')}.`}
+            {progreso.total > 0 && `${progreso.resueltas} de ${plural(progreso.total, 'venta revisada', 'ventas revisadas')}.`}
           </Heroe>
           <Pano etiqueta="Avance de la revisión"
             segmentos={[
-              { id: 'resueltas', nombre: 'Resueltas', valor: progreso.resueltas, tono: 'listo' },
+              { id: 'resueltas', nombre: 'Revisadas', valor: progreso.resueltas, tono: 'listo' },
               { id: 'pendientes', nombre: 'Por revisar', valor: progreso.pendientes, tono: 'pendiente' },
             ]} />
           {progreso.pendientes > 0 ? (
@@ -121,13 +121,13 @@ export default function Resumen() {
         <Region titulo="Ventas por día">
           <GraficoVentasDia dias={ventasPorDia(calculo.lineas, periodo)} />
         </Region>
-        <Region data-recorrido="falta" titulo="Ventas por revisar según el motivo">
-          <GraficoBarras etiqueta="Ventas por revisar según el motivo" tono="pendiente"
+        <Region data-recorrido="falta" titulo="Ventas con observación">
+          <GraficoBarras etiqueta="Ventas con observación" tono="pendiente"
             items={motivos.map((m) => ({
               id: m.codigo, nombre: TEXTO_OBS[m.codigo].nombre, valor: m.cantidad,
               texto: plural(m.cantidad, 'venta', 'ventas'), onClick: () => ir('revisar', { obs: m.codigo }),
             }))}
-            vacio={<EmptyState icono={IconMarcarRevisada} titulo="Sin ventas por revisar" />} />
+            vacio={<EmptyState icono={IconMarcarRevisada} titulo="Sin observaciones por resolver" />} />
         </Region>
       </div>
 

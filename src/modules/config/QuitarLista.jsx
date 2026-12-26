@@ -33,7 +33,7 @@ export function QuitarLista({ lista, periodo, calculo, onCerrar }) {
       pie={<><Boton onClick={onCerrar}>Cancelar</Boton><Boton variante="primario" onClick={quitar} disabled={!cambia} motivo="No queda ningún precio de esta lista">Quitar lista</Boton></>}>
       <div className="formulario-panel" data-recorrido="quitar-lista">
         {r && <p>{r.cambian > 0 ? <><strong>{plural(r.cambian, 'producto vuelve', 'productos vuelven')} al precio y la comisión que {r.cambian === 1 ? 'tenía' : 'tenían'} antes de esta lista.</strong></> : 'Ningún producto conserva el precio de esta lista.'}{r.agregados > 0 && ` ${plural(r.agregados, 'producto que agregó la lista sale', 'productos que agregó la lista salen')} del catálogo.`}</p>}
-        {efecto && <Efecto titulo="Resultado al quitarla" filas={[['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)], [nombreTotal(periodo), efecto.total]]} />}
+        {efecto && <Efecto titulo="Resultado al quitarla" filas={[['Ventas con observación', efecto.porRevisar, (n) => numero(n, 0)], [nombreTotal(periodo), efecto.total]]} />}
         <PeriodosSiguientes cambios={enSiguientes} activo={siguientes} onCambio={setSiguientes} quitar />
         {r?.conservan.length > 0 && (
           <details className="detalle-plegable detalle-plegable--alerta">

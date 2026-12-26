@@ -102,7 +102,7 @@ try {
 
   const revisar = async (p) => {
     await p.locator('.riel').getByRole('link', { name: /Por revisar/ }).click();
-    await p.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+    await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
     await p.getByRole('button', { name: 'Excluir venta' }).click();
     await p.locator('.aviso').waitFor();
   };
@@ -134,12 +134,12 @@ try {
   });
   await paso('un borrador pasa a la otra laptop', async () => {
     await a.goto(`${BASE}/revisar?periodo=2026-09`);
-    await a.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+    await a.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
     await a.getByRole('button', { name: 'Dejar en consulta' }).click();
     await campo(a, 'Pregunta').fill('¿Quién aprobó este precio?');
     await a.waitForResponse((r) => r.url().includes('/api/datos/extras/') && r.request().method() === 'POST', { timeout: 15000 });
     await b.goto(`${BASE}/revisar?periodo=2026-09`);
-    await b.getByRole('table', { name: 'Ventas por revisar' }).locator('tbody tr[data-index="0"]').click();
+    await b.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
     await b.locator('.inspector').getByText(/borrador/i).first().waitFor();
   });
   await paso('restaura una copia en línea, sin carpeta, y conserva antes lo actual', async () => {

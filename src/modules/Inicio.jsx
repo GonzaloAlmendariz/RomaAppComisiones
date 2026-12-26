@@ -55,7 +55,7 @@ export default function Inicio() {
     const c = p === periodo ? calculo : calcularPeriodo(datos, p);
     return { periodo: p, ventas: c.lineas.length, tareas: tareasPendientes({ datos, periodo: p, calculo: c }) };
   }) : []), [varios, abiertos, datos, periodo, calculo]);
-  const progreso = progresoRevision(calculo.lineas);
+  const progreso = progresoRevision(calculo.lineas, { cerrado: periodo.estado === 'cerrado' });
   const total = liquidacionAgregada(calculo.liquidaciones).find((f) => f.tipo === 'total')?.monto ?? 0;
   const ventas = sumar(calculo.liquidaciones.map((l) => l.ventas));
 

@@ -119,7 +119,7 @@ function EfectoEnVentas({ ventas, efecto, periodo, desde }) {
         </p>
       )}
       {bajoMinimo > 0 && <Banner><strong>{plural(bajoMinimo, 'venta queda', 'ventas quedan')} por debajo del precio mínimo nuevo.</strong> Sin la aprobación de gerencia no {bajoMinimo === 1 ? 'lleva' : 'llevan'} comisión.</Banner>}
-      {efecto.ventas > 0 && <Efecto titulo="Resultado al aplicar" filas={[['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)], [nombreTotal(periodo), efecto.total]]} />}
+      {efecto.ventas > 0 && <Efecto titulo="Resultado al aplicar" filas={[['Ventas con observación', efecto.porRevisar, (n) => numero(n, 0)], [nombreTotal(periodo), efecto.total]]} />}
       {ventas.ventas > 0 && (
         <details className="detalle-plegable">
           <summary>Comisión por producto, antes y ahora</summary>

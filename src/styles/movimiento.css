@@ -89,11 +89,8 @@
 /* La compra se lee en orden: el resultado, lo que falta cubrir, lo que lo cubre, el pago y cada producto. El detalle se abre desde su fila. */
 .compra > *, .caso__cabecera { animation: entra-bloque var(--duracion-lenta) var(--curva-salida) backwards; }
 .compra__sello { animation: marca-salta var(--duracion-presentacion-barra) var(--curva-fuerte) backwards; animation-delay: calc(var(--duracion-escalon) * 2); }
-.compensa__pista { animation: descubre var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 3); }
-.compensa__fila--favor .compensa__pista { animation-delay: calc(var(--duracion-escalon) * 9); }
-.compensa__limite { animation: aparece var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 16); }
-.compra__tabla > tbody { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 4); }
-.compra__tabla > tbody:nth-of-type(n + 2) { animation-delay: calc(var(--duracion-escalon) * 7); }
+.compra__boleta { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 4); }
+.compra__boleta:nth-of-type(n + 2) { animation-delay: calc(var(--duracion-escalon) * 7); }
 .balance__barra--favor { animation: descubre var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 9); }
 .balance__barra--contra { animation: descubre-izquierda var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 9); }
 .caso-detalle > * { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; }

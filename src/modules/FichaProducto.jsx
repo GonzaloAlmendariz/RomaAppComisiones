@@ -102,7 +102,7 @@ function Ventas({ totales, producto, periodo }) {
       <Link to={url(l)}>{documento(l)}</Link>
       <strong>{soles(l.precioVenta)}</strong>
       <span className="nota">{fechaCorta(l.fecha)}, {nombrePropio(l.nombreVendedor)}</span>
-      <span className="nota">{l.estado === 'por-revisar' ? <span className="ventas-producto__revisar">Por revisar</span> : cantidad(l.cantidad, l.unidad)}</span>
+      <span className="nota">{l.estado === 'por-revisar' ? <span className="ventas-producto__revisar">Con observación</span> : cantidad(l.cantidad, l.unidad)}</span>
     </li>
   );
   const { lineas, minimo, maximo } = totales;
@@ -116,9 +116,9 @@ function Ventas({ totales, producto, periodo }) {
         ['Comisión', <Monto key="c" centimos={totales.comision} simbolo />],
         ['Sobreprecio', <Monto key="s" centimos={totales.sobreprecio} simbolo />],
         minimo !== null && ['Precio de venta', minimo === maximo ? soles(minimo) : `De ${soles(minimo)} a ${soles(maximo)}`],
-        totales.porRevisar > 0 && ['Por revisar', plural(totales.porRevisar, 'venta', 'ventas')],
+        totales.porRevisar > 0 && ['Con observación', plural(totales.porRevisar, 'venta', 'ventas')],
       ]} />
-      <p className="nota">Precio de venta de cada documento{totales.porRevisar > 0 && totales.porRevisar < totales.ventas ? '. Primero, las ventas por revisar' : ''}.</p>
+      <p className="nota">Precio de venta de cada documento{totales.porRevisar > 0 && totales.porRevisar < totales.ventas ? '. Primero, las ventas con observación' : ''}.</p>
       <ul className="ventas-producto">{lineas.slice(0, VENTAS_VISIBLES).map(venta)}</ul>
       {lineas.length > VENTAS_VISIBLES && (
         <details className="ventas-producto__resto">

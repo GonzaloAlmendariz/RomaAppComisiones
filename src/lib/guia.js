@@ -82,7 +82,7 @@ export function prepararTarea(tarea, datos, idPeriodo) {
 
 const abierto = (c) => (c.abierto ? null : 'El periodo está cerrado. Elige uno abierto o reábrelo en Reportes.');
 const conVentas = (c) => abierto(c) ?? (c.ventas ? null : 'Todavía no hay ventas cargadas en este periodo.');
-const conVenta = (c) => conVentas(c) ?? (c.venta ? null : 'No quedan ventas por revisar. Una ya revisada se abre en Vendedores, en la pestaña "Ventas" de su vendedor.');
+const conVenta = (c) => conVentas(c) ?? (c.venta ? null : 'No quedan ventas con observación por resolver. Una ya revisada se abre en Vendedores, en la pestaña "Ventas" de su vendedor.');
 const conProducto = (c) => (c.producto ? null : 'Este periodo no tiene ventas de productos registrados.');
 
 export const GRUPOS_GUIA = [
@@ -102,7 +102,7 @@ const TAREAS = [
       { modulo: 'carga', en: 'carga-archivo', titulo: 'Elige el Excel de SIEERP', texto: 'Descarga las ventas en SIEERP desde el inicio del periodo y elige el archivo en Carga de ventas, tal como sale. Puede tener columnas ocultas o agregadas por ti. No hace falta quitar las ventas que ya cargaste.', practica: 'Para practicar, haz clic en "Usar un archivo de ejemplo".' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-resumen', titulo: 'Comprueba qué entra', texto: 'La app compara el archivo con lo que ya tenías. Mira cuántas ventas son nuevas y cuáles cambiaron. Las ya cargadas no se repiten.' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '1' }), en: 'carga-guardar', titulo: 'Guarda la carga', texto: 'Haz clic en el botón azul para guardar. Hasta entonces no cambia nada. Si te equivocas, usa "Deshacer" en el aviso que aparece abajo.' },
-      { en: 'menu-revisar', modulo: 'carga', titulo: 'Sigue con las ventas por revisar', texto: 'El número junto a "Por revisar" indica cuántas ventas necesitan tu decisión. Las demás ya tienen su comisión calculada.' },
+      { en: 'menu-revisar', modulo: 'carga', titulo: 'Sigue con las ventas por revisar', texto: 'El número junto a "Por revisar" indica cuántas ventas te faltan revisar. Todas tienen su comisión calculada, y las que tienen una observación necesitan tu decisión.' },
     ],
   },
   {
@@ -124,12 +124,12 @@ const TAREAS = [
   },
   {
     id: 'revisar-venta', grupo: 'revision', dice: ['qué hago con las ventas en amarillo', 'aprobar una venta', 'marcar como revisada', 'ventas pendientes', 'ventas con observación', 'dar por buena una venta', 'qué falta revisar', 'validar las ventas', 'dar el visto a una venta', 'el precio de venta es menor al mínimo', 'por qué me pide revisar esta venta', 'el vendedor me trajo la boleta que justifica'],
-    titulo: 'Revisar una venta', resumen: 'Lees el motivo, comparas y decides. Después se abre la siguiente.', falta: conVenta,
+    titulo: 'Revisar una venta', resumen: 'Revisas cada producto de la compra con su sobreprecio. Después se abre la compra siguiente.', falta: conVenta,
     pasos: [
-      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la primera venta', texto: 'En "Por revisar" están solo las ventas que necesitan tu decisión. Haz clic en "Revisar" en cualquier fila.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Lee el motivo', texto: 'El recuadro amarillo dice por qué hay que revisarla y qué conviene hacer. Más abajo puedes comparar la venta con otras del mismo producto.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Decide', texto: 'Si la venta está bien, "Marcar como revisada". Si un monto está mal, "Corregir montos". Si no corresponde comisión, "Excluir venta". Después se abre la siguiente.' },
-      { modulo: 'revisar', en: 'ampliar', titulo: 'Revisa vendedor por vendedor', texto: 'Con "Revisar en pantalla completa" ves una venta a la vez, con todos sus datos, y pasas de un vendedor a otro.' },
+      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la primera compra', texto: 'En "Por revisar" están todas las compras del periodo. La columna "Observaciones" dice cuáles necesitan tu decisión. Haz clic en "Revisar" en cualquier fila.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Mira la compra', texto: 'Arriba está el sobreprecio de cada producto y la suma de la compra. Si el producto elegido tiene una observación, el recuadro amarillo dice cuál es y qué conviene hacer.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Decide', texto: 'Si la venta está bien, "Marcar como revisada". Si un monto está mal, "Corregir montos". Si no corresponde comisión, "Excluir venta". Después se abre el producto siguiente.' },
+      { modulo: 'revisar', en: 'ampliar', titulo: 'Revisa vendedor por vendedor', texto: 'Con "Revisar en pantalla completa" ves una compra a la vez, con todos sus datos, y pasas de un vendedor a otro.' },
     ],
   },
   {
@@ -146,7 +146,7 @@ const TAREAS = [
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Abre la consulta', texto: 'Si necesitas preguntarle a alguien antes de decidir, haz clic en "Dejar en consulta".' },
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), pulsar: '[data-accion="consultar"] button', en: 'consulta', titulo: 'Anota la pregunta', texto: 'Elige a quién le preguntas y guarda. La app no envía el mensaje. Te da el texto con los datos de la venta para que lo copies.' },
-      { modulo: 'revisar', en: 'motivos', titulo: 'Vuelve cuando te respondan', texto: 'La venta sigue por revisar. Búscala con el motivo "En consulta", anota la respuesta y decide.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Vuelve cuando te respondan', texto: 'La venta sigue por revisar. Búscala con la observación "En consulta", anota la respuesta y decide.' },
     ],
   },
   {
@@ -222,23 +222,23 @@ const TAREAS = [
     titulo: 'Exportar las liquidaciones', resumen: 'PDF para firmar el visto bueno o Excel con fórmulas.', falta: conVentas,
     pasos: [
       { modulo: 'reportes', en: 'reporte-opciones', titulo: 'Elige de quién', texto: 'En Reportes, deja "Todos los vendedores" o elige uno. Activa el detalle si quieres que el PDF incluya cada venta.' },
-      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel como la hoja que antes armabas a mano: las ventas de cada vendedor con su Comisión 1 y 2, y la liquidación al pie, con fórmulas. Si quedan ventas por revisar, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
+      { modulo: 'reportes', en: 'reporte-formatos', titulo: 'Elige el formato', texto: 'Usa el PDF para imprimir y firmar el visto bueno, y el Excel como la hoja que antes armabas a mano: las ventas de cada vendedor con su Comisión 1 y 2, y la liquidación al pie, con fórmulas. Si quedan ventas con observación, el documento sale marcado como borrador. Queda en la carpeta que elegiste en Configuración, en "Reportes" de su periodo. Si no elegiste una, se descarga.' },
     ],
   },
   {
     id: 'visto-bueno', grupo: 'cierre', corrige: ['firmar', 'visto', 'respuesta'], dice: ['mandar a los vendedores para que aprueben', 'el vendedor ya firmó', 'registrar la conformidad', 'un vendedor reclamó', 'no está de acuerdo con su pago', 'ya terminé de revisar', 'qué sigue después de revisar', 'no me contestó el vendedor', 'enviar las liquidaciones', 'que firmen los vendedores', 'entregar las hojas para que firmen', 'falta que me contesten los vendedores', 'aprobaron su liquidación', 'ya me firmaron todos'],
     titulo: 'Registrar el visto bueno', resumen: 'Envías las liquidaciones y anotas la respuesta de cada vendedor.',
-    falta: (c) => conVentas(c) ?? (!c.listos ? 'Todas las liquidaciones tienen ventas por revisar.' : c.terminado || c.revisado ? null : 'El periodo todavía no termina y quedan ventas por revisar.'),
+    falta: (c) => conVentas(c) ?? (!c.listos ? 'Todas las liquidaciones tienen observaciones por resolver.' : c.terminado || c.revisado ? null : 'El periodo todavía no termina y quedan observaciones por resolver.'),
     sirve: (c) => c.revisado && c.faltanRespuestas > 0, momento: MOMENTO.REVISADO,
     pasos: [
-      { modulo: 'reportes', en: 'vistos-buenos', titulo: 'Entrega las que están listas', texto: 'Al terminar el periodo, en Reportes aparece cada vendedor con su total. Entrega su liquidación en PDF a quien no tenga ventas por revisar, sin esperar a los demás. La app no la envía.' },
+      { modulo: 'reportes', en: 'vistos-buenos', titulo: 'Entrega las que están listas', texto: 'Al terminar el periodo, en Reportes aparece cada vendedor con su total. Entrega su liquidación en PDF a quien no tenga observaciones por resolver, sin esperar a los demás. La app no la envía.' },
       { modulo: 'reportes', en: 'vistos-buenos', titulo: 'Anota cada respuesta', texto: 'Si el vendedor está de acuerdo, haz clic en "Registrar visto bueno". Si tiene una duda o no contesta, usa "Otra respuesta" y escribe la nota. Si después cambia su total, vuelve a quedar pendiente.' },
     ],
   },
   {
     id: 'cerrar-periodo', grupo: 'cierre', dice: ['terminar el mes', 'cerrar el mes', 'ya acabé con todo', 'dejar fijos los montos', 'dar por terminado el periodo', 'ya se pagó', 'bloquear el mes para que no cambie', 'ya está todo pagado'],
     titulo: 'Cerrar el periodo', resumen: 'Los montos quedan fijos para el pago.',
-    falta: (c) => conVentas(c) ?? (c.porRevisar ? 'Todavía quedan ventas por revisar.' : c.faltanRespuestas ? 'Todavía faltan respuestas de vendedores.' : c.listo ? null : 'Antes hay que confirmar las reglas de cálculo.'), momento: MOMENTO.RESPONDIDO,
+    falta: (c) => conVentas(c) ?? (c.porRevisar ? 'Todavía quedan ventas con observación.' : c.faltanRespuestas ? 'Todavía faltan respuestas de vendedores.' : c.listo ? null : 'Antes hay que confirmar las reglas de cálculo.'), momento: MOMENTO.RESPONDIDO,
     pasos: [
       { modulo: 'reportes', en: 'cerrar-periodo', titulo: 'Abre el cierre', texto: 'Cuando todos los vendedores respondieron, haz clic en "Cerrar periodo", en Reportes.' },
       { modulo: 'reportes', pulsar: '[data-recorrido="cerrar-periodo"] button', en: 'confirmar-cierre', titulo: 'Comprueba el total y confirma', texto: 'Mira el total a pagar y haz clic en "Cerrar periodo". Si hay cuotas pendientes o pagos por confirmar, aparecen aquí. Los montos ya no cambian. Si después hay que corregir algo, usa "Reabrir periodo" en esta misma pantalla.' },
@@ -323,7 +323,7 @@ const TAREAS = [
     titulo: 'Elegir entre dos versiones de una venta', resumen: 'Las comparas lado a lado y eliges cuál vale, o cuentas las dos.', falta: abierto,
     pasos: [
       { modulo: 'carga', en: 'carga-archivo', titulo: 'Mira el aviso al elegir el archivo', texto: 'Si el Excel trae una venta más de una vez con otro precio, total o estado, la comparación muestra los datos en que difieren. Al cargar, todas pasan a "Por revisar" y cuentan hasta que decidas.' },
-      { modulo: 'revisar', en: 'motivos', titulo: 'Elige la que vale', texto: 'Tienen el motivo "Versiones de una misma venta". Compáralas con SIEERP. En la correcta, haz clic en "Usar esta versión" y las demás se excluyen. Si son ventas distintas, "Contar las dos".' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Elige la que vale', texto: 'Tienen la observación "Versiones de una misma venta". Compáralas con SIEERP. En la correcta, haz clic en "Usar esta versión" y las demás se excluyen. Si son ventas distintas, "Contar las dos".' },
     ],
   },
   {
@@ -393,7 +393,7 @@ const TAREAS = [
     pasos: [
       { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-ausentes', titulo: 'Elige qué hacer con ellas', texto: 'Al elegir un archivo en Carga de ventas, la app lista las que cargaste antes y ya no figuran. Si el archivo está incompleto, elige "Dejar como están". Si no lo sabes, "Pasar a Por revisar". Si se anularon, "Excluir". Si eliges "Dejar como están", no se vuelve a preguntar mientras sigan sin figurar. Para cambiarlo, haz clic en "Decidir otra vez".' },
       { modulo: 'carga', consulta: () => ({ ejemplo: '2' }), en: 'carga-guardar', titulo: 'Guarda la carga', texto: 'Haz clic en el botón azul para aplicar lo que elegiste. Hasta entonces no cambia nada.' },
-      { modulo: 'revisar', en: 'motivos', titulo: 'Decide una por una', texto: 'Las que pasaste a "Por revisar" tienen el motivo "Ausente en el archivo". Compruébalas en SIEERP. Si se anularon, usa "Excluir venta". Si siguen vigentes, "Marcar como revisada".' },
+      { modulo: 'revisar', consulta: () => ({ obs: OBS.AUSENTE_EN_ARCHIVO }), en: 'motivos', titulo: 'Decide una por una', texto: 'Las que pasaste a "Por revisar" tienen la observación "Ausente en el archivo". Compruébalas en SIEERP. Si se anularon, usa "Excluir venta". Si siguen vigentes, "Marcar como revisada".' },
     ],
   },
   {
@@ -425,7 +425,7 @@ const TAREAS = [
     id: 'devolucion', grupo: 'revision', dice: ['el cliente devolvió la mercadería', 'nota de crédito', 'devolución', 'me devolvieron un producto', 'dos notas de crédito de la misma venta', 'la devolución resta comisión'],
     titulo: 'Revisar una devolución', resumen: 'La nota de crédito resta la comisión que pagó la venta. No se excluye.', falta: conVenta,
     pasos: [
-      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la nota de crédito', texto: 'En "Por revisar", elige el motivo "Nota de crédito" y haz clic en "Revisar". Verás la venta que devuelve y cuánta comisión resta.' },
+      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la nota de crédito', texto: 'En "Por revisar", elige la observación "Nota de crédito" y haz clic en "Revisar". Verás la venta que devuelve y cuánta comisión resta.' },
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Confírmala', texto: 'Si corresponde a esa venta, haz clic en "Marcar como revisada". Si arriba dice que varias devoluciones coinciden con su venta, puedes marcarlas juntas. Excluye una nota solo si está repetida, porque excluida deja de restar.' },
     ],
   },
@@ -443,7 +443,7 @@ const TAREAS = [
     titulo: 'Aceptar juntas las ventas bajo el precio real', resumen: 'Ves si las compras las compensaron y las marcas de una vez.',
     falta: (c) => conVenta(c) ?? (c.vendedorBajoPrecio ? null : 'Ningún vendedor tiene dos o más ventas bajo el precio real por revisar.'),
     pasos: [
-      { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'motivos', titulo: 'Elige el motivo y al vendedor', texto: 'En "Por revisar", elige el motivo "Bajo el precio real" y a un vendedor.' },
+      { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'motivos', titulo: 'Elige la observación y al vendedor', texto: 'En "Por revisar", elige la observación "Bajo el precio real" y a un vendedor.' },
       { modulo: 'revisar', consulta: (c) => ({ obs: OBS.SOBREPRECIO_NEGATIVO, vendedor: c.vendedorBajoPrecio }), en: 'grupo-bajo-precio', titulo: 'Lee el resultado y acepta', texto: 'La primera línea dice si sus compras las compensan o cuánto se le descontaría. Si estás de acuerdo, haz clic en el botón azul. Las que tienen una diferencia alta quedan aparte para verlas una por una.' },
     ],
   },
@@ -451,13 +451,13 @@ const TAREAS = [
     id: 'boleta-completa', grupo: 'revision', dice: ['ver la boleta completa', 'ver toda la boleta', 'qué más se vendió en la boleta', 'los otros productos de la boleta', 'ver la factura completa', 'un producto compensa a otro en la misma boleta', 'ver toda la compra del cliente', 'cuánto le queda al vendedor por esta venta', 'vendió un sol menos'],
     titulo: 'Ver la compra completa de un cliente', resumen: 'Ves todo lo que llevó ese día, en una o varias boletas, y si unos productos compensan a otros.', falta: conVenta,
     pasos: [
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'enlace-documento', titulo: 'Haz clic en el número de la boleta', texto: 'Se abren todos los productos de la compra, con el precio de venta, el precio real y el sobreprecio de cada uno. Arriba dice si la compra se compensa.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Aquí se revisa una compra a la vez. Haz clic en un producto para ver su detalle.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Abre la compra', texto: 'Al abrir una fila ves todos los productos de la compra, con el precio de venta, el precio real y el sobreprecio de cada uno. Arriba dice si la compra se compensa.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Aquí se revisa una compra a la vez. Cada venta muestra sus precios y su cuenta. Con "Revisar esta venta" decides sobre ella.' },
     ],
   },
   {
     id: 'unir-compras', grupo: 'revision', dice: ['el cliente tiene dos boletas', 'juntar dos boletas', 'el cliente volvió otro día', 'compensar con otro cliente', 'la movilidad la cubre otro cliente', 'unir ventas del mismo cliente', 'separar una boleta de la compra'],
-    titulo: 'Unir o separar compras', resumen: 'Decides qué documentos se compensan juntos.', falta: (c) => conVenta(c) ?? (c.ventaParaUnir ? null : 'Solo quedan notas de crédito por revisar.'),
+    titulo: 'Unir o separar compras', resumen: 'Decides qué documentos se compensan juntos.', falta: (c) => conVenta(c) ?? (c.ventaParaUnir ? null : 'Solo quedan notas de crédito con observación.'),
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaParaUnir, vista: 'completa' }), en: 'unir-compra', titulo: 'Elige con qué compra se une', texto: 'La app ya junta las boletas de un cliente en el mismo día. Aquí puedes unir otra compra. Si es de otro cliente, escribe el motivo. El cambio queda en el historial y se puede deshacer.' },
     ],
@@ -465,7 +465,7 @@ const TAREAS = [
   {
     id: 'cliente-excluido', grupo: 'revision', dice: ['compró un trabajador', 'venta a un trabajador', 'transferencia entre almacenes', 'el cliente es de la empresa', 'cliente con ventas excluidas', 'siempre excluyo a este cliente', 'este cliente sí cuenta'],
     titulo: 'Decidir sobre un cliente que ya excluiste', resumen: 'La app te avisa cuando vuelve a comprar. Tú decides si la venta cuenta.',
-    falta: (c) => conVenta(c) ?? (c.ventaCliente ? null : 'No hay ventas por revisar de clientes que hayas excluido antes.'),
+    falta: (c) => conVenta(c) ?? (c.ventaCliente ? null : 'No hay ventas con observación de clientes que hayas excluido antes.'),
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaCliente }), en: 'antecedentes', titulo: 'Mira lo que excluiste', texto: 'Al abrir una venta con el motivo "Cliente con ventas excluidas", ves qué ventas suyas excluiste antes y por qué.' },
       { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaCliente }), en: 'acciones-venta', titulo: 'Decide si cuenta', texto: 'Si es un trabajador o una transferencia, haz clic en "Excluir venta". Si es una venta normal, elige "Sí cuenta" y la app no vuelve a preguntar por ese cliente.' },
@@ -474,7 +474,7 @@ const TAREAS = [
   {
     id: 'decisiones-anteriores', grupo: 'revision', dice: ['qué hice la vez pasada con este producto', 'cómo resolví un caso parecido', 'ver casos parecidos', 'qué decidí antes', 'decisiones anteriores', 'ya había pasado antes con este producto'],
     titulo: 'Ver cómo resolviste casos parecidos', resumen: 'Lo que decidiste antes con el mismo producto y el mismo motivo.',
-    falta: (c) => conVenta(c) ?? (c.ventaParecida ? null : 'Ninguna venta por revisar tiene casos parecidos ya resueltos.'),
+    falta: (c) => conVenta(c) ?? (c.ventaParecida ? null : 'Ninguna venta con observación tiene casos parecidos ya resueltos.'),
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaParecida }), en: 'antecedentes', titulo: 'Lee lo que decidiste', texto: 'Al abrir una venta, "Decisiones anteriores" dice cuántos casos parecidos resolviste y cómo. Abre la lista para ver cada venta. Es solo una ayuda: tú decides.' },
     ],
@@ -500,7 +500,7 @@ const TAREAS = [
     titulo: 'Cambiar una decisión ya tomada', resumen: 'Quitas la revisión o la corrección de una venta.', falta: conVentas,
     pasos: [
       { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'lineas' }), en: 'filtros-ventas', titulo: 'Busca la venta', texto: 'En Vendedores, abre al vendedor y entra a "Ventas". Filtra por "Corregida" o busca su documento.' },
-      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'lineas' }), en: 'ventas-vendedor', titulo: 'Abre la venta y quita la decisión', texto: 'Haz clic en la venta. Según el caso, verás "Quitar revisión" o "Quitar corrección". La venta vuelve a calcularse y, si tiene una observación, vuelve a "Por revisar".' },
+      { modulo: 'vendedores', consulta: (c) => ({ codigo: c.vendedor, vista: 'lineas' }), en: 'ventas-vendedor', titulo: 'Abre la venta y quita la decisión', texto: 'Haz clic en la venta. Según el caso, verás "Quitar revisión" o "Quitar corrección". La venta vuelve a calcularse y queda en "Por revisar".' },
     ],
   },
   {
@@ -517,15 +517,15 @@ const TAREAS = [
     pasos: [
       { modulo: 'revisar', en: 'ampliar', titulo: 'Abre la pantalla completa', texto: 'En "Por revisar", haz clic en "Revisar en pantalla completa".' },
       { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-vendedores', titulo: 'Elige al vendedor', texto: 'Arriba ves cuántas ventas le faltan a cada uno. La revisión sigue con el siguiente cuando termines.' },
-      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'A la derecha están las mismas decisiones que en la lista. Al elegir una, se abre la venta que sigue.' },
+      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'A la derecha está el producto que revisas, con su sobreprecio y las mismas decisiones que en la lista. Al elegir una, se abre el producto que sigue.' },
     ],
   },
   {
     id: 'filtrar-revision', grupo: 'revision', dice: ['ver solo las ventas de un vendedor', 'ver solo un tipo de problema', 'ordenar por motivo', 'separar las que están bajo el precio mínimo', 'filtrar', 'agrupar las ventas parecidas', 'ver solo las que no tienen precio', 'marcar varias ventas a la vez', 'revisar todas las iguales juntas', 'vendió más barato que lo permitido'],
-    titulo: 'Revisar por motivo o por vendedor', resumen: 'Ves juntas las ventas que tienen el mismo problema.', falta: conVenta,
+    titulo: 'Revisar por observación o por vendedor', resumen: 'Ves juntas las ventas que tienen el mismo problema.', falta: conVenta,
     pasos: [
-      { modulo: 'revisar', en: 'motivos', titulo: 'Elige el motivo', texto: 'En "Por revisar", el filtro "Motivo" muestra cuántas ventas hay de cada uno. Al lado puedes elegir un vendedor o una carga.' },
-      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Revisa ese grupo', texto: 'La lista queda solo con esas ventas. Si varias son iguales, al abrir una aparece un botón para marcarlas juntas.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Elige la observación', texto: 'En "Por revisar", el filtro "Observaciones" muestra cuántas compras hay con cada una y cuántas no tienen ninguna. Al lado puedes elegir un vendedor o una carga.' },
+      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Revisa ese grupo', texto: 'La lista queda solo con esas compras. Si varias son iguales, al abrir una aparece un botón para marcarlas juntas.' },
     ],
   },
   {
@@ -533,7 +533,7 @@ const TAREAS = [
     titulo: 'Enviar las consultas y anotar la respuesta', resumen: 'Copias todas las preguntas juntas y cada respuesta queda en su venta.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Copia las preguntas', texto: 'Si hay ventas en consulta, sobre la lista aparece un botón para copiar todas las preguntas. Pégalas en tu correo o en tu chat.' },
-      { modulo: 'revisar', en: 'motivos', titulo: 'Anota la respuesta', texto: 'Filtra por el motivo "En consulta", abre la venta, escribe la respuesta y decide. La respuesta queda guardada con la venta.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Anota la respuesta', texto: 'Filtra por la observación "En consulta", abre la venta, escribe la respuesta y decide. La respuesta queda guardada con la venta.' },
     ],
   },
   {
@@ -541,7 +541,7 @@ const TAREAS = [
     titulo: 'Retomar lo que dejaste escrito', resumen: 'Si cierras sin guardar, lo escrito queda como borrador.', falta: conVenta,
     pasos: [
       { modulo: 'inicio', en: 'sin-terminar', titulo: 'Mira el trabajo sin terminar', texto: 'El Inicio muestra lo que dejaste escrito sin guardar y las consultas sin respuesta. Haz clic en "Continuar". Si no aparece esa sección, no quedó nada pendiente.' },
-      { modulo: 'revisar', en: 'motivos', titulo: 'Busca el borrador', texto: 'En "Por revisar", la venta dice "Con borrador". También puedes elegir ese motivo en el filtro.' },
+      { modulo: 'revisar', en: 'motivos', titulo: 'Busca el borrador', texto: 'En "Por revisar", la compra dice "Con borrador". También puedes elegirlo en el filtro.' },
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Continúa', texto: 'Abre la venta y haz clic en "Continuar". Si ya no lo necesitas, usa "Descartar borrador".' },
     ],
   },
@@ -633,7 +633,7 @@ const TAREAS = [
     titulo: 'Comprobar la comisión de un paquete', resumen: 'Un paquete completo lleva una sola comisión.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Abre una venta del paquete', texto: 'Si sus productos están en el mismo documento, la app suma la comisión del paquete en una sola de esas ventas. Al abrir cualquiera se ve en cuál.' },
-      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Revisa los incompletos', texto: 'Si falta un producto o las cantidades no coinciden, la venta queda en "Por revisar" con el motivo "Paquete incompleto".' },
+      { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Revisa los incompletos', texto: 'Si falta un producto o las cantidades no coinciden, la venta queda en "Por revisar" con la observación "Paquete incompleto".' },
     ],
   },
   {

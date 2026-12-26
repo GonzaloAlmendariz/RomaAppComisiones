@@ -54,7 +54,12 @@ try {
 
   // Corrección a mano y segunda semana.
   await pagina.goto(`${BASE}/revisar?periodo=2026-09`);
-  await pagina.locator('tbody tr', { hasText: 'CERAMICA' }).first().click();
+  // La venta está dentro de la compra de su cliente: se abre la compra y después el producto.
+  await pagina.locator('tbody tr[data-index="0"]').click();
+  const producto = pagina.locator('.inspector .compra__producto', { hasText: 'CERAMICA' }).first();
+  await producto.waitFor();
+  if (await producto.locator('a').count()) await producto.locator('a').click();
+  await pagina.locator('.compra__producto--actual', { hasText: 'CERAMICA' }).waitFor();
   await pagina.getByRole('button', { name: /Corregir/ }).first().click();
   await pagina.locator('.inspector input').first().fill('18,50');
   await pagina.getByRole('button', { name: /Guardar corrección/ }).click();

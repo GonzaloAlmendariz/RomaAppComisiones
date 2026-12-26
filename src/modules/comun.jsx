@@ -1,32 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ESTADO_LINEA } from '../domain/calculo.js';
+import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { leerMonto, sumar } from '../domain/dinero.js';
-import { explicarVenta } from '../domain/explicacion.js';
 import { productosDelPeriodo } from '../domain/listasPrecios.js';
 import { enConsulta } from '../domain/consultas.js';
-import { accionRecomendada, SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
+import { accionRecomendada, TEXTO_OBS } from '../domain/observaciones.js';
 import { compararEfecto, camposParaLista, ventasEquivalentes } from '../domain/registro.js';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useConsulta } from '../lib/consulta.js';
 import { rutaDe } from '../navigation.js';
-import { cantidad, fecha, fechaHora, nombrePropio, numero, plural, soles } from '../lib/formato.js';
-import { IconAmpliar, IconAnterior, IconCerrar, IconComision, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconSiguiente, IconVendedor } from '../lib/icons.js';
+import { fecha, fechaHora, numero, plural, soles } from '../lib/formato.js';
+import { IconComision, IconConsulta, IconCorregir, IconDeshacer, IconExcluir, IconMarcarRevisada, IconProducto, IconVendedor } from '../lib/icons.js';
 import { anotarMotivo, completarProducto, confirmarCliente, consultarLinea, contarVersiones, corregirLinea, elegirVersion, excluirLinea, marcarProvis, marcarRevisada, quitarConsulta, quitarCorreccion, registrar, responderConsulta, todos } from '../store/mutators.js';
 import { useDatos, useEfecto } from '../store/DatosContext.jsx';
 import { useBorrador, useBorradoresDeVentas, useQuitarBorrador } from '../store/useBorrador.js';
 import { usePerfil } from '../store/PerfilContext.jsx';
-import { CambioVenta, CompararVenta, ConsultaVenta, documento, FormularioConsulta, PromocionDeLaVenta, versionesDe, VersionesVenta } from './apoyoRevision.jsx';
-import { Antecedentes, OtrasProvis } from './antecedentes.jsx';
+import { ConsultaVenta, documento, FormularioConsulta, versionesDe } from './apoyoRevision.jsx';
 import { BorradoresDeVenta } from './borradoresVenta.jsx';
-import { CompensacionEnCompra, EnlaceDocumento, ResultadoVenta } from './compra.jsx';
+import { borradorDe, PanelProducto } from './PanelProducto.jsx';
 import { useMotivo } from './motivoDecision.jsx';
-import { explicarMotivo } from './textosCaso.js';
 import { BorradorRecuperado, EstadoBorrador } from '../ui/borrador.jsx';
 import { avisoInusual, CampoMonto, CampoTexto, Efecto } from '../ui/formulario.jsx';
-import { CuentaVenta } from '../ui/cuenta.jsx';
-import { Boton, Chip, Ficha, IconButton, Monto } from '../ui/ui.jsx';
-import { useDeslizar } from '../ui/movimiento.js';
-import { ComparadorPrecio } from '../ui/viz.jsx';
+import { Boton, Chip } from '../ui/ui.jsx';
 
 export const ESTADOS_PERIODO = {
   'en-carga': { nombre: 'En carga', tono: 'neutro' },
@@ -37,7 +32,7 @@ export const ESTADOS_PERIODO = {
 
 export const ESTADOS_LINEA = {
   [ESTADO_LINEA.CALCULADA]: { nombre: 'Calculada', tono: 'exito' },
-  [ESTADO_LINEA.POR_REVISAR]: { nombre: 'Por revisar', tono: 'advertencia' },
+  [ESTADO_LINEA.POR_REVISAR]: { nombre: 'Con observación', tono: 'advertencia' },
   [ESTADO_LINEA.CORREGIDA]: { nombre: 'Corregida', tono: 'corregido' },
   [ESTADO_LINEA.EXCLUIDA]: { nombre: 'Excluida', tono: 'neutro' },
 };
@@ -143,7 +138,9 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
     const soloMotivo = !enLista && linea.correccion && motivo !== (linea.detalleCorreccion?.motivo ?? '');
     if (!hayCambios && !soloMotivo) { onCerrar(); return; }
     const quien = { persona: perfil.nombre, fecha: new Date().toISOString() };
-    const definitivo = enLista ? cambio : corregirLinea(periodo.id, linea.id, valores, { ...(motivo ? { motivo } : {}), ...quien });
+    // Completar el dato en la lista también es una decisión sobre esta venta. Si le queda otra observación, sigue por revisar.
+    const completa = enLista && compararEfecto(datos, periodo.id, calculo, cambio).lineas.get(linea.id)?.estado === ESTADO_LINEA.CALCULADA;
+    const definitivo = enLista ? todos(cambio, ...(completa ? [marcarRevisada(periodo.id, linea.id)] : [])) : corregirLinea(periodo.id, linea.id, valores, { ...(motivo ? { motivo } : {}), ...quien });
     borrador.terminar();
     const resueltas = compararEfecto(datos, periodo.id, calculo, definitivo).lineas;
     mutate(todos(definitivo, registrar(enLista
@@ -156,7 +153,7 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
       pagos: { periodo, calculo, vendedor: enLista && delProducto > 1 ? undefined : vendedor },
     });
     onCerrar();
-    onGuardada?.(new Set([...resueltas.values()].filter((l) => l.estado !== ESTADO_LINEA.POR_REVISAR).map((l) => l.id)));
+    onGuardada?.(new Set([...resueltas.values()].filter((l) => !faltaRevisar(l)).map((l) => l.id)));
   };
 
   const referencia = { precioReal: [linea.precioVenta, 'el precio de venta'], comision1: [linea.comision1 ?? linea.comision2, linea.comision1 === null ? 'la Comisión 2' : 'la actual'], comision2: [linea.comision2 ?? linea.comision1, linea.comision2 === null ? 'la Comisión 1' : 'la actual'] };
@@ -180,7 +177,7 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
         ['Comisión de la venta', { antes: linea.comision, despues: despues.comision }],
         enLista && delProducto > 1 && ['Comisiones del periodo', efecto?.comisiones ?? igual(sumar(calculo.liquidaciones.map((l) => l.comisiones)))],
         [`Total de ${vendedor.nombre}`, efecto?.vendedores.get(vendedor.codigo) ?? igual(liquidacion?.totalAPagar ?? 0)],
-        enLista && ['Ventas por revisar', efecto?.porRevisar ?? igual(calculo.lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length), (n) => numero(n, 0)],
+        enLista && ['Ventas con observación', efecto?.porRevisar ?? igual(calculo.lineas.filter((l) => l.estado === ESTADO_LINEA.POR_REVISAR).length), (n) => numero(n, 0)],
       ]}>
         {enLista && precioEnLista && <p className="nota">{precioEnLista[1]} en la lista: {soles(paraLista[precioEnLista[0]])}</p>}
         {despues.observaciones.some((o) => ['SIN_COMISION_CONFIGURADA', 'SIN_COMISION_1'].includes(o)) && <p className="nota">Falta la comisión. Hasta completarla, la venta suma S/ 0.</p>}
@@ -214,13 +211,13 @@ function FormularioCorreccion({ linea, periodo, calculo, recuperado, onCerrar, o
   );
 }
 
-/** Una venta con observación que alguien aceptó: figura como calculada, igual que las que no tuvieron observación. */
-const seReviso = (linea) => linea.estado === ESTADO_LINEA.CALCULADA && linea.revisada === true && linea.observaciones.length > 0;
+/** Una venta que alguien confirmó. Marcarla como Provis también la da por revisada, y eso se quita con la marca. */
+export const seReviso = (linea) => linea.estado === ESTADO_LINEA.CALCULADA && linea.revisada === true && !linea.provis;
 
-/** Dice por qué una venta con observación ya no está por revisar. */
+/** Dice que la venta ya se revisó. */
 export function NotaRevisada({ linea }) {
   if (linea.clienteCuenta) return <p className="nota">Confirmaste que cuentan las ventas de este cliente.</p>;
-  return seReviso(linea) ? <p className="nota">Se marcó como revisada con esta observación.</p> : null;
+  return seReviso(linea) ? <p className="nota">Se marcó como revisada{linea.observaciones.length > 0 && ' con esta observación'}.</p> : null;
 }
 
 /** Corrección guardada: qué se cambió, por qué, quién y cuándo. */
@@ -242,7 +239,7 @@ export function DetalleCorreccion({ linea }) {
  * @param filas    ventas a la vista, ya filtradas y ordenadas
  * @param continuar si la lista es de pendientes: solo entonces se pasa sola a la siguiente
  * @param ir       (idVenta | '') => void
- * @returns propiedades de navegación de InspectorLinea
+ * @returns propiedades de navegación de InspectorCompra
  */
 export function colaDeVentas({ filas, idLinea, continuar, ir }) {
   const indice = filas.findIndex((l) => l.id === idLinea);
@@ -258,6 +255,30 @@ export function colaDeVentas({ filas, idLinea, continuar, ir }) {
       ir((filas.slice(indice + 1).find(falta) ?? filas.slice(0, Math.max(0, indice)).findLast(falta))?.id ?? '');
     } : undefined,
   };
+}
+
+const detener = (e) => e.stopPropagation();
+
+/** El producto de una venta, para cambiar sus datos, precios y comisiones sin salir de la revisión. */
+function ProductoDeLaVenta({ linea, periodo, calculo, abierto, urlPanel, recuperado, onCerrar }) {
+  const { datos } = useDatos();
+  const productos = useMemo(() => productosDelPeriodo(datos, periodo), [datos, periodo]);
+  const lineas = useMemo(() => [...new Set(productos.map((p) => p.linea).filter(Boolean))].sort(), [productos]);
+  const actual = productos.find((p) => p.codigo === linea.codigoProducto) ?? null;
+  // Mientras el panel se cierra conserva lo que mostraba.
+  const visto = useRef(actual);
+  if (abierto) visto.current = actual;
+  const producto = visto.current;
+  const { codigoProducto: codigo, descripcion, unidad } = linea;
+  return (
+    // El panel se dibuja aparte, pero sus gestos llegan por React a la pantalla que está detrás.
+    <span onPointerDown={detener} onWheel={detener}>
+      <PanelProducto key={`${linea.id}|${recuperado?.id ?? ''}`} abierto={abierto} original={producto?.codigo ?? null} previo={producto} porConfirmar={producto?.porConfirmar ? producto : null}
+        inicial={borradorDe(producto ?? { codigo, descripcion, unidad, linea: linea.linea })} tramo={producto ? linea.listaPrecio?.desde ?? '' : undefined}
+        recuperado={recuperado?.borrador} urlPanel={urlPanel} calculo={calculo} productos={productos} lineas={lineas}
+        recargo={periodo.config.recargos?.find((r) => r.formaPago === 'T')?.porcentaje ?? 0} periodo={periodo} onCerrar={onCerrar} onGuardado={onCerrar} />
+    </span>
+  );
 }
 
 /**
@@ -281,8 +302,13 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const desc = `${linea.descripcion} (${documento(linea)})`;
   const params = new URLSearchParams(lugar.search);
   params.set('linea', linea.id);
-  const urlVenta = `${lugar.pathname}?${params}`;
+  const urlVenta = `${lugar.pathname}?${new URLSearchParams([...params].filter(([k]) => k !== 'producto'))}`;
   const volver = { url: urlVenta };
+  // El producto se edita encima de la revisión: al cerrar o guardar se sigue en la misma venta.
+  const [, cambiarProducto] = useConsulta(['producto']);
+  const editandoProducto = editable && params.get('producto') === linea.id;
+  const abrirProducto = () => cambiarProducto({ linea: linea.id, producto: linea.id });
+  const enLaLista = useMemo(() => productosDelPeriodo(datos, periodo).some((p) => p.codigo === linea.codigoProducto), [datos, periodo, linea.codigoProducto]);
   const pagos = { periodo, calculo, vendedor: { codigo: linea.codigoVendedor, nombre: calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor)?.vendedor.nombre ?? linea.nombreVendedor } };
 
   const empezarCorreccion = () => setCorrigiendo({});
@@ -291,7 +317,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
 
   // La consulta tiene su propia sección, con la pregunta y la respuesta.
   const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
-  const pendiente = linea.estado === ESTADO_LINEA.POR_REVISAR;
+  const pendiente = faltaRevisar(linea);
   const recomendada = pendiente ? accionRecomendada(linea.observaciones) : null;
   // Una respuesta escrita y sin guardar se guarda con la decisión, que cierra la consulta.
   const conRespuesta = (fn) => {
@@ -320,15 +346,14 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const retirarConsulta = () => mutate(todos(quitarConsulta(idPeriodo, linea.id), registrar({ accion: 'quitar-consulta', linea: linea.id })),
     { mensaje: `Quitaste la consulta de ${desc}.`, volver });
 
-  /** principal: false si la pantalla ya tiene una acción principal que incluye a esta venta. */
-  const accionesDisponibles = ({ principal = true } = {}) => {
-    const variante = (id) => (principal && id === recomendada ? 'primario' : 'secundario');
+  const accionesDisponibles = () => {
+    const variante = (id) => (id === recomendada ? 'primario' : 'secundario');
     const lista = [];
     if (recomendada === 'vendedor') {
       lista.push({ id: 'vendedor', boton: <Boton variante="primario" icono={IconVendedor} onClick={() => navegar(rutaDe('equipo', { periodo: idPeriodo, nuevo: '1', codigo: linea.codigoVendedor, nombre: linea.nombreVendedor }), { state: { volver: urlVenta } })}>Registrar vendedor</Boton> });
     }
     if (recomendada === 'producto') {
-      lista.push({ id: 'producto', boton: <Boton variante="primario" icono={IconProducto} onClick={() => navegar(rutaDe('productos', { periodo: idPeriodo, nuevo: '1', codigo: linea.codigoProducto }), { state: { volver: urlVenta } })}>Agregar a la lista de precios</Boton> });
+      lista.push({ id: 'producto', boton: <Boton variante="primario" icono={IconProducto} onClick={abrirProducto}>Agregar a la lista de precios</Boton> });
     }
     // Primero se decide qué versión vale: revisar la venta sin decidirlo dejaría contando las dos.
     const enDuda = pendiente && linea.observaciones.includes('VERSIONES');
@@ -361,7 +386,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         )
       ) });
       // Una nota de crédito se compara con su propia venta, así que no se marca en grupo.
-      if (recomendada === 'revisada' && equivalentes.length && !linea.observaciones.includes('NOTA_DE_CREDITO')) {
+      if (recomendada === 'revisada' && linea.observaciones.length && equivalentes.length && !linea.observaciones.includes('NOTA_DE_CREDITO')) {
         const ids = [linea.id, ...equivalentes.map((l) => l.id)];
         lista.push({ id: 'equivalentes', boton: (
           <Boton icono={IconMarcarRevisada} onClick={() => {
@@ -401,6 +426,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
     }
     if (linea.estado !== ESTADO_LINEA.EXCLUIDA) {
       lista.push({ id: 'corregir', boton: <Boton variante={variante('corregir')} icono={IconCorregir} onClick={empezarCorreccion}>Corregir montos</Boton> });
+      if (enLaLista) lista.push({ id: 'editar-producto', boton: <Boton icono={IconProducto} onClick={abrirProducto}>Editar producto</Boton> });
     }
     if (linea.estado !== ESTADO_LINEA.EXCLUIDA && !enConsulta(linea)) {
       lista.push({ id: 'consultar', boton: <Boton icono={IconConsulta} onClick={() => setConsultando(true)}>Dejar en consulta</Boton> });
@@ -429,7 +455,7 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
         <Boton variante={recomendada === 'excluir' ? 'peligro-lleno' : 'peligro'} icono={IconExcluir} onClick={() => decidir('excluir-linea', excluirLinea(idPeriodo, linea.id), `Excluiste ${desc}. Ya no suma comisión.`)}>Excluir venta</Boton>
       ) });
     // A precio cero se decide entre Provis y corregir el precio: dar por buena la venta queda al final.
-    const aPrecioCero = ['provis', 'equivalentes', 'corregir', 'consultar', 'revisada', 'excluir'];
+    const aPrecioCero = ['provis', 'equivalentes', 'corregir', 'editar-producto', 'consultar', 'revisada', 'excluir'];
     const orden = (x) => (recomendada === 'provis' ? aPrecioCero.indexOf(x.id) : x.id === recomendada ? 0 : 1);
     return lista.sort((a, b) => orden(a) - orden(b));
   };
@@ -444,115 +470,15 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
     consulta: !consultando && !corrigiendo && linea.consulta && (
       <ConsultaVenta key={`${linea.id}|${linea.consulta.fecha}|${linea.consulta.respuesta ?? ''}`} linea={linea} periodo={periodo} editable={editable} onResponder={responder} onQuitar={retirarConsulta} />
     ),
+    panelProducto: (
+      <ProductoDeLaVenta linea={linea} periodo={periodo} calculo={calculo} abierto={editandoProducto} urlPanel={`${lugar.pathname}${lugar.search}`}
+        recuperado={editandoProducto && lugar.state?.borrador ? lugar.state : null} onCerrar={() => cambiarProducto({ producto: '' })} />
+    ),
     formularioCorreccion: corrigiendo && (
       <FormularioCorreccion key={`${linea.id}|${corrigiendo.id ?? ''}`} linea={linea} periodo={periodo} calculo={calculo} recuperado={corrigiendo.escrito} urlVenta={urlVenta}
         onCerrar={() => setCorrigiendo(null)} onGuardada={onResuelta} />
     ),
   };
-}
-
-/** Panel lateral con el detalle de una línea y las acciones de revisión. */
-export function InspectorLinea({ linea, periodo, calculo, editable, onCerrar, onAmpliar, posicion, onAnterior, onSiguiente, onResuelta, onContinuar, quedan, vendedor }) {
-  const { consultando, corrigiendo, equivalentes, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion, motivo } = useRevision({ linea, periodo, calculo, editable, onResuelta });
-  const cuerpo = useRef(null);
-  useDeslizar(cuerpo, linea.id, posicion?.actual);
-
-  return (
-    <motion.aside className="inspector" aria-label="Detalle de la venta" data-recorrido="inspector" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }}>
-      {posicion && (
-        <div className="inspector__navegacion">
-          <IconButton etiqueta="Venta anterior" icono={IconAnterior} onClick={onAnterior} disabled={!onAnterior} motivo="Es la primera venta de la lista" />
-          <span>Venta <strong>{posicion.actual}</strong> de {posicion.total}</span>
-          <IconButton etiqueta="Venta siguiente" icono={IconSiguiente} onClick={onSiguiente} disabled={!onSiguiente} motivo="Es la última venta de la lista" />
-        </div>
-      )}
-      {!posicion && onContinuar && linea.estado !== ESTADO_LINEA.POR_REVISAR && (
-        <div className="inspector__navegacion">
-          <span>{plural(quedan, 'venta por revisar', 'ventas por revisar')}</span>
-          <Boton icono={IconSiguiente} onClick={onContinuar}>Revisar la siguiente</Boton>
-        </div>
-      )}
-      <div className="inspector__cabecera">
-        <div>
-          <p className="encabezado__antetitulo"><span><EnlaceDocumento linea={linea} calculo={calculo} />{vendedor && `, ${vendedor}`}</span></p>
-          <h2 className="inspector__titulo">{linea.descripcion}</h2>
-        </div>
-        <div className="inspector__botones">
-          {onAmpliar && <IconButton etiqueta="Ver en pantalla completa" icono={IconAmpliar} onClick={onAmpliar} />}
-          <IconButton etiqueta="Cerrar detalle" icono={IconCerrar} onClick={onCerrar} />
-        </div>
-      </div>
-
-      <div className="inspector__cuerpo" ref={cuerpo}>
-        <EstadoLinea estado={linea.estado} />
-        {linea.provis && <p className="nota"><Chip tono="info">Venta Provis</Chip> Su comisión no depende de la cuota y se deposita en su tarjeta.</p>}
-        {linea.paquete && !linea.paquete.faltan && <p className="nota"><Chip tono="info">Paquete</Chip> Se vendió con {linea.paquete.otras.join(' y ')}. {linea.paquete.lleva ? 'La comisión del paquete va en esta venta.' : 'La comisión del paquete va en otra de sus ventas.'}</p>}
-        {borradores}
-        {formularioConsulta}
-        {consulta}
-        {!corrigiendo && <VersionesVenta linea={linea} />}
-        {!corrigiendo && <CambioVenta cambio={linea.cambio} />}
-        {!corrigiendo && motivos.length > 0 && (
-          <div className="guia">
-            {motivos.map((o) => (
-              <div key={o} className="guia__item">
-                <p className="guia__que"><strong>{TEXTO_OBS[o].nombre}.</strong> {o === 'CLIENTE_EXCLUIDO' ? explicarMotivo(o, linea, { periodo }) : TEXTO_OBS[o].ayuda}</p>
-                {linea.estado === 'por-revisar' && <p className="guia__hacer"><span>Recomendación</span>{SUGERENCIA_OBS[o].texto}</p>}
-              </div>
-            ))}
-            <CompensacionEnCompra linea={linea} calculo={calculo} />
-            <PromocionDeLaVenta linea={linea} periodo={periodo} />
-          </div>
-        )}
-
-        {!corrigiendo && <ResultadoVenta linea={linea} calculo={calculo} />}
-
-        {!corrigiendo && <Antecedentes linea={linea} periodo={periodo} />}
-        {editable && !corrigiendo && linea.provis && <OtrasProvis linea={linea} periodo={periodo} calculo={calculo} />}
-
-        {formularioCorreccion}
-
-        {!corrigiendo && <NotaRevisada linea={linea} />}
-        {!corrigiendo && <DetalleCorreccion linea={linea} />}
-        {!corrigiendo && !consultando && motivo}
-
-        {!corrigiendo && linea.estado === ESTADO_LINEA.POR_REVISAR && equivalentes.length > 0 && !linea.observaciones.includes('NOTA_DE_CREDITO') && (
-          <details className="detalle-plegable">
-            <summary>{plural(equivalentes.length, 'venta igual', 'ventas iguales')} por revisar</summary>
-            <p className="nota">Mismo producto, precio y observación.</p>
-            <ul>{equivalentes.slice(0, 40).map((l) => <li key={l.id}><strong>{l.nombreVendedor}</strong> <span className="nota">{documento(l)}, {fecha(l.fecha)}, {cantidad(l.cantidad, l.unidad)}</span></li>)}
-              {equivalentes.length > 40 && <li className="nota">Y {equivalentes.length - 40} más</li>}</ul>
-          </details>
-        )}
-
-        <ComparadorPrecio venta={linea.precioVenta} real={linea.precioReal} minimo={linea.precioMinimo} />
-
-        {!corrigiendo && <CompararVenta key={`comparar|${linea.id}`} linea={linea} calculo={calculo} />}
-
-        {!corrigiendo && <CuentaVenta pasos={explicarVenta(linea)} />}
-
-        <Ficha filas={[
-          ['Fecha', fecha(linea.fecha)],
-          linea.cliente && ['Cliente', nombrePropio(linea.cliente)],
-          ['Vendedor', `${linea.nombreVendedor} (código ${linea.codigoVendedor})`],
-          ['Producto', `Código ${linea.codigoProducto}`],
-          ['Cantidad', cantidad(linea.cantidad, linea.unidad)],
-          ['Total de la venta', <Monto key="t" centimos={linea.total} simbolo />],
-          linea.formaPago && ['Forma de pago', linea.formaPago.trim()],
-          linea.listaPrecio && ['Lista de precios', `${linea.listaPrecio.lista ?? 'Lista sin nombre'}, desde el ${fecha(linea.listaPrecio.desde)}`],
-          ['Comisión 1 por unidad', <Monto key="c1" centimos={linea.comision1 ?? 0} simbolo />],
-          ['Comisión 2 por unidad', <Monto key="c2" centimos={linea.comision2 ?? 0} simbolo />],
-        ]} />
-      </div>
-
-      {editable && !corrigiendo && !consultando && (
-        <div className="inspector__acciones" data-recorrido="acciones-venta">
-          {accionesDisponibles().map(({ id, boton }) => <span key={id} data-accion={id} className={id === recomendada ? 'accion-recomendada' : undefined}>{boton}</span>)}
-        </div>
-      )}
-      {!editable && <p className="nota inspector__nota">El periodo está cerrado y sus ventas no se pueden corregir.</p>}
-    </motion.aside>
-  );
 }
 
 export { documento, soles };

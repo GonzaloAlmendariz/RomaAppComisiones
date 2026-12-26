@@ -7,8 +7,9 @@ const l = (estado, observaciones = [], extra = {}) => ({ estado, observaciones, 
 test('conteoPorEstado y progresoRevision', () => {
   const lineas = [l('calculada'), l('por-revisar', ['PRECIO_CERO']), l('calculada', ['NOTA_DE_CREDITO']), l('corregida'), l('excluida')];
   assert.deepEqual(conteoPorEstado(lineas), { calculada: 2, 'por-revisar': 1, corregida: 1, excluida: 1 });
-  assert.deepEqual(progresoRevision(lineas), { total: 4, pendientes: 1, resueltas: 3, fraccion: 0.75 });
-  assert.equal(progresoRevision([l('calculada')]).fraccion, 1);
+  assert.deepEqual(progresoRevision(lineas), { total: 5, pendientes: 3, resueltas: 2, fraccion: 0.4 });
+  assert.equal(progresoRevision([l('calculada', [], { revisada: true })]).fraccion, 1);
+  assert.deepEqual(progresoRevision(lineas, { cerrado: true }), { total: 5, pendientes: 0, resueltas: 5, fraccion: 1 });
 });
 
 test('pendientesPorMotivo ordena de mayor a menor y omite ceros', () => {
@@ -87,7 +88,7 @@ test('tareasPendientes pone primero los datos que faltan, del que afecta a más 
   const periodo = { id: '2026-09', desde: '2026-08-22', hasta: '2026-09-21', estado: 'en-revision', config: { cuotas: {} }, lineas };
   const t = tareasPendientes({ datos, periodo, calculo: { lineas, liquidaciones } });
   const m = Object.fromEntries(t.map((x) => [x.id, x.cantidad]));
-  assert.deepEqual(m, { carga: 0, revisar: 2, 'vendedores-desconocidos': 1, 'productos-desconocidos': 0, 'productos-sin-precio': 1, 'productos-sin-comision': 1, cuotas: 1, saldos: 0 });
+  assert.deepEqual(m, { carga: 0, revisar: 3, 'vendedores-desconocidos': 1, 'productos-desconocidos': 0, 'productos-sin-precio': 1, 'productos-sin-comision': 1, cuotas: 1, saldos: 0 });
   assert.deepEqual(t.map((x) => x.id).slice(-4), ['revisar', 'carga', 'productos-desconocidos', 'saldos']);
   const masPrecio = tareasPendientes({ datos, periodo, calculo: { lineas: [...lineas, lineas[0]], liquidaciones } });
   assert.deepEqual([masPrecio[0].id, masPrecio[0].ventas], ['productos-sin-precio', 2]);

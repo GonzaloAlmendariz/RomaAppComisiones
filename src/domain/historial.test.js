@@ -37,6 +37,12 @@ test('una corrección guarda el valor anterior, el nuevo, la persona y el efecto
   if (fila.efecto) assert.notEqual(fila.efecto.antes, fila.efecto.despues);
 });
 
+test('si el mismo documento figura en dos periodos, el cambio queda en el que se trabajaba', () => {
+  const conCopia = { ...datos, periodos: [{ ...datos.periodos[0], lineas: [...datos.periodos[0].lineas, periodo.lineas.find((l) => l.id === venta.id)] }, ...datos.periodos.slice(1)] };
+  const d = guardar(conCopia, m.todos(m.excluirLinea(periodo.id, venta.id), m.registrar({ accion: 'excluir-linea', linea: venta.id })));
+  assert.equal(d.historial.at(-1).periodo, periodo.id);
+});
+
 test('excluir una venta dice cuánto movió el total del vendedor', () => {
   const d = guardar(datos, m.todos(m.excluirLinea(periodo.id, venta.id), m.registrar({ accion: 'excluir-linea', linea: venta.id })), { codigo: venta.codigoVendedor, nombre: 'Ana' });
   const { efecto, cambios, titulo } = leerHistorial(d)[0];

@@ -24,7 +24,7 @@ const ESTADOS = {
   [RESPUESTA.RECIBIDO]: { nombre: 'Recibido', tono: 'exito' },
   [RESPUESTA.CONSULTA]: { nombre: 'Con consulta', tono: 'advertencia' },
   [RESPUESTA.SIN_RESPUESTA]: { nombre: 'Sin respuesta', tono: 'corregido' },
-  [RESPUESTA.POR_REVISAR]: { nombre: 'Por revisar', tono: 'advertencia' },
+  [RESPUESTA.POR_REVISAR]: { nombre: 'Con observación', tono: 'advertencia' },
 };
 const OPCIONES = [[RESPUESTA.RECIBIDO, 'Visto bueno'], [RESPUESTA.CONSULTA, 'Con consulta'], [RESPUESTA.SIN_RESPUESTA, 'Sin respuesta']];
 const NOTA = {
@@ -149,7 +149,7 @@ export function CierreDelPeriodo({ periodo, calculo }) {
       <>
         {pagos}
         <Banner tono="info" icono={IconAlDia} accion={enviar}>
-          <strong>No quedan ventas por revisar.</strong> Entrega a cada vendedor su liquidación en PDF y registra aquí su respuesta.
+          <strong>No quedan observaciones por resolver.</strong> Entrega a cada vendedor su liquidación en PDF y registra aquí su respuesta.
         </Banner>
       </>
     );
@@ -176,7 +176,7 @@ export function CierreDelPeriodo({ periodo, calculo }) {
 
   const n = s.respuestas.length;
   const dieron = s.respuestas.filter((r) => r.estado === RESPUESTA.RECIBIDO).length;
-  const motivo = s.porRevisar ? `${s.porRevisar === 1 ? 'Queda' : 'Quedan'} ${plural(s.porRevisar, 'venta', 'ventas')} por revisar`
+  const motivo = s.porRevisar ? `${s.porRevisar === 1 ? 'Queda' : 'Quedan'} ${plural(s.porRevisar, 'venta', 'ventas')} con observación por resolver`
     : s.faltan ? `${s.faltan === 1 ? 'Falta' : 'Faltan'} ${plural(s.faltan, 'respuesta', 'respuestas')}`
       : s.reglasPorConfirmar ? 'Faltan confirmar las reglas de cálculo' : undefined;
   const elegido = s.respuestas.find((r) => r.codigo === panel);
@@ -195,8 +195,8 @@ export function CierreDelPeriodo({ periodo, calculo }) {
     { id: 'estado', titulo: 'Visto bueno', valor: (r) => ESTADOS[r.estado].nombre,
       celda: (r) => (
         <span className="celda-doble cierre__estado">
-          <Chip tono={ESTADOS[r.estado].tono}>{r.estado === RESPUESTA.POR_REVISAR ? plural(r.porRevisar, 'venta por revisar', 'ventas por revisar') : ESTADOS[r.estado].nombre}</Chip>
-          {r.estado === RESPUESTA.CONSULTA && r.porRevisar > 0 && <span className="nota">Tiene {plural(r.porRevisar, 'venta', 'ventas')} por revisar.</span>}
+          <Chip tono={ESTADOS[r.estado].tono}>{r.estado === RESPUESTA.POR_REVISAR ? plural(r.porRevisar, 'venta con observación', 'ventas con observación') : ESTADOS[r.estado].nombre}</Chip>
+          {r.estado === RESPUESTA.CONSULTA && r.porRevisar > 0 && <span className="nota">Tiene {plural(r.porRevisar, 'venta', 'ventas')} con observación.</span>}
           {r.nota && <span className="nota">{r.nota}</span>}
           {r.estado === RESPUESTA.PENDIENTE && r.totalAntes !== undefined && <span className="nota">El total cambió después de su respuesta.</span>}
         </span>

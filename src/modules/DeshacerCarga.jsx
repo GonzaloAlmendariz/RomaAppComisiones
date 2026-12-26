@@ -101,7 +101,7 @@ function VistaPrevia({ r, efecto, origen }) {
 
       {efecto && (
         <Efecto titulo="Resultado al deshacer" filas={[
-          ['Ventas por revisar', efecto.porRevisar, (n) => numero(n, 0)],
+          ['Ventas con observación', efecto.porRevisar, (n) => numero(n, 0)],
           [nombreTotal(r.periodo), efecto.total],
         ]} />
       )}

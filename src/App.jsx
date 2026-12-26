@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { progresoRevision } from './domain/analisis.js';
 import { desplazarPeriodo, lineasPeriodo, nombrePeriodo, periodoPorId } from './domain/periodo.js';
 import { ICONO_MODULO, IconAgregar, IconAjustes, IconDesplegar, IconInfo, IconPeriodo, IconProblema } from './lib/icons.js';
 import { modulosDeSeccion, pantallaDe, REDIRECCIONES, rutaDe, SECCIONES } from './navigation.js';
@@ -154,7 +155,7 @@ function Shell() {
   const [reportando, setReportando] = useState(null);
   const alReportar = ReportarProblema && enLinea && !deSoporte ? () => setReportando(true) : null;
   const guiar = useGuiaDeTareas();
-  const porRevisar = calculo.lineas.filter((l) => l.estado === 'por-revisar').length;
+  const porRevisar = progresoRevision(calculo.lineas, { cerrado: periodo.estado === 'cerrado' }).pendientes;
   useOnda();
   // Un periodo posterior entra desde la derecha y uno anterior, desde la izquierda.
   useDeslizar(contenido, idPeriodo, idPeriodo);

@@ -23,7 +23,7 @@ export const NOMBRE_ESTADO_PERIODO = Object.freeze({
 
 export const NOMBRE_ESTADO_VENTA = Object.freeze({
   [ESTADO_LINEA.CALCULADA]: 'Calculada',
-  [ESTADO_LINEA.POR_REVISAR]: 'Por revisar',
+  [ESTADO_LINEA.POR_REVISAR]: 'Con observación',
   [ESTADO_LINEA.CORREGIDA]: 'Corregida',
   [ESTADO_LINEA.EXCLUIDA]: 'Excluida',
 });
@@ -51,7 +51,7 @@ export function avisosDelReporte({ demo, periodo, porRevisar, porConfirmar }) {
     demo && 'Datos de demostración. Ningún nombre ni monto es real.',
     periodo.config.porConfirmar && 'Montos provisionales. Las reglas de cálculo del periodo están por confirmar.',
     porConfirmar > 0 && `${ventas(porConfirmar)} con precio o comisión del producto por confirmar.`,
-    porRevisar > 0 && periodo.estado !== 'cerrado' && `Borrador. ${porRevisar === 1 ? 'Queda' : 'Quedan'} ${ventas(porRevisar)} por revisar y las cifras pueden cambiar.`,
+    porRevisar > 0 && periodo.estado !== 'cerrado' && `Borrador. ${porRevisar === 1 ? 'Queda' : 'Quedan'} ${ventas(porRevisar)} con observación por resolver y las cifras pueden cambiar.`,
   ].filter(Boolean);
 }
 

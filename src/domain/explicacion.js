@@ -137,7 +137,7 @@ export function explicarVenta(l) {
     sobre.texto = l.sobreprecio === null ? 'No se puede calcular sin el precio real.' : 'A precio cero no hay sobreprecio.';
   } else {
     const diferencia = l.precioVenta - l.precioReal;
-    sobre.texto = 'Se suma al de sus otras ventas. Se descuenta solo si el saldo del periodo es negativo.';
+    sobre.texto = 'Se suma al de los demás productos de la misma compra. Si la compra queda en contra, la diferencia se descuenta de la comisión.';
     sobre.operaciones.push(
       operacion([t('Precio de venta', l.precioVenta), masMenos('Precio real', -l.precioReal)], 'Diferencia por unidad', diferencia),
       operacion([t('Diferencia por unidad', diferencia), cantidad], 'Sobreprecio', l.sobreprecio),
@@ -189,7 +189,7 @@ function pasoComisiones(liq, lineas, fila) {
     if (liq.provis.exceso) avisos.push(`Como no alcanzó la cuota, de la comisión Provis se pagan ${soles(liq.provis.deposito)}. Los otros ${soles(liq.provis.exceso)} no se pagan.`);
   }
   if (liq.provis?.agregado) avisos.push(`Incluye ${soles(liq.provis.agregado)} de comisión Provis escritos a mano, que no están en sus ventas marcadas.`);
-  if (liq.porRevisar) avisos.push(liq.porRevisar === 1 ? 'Queda 1 venta por revisar. El monto puede cambiar.' : `Quedan ${liq.porRevisar} ventas por revisar. El monto puede cambiar.`);
+  if (liq.porRevisar) avisos.push(liq.porRevisar === 1 ? 'Queda 1 venta con observación por resolver. El monto puede cambiar.' : `Quedan ${liq.porRevisar} ventas con observación por resolver. El monto puede cambiar.`);
   const ajuste = (liq.provis?.agregado ?? 0) - (liq.provis?.exceso ?? 0);
   return {
     id: 'comisiones', titulo: 'Comisiones', avisos, provisional: null,

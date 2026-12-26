@@ -2,7 +2,7 @@
 // una de cada motivo, para que se pueda terminar. Vive solo en la memoria: nunca se guarda ni va en las copias.
 
 import { AVANCE, avancePorVendedor } from './avanceVentas.js';
-import { calcularPeriodo, ESTADO_LINEA } from './calculo.js';
+import { calcularPeriodo, ESTADO_LINEA, faltaRevisar } from './calculo.js';
 import { situacionDelCierre, RESPUESTA } from './cierre.js';
 import { datosDemo } from './demo.js';
 import { OBS } from './observaciones.js';
@@ -96,6 +96,17 @@ function conTrabajador(lineas, calculadas) {
   return lineas.map((l, n) => (n === i ? { ...l, ...TRABAJADOR } : l));
 }
 
+/** De las ventas sin observaciones quedan dos por revisar y las demás ya se revisaron, para que la práctica sea corta. */
+const SIN_OBSERVACION = 2;
+function casiRevisadas(lineas, calculadas) {
+  let quedan = SIN_OBSERVACION;
+  return lineas.map((l, i) => {
+    if (porRevisar(calculadas[i]) || !faltaRevisar(calculadas[i])) return l;
+    quedan -= 1;
+    return quedan >= 0 ? l : { ...l, revisada: true };
+  });
+}
+
 const instante = (fecha) => `${fecha}T15:00:00.000Z`;
 
 /** Datos de la práctica en el momento pedido del mes. */
@@ -123,12 +134,13 @@ export function datosPractica(momento = MOMENTO.REVISION) {
   });
 
   const previo = conPeriodo({ lineas: conDevolucion(mesPorRevisar(datos, actual)) });
-  const enRevision = conPeriodo({ lineas: conTrabajador(previo.periodos.at(-1).lineas, calcularPeriodo(previo, previo.periodos.at(-1)).lineas) });
+  const conTodo = conPeriodo({ lineas: conTrabajador(previo.periodos.at(-1).lineas, calcularPeriodo(previo, previo.periodos.at(-1)).lineas) });
+  const enRevision = conPeriodo({ lineas: casiRevisadas(conTodo.periodos.at(-1).lineas, calcularPeriodo(conTodo, conTodo.periodos.at(-1)).lineas) });
   if (momento === MOMENTO.REVISION) return enRevision;
 
   const { lineas } = calcularPeriodo(enRevision, enRevision.periodos.at(-1));
   const revisadas = enRevision.periodos.at(-1).lineas.flatMap((l, i) => {
-    if (!porRevisar(lineas[i])) return [l];
+    if (!porRevisar(lineas[i])) return [faltaRevisar(lineas[i]) ? { ...l, revisada: true } : l];
     return tiene(lineas[i], SIN_MONTO) ? [] : [{ ...l, revisada: true, ...(tiene(lineas[i], [OBS.CLIENTE_EXCLUIDO]) ? { clienteCuenta: true } : {}) }];
   });
   // Al terminar el mes ya se comprobó que quienes dejaron de vender antes no tienen ventas por cargar.

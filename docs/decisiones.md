@@ -28,7 +28,7 @@ comunicar:
 
 | Significado | Uso |
 |---|---|
-| Estado de la línea | Calculada, Por revisar, Corregida a mano, Excluida |
+| Estado de la línea | Calculada, Con observación, Corregida a mano, Excluida |
 | Signo del monto | Sobreprecio o ajuste negativo frente a positivo |
 | Avance de cuota | Bajo el nivel 1, nivel 1 alcanzado, nivel 2 alcanzado |
 | Estado del periodo | En carga, En revisión, En visto bueno, Cerrado |
@@ -433,7 +433,7 @@ Gonzalo pidió que la encargada no arme su Excel a mano y que el de la app sea u
 - **La hoja de cada vendedor sigue el orden de su Excel:** las ventas como vienen de SIEERP, luego el precio real,
   las dos comisiones, la que se paga, el sobreprecio y las observaciones, y al pie la cuota y la liquidación.
 - **Fórmulas:** la liquidación se calcula sobre la columna Comisión. Si se corrige una venta, el total cambia.
-- **Observaciones:** "PR" en las ventas Provis, como ella las marca. Lo que falta revisar empieza con "Por revisar".
+- **Observaciones:** "PR" en las ventas Provis, como ella las marca. Lo que falta resolver empieza con "Con observación".
   Que un vendedor no alcanzó la cuota se dice una vez, al pie, y no en cada venta.
 - **Salieron de esa hoja** las tarjetas de cifras, el cálculo contado en frases, la lista de precios, la unidad y el
   estado. Están en "Todas las ventas", en el PDF o en la app.
@@ -546,8 +546,8 @@ persona confirma. Ninguna propuesta cambia un pago por sí sola.
 
 ### Compra del cliente (2026-12-26)
 
-Definido por Gonzalo con la encargada. Ella no revisa producto por producto: reúne lo que un cliente llevó en un día y
-mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo marca con un color por compra.
+Definido por Gonzalo con la encargada. Ella reúne lo que un cliente llevó en un día, revisa cada producto con su
+sobreprecio y, con la suma, mira si la compra se vendió al precio que correspondía. En su Excel lo marca con un color por compra.
 
 - **Compra** (`src/domain/compras.js`): mismo vendedor, cliente y día, en uno o varios documentos. Sin un cliente
   identificado, cada documento es una compra. Una nota de crédito va con la compra que devuelve.
@@ -563,14 +563,42 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
 - **Retención:** Gonzalo eligió que lo que no se compensa se reste antes de la retención. Con S/ 1 menos de precio y S/ 1
   de comisión, el vendedor recibe cero. La fila "Sobreprecio sin compensar" conserva su lugar, para que la liquidación
   siga el orden del Excel. Si se eligió el sobreprecio del Excel de comisiones, se retiene como en el Excel.
-- **Pantalla completa:** se pasa de una compra a otra. Al abrirla se ve el resultado, el pago al vendedor con su cuenta y
-  los productos por documento. El detalle de un producto se abre debajo de su fila, como en una tabla agrupada de Excel.
-  A la derecha va primero la decisión sobre la compra entera y después la del producto elegido. "Marcar 3 como
-  revisados" no toca los que necesitan un dato, y no aparece si falta un precio real. Hay una sola acción principal.
-- **Fila de compras:** en ámbar, las que tienen algo por resolver (un dato, un monto sin compensar o una posible
-  exclusión). En azul, las que solo falta confirmar. La cantidad de cada una se lee al lado.
+- **Pantalla completa:** se lee de arriba abajo y de izquierda a derecha, en el orden en que se decide. Arriba, los
+  vendedores con su avance. A la izquierda, las compras del elegido. Al centro, la compra: resultado, cada venta por
+  documento, el pago y, al final, el cálculo de la venta elegida. A la derecha, la decisión. Lo recomendado es el único
+  botón lleno y lo demás va en una lista.
+- **Producto por producto:** no hay un botón que confirme la compra de una vez. La decisión nombra el producto, su lugar
+  en la compra y su sobreprecio. La tabla "Sobreprecio de cada producto" da el precio de venta, el real y la diferencia
+  de cada uno, dice cuáles ya se revisaron y termina en la suma de la compra. En el panel, por su ancho, conserva
+  el nombre y el sobreprecio.
+- **Boletas y ventas:** cada documento tiene su contenedor, con su cantidad de productos y su total. Dentro, cada venta va
+  en el suyo con sus datos rotulados: precio de venta y total, precio real, sobreprecio con la diferencia por unidad y
+  comisión. Gonzalo lo pidió porque en una tabla las ventas se confundían. Las barras comparten escala y punto de inicio.
+- **Detalle siempre a la vista:** cada venta muestra su motivo, la comparación de precios, lo que deja al vendedor y los
+  datos de SIEERP, esté elegida o no. En la revisión no hay desplegables, porque quien la usa no reconoce el signo ">" como
+  un botón. Por lo mismo, todo botón de la revisión lleva su texto: "Anterior", "Siguiente", "Revisar esta venta", "Cerrar".
+  De una lista larga se ven los cinco casos más cercanos y se dice cuántos quedan.
+- **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
+  dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa
+  a icono. Reemplaza la hilera de números, que no decía de quién era cada compra.
+- **Ventana baja:** hasta 45rem de alto, la cabecera de la compra va en una línea y se reducen los espacios, para que los
+  productos se vean sin desplazar en la laptop de la encargada.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
-- **Panel lateral:** el número del documento abre la compra completa.
+- **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras.
+  "Observaciones" muestra todas las de la compra, una por línea, y las celdas se centran a lo alto. El
+  panel muestra la misma compra que la pantalla completa. Por su ancho, pone las cifras de cada venta en dos columnas
+  y las decisiones dentro de la venta elegida. El avance y el número del menú siguen contando ventas, porque
+  la decisión se guarda por venta. Al resolver una se sigue con las otras de la compra y después con la compra siguiente.
+  En Vendedores la lista es por venta, porque es la de la liquidación, y el panel también abre la compra.
+- **Se revisan todas las ventas** (2026-12-26): la encargada mira todas las compras, no solo las que la app señala. La
+  lista, la pantalla completa, el avance y el número del menú cuentan todas (`faltaRevisar`). La observación aparece solo
+  donde la hay y el filtro separa las compras con y sin observaciones. Los productos de una compra se revisan en su
+  orden. Para el visto bueno y el cierre se sigue exigiendo solo resolver las observaciones, y los
+  reportes salen como borrador por la misma causa. En esas pantallas se dice "con observación" y no "por revisar".
+- **Acciones del panel:** al pie queda solo la recomendada. Las demás van con el producto, para que en una laptop el
+  detalle conserve su espacio.
+- **Producto desde la revisión:** "Editar producto" abre el mismo formulario del catálogo encima de la compra, en el
+  precio que rige en la fecha de la venta. Al guardar o cerrar se sigue en la misma compra.
 - **Excel de entrega:** las ventas van ordenadas por compra, con su número y un fondo que alterna. La primera fila de
   cada una dice cuánto faltó compensar, con su fórmula.
 
@@ -586,7 +614,7 @@ Lo que se escribe no se pierde al cerrar, retroceder, pasar de caso o cerrar la 
 - **Salida:** solo se quita al guardar o con "Descartar borrador", la única acción que pide
   confirmación. Estos formularios dicen "Cerrar" y no "Cancelar", porque cerrar no descarta.
 - **A la vista:** bloque en la venta con lo escrito, su fecha y "Continuar"; "Con borrador" en la
-  lista y como filtro de motivo; un punto en la pieza del caso a pantalla completa.
+  lista y como filtro de motivo; un punto en la compra a pantalla completa.
 - **Sin efecto en los datos:** no cambia montos ni estados. Va en las copias de seguridad.
 - Solo guarda los campos que cambiaron. Si una carga cambia los demás, el formulario usa los vigentes.
 - Una respuesta a medias se guarda con la venta al marcarla como revisada o excluirla.

@@ -8,6 +8,19 @@ export const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion:
 export const desplazado = (desde) => (sinMovimiento() ? desde.replace(/\(.*\)/, '(0%)') : desde);
 const mover = (nodo, cuadros, opciones) => { if (nodo && !sinMovimiento()) nodo.animate(cuadros, { duration: 280, easing: SALIDA, ...opciones }); };
 
+/**
+ * Lleva un elemento a la vista dentro de la caja que lo desplaza, sin mover la pantalla que la contiene.
+ * scrollIntoView también desplaza los marcos que solo recortan y deja la pantalla completa fuera de lugar.
+ */
+export function llevarALaVista(nodo, lugar = 'start') {
+  let caja = nodo?.parentElement;
+  while (caja && !(/auto|scroll/.test(getComputedStyle(caja).overflowY) && caja.scrollHeight > caja.clientHeight)) caja = caja.parentElement;
+  if (!caja) return;
+  const [n, c] = [nodo.getBoundingClientRect(), caja.getBoundingClientRect()];
+  const margen = lugar === 'center' ? Math.max(0, (c.height - n.height) / 2) : parseFloat(getComputedStyle(nodo).scrollMarginBlockStart) || 0;
+  caja.scrollBy({ top: n.top - c.top - margen, behavior: sinMovimiento() ? 'auto' : 'smooth' });
+}
+
 const PULSABLES = '.boton, .acceso, .tarea__boton, .kpi--enlace, .barras__fila--accion, .filtro-lista__boton, .filtro-lista__opcion, .filtro-segmentos__opcion, .riel__enlace, .mapa-calculo__paso, .tabla__abrir, .zona-archivo';
 
 /** Al pulsar, una onda sale del punto donde está el cursor. Un solo oyente para toda la app. */

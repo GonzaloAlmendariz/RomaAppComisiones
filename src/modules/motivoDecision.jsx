@@ -2,7 +2,7 @@
 // antes de decidir, porque al decidir se abre la venta siguiente. También se puede anotar después.
 
 import { useEffect, useMemo, useState } from 'react';
-import { ESTADO_LINEA } from '../domain/calculo.js';
+import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { MOTIVOS_DE_LA_VENTA, MOTIVOS_DEL_CLIENTE } from '../domain/clientes.js';
 import { decisionDe } from '../domain/antecedentes.js';
 import { fechaHora } from '../lib/formato.js';
@@ -31,7 +31,7 @@ export function useMotivo({ linea, periodo, editable, onGuardar }) {
   const tomar = () => { borrador.terminar(); return detalle(); };
   // Una corrección tiene su propio motivo, junto a los montos.
   const conMotivo = linea.estado !== ESTADO_LINEA.CORREGIDA;
-  const decidida = linea.estado !== ESTADO_LINEA.POR_REVISAR && Boolean(decisionDe(linea));
+  const decidida = !faltaRevisar(linea) && Boolean(decisionDe(linea));
 
   let campo = null;
   if (conMotivo && editable && (abierto || borrador.hayBorrador)) {
@@ -45,12 +45,12 @@ export function useMotivo({ linea, periodo, editable, onGuardar }) {
           : <p className="nota">Se guarda con la decisión que elijas.</p>}
       </form>
     );
-  } else if (conMotivo && (guardado || (editable && (decidida || linea.estado === ESTADO_LINEA.POR_REVISAR)))) {
+  } else if (conMotivo && (guardado || (editable && (decidida || faltaRevisar(linea))))) {
     const { persona, fecha: cuando } = linea.motivoDecision ?? {};
     campo = (
       <div className="motivo motivo--cerrado" data-recorrido="motivo">
         {guardado && <p>Motivo: {guardado} <span className="nota">{[persona, cuando && fechaHora(cuando)].filter(Boolean).join(', ')}</span></p>}
-        {editable && <Boton variante="fantasma" icono={guardado ? undefined : IconAgregar} onClick={() => setAbierto(true)}>{guardado ? 'Cambiar motivo' : 'Anotar motivo'}</Boton>}
+        {editable && <Boton icono={guardado ? undefined : IconAgregar} onClick={() => setAbierto(true)}>{guardado ? 'Cambiar motivo' : 'Anotar motivo'}</Boton>}
       </div>
     );
   }
