@@ -564,13 +564,16 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
   de comisión, el vendedor recibe cero. La fila "Sobreprecio sin compensar" conserva su lugar, para que la liquidación
   siga el orden del Excel. Si se eligió el sobreprecio del Excel de comisiones, se retiene como en el Excel.
 - **Pantalla completa:** se lee de arriba abajo y de izquierda a derecha, en el orden en que se decide. Arriba, los
-  vendedores con su avance. A la izquierda, las compras del elegido. Al centro, la compra: resultado, pago, productos por
-  documento y, debajo de ellos, el detalle del producto elegido. A la derecha, el motivo y la decisión. El detalle no se
-  abre entre los productos, para que la compra se vea entera. "Marcar 3 como revisados" no toca los que necesitan un dato,
+  vendedores con su avance. A la izquierda, las compras del elegido. Al centro, la compra: resultado, cada venta por
+  documento, el pago y, al final, el cálculo de la venta elegida. A la derecha, la decisión. "Marcar 3 como revisados" no toca los que necesitan un dato,
   y no aparece si falta un precio real. Lo recomendado es el único botón lleno y lo demás va en una lista.
 - **Boletas y ventas:** cada documento tiene su contenedor, con su cantidad de productos y su total. Dentro, cada venta va
   en el suyo con sus datos rotulados: precio de venta y total, precio real, sobreprecio con la diferencia por unidad y
   comisión. Gonzalo lo pidió porque en una tabla las ventas se confundían. Las barras comparten escala y punto de inicio.
+- **Detalle siempre a la vista:** cada venta muestra su motivo, la comparación de precios, lo que deja al vendedor y los
+  datos de SIEERP, esté elegida o no. En la revisión no hay desplegables, porque quien la usa no reconoce el signo ">" como
+  un botón. Por lo mismo, todo botón de la revisión lleva su texto: "Anterior", "Siguiente", "Revisar esta venta", "Cerrar".
+  De una lista larga se ven los cinco casos más cercanos y se dice cuántos quedan.
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa
   a icono. Reemplaza la hilera de números, que no decía de quién era cada compra.
@@ -578,8 +581,8 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
   productos se vean sin desplazar en la laptop de la encargada.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
 - **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras. El
-  panel muestra la misma compra que la pantalla completa. Por su ancho, abre el detalle debajo de la fila del producto y
-  pone los dos precios bajo su nombre. El avance y el número del menú siguen contando ventas, porque
+  panel muestra la misma compra que la pantalla completa. Por su ancho, pone las cifras de cada venta en dos columnas
+  y las decisiones dentro de la venta elegida. El avance y el número del menú siguen contando ventas, porque
   la decisión se guarda por venta. Al resolver una se sigue con las otras de la compra y después con la compra siguiente.
   En Vendedores la lista es por venta, porque es la de la liquidación, y el panel también abre la compra.
 - **Acciones del panel:** al pie queda solo la recomendada. Las demás van con el producto, para que en una laptop el

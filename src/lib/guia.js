@@ -452,7 +452,7 @@ const TAREAS = [
     titulo: 'Ver la compra completa de un cliente', resumen: 'Ves todo lo que llevó ese día, en una o varias boletas, y si unos productos compensan a otros.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Abre la compra', texto: 'Al abrir una fila ves todos los productos de la compra, con el precio de venta, el precio real y el sobreprecio de cada uno. Arriba dice si la compra se compensa.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Aquí se revisa una compra a la vez. Haz clic en un producto para ver su detalle.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Aquí se revisa una compra a la vez. Cada venta muestra sus precios y su cuenta. Con "Revisar esta venta" decides sobre ella.' },
     ],
   },
   {

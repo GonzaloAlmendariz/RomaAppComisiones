@@ -150,7 +150,7 @@ export function PromocionDeLaVenta({ linea, periodo, className = 'guia__item' })
 }
 
 /**
- * Datos ya cargados que ayudan a decidir. Se abre el que responde al motivo de la venta.
+ * Datos ya cargados que ayudan a decidir. Siempre a la vista.
  * enCaso: a pantalla completa, donde la compra ya tiene su lugar
  */
 export function CompararVenta({ linea, calculo, enCaso = false }) {
@@ -163,35 +163,35 @@ export function CompararVenta({ linea, calculo, enCaso = false }) {
     <section className="comparaciones" aria-label="Datos para comparar" data-recorrido="comparar">
       <h3 className="region__titulo">Datos para comparar</h3>
       {devuelta && (
-        <details className="detalle-plegable" open>
-          <summary>Venta que devuelve</summary>
+        <div className="bloque-datos">
+          <h4>Venta que devuelve</h4>
           <Origen devuelta={devuelta} linea={linea} />
-        </details>
+        </div>
       )}
       {enCaso ? null : doc.ventas.length > 0 ? (
-        <details className="detalle-plegable" open={porCompensar}>
-          <summary>{plural(doc.ventas.length, 'venta más', 'ventas más')} en el mismo documento</summary>
+        <div className="bloque-datos">
+          <h4>{plural(doc.ventas.length, 'venta más', 'ventas más')} en el mismo documento</h4>
           <p className="nota">Sobreprecio de todo el documento: <strong>{soles(doc.sobreprecio)}</strong></p>
           <Ventas ventas={doc.ventas} detalle={(l) => ({ titulo: l.descripcion, nota: cantidad(l.cantidad, l.unidad) })} />
-        </details>
+        </div>
       ) : <p className="nota">Es la única venta de su documento.</p>}
       {producto.ventas.length > 0 ? (
-        <details className="detalle-plegable" open={tiene('BAJO_PRECIO_MINIMO', 'SIN_PRECIO_REAL')}>
-          <summary>{plural(producto.ventas.length, 'venta más', 'ventas más')} de este producto</summary>
+        <div className="bloque-datos">
+          <h4>{plural(producto.ventas.length, 'venta más', 'ventas más')} de este producto</h4>
           <p className="nota">{producto.minimo === producto.maximo ? `Todas a ${soles(producto.minimo)}.` : `Precio de venta entre ${soles(producto.minimo)} y ${soles(producto.maximo)}.`} Primero, las de fecha más cercana.</p>
           <Ventas ventas={producto.ventas} detalle={(l) => ({ titulo: `${documento(l)}, ${fechaCorta(l.fecha)}`, nota: nombrePropio(l.nombreVendedor) })} />
-        </details>
+        </div>
       ) : <p className="nota">No hay más ventas de este producto en el periodo.</p>}
       {porCompensar && !enCaso && (
-        <details className="detalle-plegable" open>
-          <summary>Sobreprecio de la compra</summary>
+        <div className="bloque-datos">
+          <h4>Sobreprecio de la compra</h4>
           <Ficha filas={[
             ['A favor', <Monto key="f" centimos={compra.aFavor} simbolo />],
             ['En contra', <Monto key="c" centimos={-compra.enContra} simbolo />],
             ['Resultado', <Monto key="s" centimos={compra.resultado} simbolo fuerte />],
           ]} />
           <p className="nota">{compra.resultado < 0 ? 'No alcanza a compensar lo vendido bajo el precio real.' : 'Compensa lo vendido bajo el precio real.'}</p>
-        </details>
+        </div>
       )}
     </section>
   );

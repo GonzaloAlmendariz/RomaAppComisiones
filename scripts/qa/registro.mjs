@@ -543,8 +543,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   comprobar('del fin de un vendedor se continúa con otro', (await p.locator('.caso-vendedor').nth(1).getAttribute('aria-current')) === 'true');
 
   const comparar = p.locator('.comparar a');
-  await p.getByText('Más datos de la venta').click();
-  await p.locator('.comparaciones summary').first().click();
+  comprobar('todo el detalle está a la vista', (await p.locator('.caso details').count()) === 0);
   if (await comparar.first().isVisible()) { await comparar.first().click(); await p.waitForTimeout(500); }
   const abierta = caso();
   await p.keyboard.press('Escape');
@@ -559,11 +558,12 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   const titulo = () => p.locator('.compra__resultado h3').first().innerText();
   const antes = { titulo: await titulo(), documentos: await documentos.count() };
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
-  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.caso-detalle').isVisible() && (await p.locator('.caso-decision').innerText()).includes(await p.locator('.compra__producto--actual strong').innerText()));
+  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago').innerText()) && await p.locator('.caso-detalle').isVisible() && (await p.locator('.caso-decision').innerText()).includes(await p.locator('.compra__producto--actual strong').innerText()));
 
   const ventas = await p.locator('.compra__boleta .compra__venta').evaluateAll((v) => v.map((n) => [...n.querySelectorAll('.compra__cifra dt')].map((d) => d.textContent).join()));
   comprobar('cada venta va dentro de su documento, con sus datos rotulados', ventas.length > 1 && ventas.every((v) => v === 'Precio de venta,Precio real,Sobreprecio,Comisión'), ventas.join(' | '));
 
+  comprobar('cada venta muestra su detalle sin abrirla', (await p.locator('.compra__venta .venta-detalle').count()) === ventas.length);
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
   await panel.waitFor();
   await panel.locator('.unir-compra__opcion').last().click();

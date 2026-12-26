@@ -33,8 +33,8 @@
 /* ───────── Compras del vendedor ───────── */
 .caso-compras { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
 .caso-navegacion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); padding: var(--espacio-3) var(--espacio-3) var(--espacio-2) var(--espacio-4); }
-.caso-navegacion .boton-icono { flex: none; border: 1px solid var(--color-borde-fuerte); background: var(--color-superficie-1); color: var(--color-primario); }
-.caso-navegacion__lugar { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
+.caso-navegacion > .boton { flex: 1 1 0; min-inline-size: 0; justify-content: center; gap: var(--espacio-1); padding-inline: var(--espacio-1); }
+.caso-navegacion__lugar { flex-basis: 100%; font-variant-numeric: tabular-nums; }
 .caso-fila { display: flex; flex-direction: column; min-block-size: 0; }
 .caso-fila__leyenda { display: flex; flex-wrap: wrap; gap: 0 var(--espacio-3); padding: 0 var(--espacio-4) var(--espacio-3); border-block-end: 1px solid var(--color-borde); font-size: var(--texto-nota); color: var(--color-tinta-2); white-space: nowrap; }
 .caso-fila__leyenda > span { display: flex; align-items: center; gap: var(--espacio-1); }
@@ -78,7 +78,7 @@
 
 .caso-motivos { display: grid; gap: var(--espacio-3); padding: var(--espacio-3); border-radius: var(--radio-tarjeta); background: var(--color-advertencia-fondo); }
 .caso-motivo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espacio-1) var(--espacio-2); align-items: center; color: var(--color-advertencia-texto); }
-.caso-motivo h4 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
+.caso-motivo h5 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
 .caso-motivo p { grid-column: 1 / -1; color: var(--color-tinta-1); text-wrap: pretty; }
 
 .caso-bloque { padding-block: var(--espacio-5) 0; }
@@ -198,12 +198,10 @@
 .balance__barra--contra { inset-inline-end: 50%; background: var(--color-dato-negativo); }
 .balance__barra { transition: opacity var(--duracion-normal) var(--curva-salida); }
 .compra__notas { display: grid; gap: var(--espacio-2); }
-.resultado-venta { display: grid; gap: var(--espacio-2); }
+.resultado-venta { display: grid; align-content: start; gap: var(--espacio-2); }
 .resultado-venta h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 
 
-.caso-mas { display: grid; gap: var(--espacio-5); padding-block-start: var(--espacio-4); }
-.caso-mas h3 { margin-block-end: var(--espacio-2); }
 .compra { display: grid; gap: var(--espacio-4); }
 .compra h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 .compra__documento .icono { color: var(--color-primario); }
@@ -236,14 +234,11 @@
 
 .compra__sello .icono { inline-size: var(--icono-grande); block-size: var(--icono-grande); }
 
-/* ───────── Pago por la compra: el monto a la vista y su cuenta al abrirlo ───────── */
-.compra__pago { grid-column: 1 / -1; margin-block-end: calc(var(--espacio-2) * -1); padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde-fuerte); }
-.compra__pago > summary { display: flex; align-items: center; gap: var(--espacio-2); min-block-size: var(--alto-estandar); list-style: none; cursor: pointer; }
-.compra__pago > summary::-webkit-details-marker { display: none; }
-.compra__pago > summary > strong { margin-inline-start: auto; font-size: var(--texto-seccion); font-variant-numeric: tabular-nums; }
-.compra__pago > summary:hover { color: var(--color-primario); }
-.compra__flecha { flex: none; color: var(--color-primario); transform: rotate(-90deg); transition: transform var(--duracion-normal) var(--curva-salida); }
-:is(.compra__pago[open] > summary, .compra__producto--actual) .compra__flecha { transform: none; }
+/* ───────── Pago por la compra ───────── */
+.compra__recibe { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: var(--espacio-3); padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde-fuerte); }
+.compra__recibe > strong { font-size: var(--texto-seccion); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.compra__recibe > strong:not(.compra__contra) { color: var(--color-tinta-1); }
+.compra__pago { display: grid; gap: var(--espacio-2); padding: var(--espacio-4); border: 1px solid var(--color-borde); border-radius: var(--radio-tarjeta); }
 
 /* ───────── Un contenedor por boleta y, dentro, uno por venta ───────── */
 .compra__documentos { display: grid; gap: var(--espacio-4); }
@@ -271,7 +266,23 @@
 .compra__cifra > dd { margin: 0; }
 .compra__cifra > dt + dd { display: flex; align-items: center; gap: var(--espacio-3); font-weight: var(--peso-fuerte); white-space: nowrap; }
 .compra__cifra > dd:has(> .balance) { display: grid; grid-template-columns: 11ch minmax(0, 1fr); }
-.compra__detalle { padding: var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
+.compra__elegida { flex: none; font-size: var(--texto-nota); font-weight: var(--peso-fuerte); color: var(--color-primario); }
+.compra__decision { margin: 0 var(--espacio-4) var(--espacio-3); padding: var(--espacio-3); border-radius: var(--radio-control); background: var(--color-primario-suave); }
+.venta-detalle { display: grid; gap: var(--espacio-3); padding: 0 var(--espacio-4) var(--espacio-4); }
+.venta-detalle h5 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
+.venta-detalle__cuentas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espacio-4); padding-block-start: var(--espacio-3); border-block-start: 1px solid var(--color-borde); font-size: var(--texto-nota); }
+.venta-detalle__cuentas > * { min-inline-size: 0; }
+.venta-detalle__cuentas > :only-child { grid-column: 1 / -1; }
+.venta-detalle__datos { margin: 0; display: flex; flex-wrap: wrap; gap: var(--espacio-1) var(--espacio-5); padding-block-start: var(--espacio-3); border-block-start: 1px solid var(--color-borde); font-size: var(--texto-nota); }
+.venta-detalle__datos > div { display: flex; gap: var(--espacio-1); }
+.venta-detalle__datos dt { color: var(--color-tinta-2); }
+.venta-detalle__datos dd { margin: 0; font-weight: var(--peso-medio); }
+.inspector--compra .inspector__cabecera { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--espacio-2); }
+.inspector--compra .inspector__cabecera > .boton { justify-self: end; }
+.boton--ir { flex-direction: row-reverse; }
+.bloque-datos { display: grid; gap: var(--espacio-2); padding-block-start: var(--espacio-3); border-block-start: 1px solid var(--color-borde); font-size: var(--texto-nota); }
+.bloque-datos h4 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-medio); }
+.bloque-datos ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--espacio-1); }
 .compra__total { margin: 0; display: flex; flex-wrap: wrap; justify-content: end; gap: var(--espacio-2) var(--espacio-6); padding-inline: var(--espacio-4); font-variant-numeric: tabular-nums; }
 .compra__total > div { display: flex; gap: var(--espacio-2); }
 .compra__total dt { color: var(--color-tinta-2); }
@@ -282,6 +293,12 @@
   .compra__cifra:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; }
   .compra__boleta { padding: var(--espacio-2); }
   .compra__producto { padding: var(--espacio-3); }
+  .compra__nombre { flex-wrap: wrap; }
+  .compra__nombre > div { flex-basis: 100%; }
+  .compra__nombre > :last-child { margin-inline-start: auto; }
+  .compra__decision { margin-inline: var(--espacio-3); }
+  .venta-detalle { padding-inline: var(--espacio-3); }
+  .venta-detalle__cuentas { grid-template-columns: minmax(0, 1fr); }
   .compra__documento:has(> .boton) > h4 { flex: 1; }
   .compra__documento:has(> .boton) > p { order: 1; flex-basis: 100%; }
 }
@@ -289,7 +306,6 @@
 .caso-decision > .caso-paso:last-child { animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
 @keyframes detalle-entra { from { opacity: 0; transform: translateY(var(--espacio-2)); } }
 .caso-detalle .caso-bloque { padding: 0; }
-.caso-mas .caso-bloque { padding: 0; }
 .caso__cabecera p { color: var(--color-tinta-2); }
 .caso__total { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -299,8 +315,7 @@
   .caso .caso__cabecera h2 { font-size: var(--texto-seccion); }
   .caso .compra { gap: var(--espacio-2); }
   .caso .compra__resultado { gap: var(--espacio-1) var(--espacio-3); padding-block: var(--espacio-2); }
-  .caso .compra__pago { margin-block-end: 0; padding-block-start: 0; }
-  .caso .compra__pago > summary { min-block-size: var(--alto-marca); }
+  .caso .compra__recibe { padding-block-start: var(--espacio-1); }
   .caso .compra__producto { gap: var(--espacio-1); padding-block: var(--espacio-2); }
   .caso .compra__boleta { padding: var(--espacio-2); }
   .caso .compra__nombre > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-2); }

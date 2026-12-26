@@ -50,7 +50,7 @@ export function useMotivo({ linea, periodo, editable, onGuardar }) {
     campo = (
       <div className="motivo motivo--cerrado" data-recorrido="motivo">
         {guardado && <p>Motivo: {guardado} <span className="nota">{[persona, cuando && fechaHora(cuando)].filter(Boolean).join(', ')}</span></p>}
-        {editable && <Boton variante="fantasma" icono={guardado ? undefined : IconAgregar} onClick={() => setAbierto(true)}>{guardado ? 'Cambiar motivo' : 'Anotar motivo'}</Boton>}
+        {editable && <Boton icono={guardado ? undefined : IconAgregar} onClick={() => setAbierto(true)}>{guardado ? 'Cambiar motivo' : 'Anotar motivo'}</Boton>}
       </div>
     );
   }

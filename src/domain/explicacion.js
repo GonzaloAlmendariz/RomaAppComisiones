@@ -137,7 +137,7 @@ export function explicarVenta(l) {
     sobre.texto = l.sobreprecio === null ? 'No se puede calcular sin el precio real.' : 'A precio cero no hay sobreprecio.';
   } else {
     const diferencia = l.precioVenta - l.precioReal;
-    sobre.texto = 'Se suma al de sus otras ventas. Se descuenta solo si el saldo del periodo es negativo.';
+    sobre.texto = 'Se suma al de los demás productos de la misma compra. Si la compra queda en contra, la diferencia se descuenta de la comisión.';
     sobre.operaciones.push(
       operacion([t('Precio de venta', l.precioVenta), masMenos('Precio real', -l.precioReal)], 'Diferencia por unidad', diferencia),
       operacion([t('Diferencia por unidad', diferencia), cantidad], 'Sobreprecio', l.sobreprecio),

@@ -10,7 +10,7 @@ import { accionRecomendada } from '../domain/observaciones.js';
 import { resultadoDeVenta } from '../domain/resultadoVenta.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, enLista, fecha, nombrePropio, plural, soles } from '../lib/formato.js';
-import { IconAlDia, IconDesplegar, IconDocumento, IconInfo, IconMarcarRevisada, IconObservacion } from '../lib/icons.js';
+import { IconAlDia, IconDocumento, IconInfo, IconMarcarRevisada, IconObservacion } from '../lib/icons.js';
 import { corregirLinea, marcarRevisada, registrar, separarDeCompra, todos, unirACompra } from '../store/mutators.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
@@ -18,6 +18,7 @@ import { Operacion } from '../ui/cuenta.jsx';
 import { CampoParrafo, PanelLateral } from '../ui/formulario.jsx';
 import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
+import { DetalleVenta } from './detalleVenta.jsx';
 import { porUnidad } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
@@ -76,18 +77,17 @@ function Cifra({ nombre, valor, nota, contra = false, children }) {
 }
 
 /** Una venta en su propio contenedor: qué se vendió, a qué precio, contra cuál se compara y qué deja. */
-function ProductoDeLaCompra({ l, actual, url, maximo, abierto, onElegir }) {
+function ProductoDeLaCompra({ l, actual, url, maximo, onElegir }) {
   const suma = cuenta(l);
   const comparada = l.precioReal !== null;
   const diferencia = comparada ? l.precioVenta - l.precioReal : 0;
   return (
-    // Todo el contenedor abre el producto. El teclado y los lectores de pantalla usan su enlace.
+    // Los datos de la venta también la eligen al hacer clic. El teclado y los lectores de pantalla usan su botón.
     <div data-venta={l.id} className={cx('compra__producto', actual && 'compra__producto--actual', !suma && 'compra__producto--excluido')}
       onClick={(e) => { if (!e.target.closest('a, button')) e.currentTarget.querySelector('a')?.click(); }}>
       <div className="compra__nombre">
-        {abierto !== undefined && <IconDesplegar className="icono compra__flecha" aria-hidden="true" />}
         <div>
-          {actual ? <strong aria-current="true">{l.descripcion}</strong> : <Link to={url} onClick={onElegir}>{l.descripcion}</Link>}
+          <strong aria-current={actual || undefined}>{l.descripcion}</strong>
           <span className="nota">{cantidad(l.cantidad, l.unidad)}, código {l.codigoProducto}</span>
         </div>
         {(!suma || l.estado === ESTADO_LINEA.POR_REVISAR || l.provis) && (
@@ -97,6 +97,8 @@ function ProductoDeLaCompra({ l, actual, url, maximo, abierto, onElegir }) {
             {l.provis && <Chip tono="neutro">Provis</Chip>}
           </span>
         )}
+        {actual ? <span className="compra__elegida">Venta elegida</span>
+          : <Link className="boton boton--secundario" to={url} onClick={onElegir} aria-label={`${l.estado === ESTADO_LINEA.POR_REVISAR ? 'Revisar' : 'Cambiar'} ${l.descripcion}`}><span>{l.estado === ESTADO_LINEA.POR_REVISAR ? 'Revisar esta venta' : 'Cambiar esta venta'}</span></Link>}
       </div>
       <dl className="compra__cifras">
         <Cifra nombre="Precio de venta" valor={soles(l.precioVenta)} nota={`Total ${soles(l.total)}`} />
@@ -113,10 +115,11 @@ function ProductoDeLaCompra({ l, actual, url, maximo, abierto, onElegir }) {
 
 /**
  * Los productos de la compra: un contenedor por documento y, dentro, uno por venta.
- * @param detalle    en el panel lateral, lo que se abre debajo de la venta elegida
+ * @param contenido  (venta) => su detalle, siempre a la vista
+ * @param decision   en el panel lateral, lo que se puede hacer con la venta elegida
  * @param onSeparar  solo si se puede cambiar
  */
-function Productos({ compra, linea, unidos = {}, detalle, onElegir, onSeparar }) {
+function Productos({ compra, linea, unidos = {}, contenido, decision, onElegir, onSeparar }) {
   const lugar = useLocation();
   const url = (id) => { const p = new URLSearchParams(lugar.search); p.set('linea', id); return `${lugar.pathname}?${p}`; };
   const maximo = compra.ventas.reduce((a, l) => Math.max(a, cuenta(l) ? Math.abs(l.sobreprecio ?? 0) : 0), 0);
@@ -132,7 +135,7 @@ function Productos({ compra, linea, unidos = {}, detalle, onElegir, onSeparar })
               <IconDocumento className="icono" aria-hidden="true" />
               <h4>{datos.join(', ')}</h4>
               <p className="nota">{plural(ventas.length, 'producto', 'productos')}, {soles(sumar(ventas.filter(cuenta).map((l) => l.total)))}</p>
-              {onSeparar && l0.tipoDoc !== 'NC' && compra.documentos.length > 1 && <Boton variante="fantasma" onClick={() => onSeparar(clave, l0)} aria-label={`Separar ${nombreDe(l0)} de la compra`}>Separar</Boton>}
+              {onSeparar && l0.tipoDoc !== 'NC' && compra.documentos.length > 1 && <Boton onClick={() => onSeparar(clave, l0)} aria-label={`Separar ${nombreDe(l0)} de la compra`}>Separar de la compra</Boton>}
               {unido?.fecha && <p className="nota compra__union">{['Unida a mano', unido.persona && `por ${unido.persona}`].filter(Boolean).join(' ')}{unido.motivo ? `. Motivo: ${unido.motivo}` : ''}</p>}
             </header>
             <ul>
@@ -140,8 +143,9 @@ function Productos({ compra, linea, unidos = {}, detalle, onElegir, onSeparar })
                 const actual = l.id === linea.id;
                 return (
                   <li key={l.id} className={cx('compra__venta', actual && 'compra__venta--actual')}>
-                    <ProductoDeLaCompra l={l} actual={actual} url={url(l.id)} maximo={maximo} abierto={detalle ? actual : undefined} onElegir={onElegir} />
-                    {detalle && actual && <div className="compra__detalle">{detalle}</div>}
+                    <ProductoDeLaCompra l={l} actual={actual} url={url(l.id)} maximo={maximo} onElegir={onElegir} />
+                    {decision && actual && <div className="compra__decision">{decision}</div>}
+                    {contenido(l)}
                   </li>
                 );
               })}
@@ -178,10 +182,10 @@ function cuentaDeLaVenta(linea, r) {
   };
 }
 
-/** Lo que la compra le deja al vendedor: el monto a la vista y su cuenta al abrirlo. */
-function PagoDeLaCompra({ compra, calculo }) {
+/** Lo que la compra le deja al vendedor, como una cuenta. */
+function useCuentaDeLaCompra(compra, calculo) {
   const liq = liquidacionDe(calculo, compra.primera);
-  const op = useMemo(() => {
+  return useMemo(() => {
     const partes = compra.ventas.map((l) => [l, resultadoDeVenta(l, calculo.lineas, liq)]).filter(([, r]) => r);
     if (!partes.length) return null;
     if (partes.length === 1) return cuentaDeLaVenta(...partes[0]);
@@ -200,12 +204,15 @@ function PagoDeLaCompra({ compra, calculo }) {
       resultado: { nombre: 'Pago por la compra', valor: suma('comision') - falta - retencion, tipo: 'soles' },
     };
   }, [compra, calculo, liq]);
-  if (!op) return null;
+}
+
+/** La cuenta completa del pago, después de las ventas que la forman. */
+function PagoDeLaCompra({ op }) {
   return (
-    <details className="compra__pago" data-recorrido="caso-pago">
-      <summary><IconDesplegar className="icono compra__flecha" aria-hidden="true" /><span>Pago al vendedor por la compra</span><strong className={op.resultado.valor < 0 ? 'compra__contra' : undefined}>{soles(op.resultado.valor)}</strong></summary>
+    <section className="compra__pago" aria-label="Pago al vendedor por la compra" data-recorrido="caso-pago">
+      <h3>Pago al vendedor por la compra</h3>
       <Operacion op={op} />
-    </details>
+    </section>
   );
 }
 
@@ -227,7 +234,7 @@ function Notas({ compra, calculo }) {
 const ICONO_VEREDICTO = { exito: IconAlDia, advertencia: IconObservacion };
 
 /** El resultado de la compra: qué se vendió por debajo, qué lo cubre y qué falta o sobra. */
-function Resultado({ compra, calculo }) {
+function Resultado({ compra, calculo, pago }) {
   const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
   const Icono = ICONO_VEREDICTO[v.tono] ?? IconInfo;
   return (
@@ -235,7 +242,7 @@ function Resultado({ compra, calculo }) {
       <span key={v.tono} className="compra__sello" aria-hidden="true"><Icono className="icono" /></span>
       <div><h3>{v.titulo}</h3><p>{v.texto}</p></div>
       {v.montos && <Compensacion compra={compra} />}
-      <PagoDeLaCompra compra={compra} calculo={calculo} />
+      {pago && <p className="compra__recibe">El vendedor recibe por esta compra <strong className={pago.resultado.valor < 0 ? 'compra__contra' : undefined}>{soles(pago.resultado.valor)}</strong></p>}
     </section>
   );
 }
@@ -364,27 +371,29 @@ function useAcciones({ compra, linea, periodo, calculo }) {
 /**
  * La compra dentro del caso: el resultado con lo que recibe el vendedor y sus productos.
  * @param unir     null si el panel está cerrado; si no, { clave } de la compra con que se abre, o {}
- * @param detalle  lo que se muestra debajo de la fila del producto elegido, si no va aparte
- * @param decision  lo que se propone para la compra entera, si va junto al resultado
+ * @param decision           lo que se propone para la compra entera, si va junto al resultado
+ * @param decisionDeLaVenta  en el panel lateral, lo que se puede hacer con la venta elegida
  */
-export function CompraDelCaso({ compra, linea, periodo, calculo, editable, detalle, decision, unir, onUnir }) {
+export function CompraDelCaso({ compra, linea, periodo, calculo, editable, decision, decisionDeLaVenta, unir, onUnir }) {
+  const pago = useCuentaDeLaCompra(compra, calculo);
   const acciones = useAcciones({ compra, linea, periodo, calculo });
   const caja = useRef(null);
   const antes = useRef({ documentos: compra.documentos.length, linea: linea.id });
   // Al unir o separar, lo que cambió está arriba y el resultado vuelve a la vista cuando el panel termina de cerrarse.
   // Al elegir otro producto, su fila queda a la vista aunque se haya cerrado un detalle más arriba.
   useEffect(() => {
-    const cambio = antes.current.documentos !== compra.documentos.length ? ['.compra__resultado', 200] : antes.current.linea !== linea.id ? ['.compra__producto--actual', 0] : null;
+    const cambio = antes.current.documentos !== compra.documentos.length ? ['.compra__resultado', 200] : antes.current.linea !== linea.id ? ['.compra__venta--actual', 0] : null;
     antes.current = { documentos: compra.documentos.length, linea: linea.id };
     if (!cambio) return undefined;
-    const espera = setTimeout(() => caja.current?.querySelector(cambio[0])?.scrollIntoView({ block: detalle || cambio[1] ? 'center' : 'nearest', behavior: sinMovimiento() ? 'auto' : 'smooth' }), cambio[1]);
+    const espera = setTimeout(() => caja.current?.querySelector(cambio[0])?.scrollIntoView({ block: cambio[1] ? 'center' : 'start', behavior: sinMovimiento() ? 'auto' : 'smooth' }), cambio[1]);
     return () => clearTimeout(espera);
   }, [compra.documentos.length, linea.id]);
   return (
     <section ref={caja} className="compra" aria-label="Productos de la compra" data-recorrido="caso-compra" {...SENALAR}>
-      <Resultado compra={compra} calculo={calculo} />
+      <Resultado compra={compra} calculo={calculo} pago={pago} />
       {decision}
-      <Productos compra={compra} linea={linea} unidos={periodo.compras} detalle={detalle} onSeparar={editable ? acciones.separar : undefined} />
+      <Productos compra={compra} linea={linea} unidos={periodo.compras} contenido={(l) => <DetalleVenta linea={l} compra={compra} periodo={periodo} calculo={calculo} />} decision={decisionDeLaVenta} onSeparar={editable ? acciones.separar : undefined} />
+      {pago && <PagoDeLaCompra op={pago} />}
       <Notas compra={compra} calculo={calculo} />
       {editable && linea.tipoDoc !== 'NC' && <div data-recorrido="unir-compra"><Boton onClick={() => onUnir({})}>Unir con otra compra</Boton></div>}
       {/* El panel se dibuja fuera del caso, pero sus gestos llegan a él por React: sin esto, deslizar en él cambiaría de caso. */}
@@ -452,7 +461,7 @@ export function ResultadoVenta({ linea, calculo, className }) {
   const titulo = r.resultado > 0 ? `Este producto le deja ${soles(r.resultado)} al vendedor` : r.resultado < 0 ? `Este producto le resta ${soles(-r.resultado)} al vendedor` : 'Este producto no le deja comisión al vendedor';
   return (
     <section className={cx('resultado-venta', className)} aria-label="Pago al vendedor" data-recorrido="resultado-venta">
-      <h3>{titulo}</h3>
+      <h5>{titulo}</h5>
       <Operacion op={op} />
     </section>
   );
