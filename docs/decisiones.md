@@ -568,6 +568,9 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
   documento y, debajo de ellos, el detalle del producto elegido. A la derecha, el motivo y la decisión. El detalle no se
   abre entre los productos, para que la compra se vea entera. "Marcar 3 como revisados" no toca los que necesitan un dato,
   y no aparece si falta un precio real. Lo recomendado es el único botón lleno y lo demás va en una lista.
+- **Boletas y ventas:** cada documento tiene su contenedor, con su cantidad de productos y su total. Dentro, cada venta va
+  en el suyo con sus datos rotulados: precio de venta y total, precio real, sobreprecio con la diferencia por unidad y
+  comisión. Gonzalo lo pidió porque en una tabla las ventas se confundían. Las barras comparten escala y punto de inicio.
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa
   a icono. Reemplaza la hilera de números, que no decía de quién era cada compra.

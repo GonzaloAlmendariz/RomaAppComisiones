@@ -18,6 +18,7 @@ import { Operacion } from '../ui/cuenta.jsx';
 import { CampoParrafo, PanelLateral } from '../ui/formulario.jsx';
 import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
+import { porUnidad } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 const nombreDe = (l) => `${TIPOS_DOC[l.tipoDoc]} ${l.serie}-${l.numero}`;
@@ -63,72 +64,97 @@ function Balance({ monto, maximo }) {
   );
 }
 
+/** Un dato de la venta con su rótulo y, debajo, lo que ayuda a leerlo. */
+function Cifra({ nombre, valor, nota, contra = false, children }) {
+  return (
+    <div className="compra__cifra">
+      <dt>{nombre}</dt>
+      <dd className={contra ? 'compra__contra' : undefined}>{valor}{children}</dd>
+      {nota && <dd className="nota">{nota}</dd>}
+    </div>
+  );
+}
+
+/** Una venta en su propio contenedor: qué se vendió, a qué precio, contra cuál se compara y qué deja. */
+function ProductoDeLaCompra({ l, actual, url, maximo, abierto, onElegir }) {
+  const suma = cuenta(l);
+  const comparada = l.precioReal !== null;
+  const diferencia = comparada ? l.precioVenta - l.precioReal : 0;
+  return (
+    // Todo el contenedor abre el producto. El teclado y los lectores de pantalla usan su enlace.
+    <div data-venta={l.id} className={cx('compra__producto', actual && 'compra__producto--actual', !suma && 'compra__producto--excluido')}
+      onClick={(e) => { if (!e.target.closest('a, button')) e.currentTarget.querySelector('a')?.click(); }}>
+      <div className="compra__nombre">
+        {abierto !== undefined && <IconDesplegar className="icono compra__flecha" aria-hidden="true" />}
+        <div>
+          {actual ? <strong aria-current="true">{l.descripcion}</strong> : <Link to={url} onClick={onElegir}>{l.descripcion}</Link>}
+          <span className="nota">{cantidad(l.cantidad, l.unidad)}, código {l.codigoProducto}</span>
+        </div>
+        {(!suma || l.estado === ESTADO_LINEA.POR_REVISAR || l.provis) && (
+          <span className="lista-chips">
+            {l.estado === ESTADO_LINEA.POR_REVISAR && <Chip tono="advertencia">Por revisar</Chip>}
+            {!suma && <Chip tono="neutro">Excluida</Chip>}
+            {l.provis && <Chip tono="neutro">Provis</Chip>}
+          </span>
+        )}
+      </div>
+      <dl className="compra__cifras">
+        <Cifra nombre="Precio de venta" valor={soles(l.precioVenta)} nota={`Total ${soles(l.total)}`} />
+        <Cifra nombre="Precio real" valor={comparada ? soles(l.precioReal) : 'Sin dato'} />
+        <Cifra nombre="Sobreprecio" valor={!suma ? 'No cuenta' : comparada ? soles(l.sobreprecio) : 'Sin comparar'} contra={suma && l.sobreprecio < 0}
+          nota={comparada && (diferencia ? `${soles(Math.abs(diferencia))} ${diferencia < 0 ? 'menos' : 'más'} ${porUnidad(l)}` : 'Vendido al precio real')}>
+          <Balance monto={suma ? l.sobreprecio ?? 0 : 0} maximo={maximo} />
+        </Cifra>
+        <Cifra nombre="Comisión" valor={soles(l.comision)} />
+      </dl>
+    </div>
+  );
+}
+
 /**
- * Los productos de la compra, reunidos por documento. El detalle del elegido se abre debajo de su fila.
+ * Los productos de la compra: un contenedor por documento y, dentro, uno por venta.
+ * @param detalle    en el panel lateral, lo que se abre debajo de la venta elegida
  * @param onSeparar  solo si se puede cambiar
  */
 function Productos({ compra, linea, unidos = {}, detalle, onElegir, onSeparar }) {
   const lugar = useLocation();
   const url = (id) => { const p = new URLSearchParams(lugar.search); p.set('linea', id); return `${lugar.pathname}?${p}`; };
   const maximo = compra.ventas.reduce((a, l) => Math.max(a, cuenta(l) ? Math.abs(l.sobreprecio ?? 0) : 0), 0);
-  const monto = (l) => (!cuenta(l) ? 'No cuenta' : l.precioReal === null ? 'Sin comparar' : soles(l.sobreprecio));
   return (
-    <div className="compra__marco">
-      <table className="tabla-ficha compra__tabla" aria-label="Productos de la compra">
-        <thead><tr>
-          <th scope="col">Producto</th><th scope="col" className="fin compra__precio">Precio de venta</th><th scope="col" className="fin compra__precio">Precio real</th>
-          <th scope="col" colSpan={2} className="fin">Sobreprecio</th><th scope="col" className="fin compra__comision">Comisión</th>
-        </tr></thead>
-        {compra.documentos.map(({ clave, ventas }) => {
-          const [l0] = ventas;
-          const datos = [nombreDe(l0), l0.fecha !== compra.fecha && fecha(l0.fecha), compra.clientes.length > 1 && l0.cliente && nombrePropio(l0.cliente)].filter(Boolean);
-          const unido = unidos[clave];
-          return (
-            <tbody key={clave}>
-              <tr className="compra__documento">
-                <th scope="rowgroup" colSpan={6}>
-                  <div>
-                    <span><IconDocumento className="icono" aria-hidden="true" /><strong>{datos.join(', ')}</strong></span>
-                    {onSeparar && l0.tipoDoc !== 'NC' && compra.documentos.length > 1 && <Boton variante="fantasma" onClick={() => onSeparar(clave, l0)} aria-label={`Separar ${nombreDe(l0)} de la compra`}>Separar</Boton>}
-                  </div>
-                  {unido?.fecha && <p className="nota">{['Unida a mano', unido.persona && `por ${unido.persona}`].filter(Boolean).join(' ')}{unido.motivo ? `. Motivo: ${unido.motivo}` : ''}</p>}
-                </th>
-              </tr>
-              {ventas.map((l) => (
-                <Fragment key={l.id}>
-                {/* Toda la fila abre el producto. El teclado y los lectores de pantalla usan su enlace. */}
-                <tr data-venta={l.id} className={cx('compra__producto', l.id === linea.id && 'compra__producto--actual', !cuenta(l) && 'compra__producto--excluido')}
-                  onClick={(e) => { if (!e.target.closest('a, button')) e.currentTarget.querySelector('a')?.click(); }}>
-                  <th scope="row">
-                    <IconDesplegar className="icono compra__flecha" aria-hidden="true" />
-                    {l.id === linea.id ? <strong aria-current="true">{l.descripcion}</strong> : <Link to={url(l.id)} onClick={onElegir}>{l.descripcion}</Link>}
-                    <span className="nota">{cantidad(l.cantidad, l.unidad)}, código {l.codigoProducto}</span>
-                    {/* Con poco ancho, los dos precios van aquí en lugar de sus columnas. */}
-                    <span className="nota compra__precios">Vendido a {soles(l.precioVenta)}. {l.precioReal === null ? 'Sin precio real' : `Precio real ${soles(l.precioReal)}`}</span>
-                    {(!cuenta(l) || l.estado === ESTADO_LINEA.POR_REVISAR || l.provis) && (
-                      <span className="lista-chips">
-                        {l.estado === ESTADO_LINEA.POR_REVISAR && <Chip tono="advertencia">Por revisar</Chip>}
-                        {!cuenta(l) && <Chip tono="neutro">Excluida</Chip>}
-                        {l.provis && <Chip tono="neutro">Provis</Chip>}
-                      </span>
-                    )}
-                  </th>
-                  <td className="fin compra__precio">{soles(l.precioVenta)}</td>
-                  <td className="fin compra__precio">{l.precioReal === null ? 'Sin dato' : soles(l.precioReal)}</td>
-                  <td className="compra__balance"><Balance monto={cuenta(l) ? l.sobreprecio ?? 0 : 0} maximo={maximo} /></td>
-                  <td className={cx('fin', cuenta(l) && l.sobreprecio < 0 && 'compra__contra')}>{monto(l)}</td>
-                  <td className="fin compra__comision">{soles(l.comision)}</td>
-                </tr>
-                {detalle && l.id === linea.id && <tr className="compra__detalle"><td colSpan={6}><div>{detalle}</div></td></tr>}
-                </Fragment>
-              ))}
-            </tbody>
-          );
-        })}
-        {compra.ventas.length > 1 && (
-          <tfoot><tr><th scope="row" colSpan={3}>Resultado de la compra</th><td colSpan={2} className="fin"><strong>{soles(compra.resultado)}</strong></td><td className="fin compra__comision"><strong>{soles(compra.comision)}</strong></td></tr></tfoot>
-        )}
-      </table>
+    <div className="compra__documentos">
+      {compra.documentos.map(({ clave, ventas }) => {
+        const [l0] = ventas;
+        const datos = [nombreDe(l0), l0.fecha !== compra.fecha && fecha(l0.fecha), compra.clientes.length > 1 && l0.cliente && nombrePropio(l0.cliente)].filter(Boolean);
+        const unido = unidos[clave];
+        return (
+          <section key={clave} className="compra__boleta" aria-label={nombreDe(l0)}>
+            <header className="compra__documento">
+              <IconDocumento className="icono" aria-hidden="true" />
+              <h4>{datos.join(', ')}</h4>
+              <p className="nota">{plural(ventas.length, 'producto', 'productos')}, {soles(sumar(ventas.filter(cuenta).map((l) => l.total)))}</p>
+              {onSeparar && l0.tipoDoc !== 'NC' && compra.documentos.length > 1 && <Boton variante="fantasma" onClick={() => onSeparar(clave, l0)} aria-label={`Separar ${nombreDe(l0)} de la compra`}>Separar</Boton>}
+              {unido?.fecha && <p className="nota compra__union">{['Unida a mano', unido.persona && `por ${unido.persona}`].filter(Boolean).join(' ')}{unido.motivo ? `. Motivo: ${unido.motivo}` : ''}</p>}
+            </header>
+            <ul>
+              {ventas.map((l) => {
+                const actual = l.id === linea.id;
+                return (
+                  <li key={l.id} className={cx('compra__venta', actual && 'compra__venta--actual')}>
+                    <ProductoDeLaCompra l={l} actual={actual} url={url(l.id)} maximo={maximo} abierto={detalle ? actual : undefined} onElegir={onElegir} />
+                    {detalle && actual && <div className="compra__detalle">{detalle}</div>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+      {compra.ventas.length > 1 && (
+        <dl className="compra__total">
+          <div><dt>Sobreprecio de la compra</dt><dd className={compra.resultado < 0 ? 'compra__contra' : undefined}>{soles(compra.resultado)}</dd></div>
+          <div><dt>Comisión de la compra</dt><dd>{soles(compra.comision)}</dd></div>
+        </dl>
+      )}
     </div>
   );
 }

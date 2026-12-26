@@ -561,6 +561,9 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
   comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.caso-detalle').isVisible() && (await p.locator('.caso-decision').innerText()).includes(await p.locator('.compra__producto--actual strong').innerText()));
 
+  const ventas = await p.locator('.compra__boleta .compra__venta').evaluateAll((v) => v.map((n) => [...n.querySelectorAll('.compra__cifra dt')].map((d) => d.textContent).join()));
+  comprobar('cada venta va dentro de su documento, con sus datos rotulados', ventas.length > 1 && ventas.every((v) => v === 'Precio de venta,Precio real,Sobreprecio,Comisión'), ventas.join(' | '));
+
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
   await panel.waitFor();
   await panel.locator('.unir-compra__opcion').last().click();
