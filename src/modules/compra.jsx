@@ -76,7 +76,7 @@ function Productos({ compra, linea, unidos = {}, detalle, onElegir, onSeparar })
     <div className="compra__marco">
       <table className="tabla-ficha compra__tabla" aria-label="Productos de la compra">
         <thead><tr>
-          <th scope="col">Producto</th><th scope="col" className="fin">Precio de venta</th><th scope="col" className="fin">Precio real</th>
+          <th scope="col">Producto</th><th scope="col" className="fin compra__precio">Precio de venta</th><th scope="col" className="fin compra__precio">Precio real</th>
           <th scope="col" colSpan={2} className="fin">Sobreprecio</th><th scope="col" className="fin compra__comision">Comisión</th>
         </tr></thead>
         {compra.documentos.map(({ clave, ventas }) => {
@@ -103,6 +103,8 @@ function Productos({ compra, linea, unidos = {}, detalle, onElegir, onSeparar })
                     <IconDesplegar className="icono compra__flecha" aria-hidden="true" />
                     {l.id === linea.id ? <strong aria-current="true">{l.descripcion}</strong> : <Link to={url(l.id)} onClick={onElegir}>{l.descripcion}</Link>}
                     <span className="nota">{cantidad(l.cantidad, l.unidad)}, código {l.codigoProducto}</span>
+                    {/* Con poco ancho, los dos precios van aquí en lugar de sus columnas. */}
+                    <span className="nota compra__precios">Vendido a {soles(l.precioVenta)}. {l.precioReal === null ? 'Sin precio real' : `Precio real ${soles(l.precioReal)}`}</span>
                     {(!cuenta(l) || l.estado === ESTADO_LINEA.POR_REVISAR || l.provis) && (
                       <span className="lista-chips">
                         {l.estado === ESTADO_LINEA.POR_REVISAR && <Chip tono="advertencia">Por revisar</Chip>}
@@ -111,8 +113,8 @@ function Productos({ compra, linea, unidos = {}, detalle, onElegir, onSeparar })
                       </span>
                     )}
                   </th>
-                  <td className="fin">{soles(l.precioVenta)}</td>
-                  <td className="fin">{l.precioReal === null ? 'Sin dato' : soles(l.precioReal)}</td>
+                  <td className="fin compra__precio">{soles(l.precioVenta)}</td>
+                  <td className="fin compra__precio">{l.precioReal === null ? 'Sin dato' : soles(l.precioReal)}</td>
                   <td className="compra__balance"><Balance monto={cuenta(l) ? l.sobreprecio ?? 0 : 0} maximo={maximo} /></td>
                   <td className={cx('fin', cuenta(l) && l.sobreprecio < 0 && 'compra__contra')}>{monto(l)}</td>
                   <td className="fin compra__comision">{soles(l.comision)}</td>
@@ -218,14 +220,14 @@ function Compensacion({ compra }) {
   const tope = Math.max(aFavor, enContra);
   const pct = (v) => `${(v / tope) * 100}%`;
   const lados = [
-    { id: 'contra', nombre: 'Por debajo del precio real', valor: enContra, de: compra.ventas.filter((l) => cuenta(l) && l.sobreprecio < 0) },
-    { id: 'favor', nombre: 'Por encima del precio real', valor: aFavor, de: compra.ventas.filter((l) => cuenta(l) && l.sobreprecio > 0) },
+    { id: 'contra', nombre: 'Por debajo', valor: enContra, de: compra.ventas.filter((l) => cuenta(l) && l.sobreprecio < 0) },
+    { id: 'favor', nombre: 'Por encima', valor: aFavor, de: compra.ventas.filter((l) => cuenta(l) && l.sobreprecio > 0) },
   ];
   return (
     <dl className="compensa">
       {lados.map(({ id, nombre, valor, de }) => (
         <div key={id} className={`compensa__fila compensa__fila--${id}`}>
-          <dt>{nombre}</dt>
+          <dt>{nombre}<span className="solo-lectores"> del precio real</span></dt>
           <dd className="compensa__pista" aria-hidden="true">
             {de.map((l) => <span key={l.id} className="compensa__tramo" data-venta={l.id} title={`${l.descripcion}, ${soles(l.sobreprecio)}`} style={{ inlineSize: pct(Math.abs(l.sobreprecio)) }} />)}
             {id === 'favor' && resultado < 0 && <span className="compensa__falta" style={{ inlineSize: pct(-resultado) }} />}
@@ -336,7 +338,7 @@ function useAcciones({ compra, linea, periodo, calculo }) {
 /**
  * La compra dentro del caso: el resultado con lo que recibe el vendedor y sus productos.
  * @param unir     null si el panel está cerrado; si no, { clave } de la compra con que se abre, o {}
- * @param detalle  lo que se muestra debajo del producto elegido
+ * @param detalle  lo que se muestra debajo de la fila del producto elegido, si no va aparte
  * @param decision  lo que se propone para la compra entera, si va junto al resultado
  */
 export function CompraDelCaso({ compra, linea, periodo, calculo, editable, detalle, decision, unir, onUnir }) {
@@ -349,7 +351,7 @@ export function CompraDelCaso({ compra, linea, periodo, calculo, editable, detal
     const cambio = antes.current.documentos !== compra.documentos.length ? ['.compra__resultado', 200] : antes.current.linea !== linea.id ? ['.compra__producto--actual', 0] : null;
     antes.current = { documentos: compra.documentos.length, linea: linea.id };
     if (!cambio) return undefined;
-    const espera = setTimeout(() => caja.current?.querySelector(cambio[0])?.scrollIntoView({ block: 'center', behavior: sinMovimiento() ? 'auto' : 'smooth' }), cambio[1]);
+    const espera = setTimeout(() => caja.current?.querySelector(cambio[0])?.scrollIntoView({ block: detalle || cambio[1] ? 'center' : 'nearest', behavior: sinMovimiento() ? 'auto' : 'smooth' }), cambio[1]);
     return () => clearTimeout(espera);
   }, [compra.documentos.length, linea.id]);
   return (

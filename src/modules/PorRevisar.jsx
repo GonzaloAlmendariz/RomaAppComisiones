@@ -162,14 +162,16 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
           <p className="franja-revision__detalle">{progreso.resueltas} de {plural(progreso.total, 'venta resuelta', 'ventas resueltas')}</p>
         </div>
       )}
-      <BarraLista etiqueta="Filtros de las compras por revisar" visibles={filas.length} total={compras.length} unidad={['compra', 'compras']}
-        filtrada={Boolean(obs || vendedor || carga)} onQuitar={quitarFiltros}
-        accion={sinRespuesta.length > 0 && <BotonCopiar texto={() => textoConsultas(sinRespuesta, datosParaConsulta)}>{`Copiar ${plural(sinRespuesta.length, 'consulta', 'consultas')}`}</BotonCopiar>}>
-        <FiltroLista etiqueta="Motivo" valor={obs} onCambio={(id) => cambiar({ obs: id })} data-recorrido="motivos" opciones={opcionesMotivo} />
-        <FiltroLista etiqueta="Vendedor" valor={vendedor} onCambio={(id) => cambiar({ vendedor: id })} opciones={opcionesVendedor} />
-        {dias.length > 0 && <FiltroLista etiqueta="Carga" valor={carga} onCambio={(id) => cambiar({ carga: id })} opciones={opcionesCarga} />}
-      </BarraLista>
-      {grupo}
+      <div className="filtros-revision">
+        <BarraLista etiqueta="Filtros de las compras por revisar" visibles={filas.length} total={compras.length} unidad={['compra', 'compras']}
+          filtrada={Boolean(obs || vendedor || carga)} onQuitar={quitarFiltros}
+          accion={sinRespuesta.length > 0 && <BotonCopiar texto={() => textoConsultas(sinRespuesta, datosParaConsulta)}>{`Copiar ${plural(sinRespuesta.length, 'consulta', 'consultas')}`}</BotonCopiar>}>
+          <FiltroLista etiqueta="Motivo" valor={obs} onCambio={(id) => cambiar({ obs: id })} data-recorrido="motivos" opciones={opcionesMotivo} />
+          <FiltroLista etiqueta="Vendedor" valor={vendedor} onCambio={(id) => cambiar({ vendedor: id })} opciones={opcionesVendedor} />
+          {dias.length > 0 && <FiltroLista etiqueta="Carga" valor={carga} onCambio={(id) => cambiar({ carga: id })} opciones={opcionesCarga} />}
+        </BarraLista>
+        {grupo}
+      </div>
       <div className={`area ${elegida ? 'area--con-inspector area--ficha' : ''}`}>
         <Region desplazable data-recorrido="tabla-revisar">
           <DataTable etiqueta="Compras por revisar" columnas={columnas} filas={filas} seleccion={idCompra}

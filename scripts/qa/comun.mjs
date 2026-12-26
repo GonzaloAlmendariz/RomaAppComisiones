@@ -433,9 +433,11 @@ export function rutas() {
       preparar: async (p) => {
         await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
         await p.getByRole('button', { name: 'Dejar en consulta' }).click();
+        const venta = new URL(p.url()).searchParams.get('linea');
         await p.getByRole('button', { name: 'Guardar consulta' }).click();
-        // Se siguió con otro producto de la compra: se vuelve al que quedó en consulta.
-        await p.locator('.compra__producto a').first().click();
+        // Cuando se pasa a otro producto de la compra, se vuelve al que quedó en consulta.
+        await p.waitForURL((u) => u.searchParams.get('linea') !== venta);
+        await p.locator(`.compra__producto[data-venta="${venta}"] a`).click();
         await p.getByLabel('Respuesta').waitFor();
       },
     },

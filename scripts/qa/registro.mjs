@@ -559,7 +559,7 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   const titulo = () => p.locator('.compra__resultado h3').first().innerText();
   const antes = { titulo: await titulo(), documentos: await documentos.count() };
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
-  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.compra__producto--actual + .compra__detalle').isVisible());
+  comprobar('muestra lo que el producto le deja al vendedor', /al vendedor/.test(await p.locator('.compra__pago summary').innerText()) && await p.locator('.caso-detalle').isVisible() && (await p.locator('.caso-decision').innerText()).includes(await p.locator('.compra__producto--actual strong').innerText()));
 
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
   await panel.waitFor();
