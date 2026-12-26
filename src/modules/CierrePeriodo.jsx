@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { nombreTotal } from '../domain/calculo.js';
+import { faltaRevisar, nombreTotal } from '../domain/calculo.js';
+import { compraDe } from '../domain/compras.js';
 import { RESPUESTA, situacionDelCierre } from '../domain/cierre.js';
 import { pagosPorConfirmar } from '../domain/avisosPago.js';
 import { cuotasPendientes } from '../domain/cuotasPorConfirmar.js';
@@ -76,6 +77,8 @@ function PanelRespuesta({ r, periodo, onGuardar, onCerrar }) {
 /** Confirmación del cierre o de la reapertura, con lo que implica. */
 function PanelCierre({ reabrir, periodo, calculo, s, avisos, onAceptar, onCerrar }) {
   const sinCuota = reabrir ? [] : cuotasPendientes(periodo, calculo);
+  // Ventas sin observación que nadie marcó como revisadas: se avisa y se puede cerrar igual.
+  const sinRevisar = reabrir ? [] : calculo.lineas.filter(faltaRevisar);
   const sinRespuesta = s.respuestas.filter((r) => r.estado === RESPUESTA.SIN_RESPUESTA).length;
   return (
     <PanelLateral abierto onCerrar={onCerrar} antetitulo={nombrePeriodo(periodo)} titulo={reabrir ? 'Reapertura del periodo' : 'Cierre del periodo'}
@@ -91,6 +94,12 @@ function PanelCierre({ reabrir, periodo, calculo, s, avisos, onAceptar, onCerrar
           ['Vendedores', s.respuestas.length],
           !reabrir && sinRespuesta > 0 && ['Vendedores sin respuesta', sinRespuesta],
         ]} />
+        {sinRevisar.length > 0 && (
+          <Banner>
+            <strong>{sinRevisar.length === 1 ? 'Queda' : 'Quedan'} {plural(sinRevisar.length, 'venta', 'ventas')} sin revisar, en {plural(new Set(sinRevisar.map(compraDe)).size, 'compra', 'compras')}.</strong> No {sinRevisar.length === 1 ? 'tiene' : 'tienen'} observaciones. Si cierras ahora, se {sinRevisar.length === 1 ? 'paga' : 'pagan'} con los montos calculados.{' '}
+            <Link className="enlace" to={rutaDe('revisar', { periodo: periodo.id })}>Revisar ventas</Link>
+          </Banner>
+        )}
         {sinCuota.length > 0 && (
           <Banner>
             <strong>{sinCuota.length === 1 ? 'Hay una cuota pendiente' : `Hay ${sinCuota.length} cuotas pendientes`}: {enLista(sinCuota.map((v) => v.nombre))}.</strong> Sin cuota registrada, sus ventas se pagan con la Comisión 1.{' '}

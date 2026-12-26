@@ -55,11 +55,11 @@ export async function escribirDatos(p, datos) {
  * escriben en el almacén del navegador, así que sirve también con el build, donde no existen los archivos de src.
  * enviado: ya en visto bueno. respuestas: { código: estado }. reglas: confirmadas.
  */
-export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false } = {}) {
+export async function dejarRevisado(p, { enviado = false, respuestas = {}, reglas = false, sinRevisar = false } = {}) {
   const inicial = datosDemo(PERIODO);
   const periodoDe = (d) => d.periodos.find((x) => x.id === PERIODO);
   let datos = m.todos(
-    ...periodoDe(inicial).lineas.map((l) => m.marcarRevisada(PERIODO, l.id)),
+    ...calcularPeriodo(inicial, periodoDe(inicial)).lineas.filter((l) => !sinRevisar || l.observaciones.length).map((l) => m.marcarRevisada(PERIODO, l.id)),
     ...(reglas ? [m.confirmarReglas(PERIODO)] : []), ...(enviado ? [m.cambiarEstadoPeriodo(PERIODO, 'en-visto-bueno')] : []),
   )(inicial);
   for (const l of calcularPeriodo(datos, periodoDe(datos)).liquidaciones) {
@@ -206,7 +206,7 @@ export function rutas() {
     {
       id: 'panel-cierre', url: '/reportes', dialogo: true,
       preparar: async (p) => {
-        await dejarRevisado(p, { enviado: true, respuestas: { todos: 'recibido' }, reglas: true });
+        await dejarRevisado(p, { enviado: true, respuestas: { todos: 'recibido' }, reglas: true, sinRevisar: true });
         await p.getByRole('button', { name: 'Cerrar periodo' }).click();
         await p.getByRole('dialog').waitFor();
       },
