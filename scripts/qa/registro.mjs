@@ -96,6 +96,14 @@ const consultarVenta = () => flujo('consulta', '/revisar?obs=BAJO_PRECIO_MINIMO'
   comprobar('la respuesta queda en la venta', /¿Quién aprobó[\s\S]*Marta Rojas[\s\S]*Gerencia lo aprobó por correo/.test(await p.locator('.consulta').innerText()));
 });
 
+/** Marca los dos productos de una compra, uno por uno. El segundo se abre solo. */
+const marcarLosDos = async (p) => {
+  const boton = p.locator('.inspector').getByRole('button', { name: 'Marcar como revisada' });
+  await boton.click();
+  await p.locator('.en-revision', { hasText: 'Producto 2 de 2' }).waitFor();
+  await boton.click();
+};
+
 const actualizarVentas = () => flujo('actualización', '/carga', async (p) => {
   const cargar = async (nombre, ventas) => {
     await p.setInputFiles('.zona-archivo input', archivo(nombre, ventas));
@@ -111,7 +119,10 @@ const actualizarVentas = () => flujo('actualización', '/carga', async (p) => {
   await p.getByRole('heading', { level: 1, name: 'Por revisar' }).waitFor();
   await p.locator('tbody tr[data-index="0"]').click();
   comprobar('muestra solo lo que llegó con la carga', (await p.locator('tbody tr[data-index]').count()) === 1);
-  await p.getByRole('button', { name: 'Marcar 2 como revisados' }).click();
+  comprobar('cada producto se decide por separado, con su sobreprecio', (await p.getByRole('button', { name: /^Marcar \d+ como revisados$/ }).count()) === 0
+    && /Producto 1 de 2[\s\S]*Sobreprecio/.test(await p.locator('.en-revision').innerText()), await p.locator('.en-revision').innerText());
+  comprobar('la tabla suma el sobreprecio de cada producto', (await p.locator('.compra__suma tbody tr').count()) === 2 && /Sobreprecio de la compra/.test(await p.locator('.compra__suma tfoot').innerText()));
+  await marcarLosDos(p);
   await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
   await cargar('semana-2.xlsx', [venta(elena), { ...baja, Precio: 16, Total: 160 }]);
@@ -170,7 +181,8 @@ const deshacerCarga = () => flujo('deshacer carga', '/carga', async (p) => {
   await cargar('semana-1.xlsx', [venta(), baja]);
   await p.getByRole('button', { name: /^Revisar \d+ ventas? de esta carga$/ }).click();
   await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
-  await p.getByRole('button', { name: 'Marcar 2 como revisados' }).click();
+  await p.locator('.en-revision', { hasText: 'Producto 1 de 2' }).waitFor();
+  await marcarLosDos(p);
   await p.getByText(/Sin compras por revisar con el filtro Carga/).waitFor();
   await p.locator('.riel').getByRole('link', { name: /Carga de ventas/ }).click();
   await cargar('semana-2.xlsx', [venta(), { ...baja, Precio: 16, Total: 160 }, venta({ NroDoc: '0000010' })]);
@@ -234,6 +246,8 @@ const repartoYAusentes = () => flujo('reparto', '/carga', async (p) => {
   await p.getByRole('table', { name: 'Compras por revisar' }).locator('tbody tr[data-index="0"]').click();
   const detalle = await p.locator('.inspector').innerText();
   comprobar('la ausente espera una decisión', /Ausente en el archivo/.test(detalle) && /0000102/.test(detalle), detalle);
+  await p.locator('.compra__suma tbody tr').nth(1).click();
+  await p.locator('.en-revision', { hasText: 'Producto 2 de 2' }).waitFor();
   await p.locator('.inspector').getByRole('button', { name: 'Excluir venta' }).click();
   await p.locator('tbody').getByText('Ausente en el archivo').waitFor({ state: 'detached' });
 });
@@ -592,6 +606,10 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   const venta = caso();
   await p.locator('.compra__producto a').first().click();
   await p.waitForTimeout(500);
+  comprobar('pasar a otro producto no desplaza la pantalla', await p.locator('.revision-completa').evaluate((e) => {
+    for (let n = e; n; n = n.parentElement) if (n.scrollTop) return false;
+    return e.getBoundingClientRect().bottom > innerHeight - 40;
+  }));
   comprobar('otro producto se abre en la misma compra', caso() !== venta && (await documentos.count()) === antes.documentos, p.url());
   await p.keyboard.press('Escape');
   await p.locator('.inspector .compra').waitFor();

@@ -546,8 +546,8 @@ persona confirma. Ninguna propuesta cambia un pago por sí sola.
 
 ### Compra del cliente (2026-12-26)
 
-Definido por Gonzalo con la encargada. Ella no revisa producto por producto: reúne lo que un cliente llevó en un día y
-mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo marca con un color por compra.
+Definido por Gonzalo con la encargada. Ella reúne lo que un cliente llevó en un día, revisa cada producto con su
+sobreprecio y, con la suma, mira si la compra se vendió al precio que correspondía. En su Excel lo marca con un color por compra.
 
 - **Compra** (`src/domain/compras.js`): mismo vendedor, cliente y día, en uno o varios documentos. Sin un cliente
   identificado, cada documento es una compra. Una nota de crédito va con la compra que devuelve.
@@ -565,8 +565,12 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
   siga el orden del Excel. Si se eligió el sobreprecio del Excel de comisiones, se retiene como en el Excel.
 - **Pantalla completa:** se lee de arriba abajo y de izquierda a derecha, en el orden en que se decide. Arriba, los
   vendedores con su avance. A la izquierda, las compras del elegido. Al centro, la compra: resultado, cada venta por
-  documento, el pago y, al final, el cálculo de la venta elegida. A la derecha, la decisión. "Marcar 3 como revisados" no toca los que necesitan un dato,
-  y no aparece si falta un precio real. Lo recomendado es el único botón lleno y lo demás va en una lista.
+  documento, el pago y, al final, el cálculo de la venta elegida. A la derecha, la decisión. Lo recomendado es el único
+  botón lleno y lo demás va en una lista.
+- **Producto por producto:** no hay un botón que confirme la compra de una vez. La decisión nombra el producto, su lugar
+  en la compra y su sobreprecio. La tabla "Sobreprecio de cada producto" da el precio de venta, el real y la diferencia
+  de cada uno, dice cuáles ya se revisaron y termina en la suma de la compra. En el panel, por su ancho, conserva
+  el nombre y el sobreprecio.
 - **Boletas y ventas:** cada documento tiene su contenedor, con su cantidad de productos y su total. Dentro, cada venta va
   en el suyo con sus datos rotulados: precio de venta y total, precio real, sobreprecio con la diferencia por unidad y
   comisión. Gonzalo lo pidió porque en una tabla las ventas se confundían. Las barras comparten escala y punto de inicio.
@@ -588,8 +592,8 @@ mira si, en conjunto, se vendió al precio que correspondía. En su Excel lo mar
   En Vendedores la lista es por venta, porque es la de la liquidación, y el panel también abre la compra.
 - **Se revisan todas las ventas** (2026-12-26): la encargada mira todas las compras, no solo las que la app señala. La
   lista, la pantalla completa, el avance y el número del menú cuentan todas (`faltaRevisar`). La observación aparece solo
-  donde la hay y el filtro separa las compras con y sin observaciones. Dentro de una compra se empieza por las
-  ventas con observación. Para el visto bueno y el cierre se sigue exigiendo solo resolver las observaciones, y los
+  donde la hay y el filtro separa las compras con y sin observaciones. Los productos de una compra se revisan en su
+  orden. Para el visto bueno y el cierre se sigue exigiendo solo resolver las observaciones, y los
   reportes salen como borrador por la misma causa. En esas pantallas se dice "con observación" y no "por revisar".
 - **Acciones del panel:** al pie queda solo la recomendada. Las demás van con el producto, para que en una laptop el
   detalle conserve su espacio.

@@ -346,9 +346,8 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const retirarConsulta = () => mutate(todos(quitarConsulta(idPeriodo, linea.id), registrar({ accion: 'quitar-consulta', linea: linea.id })),
     { mensaje: `Quitaste la consulta de ${desc}.`, volver });
 
-  /** principal: false si la pantalla ya tiene una acción principal que incluye a esta venta. */
-  const accionesDisponibles = ({ principal = true } = {}) => {
-    const variante = (id) => (principal && id === recomendada ? 'primario' : 'secundario');
+  const accionesDisponibles = () => {
+    const variante = (id) => (id === recomendada ? 'primario' : 'secundario');
     const lista = [];
     if (recomendada === 'vendedor') {
       lista.push({ id: 'vendedor', boton: <Boton variante="primario" icono={IconVendedor} onClick={() => navegar(rutaDe('equipo', { periodo: idPeriodo, nuevo: '1', codigo: linea.codigoVendedor, nombre: linea.nombreVendedor }), { state: { volver: urlVenta } })}>Registrar vendedor</Boton> });

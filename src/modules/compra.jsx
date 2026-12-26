@@ -10,13 +10,13 @@ import { accionRecomendada } from '../domain/observaciones.js';
 import { resultadoDeVenta } from '../domain/resultadoVenta.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { cantidad, enLista, fecha, nombrePropio, plural, soles } from '../lib/formato.js';
-import { IconAlDia, IconDocumento, IconInfo, IconMarcarRevisada, IconObservacion } from '../lib/icons.js';
+import { IconAlDia, IconDocumento, IconExcluir, IconInfo, IconMarcarRevisada, IconObservacion } from '../lib/icons.js';
 import { corregirLinea, marcarRevisada, registrar, separarDeCompra, todos, unirACompra } from '../store/mutators.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { Operacion } from '../ui/cuenta.jsx';
 import { CampoParrafo, PanelLateral } from '../ui/formulario.jsx';
-import { sinMovimiento } from '../ui/movimiento.js';
+import { llevarALaVista } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
 import { seReviso } from './comun.jsx';
 import { DetalleVenta } from './detalleVenta.jsx';
@@ -115,6 +115,14 @@ function ProductoDeLaCompra({ l, actual, url, maximo, onElegir }) {
   );
 }
 
+/** La misma pantalla con otra venta elegida. */
+function useUrlDeVenta() {
+  const lugar = useLocation();
+  return (id) => { const p = new URLSearchParams(lugar.search); p.set('linea', id); return `${lugar.pathname}?${p}`; };
+}
+/** La escala común de las barras de la compra. */
+const mayorSobreprecio = (compra) => compra.ventas.reduce((a, l) => Math.max(a, cuenta(l) ? Math.abs(l.sobreprecio ?? 0) : 0), 0);
+
 /**
  * Los productos de la compra: un contenedor por documento y, dentro, uno por venta.
  * @param contenido  (venta) => su detalle, siempre a la vista
@@ -122,9 +130,8 @@ function ProductoDeLaCompra({ l, actual, url, maximo, onElegir }) {
  * @param onSeparar  solo si se puede cambiar
  */
 function Productos({ compra, linea, unidos = {}, contenido, decision, onElegir, onSeparar }) {
-  const lugar = useLocation();
-  const url = (id) => { const p = new URLSearchParams(lugar.search); p.set('linea', id); return `${lugar.pathname}?${p}`; };
-  const maximo = compra.ventas.reduce((a, l) => Math.max(a, cuenta(l) ? Math.abs(l.sobreprecio ?? 0) : 0), 0);
+  const url = useUrlDeVenta();
+  const maximo = mayorSobreprecio(compra);
   return (
     <div className="compra__documentos">
       {compra.documentos.map(({ clave, ventas }) => {
@@ -155,12 +162,6 @@ function Productos({ compra, linea, unidos = {}, contenido, decision, onElegir, 
           </section>
         );
       })}
-      {compra.ventas.length > 1 && (
-        <dl className="compra__total">
-          <div><dt>Sobreprecio de la compra</dt><dd className={compra.resultado < 0 ? 'compra__contra' : undefined}>{soles(compra.resultado)}</dd></div>
-          <div><dt>Comisión de la compra</dt><dd>{soles(compra.comision)}</dd></div>
-        </dl>
-      )}
     </div>
   );
 }
@@ -236,54 +237,54 @@ function Notas({ compra, calculo }) {
 const ICONO_VEREDICTO = { exito: IconAlDia, advertencia: IconObservacion };
 
 /** El resultado de la compra: qué se vendió por debajo, qué lo cubre y qué falta o sobra. */
-function Resultado({ compra, calculo, pago }) {
+function Resultado({ compra, linea, calculo, pago, editable }) {
+  const url = useUrlDeVenta();
   const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
   const Icono = ICONO_VEREDICTO[v.tono] ?? IconInfo;
   return (
     <section className={`compra__resultado compra__resultado--${v.tono}`} aria-label="Resultado de la compra">
       <span key={v.tono} className="compra__sello" aria-hidden="true"><Icono className="icono" /></span>
       <div><h3>{v.titulo}</h3><p>{v.texto}</p></div>
-      {v.montos && <Compensacion compra={compra} />}
+      {compra.ventas.length > 1 && <SobreprecioPorProducto compra={compra} linea={linea} editable={editable} url={url} />}
       {pago && <p className="compra__recibe">El vendedor recibe por esta compra <strong className={pago.resultado.valor < 0 ? 'compra__contra' : undefined}>{soles(pago.resultado.valor)}</strong></p>}
     </section>
   );
 }
 
-/** Lo vendido por debajo frente a lo que lo cubre, en la misma escala. Cada tramo es un producto. */
-function Compensacion({ compra }) {
-  const { aFavor, enContra, resultado } = compra;
-  const tope = Math.max(aFavor, enContra);
-  const pct = (v) => `${(v / tope) * 100}%`;
-  const lados = [
-    { id: 'contra', nombre: 'Por debajo', valor: enContra, de: compra.ventas.filter((l) => cuenta(l) && l.sobreprecio < 0) },
-    { id: 'favor', nombre: 'Por encima', valor: aFavor, de: compra.ventas.filter((l) => cuenta(l) && l.sobreprecio > 0) },
-  ];
-  return (
-    <dl className="compensa">
-      {lados.map(({ id, nombre, valor, de }) => (
-        <div key={id} className={`compensa__fila compensa__fila--${id}`}>
-          <dt>{nombre}<span className="solo-lectores"> del precio real</span></dt>
-          <dd className="compensa__pista" aria-hidden="true">
-            {de.map((l) => <span key={l.id} className="compensa__tramo" data-venta={l.id} title={`${l.descripcion}, ${soles(l.sobreprecio)}`} style={{ inlineSize: pct(Math.abs(l.sobreprecio)) }} />)}
-            {id === 'favor' && resultado < 0 && <span className="compensa__falta" style={{ inlineSize: pct(-resultado) }} />}
-            {id === 'favor' && resultado > 0 && <span className="compensa__limite" style={{ insetInlineStart: pct(enContra) }} />}
-          </dd>
-          <dd className="compensa__monto">{soles(valor)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+/** El estado de la revisión de un producto: su número si falta, o cómo quedó. */
+function EstadoDelProducto({ l, n, editable }) {
+  const [tono, nombre] = editable && faltaRevisar(l) ? ['falta', 'Por revisar'] : cuenta(l) ? ['listo', 'Revisado'] : ['excluido', 'Excluido'];
+  const Icono = { listo: IconMarcarRevisada, excluido: IconExcluir }[tono];
+  return <span className={`compra__orden compra__orden--${tono}`} title={nombre}>{Icono ? <Icono className="icono" aria-hidden="true" /> : n}<span className="solo-lectores">, {nombre}</span></span>;
 }
 
-/** Al señalar un producto en la tabla o en la barra se resalta en los dos lugares. */
-const senalar = (e) => {
-  const caja = e.currentTarget;
-  const id = e.type === 'pointerover' ? e.target.closest('[data-venta]')?.dataset.venta : undefined;
-  const conTramo = id && [...caja.querySelectorAll('.compensa__tramo')].some((n) => n.dataset.venta === id);
-  caja.toggleAttribute('data-senalado', Boolean(conTramo));
-  for (const n of caja.querySelectorAll('[data-venta]')) n.toggleAttribute('data-actual', Boolean(conTramo) && n.dataset.venta === id);
-};
-const SENALAR = { onPointerOver: senalar, onPointerLeave: senalar };
+/** El sobreprecio de cada producto y la suma que da el resultado de la compra. Una fila lleva a su producto. */
+function SobreprecioPorProducto({ compra, linea, editable, url }) {
+  const ventas = compra.documentos.flatMap((d) => d.ventas);
+  const maximo = mayorSobreprecio(compra);
+  return (
+    <table className="compra__suma" data-recorrido="caso-sobreprecio">
+      <caption>Sobreprecio de cada producto</caption>
+      <thead><tr><th scope="col">Producto</th><th scope="col" className="fin compra__suma-precio">Precio de venta</th><th scope="col" className="fin compra__suma-precio">Precio real</th><th scope="col" className="compra__suma-barra"><span className="solo-lectores">Gráfico</span></th><th scope="col" className="fin">Sobreprecio</th></tr></thead>
+      <tbody>
+        {ventas.map((l, i) => {
+          const actual = l.id === linea.id;
+          const monto = cuenta(l) ? l.sobreprecio : null;
+          return (
+            <tr key={l.id} aria-current={actual || undefined} onClick={(e) => { if (!e.target.closest('a')) e.currentTarget.querySelector('a').click(); }}>
+              <th scope="row"><span><EstadoDelProducto l={l} n={i + 1} editable={editable} /><Link to={url(l.id)}>{l.descripcion}</Link></span></th>
+              <td className="fin compra__suma-precio">{soles(l.precioVenta)}</td>
+              <td className="fin compra__suma-precio">{l.precioReal === null ? 'Sin dato' : soles(l.precioReal)}</td>
+              <td className="compra__suma-barra"><Balance monto={monto ?? 0} maximo={maximo} /></td>
+              <td className={cx('fin', monto < 0 && 'compra__contra')}>{!cuenta(l) ? 'No cuenta' : l.precioReal === null ? 'Sin comparar' : soles(monto)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+      <tfoot><tr><th scope="row">Sobreprecio de la compra</th><td className="compra__suma-precio" /><td className="compra__suma-precio" /><td className="compra__suma-barra" /><td className={cx('fin', compra.resultado < 0 && 'compra__contra')}>{soles(compra.resultado)}</td></tr></tfoot>
+    </table>
+  );
+}
 
 /** Unir la compra con otra: del mismo cliente, o de otro si la encargada lo decide, con su motivo. */
 function PanelUnir({ abierto, inicial = null, compra, periodo, calculo, onCerrar, onUnir }) {
@@ -363,7 +364,6 @@ function useAcciones({ compra, linea, periodo, calculo }) {
       quedarse();
       mutate(todos(separarDeCompra(periodo.id, documento), registrar({ accion: 'separar-compra', linea: l.id })), { mensaje: `Separaste ${nombreDe(l)} de la compra.`, ...opciones });
     },
-    revisar: (ids) => mutate(todos(marcarRevisada(periodo.id, ids), registrar({ accion: 'marcar-revisadas', lineas: ids })), { mensaje: `Marcaste como revisados ${ids.length} productos de la compra.`, ...opciones }),
     obsequio: ({ precioReal }) => mutate(todos(
       corregirLinea(periodo.id, linea.id, { precioReal }, { motivo: 'Obsequio cubierto por la compra', persona: perfil.nombre, fecha: new Date().toISOString() }),
       registrar({ accion: 'registrar-obsequio', linea: linea.id })), { mensaje: `Registraste ${linea.descripcion} como obsequio.`, ...opciones }),
@@ -387,12 +387,12 @@ export function CompraDelCaso({ compra, linea, periodo, calculo, editable, decis
     const cambio = antes.current.documentos !== compra.documentos.length ? ['.compra__resultado', 200] : antes.current.linea !== linea.id ? ['.compra__venta--actual', 0] : null;
     antes.current = { documentos: compra.documentos.length, linea: linea.id };
     if (!cambio) return undefined;
-    const espera = setTimeout(() => caja.current?.querySelector(cambio[0])?.scrollIntoView({ block: cambio[1] ? 'center' : 'start', behavior: sinMovimiento() ? 'auto' : 'smooth' }), cambio[1]);
+    const espera = setTimeout(() => llevarALaVista(caja.current?.querySelector(cambio[0]), cambio[1] ? 'center' : 'start'), cambio[1]);
     return () => clearTimeout(espera);
   }, [compra.documentos.length, linea.id]);
   return (
-    <section ref={caja} className="compra" aria-label="Productos de la compra" data-recorrido="caso-compra" {...SENALAR}>
-      <Resultado compra={compra} calculo={calculo} pago={pago} />
+    <section ref={caja} className="compra" aria-label="Productos de la compra" data-recorrido="caso-compra">
+      <Resultado compra={compra} linea={linea} calculo={calculo} pago={pago} editable={editable} />
       {decision}
       <Productos compra={compra} linea={linea} unidos={periodo.compras} contenido={(l) => <DetalleVenta linea={l} compra={compra} periodo={periodo} calculo={calculo} />} decision={decisionDeLaVenta} onSeparar={editable ? acciones.separar : undefined} />
       {pago && <PagoDeLaCompra op={pago} />}
@@ -411,33 +411,37 @@ const porConfirmar = (ventas) => ventas.filter((l) => faltaRevisar(l) && !l.obse
 /** Si todavía no se sabe cuánto se compensa por falta de un precio real. */
 export const faltaPrecioReal = (compra) => sinPrecio(compra).length > 0;
 
-/** Las que se pueden confirmar juntas. Sin un precio real no se sabe si la compra se compensa: primero se completa ese dato. */
+/** Las que solo falta confirmar. Sin un precio real no se sabe si la compra se compensa: primero se completa ese dato. */
 export const confirmables = (compra) => (sinPrecio(compra).length ? [] : porConfirmar(compra.ventas));
 
-/** Lo que corresponde hacer con la compra entera, con lo que pasa al hacerlo. */
-export function DecisionDeLaCompra({ compra, linea, periodo, calculo, onResuelta, onUnir }) {
-  const { revisar } = useAcciones({ compra, linea, periodo, calculo });
-  const ids = confirmables(compra).map((l) => l.id);
+/** Si a la compra le falta compensar y otra del mismo cliente ayuda, se propone unirlas. */
+export function SugerenciaDeUnir({ compra, linea, calculo, onUnir }) {
   const falta = reglaDe(liquidacionDe(calculo, linea)) === 'compra' ? compra.falta : 0;
-  // Solo se propone la que ayuda: del mismo cliente y con sobreprecio a favor.
   const otra = useMemo(() => (falta ? comprasParaUnir(calculo.lineas, compra).find((c) => c.mismoCliente && c.resultado > 0) : null), [calculo, compra, falta]);
-  const quedaria = otra && compra.resultado + otra.resultado;
-  if (ids.length < 2 && !otra) return null;
+  if (!otra) return null;
+  const quedaria = compra.resultado + otra.resultado;
   return (
-    <section className="caso-paso" aria-label="Decisión sobre la compra">
-      {otra && (
-        <div className="caso-paso__sugerencia">
-          <p>El mismo cliente compró el {fecha(otra.fecha)} con {soles(otra.resultado)} a favor. {quedaria < 0 ? `Juntas, faltarían ${soles(-quedaria)}.` : 'Juntas se compensan.'}</p>
-          <Boton onClick={() => onUnir({ clave: otra.clave })}>Unir con esa compra</Boton>
-        </div>
-      )}
-      {ids.length > 1 && (
-        <>
-          <p>{falta ? `Si ninguna otra compra lo justifica, confirma los precios. Al vendedor se le descuentan ${soles(falta)}.` : 'Si los precios están bien, confirma la compra. No se descuenta nada al vendedor.'}</p>
-          <Boton variante="primario" icono={IconMarcarRevisada} onClick={() => { revisar(ids); onResuelta?.(new Set(ids)); }}>Marcar {ids.length} como revisados</Boton>
-        </>
-      )}
+    <section className="caso-paso caso-paso__sugerencia" aria-label="Compra del mismo cliente">
+      <p>El mismo cliente compró el {fecha(otra.fecha)} con {soles(otra.resultado)} a favor. {quedaria < 0 ? `Juntas, faltarían ${soles(-quedaria)}.` : 'Juntas se compensan.'}</p>
+      <Boton onClick={() => onUnir({ clave: otra.clave })}>Unir con esa compra</Boton>
     </section>
+  );
+}
+
+/** El producto que se revisa, su lugar en la compra y su sobreprecio, junto a la decisión. */
+export function ProductoEnRevision({ compra, linea, nivel: Titulo = 'h3' }) {
+  const ventas = compra.documentos.flatMap((d) => d.ventas);
+  const diferencia = linea.precioReal === null ? 0 : linea.precioVenta - linea.precioReal;
+  return (
+    <header className="en-revision">
+      {ventas.length > 1 && <p className="nota">Producto {ventas.findIndex((l) => l.id === linea.id) + 1} de {ventas.length}</p>}
+      <Titulo>{linea.descripcion}</Titulo>
+      <p className="en-revision__monto">
+        <span>Sobreprecio</span>
+        <strong className={linea.sobreprecio < 0 ? 'compra__contra' : undefined}>{!cuenta(linea) ? 'No cuenta' : linea.precioReal === null ? 'Sin precio real' : soles(linea.sobreprecio)}</strong>
+      </p>
+      {linea.precioReal !== null && <p className="nota">{diferencia ? `${soles(Math.abs(diferencia))} ${diferencia < 0 ? 'menos' : 'más'} ${porUnidad(linea)}, por ${cantidad(linea.cantidad, linea.unidad)}` : 'Vendido al precio real'}</p>}
+    </header>
   );
 }
 

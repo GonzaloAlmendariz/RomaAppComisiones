@@ -124,11 +124,11 @@ const TAREAS = [
   },
   {
     id: 'revisar-venta', grupo: 'revision', dice: ['qué hago con las ventas en amarillo', 'aprobar una venta', 'marcar como revisada', 'ventas pendientes', 'ventas con observación', 'dar por buena una venta', 'qué falta revisar', 'validar las ventas', 'dar el visto a una venta', 'el precio de venta es menor al mínimo', 'por qué me pide revisar esta venta', 'el vendedor me trajo la boleta que justifica'],
-    titulo: 'Revisar una venta', resumen: 'Miras la compra, comparas y decides. Después se abre la siguiente.', falta: conVenta,
+    titulo: 'Revisar una venta', resumen: 'Revisas cada producto de la compra con su sobreprecio. Después se abre la compra siguiente.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la primera compra', texto: 'En "Por revisar" están todas las compras del periodo. La columna "Observaciones" dice cuáles necesitan tu decisión. Haz clic en "Revisar" en cualquier fila.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Mira la compra', texto: 'Arriba está el resultado de la compra y debajo sus productos. Si el producto elegido tiene una observación, el recuadro amarillo dice cuál es y qué conviene hacer.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Decide', texto: 'Si la venta está bien, "Marcar como revisada". Si un monto está mal, "Corregir montos". Si no corresponde comisión, "Excluir venta". Después se abre la siguiente.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Mira la compra', texto: 'Arriba está el sobreprecio de cada producto y la suma de la compra. Si el producto elegido tiene una observación, el recuadro amarillo dice cuál es y qué conviene hacer.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Decide', texto: 'Si la venta está bien, "Marcar como revisada". Si un monto está mal, "Corregir montos". Si no corresponde comisión, "Excluir venta". Después se abre el producto siguiente.' },
       { modulo: 'revisar', en: 'ampliar', titulo: 'Revisa vendedor por vendedor', texto: 'Con "Revisar en pantalla completa" ves una compra a la vez, con todos sus datos, y pasas de un vendedor a otro.' },
     ],
   },
@@ -517,7 +517,7 @@ const TAREAS = [
     pasos: [
       { modulo: 'revisar', en: 'ampliar', titulo: 'Abre la pantalla completa', texto: 'En "Por revisar", haz clic en "Revisar en pantalla completa".' },
       { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-vendedores', titulo: 'Elige al vendedor', texto: 'Arriba ves cuántas ventas le faltan a cada uno. La revisión sigue con el siguiente cuando termines.' },
-      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'A la derecha están las mismas decisiones que en la lista. Al elegir una, se abre la venta que sigue.' },
+      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'A la derecha está el producto que revisas, con su sobreprecio y las mismas decisiones que en la lista. Al elegir una, se abre el producto que sigue.' },
     ],
   },
   {

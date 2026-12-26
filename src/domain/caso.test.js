@@ -16,7 +16,7 @@ const agrupar = (ls) => casosPorVendedor(ls, (c) => nombres[c]);
 test('todas las ventas se agrupan por vendedor, también las que no tienen observaciones, y las revisadas conservan su lugar', () => {
   const g = agrupar([venta(1, 'b'), vista(2, 'a'), venta(4, 'a', 'calculada', []), venta(3, 'a')]);
   assert.deepEqual(g.map((x) => [x.nombre, x.casos.map((l) => l.id), x.pendientes]), [['Ana', [2, 4, 3], 2], ['Bruno', [1], 1]]);
-  assert.equal(primerCaso(g[0]).id, 3);
+  assert.equal(primerCaso(g[0]).id, 4);
 });
 
 test('al resolver se pasa a la siguiente por revisar, después a las anteriores y luego a nadie', () => {

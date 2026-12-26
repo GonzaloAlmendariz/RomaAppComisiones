@@ -7,8 +7,8 @@ import { enConsulta } from './consultas.js';
 import { OBS } from './observaciones.js';
 
 const observada = (l) => l.estado === ESTADO_LINEA.POR_REVISAR;
-/** Dentro de una compra se empieza por lo que tiene una observación. */
-export const primeraPorRevisar = (ventas) => ventas.find(observada) ?? ventas.find(faltaRevisar) ?? null;
+/** Los productos de una compra se revisan en su orden. */
+export const primeraPorRevisar = (ventas) => ventas.find(faltaRevisar) ?? null;
 
 /**
  * Los casos agrupados por vendedor, en orden alfabético. Los resueltos conservan su lugar, así

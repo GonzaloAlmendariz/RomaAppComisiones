@@ -142,7 +142,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   // La venta elegida puede haber salido de la lista (ya revisada): se sigue mostrando en el panel.
   const elegida = calculo.lineas.find((l) => l.id === idLinea) ?? null;
   const idCompra = elegida && compraDe(elegida);
-  /** Una compra se abre en su primera venta con observación, entre las que cumplen los filtros. */
+  /** Una compra se abre en su primera venta que cumple los filtros. */
   const abrir = (id) => cambiar({ linea: primeraPorRevisar(filas.find((c) => c.id === id)?.pendientes.filter(cumple) ?? [])?.id ?? '' });
   const cola = colaDeVentas({ filas, idLinea: idCompra, continuar: true, ir: abrir });
   const alResolver = (resueltas) => {

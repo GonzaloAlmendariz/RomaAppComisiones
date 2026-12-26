@@ -15,7 +15,7 @@ import { Boton, Chip } from '../ui/ui.jsx';
 import { Antecedentes, OtrasProvis } from './antecedentes.jsx';
 import { CompararVenta, documento } from './apoyoRevision.jsx';
 import { DetalleCorreccion, EstadoLinea, NotaRevisada, useRevision } from './comun.jsx';
-import { clienteDe, CompraDelCaso, confirmables, DecisionDeLaCompra, ObsequioDeLaCompra } from './compra.jsx';
+import { clienteDe, CompraDelCaso, ObsequioDeLaCompra, ProductoEnRevision, SugerenciaDeUnir } from './compra.jsx';
 
 const TOPE = 5;
 
@@ -66,7 +66,7 @@ export function InspectorCompra({ linea, unidad = 'venta', periodo, calculo, edi
   const [unir, setUnir] = useState(null);
   const escribiendo = Boolean(revision.consultando || revision.corrigiendo);
   // Lo recomendado queda siempre a la vista, al pie. Lo demás va con el detalle, para que el panel no se quede sin espacio.
-  const acciones = editable && !escribiendo ? revision.accionesDisponibles({ principal: confirmables(compra).length < 2 }) : [];
+  const acciones = editable && !escribiendo ? revision.accionesDisponibles() : [];
   const recomendada = acciones.find(({ id }) => id === revision.recomendada);
   const cuerpo = useRef(null);
   useEffect(() => { cuerpo.current?.closest('.inspector').scrollTo({ top: 0 }); }, [compra.clave]);
@@ -101,7 +101,7 @@ export function InspectorCompra({ linea, unidad = 'venta', periodo, calculo, edi
 
       <div className="inspector__cuerpo" ref={cuerpo}>
         <CompraDelCaso key={compra.clave} compra={compra} linea={linea} periodo={periodo} calculo={calculo} editable={editable} unir={unir} onUnir={setUnir}
-          decision={editable && !escribiendo && <DecisionDeLaCompra compra={compra} linea={linea} periodo={periodo} calculo={calculo} onResuelta={onResuelta} onUnir={setUnir} />}
+          decision={editable && !escribiendo && <SugerenciaDeUnir compra={compra} linea={linea} calculo={calculo} onUnir={setUnir} />}
           decisionDeLaVenta={<div key={linea.id} className="inspector__venta"><DecisionDeLaVenta linea={linea} periodo={periodo} calculo={calculo} editable={editable} onResuelta={onResuelta} revision={revision} acciones={acciones.filter((a) => a !== recomendada)} /></div>} />
         <section className="inspector__venta" aria-labelledby="venta-calculo">
           <h3 id="venta-calculo">Cálculo y otras ventas de {linea.descripcion}</h3>
@@ -112,7 +112,7 @@ export function InspectorCompra({ linea, unidad = 'venta', periodo, calculo, edi
 
       {recomendada && (
         <div className="inspector__acciones" data-recorrido="accion-recomendada">
-          {compra.ventas.length > 1 && <p className="inspector__producto">Solo {linea.descripcion}</p>}
+          <ProductoEnRevision compra={compra} linea={linea} />
           <span data-accion={recomendada.id} className="accion-recomendada">{recomendada.boton}</span>
         </div>
       )}

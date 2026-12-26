@@ -26,7 +26,7 @@ import { Avatar, BarraSegmentada, Medidor } from '../ui/viz.jsx';
 import { CompararVenta } from './apoyoRevision.jsx';
 import { Antecedentes } from './antecedentes.jsx';
 import { DetalleCorreccion, NotaRevisada, useRevision } from './comun.jsx';
-import { clienteDe, CompraDelCaso, confirmables, DecisionDeLaCompra, faltaPrecioReal, ObsequioDeLaCompra } from './compra.jsx';
+import { clienteDe, CompraDelCaso, confirmables, faltaPrecioReal, ObsequioDeLaCompra, ProductoEnRevision, SugerenciaDeUnir } from './compra.jsx';
 import { datoDelCaso, ESTADO_DATO, recomendar, resumenDatos } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
@@ -178,20 +178,17 @@ function Decision({ linea, compra, periodo, calculo, editable, nombre, onResuelt
   const escribiendo = Boolean(consultando || corrigiendo);
   const pendiente = editable && faltaRevisar(linea);
   const porRevisar = editable ? compra.ventas.filter(faltaRevisar).length : 0;
-  const juntas = editable ? confirmables(compra) : [];
-  const enJuntas = juntas.length > 1 && juntas.includes(linea);
-  // Si la acción sobre la compra ya incluye al producto, su recomendación solo se repite cuando dice algo más.
-  const consejos = pendiente ? motivos.filter((o) => !(enJuntas && o === 'SOBREPRECIO_NEGATIVO')) : [];
-  const acciones = editable && !escribiendo ? accionesDisponibles({ principal: juntas.length < 2 }) : [];
+  const consejos = pendiente ? motivos : [];
+  const acciones = editable && !escribiendo ? accionesDisponibles() : [];
   // Lo recomendado va como botón. Lo demás, en una lista con menos peso.
   const principales = acciones.filter((a) => a.id === recomendada);
   const una = ({ id, boton }) => <span key={id} data-accion={id} className={id === recomendada ? 'accion-recomendada' : undefined}>{boton}</span>;
   return (
     <aside className="caso-decision" aria-label="Decisión" data-recorrido="caso-decision">
-      <header><h2>Decisión</h2>{porRevisar > 1 && <p className="nota">{porRevisar} productos por revisar</p>}</header>
-      {editable && !escribiendo && <DecisionDeLaCompra compra={compra} linea={linea} periodo={periodo} calculo={calculo} onResuelta={onResuelta} onUnir={onUnir} />}
+      <header><h2>Decisión</h2>{editable && compra.ventas.length > 1 && <p className="nota">{porRevisar ? `${porRevisar} de ${compra.ventas.length} productos por revisar` : 'Compra revisada'}</p>}</header>
+      {editable && !escribiendo && <SugerenciaDeUnir compra={compra} linea={linea} calculo={calculo} onUnir={onUnir} />}
       <section className="caso-paso" aria-label="Decisión sobre el producto">
-        <h3>{enJuntas ? `Solo ${linea.descripcion}` : linea.descripcion}</h3>
+        <ProductoEnRevision compra={compra} linea={linea} />
         {borradores}
         {formularioConsulta}
         {formularioCorreccion}
