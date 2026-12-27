@@ -51,7 +51,7 @@ export function veredicto(compra, regla = 'compra') {
     return { tono: 'advertencia', titulo: `Falta el precio real de ${incompletos.length === 1 ? incompletos[0].descripcion : `${incompletos.length} productos`}`, montos: enContra ? montos : undefined,
       texto: compra.ventas.length > 1 ? 'Con ese dato se sabe si la compra se compensa.' : 'Con ese dato se sabe si se vendió por debajo.' };
   }
-  if (compensacion === 'nada') return { tono: 'neutro', titulo: 'Ningún producto bajo el precio real', texto: aFavor ? `Hay ${soles(aFavor)} de sobreprecio, que quedan para la empresa.` : 'No hay nada por compensar.' };
+  if (compensacion === 'nada') return { tono: 'neutro', titulo: 'Ningún producto bajo el precio real', texto: aFavor ? `Hay ${soles(aFavor)} de sobreprecio para la empresa.` : 'No hay nada por compensar.' };
   if (compensacion === 'completa') return { tono: 'exito', titulo: 'La compra se compensa', montos, texto: resultado ? `Sobran ${soles(resultado)} para la empresa.` : 'El resultado es cero.' };
   const destino = regla === 'excel' ? 'Se eligió el descuento del Excel de comisiones.' : regla === 'vendedor' ? 'El periodo se cerró cuando esa diferencia se compensaba con otras compras del vendedor.'
     : 'Se descuentan de la comisión, antes de la retención.';
