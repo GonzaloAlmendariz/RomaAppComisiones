@@ -252,7 +252,7 @@
 .pagina--inicio .columna > .region > .region__cuerpo { flex: 1; display: grid; }
 .region__cabecera { gap: var(--espacio-4); }
 .region__cabecera > .boton { flex: none; }
-.celda-archivo { min-inline-size: calc(var(--espacio-9) * 2); white-space: normal; overflow-wrap: anywhere; }
+.celda-archivo { min-inline-size: calc(var(--espacio-9) * 3); white-space: normal; overflow-wrap: anywhere; }
 .bienvenida__ayuda { display: flex; align-items: center; gap: var(--espacio-2); }
 .perfil__bienvenida { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-5); }
 .perfil__bienvenida .boton { flex: none; }
@@ -429,7 +429,7 @@
 /* Aquí la primera columna es la fecha: el ancho es para lo que cambió. */
 .historial .tabla:not(.tabla--montos) :is(td, th):first-child:has(~ .fin) { inline-size: auto; }
 .historial .tabla :is(td, th):nth-child(2) { inline-size: 34%; }
-.celda-cambio { white-space: normal; min-inline-size: calc(var(--espacio-9) * 2); }
+.celda-cambio { white-space: normal; min-inline-size: calc(var(--espacio-9) * 3); }
 
 /* En una ventana baja el menú se compacta para que quepan todas las pantallas y la persona. */
 @media (max-height: 50rem) {
