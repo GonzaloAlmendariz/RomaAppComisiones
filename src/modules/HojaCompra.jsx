@@ -1,7 +1,7 @@
 // Hoja de la compra: una fila por producto, agrupadas por documento, y la suma siempre a la vista. La fila elegida dice qué
 // pasó con el precio y ofrece las decisiones. Se lee como el Excel de la encargada.
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { liquidacionDe, reglaDe, seAjusta } from '../domain/compras.js';
@@ -186,11 +186,10 @@ function FilaElegida({ l, compra, maximo, url, periodo, calculo, pago, editable,
             {!escribiendo && (
               <div className="hoja__acciones" role="group" aria-label={`Decisión sobre ${l.descripcion}`}>
                 {grupos.map((grupo, n) => (grupo.length > 0 || (n === 2 && r.motivo)) && (
-                  <Fragment key={n}>
-                    {n > 0 && grupos.slice(0, n).some((g) => g.length) && <i className="hoja__corte" />}
+                  <div key={n} className="hoja__grupo">
                     {grupo.map(({ id, boton }) => <span key={id} data-accion={id} className={id === r.recomendada ? 'accion-recomendada' : undefined}>{boton}</span>)}
                     {n === 2 && r.motivo}
-                  </Fragment>
+                  </div>
                 ))}
                 <Boton onClick={onDetalle} data-recorrido={conDetalle ? undefined : 'caso-datos'}>{conDetalle ? 'Ocultar el detalle' : 'Ver todo el detalle'}</Boton>
               </div>

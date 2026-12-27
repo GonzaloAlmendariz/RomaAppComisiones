@@ -164,13 +164,17 @@
 .hoja__resumen { display: flex; flex-wrap: wrap; gap: var(--espacio-1) var(--espacio-5); font-size: var(--texto-seccion); line-height: var(--interlineado-ajustado); text-wrap: pretty; }
 .hoja__cuenta { font-variant-numeric: tabular-nums; }
 .hoja__cuenta strong { white-space: nowrap; }
-.hoja__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
-.hoja__corte { inline-size: 1px; margin-block: var(--espacio-1); background: var(--color-borde-fuerte); }
+.hoja__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2) var(--espacio-4); padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde); clip-path: inset(calc(var(--espacio-1) * -1)); }
+/* La línea entre grupos queda fuera del recorte, y no se ve, cuando el grupo empieza un renglón. */
+.hoja__grupo { position: relative; display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.hoja__grupo::before { content: ''; position: absolute; inset-block: var(--espacio-1); inset-inline-start: calc(var(--espacio-2) * -1); inline-size: 1px; background: var(--color-borde-fuerte); }
+.hoja__grupo:has(> form) { display: contents; }
+.hoja__grupo:has(> form)::before { content: none; }
 .hoja__acciones .boton { padding-inline: var(--espacio-3); }
-.hoja__acciones > span:not(.accion-recomendada) .icono, .hoja__acciones .motivo--cerrado .icono, .hoja__acciones > .boton .icono { display: none; }
-.hoja__acciones > .motivo--cerrado { display: contents; }
-.hoja__acciones > .motivo--cerrado > p { flex-basis: 100%; }
-.hoja__acciones > form.motivo { flex: 1 0 100%; order: 1; }
+.hoja__grupo > span:not(.accion-recomendada) .icono, .hoja__acciones .motivo--cerrado .icono, .hoja__acciones > .boton .icono { display: none; }
+.hoja__grupo > .motivo--cerrado { display: contents; }
+.hoja__grupo > .motivo--cerrado > p { flex-basis: 100%; }
+.hoja__grupo > form.motivo { flex: 1 0 100%; order: 1; }
 .hoja__acciones > .boton:last-child { margin-inline-start: auto; }
 .hoja__decidir :is(h3, h5) { font-size: var(--texto-cuerpo); }
 /* A lo ancho de la hoja, los campos van en una fila. */
@@ -518,7 +522,7 @@
 
 /* ───────── Ajustes con motivo ───────── */
 .hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto auto; }
-@media (max-width: 70rem) { .hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-width: 78rem) { .hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto; } .hoja__suma:has(> div > .boton) > .comparacion { display: none; } }
 .hoja__suma > div > .boton { margin-block-start: var(--espacio-1); }
 .compra__ajuste { grid-column: 1 / -1; }
 .motivo-cambio { display: flex; flex-wrap: wrap; align-items: end; gap: var(--espacio-2); white-space: normal; }
