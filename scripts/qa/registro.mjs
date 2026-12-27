@@ -560,15 +560,21 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   await p.locator('.caso').waitFor();
   comprobar('del fin de un vendedor se continúa con otro', (await p.locator('.caso-vendedor').nth(1).getAttribute('aria-current')) === 'true');
 
-  const comparar = p.locator('.comparar a');
+  // Las de "Datos para comparar" se abren aquí. Las de decisiones anteriores llevan a Vendedores.
+  const comparar = p.locator('.comparaciones .comparar a');
   await p.getByRole('button', { name: 'Ver todo el detalle' }).click();
   await p.locator('.hoja__detalle').waitFor();
   comprobar('el detalle se abre con un botón, sin desplegables', (await p.locator('.caso details').count()) === 0 && await p.getByRole('button', { name: 'Ocultar el detalle' }).isVisible());
-  if (await comparar.first().isVisible()) { await comparar.first().click(); await p.waitForTimeout(500); }
+  if (await comparar.first().isVisible()) {
+    const de = caso();
+    await comparar.first().click();
+    // En un equipo lento la otra venta tarda más de medio segundo en abrirse.
+    await p.waitForFunction((antes) => { const v = document.querySelector('.hoja__fila--actual')?.dataset.venta; return v && v !== antes; }, de);
+  }
   const abierta = caso();
   await p.keyboard.press('Escape');
   await p.locator('.riel').waitFor();
-  comprobar('Esc vuelve a la lista con la misma venta abierta', caso() === abierta && await p.locator('.inspector').isVisible());
+  comprobar('Esc vuelve a la lista con la misma venta abierta', caso() === abierta && await p.locator('.inspector').isVisible(), p.url());
 });
 
 const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', async (p) => {
