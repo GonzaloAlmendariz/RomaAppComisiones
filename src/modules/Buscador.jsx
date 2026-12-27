@@ -8,11 +8,14 @@ import { preguntarVentas } from '../lib/buscarVentas.js';
 import { cantidad, enLista, fecha, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 import { IconBuscar, IconIr } from '../lib/icons.js';
 import { useDatos } from '../store/DatosContext.jsx';
+import { BarraDeMonto, Comparacion, Cobertura, PiezasRevisadas, ReglaDePrecio } from '../ui/dibujos.jsx';
 import { PanelLateral, Segmentado } from '../ui/formulario.jsx';
 import { Boton, Chip } from '../ui/ui.jsx';
+import { BalaCuota, BarraSegmentada } from '../ui/viz.jsx';
 import { Antecedentes } from './antecedentes.jsx';
-import { clienteDe, cuenta, detener, liquidacionDe, nombreDe, PagoDeLaCompra, reglaDe, useCuentaDeLaCompra, veredicto } from './compra.jsx';
+import { Balance, clienteDe, cuenta, detener, liquidacionDe, nombreDe, PagoDeLaCompra, reglaDe, useCuentaDeLaCompra, veredicto } from './compra.jsx';
 import { EfectoDelCaso } from './datosDelCaso.jsx';
+import { comparacionDe, repartoDe } from './dibujosCompra.js';
 import { preguntarPorCompra, preguntasDeLaCompra } from './preguntasCompra.js';
 import { resumenDeVenta } from './textosCaso.js';
 
@@ -40,8 +43,28 @@ function sugerencias(calculo) {
   ].filter(Boolean);
 }
 
-/** Una compra hallada, con los productos que cumplen lo que se pidió. */
-function Hallazgo({ c, abierta, onAbrir }) {
+/** El dibujo de una respuesta o de una de sus filas. */
+function Dibujo({ d, compra, liq }) {
+  switch (d?.tipo) {
+    case 'comparacion': { const datos = comparacionDe(compra); return datos && <Comparacion datos={datos} detalle />; }
+    case 'regla': return <ReglaDePrecio {...d} />;
+    case 'cobertura': return <Cobertura {...d} />;
+    case 'piezas': return <PiezasRevisadas {...d} />;
+    case 'monto': return <BarraDeMonto parte={d.parte} />;
+    case 'balance': return <Balance monto={d.monto} maximo={d.maximo} />;
+    case 'cuota': return liq?.cuotas?.some((c) => c > 0) ? <div className="respuesta__cuota"><p className="nota">Ventas del vendedor frente a su cuota</p><BalaCuota ventas={liq.ventas} cuotas={liq.cuotas} nivelConcedido={liq.cuota?.nivelConcedido} /></div> : null;
+    default: return null;
+  }
+}
+
+/** Cuánto cubriría otra compra de lo que falta en la abierta. */
+const siSeUnen = (falta, c) => { const monto = Math.min(falta, c.resultado); return { total: falta, falta: falta - monto, partes: [{ id: c.clave, nombre: 'Lo cubre esta compra', monto }] }; };
+
+/**
+ * Una compra hallada, con los productos que cumplen lo que se pidió.
+ * @param porCubrir  lo que falta compensar en la compra abierta, si esta podría cubrirlo
+ */
+function Hallazgo({ c, abierta, porCubrir, onAbrir }) {
   const destino = c.halladas.find(faltaRevisar) ?? c.halladas[0];
   const falta = c.ventas.filter(faltaRevisar).length;
   return (
@@ -56,6 +79,7 @@ function Hallazgo({ c, abierta, onAbrir }) {
         <dt>Sobreprecio</dt><dd className={contra(c.resultado)}>{soles(c.resultado)}</dd>
       </dl>
       <span className="hallazgo__estado">{falta ? <Chip tono="advertencia">{plural(falta, 'por revisar', 'por revisar')}</Chip> : <Chip tono="exito">Revisada</Chip>}</span>
+      {porCubrir > 0 && c.resultado > 0 && <div className="hallazgo__dibujo"><Cobertura titulo="Si se unen, por cubrir" datos={siSeUnen(porCubrir, c)} /></div>}
       {abierta ? <span className="nota">Es la compra abierta</span> : <Boton icono={IconIr} className="boton--ir" onClick={() => onAbrir(destino.id)} aria-label={`Abrir la compra de ${clienteDe(c)}, ${fecha(c.fecha)}`}>Abrir compra</Boton>}
     </li>
   );
@@ -135,28 +159,42 @@ function RespuestaCompra({ r, linea, periodo, calculo, onAbrir }) {
   const pago = useCuentaDeLaCompra(compra, calculo);
   const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
   const x = r.respuesta;
+  const reparto = x.pago && repartoDe(pago);
+  const liq = liquidacionDe(calculo, compra.primera);
   return (
     <>
       <section className="respuesta">
         {(x.titulo || x.veredicto) && <h3>{x.titulo ?? v.titulo}</h3>}
         {x.veredicto && <p>{[v.montos, v.texto].filter(Boolean).join(' ')}</p>}
         {x.texto && <p>{x.texto}</p>}
+        <Dibujo d={x.dibujo} compra={compra} liq={liq} />
         {x.efecto && <EfectoDelCaso linea={x.efecto} periodo={periodo} calculo={calculo} nombre={nombrePropio(x.efecto.nombreVendedor)} />}
         {x.antecedentes && <Antecedentes linea={x.antecedentes} periodo={periodo} />}
-        {x.filas?.length > 0 && <ul className="respuesta__productos">{x.filas.map((f) => <li key={f.id}><strong>{f.titulo}</strong>{f.valor !== null && <span className={f.negativo ? 'compra__contra' : undefined}>{f.valor}</span>}<p>{f.texto}</p></li>)}</ul>}
+        {x.filas?.length > 0 && <ul className="respuesta__productos">{x.filas.map((f) => <li key={f.id}><strong>{f.titulo}</strong>{f.valor !== null && <span className={f.negativo ? 'compra__contra' : undefined}>{f.valor}</span>}<p>{f.texto}</p>{f.dibujo && <div className="respuesta__dibujo"><Dibujo d={f.dibujo} compra={compra} liq={liq} /></div>}</li>)}</ul>}
         {x.nota && <p className="nota">{x.nota}</p>}
         {x.cifras && <dl className="venta-detalle__datos">{x.cifras.map(([n, d]) => <div key={n}><dt>{n}</dt><dd>{d}</dd></div>)}</dl>}
+        {reparto && <div className="respuesta__reparto"><p>De {soles(pago.terminos[0].valor)} de comisión</p><BarraSegmentada segmentos={reparto} etiqueta="Reparto de la comisión" formato={soles} /></div>}
         {x.pago && (pago ? <PagoDeLaCompra op={pago} /> : <p>Esta compra no suma un pago: es una devolución, una venta Provis o está excluida.</p>)}
       </section>
       {x.compras && (
         <section className="respuesta">
           {x.tituloCompras && <h3>{x.tituloCompras}</h3>}
-          <ul className="hallazgos">{x.compras.map((c) => <Hallazgo key={c.clave} c={c} onAbrir={onAbrir} />)}</ul>
+          <ul className="hallazgos">{x.compras.map((c) => <Hallazgo key={c.clave} c={c} porCubrir={x.porCubrir} onAbrir={onAbrir} />)}</ul>
         </section>
       )}
     </>
   );
 }
+
+/** Cuántas compras se compensan, a cuántas les falta y cuántas no tienen nada bajo el precio real. */
+const porResultado = (compras) => {
+  const cuantas = (f) => compras.filter(f).length;
+  return [
+    { id: 'falta', nombre: 'Les falta compensar', valor: cuantas((c) => c.falta > 0), tono: 'negativo' },
+    { id: 'compensa', nombre: 'Se compensan', valor: cuantas((c) => !c.falta && c.enContra > 0), tono: 'listo' },
+    { id: 'nada', nombre: 'Nada bajo el precio real', valor: cuantas((c) => !c.falta && !c.enContra), tono: 'magnitud' },
+  ];
+};
 
 function Respuesta({ r, periodo, calculo, linea, onPreguntar, onAbrir }) {
   const [cuantas, setCuantas] = useState(TOPE);
@@ -178,6 +216,7 @@ function Respuesta({ r, periodo, calculo, linea, onPreguntar, onAbrir }) {
       {r.compras.length > 0 && r.tipo !== 'vendedores' && !(r.compras.length === 1 && r.compras[0].clave === abierta) && (
         <section className="respuesta">
           <h3>{plural(r.compras.length, 'compra', 'compras')}</h3>
+          {r.compras.length > 1 && <BarraSegmentada segmentos={porResultado(r.compras)} etiqueta="Compras según su resultado" />}
           <ul className="hallazgos">{r.compras.slice(0, cuantas).map((c) => <Hallazgo key={c.clave} c={c} abierta={c.clave === abierta} onAbrir={onAbrir} />)}</ul>
           {r.compras.length > cuantas && <Boton onClick={() => setCuantas(cuantas + TOPE)}>{`Mostrar ${Math.min(TOPE, r.compras.length - cuantas)} más`}</Boton>}
         </section>

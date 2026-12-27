@@ -585,6 +585,13 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
 - **Lectura de la hoja:** la cantidad tiene su columna y, bajo la fila elegida, va la cuenta del sobreprecio en lugar de un
   párrafo que repetía los precios. En una ventana grande la letra de las filas crece sola. Reemplaza al botón "Letra
   grande", que Gonzalo pidió quitar.
+- **Gráficos para quien no acostumbra leerlos** (`dibujosCompra.js`, `ui/dibujos.jsx`, 2026-12-27): Gonzalo pidió gráficos para el
+  público general en cada producto, en la compra y en cada respuesta. Con sobriedad: "no caigas en lo
+  poco profesional". Se descartó el dibujo de una balanza por parecer una ilustración. Quedan dos barras que se comparan en la
+  compra, una regla de "Más barato" a "Más caro" con el precio real al centro y una barra que se llena con lo que cubre la
+  diferencia. Los montos van escritos en el dibujo o a su lado. La regla abarca al menos 10 % por lado, para que una
+  diferencia de céntimos no parezca grande. Rojo y verde se confunden con daltonismo, así que también cambia el lugar o la trama. Una
+  respuesta sin montos que comparar, como la forma de pago o las decisiones anteriores, no lleva dibujo.
 - **Panel lateral:** conserva un contenedor por documento y por venta, con su detalle a la vista.
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa

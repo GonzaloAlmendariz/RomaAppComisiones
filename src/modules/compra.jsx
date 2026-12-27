@@ -15,11 +15,13 @@ import { corregirLinea, marcarRevisada, registrar, separarDeCompra, todos, unirA
 import { useDatos } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { Operacion } from '../ui/cuenta.jsx';
+import { Comparacion } from '../ui/dibujos.jsx';
 import { CampoParrafo, PanelLateral } from '../ui/formulario.jsx';
 import { llevarALaVista } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
 import { seReviso } from './comun.jsx';
 import { DetalleVenta } from './detalleVenta.jsx';
+import { comparacionDe } from './dibujosCompra.js';
 import { porUnidad } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
@@ -50,7 +52,7 @@ export function veredicto(compra, regla = 'compra') {
       texto: compra.ventas.length > 1 ? 'Con ese dato se sabe si la compra se compensa.' : 'Con ese dato se sabe si se vendió por debajo.' };
   }
   if (compensacion === 'nada') return { tono: 'neutro', titulo: 'Ningún producto bajo el precio real', texto: aFavor ? `Hay ${soles(aFavor)} de sobreprecio, que quedan para la empresa.` : 'No hay nada por compensar.' };
-  if (compensacion === 'completa') return { tono: 'exito', titulo: 'La compra se compensa', montos, texto: resultado ? `Sobran ${soles(resultado)}, que quedan para la empresa.` : 'El resultado es cero.' };
+  if (compensacion === 'completa') return { tono: 'exito', titulo: 'La compra se compensa', montos, texto: resultado ? `Sobran ${soles(resultado)} para la empresa.` : 'El resultado es cero.' };
   const destino = regla === 'excel' ? 'Se eligió el descuento del Excel de comisiones.' : regla === 'vendedor' ? 'El periodo se cerró cuando esa diferencia se compensaba con otras compras del vendedor.'
     : 'Se descuentan de la comisión, antes de la retención.';
   return { tono: falta ? 'advertencia' : 'neutro', titulo: `Faltan ${soles(-resultado)} por compensar`, montos, texto: destino };
@@ -241,10 +243,12 @@ function Resultado({ compra, linea, calculo, pago, editable }) {
   const url = useUrlDeVenta();
   const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
   const Icono = ICONO_VEREDICTO[v.tono] ?? IconInfo;
+  const comparacion = comparacionDe(compra);
   return (
     <section className={`compra__resultado compra__resultado--${v.tono}`} aria-label="Resultado de la compra">
       <span key={v.tono} className="compra__sello" aria-hidden="true"><Icono className="icono" /></span>
       <div><h3>{v.titulo}</h3><p>{v.texto}</p></div>
+      {comparacion && <Comparacion datos={comparacion} />}
       {compra.ventas.length > 1 && <SobreprecioPorProducto compra={compra} linea={linea} editable={editable} url={url} />}
       {pago && <p className="compra__recibe">El vendedor recibe por esta compra <strong className={pago.resultado.valor < 0 ? 'compra__contra' : undefined}>{soles(pago.resultado.valor)}</strong></p>}
     </section>

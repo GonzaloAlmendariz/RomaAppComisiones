@@ -580,6 +580,10 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
   comprobar('la suma está al pie, con lo que recibe el vendedor', /Suma del sobreprecio[\s\S]*El vendedor recibe/.test(await p.locator('.hoja__suma').innerText()));
   comprobar('la fila elegida dice de dónde sale el sobreprecio', /S\/\s[\d\s,]+ (menos|más)\s+por[\s\S]+=\s|al precio real/.test(await p.locator('.hoja__resumen').innerText()));
+  // Los montos de las dos barras dan la suma que se lee al lado.
+  const montos = (await p.locator('.hoja__suma .comparacion__monto').allInnerTexts()).concat(await p.locator('.hoja__montos dd').first().innerText()).map((t) => Math.round(Number(t.replace('−', '-').replace(/[^\d,-]/g, '').replace(',', '.')) * 100));
+  comprobar('las barras dan la suma del sobreprecio', montos.length === 3 && montos[1] - montos[0] === montos[2], montos.join());
+  comprobar('el producto muestra su regla y qué cubre la diferencia', await p.locator('.hoja__dibujos .regla').isVisible() && await p.locator('.hoja__dibujos .cobertura').isVisible());
   const filas = await p.locator('.hoja__fila').count();
   comprobar('cada producto tiene su fila y su botón', filas > 1 && (await p.locator('.hoja__fila .hoja__estado button').count()) === filas, String(filas));
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
@@ -691,6 +695,9 @@ const hojaYPreguntas = () => flujo('hoja y preguntas', '/revisar?vista=completa'
   await panel.waitFor();
   comprobar('propone preguntas de la compra', (await panel.locator('.respuesta__opciones button').count()) > 5 && /Boleta B001-0001034/.test(await panel.innerText()));
   comprobar('explica por qué queda así', /La compra se compensa[\s\S]*INODORO[\s\S]*Pago por la compra/.test(await preguntar('por qué queda así')));
+  comprobar('la respuesta compara la compra y lleva una regla por producto', (await panel.locator('.comparacion').count()) === 1 && (await panel.locator('.regla').count()) > 1);
+  await preguntar('qué cubre la diferencia');
+  comprobar('dibuja qué cubre la diferencia', await panel.locator('.cobertura').first().isVisible());
   const griferia = await preguntar('de dónde sale el precio real de la griferia');
   comprobar('responde solo por el producto nombrado', /GRIFERIA[\s\S]*precio público/.test(griferia) && !/INODORO/.test(griferia), griferia);
   comprobar('avisa si el producto no está en la compra', /no está en esta compra/.test(await preguntar('comisión del tanque de agua')));

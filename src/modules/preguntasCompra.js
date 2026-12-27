@@ -12,6 +12,7 @@ import { TEXTO_OBS } from '../domain/observaciones.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
 import { casiIguales, entender, sinTildes } from '../lib/buscarGuia.js';
 import { cantidad, enLista, fecha, nombrePropio, plural, soles } from '../lib/formato.js';
+import { coberturaDe, enRegla } from './dibujosCompra.js';
 import { cobertura, explicarMotivo, porUnidad, recomendar, resumenDeVenta } from './textosCaso.js';
 
 const TOPE = 8;
@@ -25,7 +26,15 @@ const primerNombre = (l) => nombrePropio(l.nombreVendedor).split(' ').slice(0, 2
 /** Una fila por producto. «valor» null: no hay monto que mostrar. */
 const fila = (l, valor, texto) => ({ id: l.id, titulo: l.descripcion, valor: valor === null ? null : typeof valor === 'string' ? valor : soles(valor), negativo: valor < 0, texto });
 const porProducto = (ventas, valor, texto) => ventas.slice(0, TOPE).map((l) => fila(l, valor(l), texto(l)));
+/** El mismo producto con su dibujo: { tipo, ... }, ver dibujosCompra.js. */
+const conDibujo = (filas, ventas, dibujo) => filas.map((f, i) => ({ ...f, dibujo: dibujo(ventas[i]) }));
+const comparable = (l) => vendida(l) && l.precioReal > 0;
+const enPrecioReal = (l) => (comparable(l) ? { tipo: 'regla', marcas: enRegla(l.precioReal, l.precioVenta), centro: { nombre: 'Precio real', valor: l.precioReal }, precio: { nombre: 'Se vendió a', valor: l.precioVenta } } : null);
+const cubierto = (l, compra) => { const datos = coberturaDe(l, compra); return datos && { tipo: 'cobertura', datos }; };
 const quedan = (ventas) => (ventas.length > TOPE ? `Y ${ventas.length - TOPE} más. Escribe el nombre del producto para verlo.` : undefined);
+
+/** Cada fila con su monto como una barra desde el centro, todas en la misma escala. */
+const enBalance = (filas) => { const maximo = Math.max(...filas.map((f) => Math.abs(f.monto))); return filas.map((f) => ({ ...f, dibujo: filas.length > 1 && maximo ? { tipo: 'balance', monto: f.monto, maximo } : null })); };
 
 const delCliente = ({ calculo, compra }) => comprasParaUnir(calculo.lineas, compra).filter((c) => c.mismoCliente);
 
@@ -34,6 +43,7 @@ const delCliente = ({ calculo, compra }) => comprasParaUnir(calculo.lineas, comp
  * responder({ calculo, periodo, datos, compra, linea, ventas, producto }) → { titulo, texto, filas, nota, cifras, compras, ... }
  *   ventas    los productos por los que se pregunta: uno, o todos los de la compra
  *   producto  true si se preguntó por uno solo
+ * «dibujo» acompaña a la respuesta o a una fila cuando hay montos que comparar. Una fecha o una decisión anterior no llevan.
  */
 const TEMAS = [
   {
@@ -56,6 +66,7 @@ const TEMAS = [
       const orden = [...faltan].sort((a, b) => Boolean(motivos(b).length) - Boolean(motivos(a).length));
       return {
         titulo: `${plural(faltan.length, 'producto por revisar', 'productos por revisar')}`,
+        dibujo: ventas.length > 1 ? { tipo: 'piezas', hechas: ventas.length - faltan.length, faltan: faltan.length } : null,
         filas: porProducto(orden, (l) => (motivos(l).length ? enLista(motivos(l).map((o) => TEXTO_OBS[o].nombre)) : 'Sin observaciones'),
           (l) => (motivos(l).length ? motivos(l).map((o) => oracion(o === 'SOBREPRECIO_NEGATIVO' ? resumenDeVenta(l, compra) : explicarMotivo(o, l, contexto(l)), o === 'EN_CONSULTA' ? '' : recomendar(o, compra, l))).join(' ') : 'Mira su precio y su sobreprecio. Si son correctos, haz clic en "Está bien".')),
         nota: quedan(orden),
@@ -69,9 +80,14 @@ const TEMAS = [
       if (!suyas.length) return { titulo: 'Sin obsequios ni ventas Provis', texto: ventas.length === 1 ? `${ventas[0].descripcion} se vendió a ${soles(ventas[0].precioVenta)}.` : 'Todos los productos de la compra se cobraron y ninguno está marcado como Provis.' };
       return {
         titulo: plural(suyas.length, 'producto a precio cero o Provis', 'productos a precio cero o Provis'),
-        filas: porProducto(suyas, () => null, (l) => {
+        filas: conDibujo(porProducto(suyas, () => null, (l) => {
           const o = obsequioPosible(l, compra);
           return oracion(resumenDeVenta(l, compra), o && (o.alcanza ? `Como obsequio vale ${soles(o.valor)} y el sobreprecio de la compra alcanza para cubrirlo.` : `Como obsequio vale ${soles(o.valor)} y el sobreprecio de la compra no alcanza para cubrirlo.`));
+        }), suyas, (l) => {
+          const o = obsequioPosible(l, compra);
+          if (!o) return cubierto(l, compra);
+          const cubre = Math.max(0, Math.min(o.valor, compra.resultado));
+          return { tipo: 'cobertura', titulo: 'Valor del obsequio', datos: { total: o.valor, falta: o.valor - cubre, partes: cubre ? [{ id: 'compra', nombre: 'Lo cubre el sobreprecio de la compra', monto: cubre }] : [] } };
         }),
         nota: quedan(suyas),
       };
@@ -87,6 +103,7 @@ const TEMAS = [
         titulo: `${plural(suyas.length, 'compra más', 'compras más')} de ${nombre}`,
         texto: c.compra.falta ? `A esta compra le faltan ${soles(c.compra.falta)} por compensar.` : undefined,
         compras: suyas.map((x) => ({ ...x, halladas: x.ventas })),
+        porCubrir: c.compra.falta,
       };
     },
   },
@@ -99,17 +116,20 @@ const TEMAS = [
         if (!otras.length) return 'No hay otra venta de este producto en el periodo.';
         return `${otras.length === 1 ? 'La otra venta del periodo fue' : `Las otras ${otras.length} ventas del periodo fueron`} ${minimo === maximo ? `a ${soles(minimo)}` : `entre ${soles(minimo)} y ${soles(maximo)}`} ${porUnidad(l)}. ${otras.length > 1 ? 'Las más cercanas: ' : ''}${otras.slice(0, 3).map((o) => `${soles(o.precioVenta)} el ${fecha(o.fecha)}, de ${primerNombre(o)}`).join('. ')}.`;
       });
-      return { titulo: 'Precio en otras ventas', filas };
+      return { titulo: 'Precio en otras ventas', filas: conDibujo(filas, elegidas, (l) => {
+        const otras = contextoDeVenta(calculo.lineas, l).producto.ventas.map((o) => o.precioVenta);
+        return l.precioVenta > 0 && otras.length ? { tipo: 'regla', marcas: enRegla(l.precioVenta, l.precioVenta, otras), centro: { nombre: 'Esta venta', valor: l.precioVenta }, puntos: otras.length === 1 ? 'La otra venta' : 'Las otras ventas' } : null;
+      }) };
     },
   },
   {
     id: 'boletas', patron: /boletas?|facturas?|documentos?|notas? de credito|devol\w+|devuel\w+/,
     responder: ({ compra }) => ({
       titulo: compra.documentos.length === 1 ? 'Un solo documento' : `${compra.documentos.length} documentos en la compra`,
-      filas: compra.documentos.map(({ clave, ventas }) => {
+      filas: enBalance(compra.documentos.map(({ clave, ventas }) => {
         const s = sumar(ventas.filter(cuenta).map((l) => l.sobreprecio ?? 0));
-        return { id: clave, titulo: documento(ventas[0]), valor: soles(s), negativo: s < 0, texto: `Del ${fecha(ventas[0].fecha)}, con ${plural(ventas.length, 'producto', 'productos')}: ${enLista(ventas.slice(0, 3).map((l) => l.descripcion).concat(ventas.length > 3 ? [`${ventas.length - 3} más`] : []))}.` };
-      }),
+        return { id: clave, titulo: documento(ventas[0]), monto: s, valor: soles(s), negativo: s < 0, texto: `Del ${fecha(ventas[0].fecha)}, con ${plural(ventas.length, 'producto', 'productos')}: ${enLista(ventas.slice(0, 3).map((l) => l.descripcion).concat(ventas.length > 3 ? [`${ventas.length - 3} más`] : []))}.` };
+      })),
       nota: compra.documentos.length > 1 ? 'El monto es el sobreprecio que suma o resta cada documento.' : 'El monto es el sobreprecio del documento.',
     }),
   },
@@ -117,9 +137,10 @@ const TEMAS = [
     id: 'comision', patron: /comisi\w+|\bcuota\b|\bnivel\b/,
     responder: ({ ventas, compra, producto }) => ({
       titulo: producto ? 'Comisión del producto' : `Comisión de la compra: ${soles(compra.comision)}`,
+      dibujo: { tipo: 'cuota' },
       filas: porProducto(ventas, (l) => l.comision, (l) => {
         const u = paso(l, 'comision-unidad');
-        return cuenta(l) ? oracion(u.texto, l.comision && `Son ${soles(l.comisionUnidad)} ${porUnidad(l)} por ${cantidad(l.cantidad, l.unidad)}.`) : 'Está excluido y no lleva comisión.';
+        return cuenta(l) ? oracion(u.texto, l.comision && `Son ${soles(l.comisionUnidad)} ${porUnidad(l)} por ${cantidad(l.cantidad, l.unidad).replace(/\.$/, '')}.`) : 'Está excluido y no lleva comisión.';
       }),
       nota: quedan(ventas),
     }),
@@ -130,11 +151,11 @@ const TEMAS = [
       const debajo = ventas.filter((l) => vendida(l) && l.sobreprecio < 0);
       const mejores = compra.falta ? delCliente({ compra, ...c }).filter((x) => x.resultado > 0) : [];
       return {
-        titulo: null, veredicto: !producto,
+        titulo: null, veredicto: !producto, dibujo: producto ? null : { tipo: 'comparacion' },
         ...(producto && !debajo.length ? { titulo: ventas[0].descripcion, texto: resumenDeVenta(ventas[0], compra) } : {}),
-        filas: porProducto(debajo, (l) => l.sobreprecio, (l) => cobertura(l, compra)),
+        filas: conDibujo(porProducto(debajo, (l) => l.sobreprecio, (l) => cobertura(l, compra)), debajo, (l) => cubierto(l, compra)),
         nota: quedan(debajo),
-        ...(mejores.length ? { tituloCompras: 'Otras compras del cliente con sobreprecio a favor', compras: mejores.map((x) => ({ ...x, halladas: x.ventas })) } : {}),
+        ...(mejores.length ? { tituloCompras: 'Otras compras del cliente con sobreprecio a favor', compras: mejores.map((x) => ({ ...x, halladas: x.ventas })), porCubrir: compra.falta } : {}),
       };
     },
   },
@@ -142,7 +163,7 @@ const TEMAS = [
     id: 'bajo', patron: /debajo|\bmenos\b|\bbajo\b|barat\w+|en contra|negativ\w+|perd\w+/,
     responder: ({ ventas, compra }) => {
       const suyas = ventas.filter((l) => vendida(l) && l.sobreprecio < 0);
-      return suyas.length ? { titulo: plural(suyas.length, 'producto bajo el precio real', 'productos bajo el precio real'), filas: porProducto(suyas, (l) => l.sobreprecio, (l) => resumenDeVenta(l, compra)), nota: quedan(suyas) }
+      return suyas.length ? { titulo: plural(suyas.length, 'producto bajo el precio real', 'productos bajo el precio real'), filas: conDibujo(porProducto(suyas, (l) => l.sobreprecio, (l) => resumenDeVenta(l, compra)), suyas, enPrecioReal), nota: quedan(suyas) }
         : { titulo: 'Ninguno bajo el precio real', texto: compra.sinComparar.some((l) => l.precioVenta > 0) ? 'Falta el precio real de algún producto, y de ese no se puede saber.' : 'Todo se vendió al precio real o por encima.' };
     },
   },
@@ -150,7 +171,7 @@ const TEMAS = [
     id: 'encima', patron: /encima|\bmas car\w+|a favor|sobreprecio/,
     responder: ({ ventas, compra }) => {
       const suyas = ventas.filter((l) => vendida(l) && l.sobreprecio > 0);
-      return suyas.length ? { titulo: plural(suyas.length, 'producto sobre el precio real', 'productos sobre el precio real'), filas: porProducto(suyas, (l) => l.sobreprecio, (l) => resumenDeVenta(l, compra)), nota: quedan(suyas) }
+      return suyas.length ? { titulo: plural(suyas.length, 'producto sobre el precio real', 'productos sobre el precio real'), filas: conDibujo(porProducto(suyas, (l) => l.sobreprecio, (l) => resumenDeVenta(l, compra)), suyas, enPrecioReal), nota: quedan(suyas) }
         : { titulo: 'Ninguno sobre el precio real', texto: 'Ningún producto de la compra deja sobreprecio a favor.' };
     },
   },
@@ -158,11 +179,11 @@ const TEMAS = [
     id: 'precio-real', patron: /precios? real(es)?|\breal\b|\blista\b|precio (minimo|publico|de tienda)|\bp[123]\b|de donde sale|con que (precio )?(se )?compar\w+/,
     responder: ({ ventas }) => ({
       titulo: ventas.length === 1 ? 'Precio real del producto' : 'Precio real de cada producto',
-      filas: porProducto(ventas, (l) => (l.precioReal === null ? 'Sin dato' : l.precioReal), (l) => {
+      filas: conDibujo(porProducto(ventas, (l) => (l.precioReal === null ? 'Sin dato' : l.precioReal), (l) => {
         const lista = [['Precio público', l.precioPublico], ['Precio de tienda', l.precioTienda], ['Precio mínimo', l.precioMinimo]].filter(([, v]) => v !== null && v !== undefined);
         const origen = l.listaPrecio ? `Lista: ${l.listaPrecio.lista ?? 'sin nombre'}, vigente desde el ${fecha(l.listaPrecio.desde)}.` : '';
         return oracion(paso(l, 'precio-real').texto, lista.length > 0 && `${lista.map(([n, v], i) => `${i ? n.toLowerCase() : n}: ${soles(v)}`).join(', ')}.`, origen);
-      }),
+      }), ventas, enPrecioReal),
       nota: quedan(ventas),
     }),
   },
@@ -184,14 +205,15 @@ const TEMAS = [
     id: 'total', patron: /\bcuant[oa]s?\b|\btotal\b|cantidad|\bque (compr|llev|vend)\w+|productos?/,
     responder: ({ ventas, compra, producto }) => ({
       titulo: producto ? ventas[0].descripcion : `${plural(compra.ventas.length, 'producto', 'productos')} por ${soles(compra.total)}`,
-      filas: porProducto(ventas, (l) => l.total, (l) => `${cantidad(l.cantidad, l.unidad)} a ${soles(l.precioVenta)} ${porUnidad(l)}.`), nota: quedan(ventas),
+      filas: conDibujo(porProducto(ventas, (l) => l.total, (l) => `${cantidad(l.cantidad, l.unidad)} a ${soles(l.precioVenta)} ${porUnidad(l)}.`), ventas,
+        (l) => (ventas.length > 1 && l.total > 0 ? { tipo: 'monto', parte: l.total / Math.max(...ventas.map((v) => v.total)) } : null)), nota: quedan(ventas),
     }),
   },
   {
     id: 'porque', patron: /por ?que|motivo|razon|explic\w+|resum\w+|que paso|como queda/,
     responder: ({ ventas, compra, producto }) => ({
-      titulo: producto ? 'Qué pasó con el producto' : null, veredicto: !producto,
-      filas: porProducto(ventas, (l) => (!cuenta(l) ? 'No cuenta' : l.precioReal === null ? 'Sin comparar' : l.sobreprecio), (l) => resumenDeVenta(l, compra)),
+      titulo: producto ? 'Qué pasó con el producto' : null, veredicto: !producto, dibujo: producto ? null : { tipo: 'comparacion' },
+      filas: conDibujo(porProducto(ventas, (l) => (!cuenta(l) ? 'No cuenta' : l.precioReal === null ? 'Sin comparar' : l.sobreprecio), (l) => resumenDeVenta(l, compra)), ventas, enPrecioReal),
       nota: quedan(ventas), pago: !producto,
     }),
   },
@@ -222,7 +244,7 @@ function fueraDeLaCompra(texto, lineas) {
 /**
  * @returns { tipo: 'vacio'|'nada'|'respuesta', tema, respuesta, tareas, fuera }
  *   fuera      palabras que nombran productos que no están en la compra
- *   respuesta  { titulo, texto, filas: [{ id, titulo, valor, negativo, texto }], cifras, compras, nota, veredicto, pago, efecto, antecedentes }
+ *   respuesta  { titulo, texto, filas: [{ id, titulo, valor, negativo, texto, dibujo }], dibujo, cifras, compras, porCubrir, nota, veredicto, pago, efecto, antecedentes }
  *   tareas     pasos de la guía de uso, si se pregunta cómo hacer algo
  */
 export function preguntarPorCompra(texto, { calculo, periodo, datos, linea }) {

@@ -14,6 +14,7 @@ import { marcarRevisada, registrar, todos } from '../store/mutators.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CuentaVenta } from '../ui/cuenta.jsx';
+import { Comparacion, Cobertura, ReglaDePrecio } from '../ui/dibujos.jsx';
 import { mostrarTramo } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
 import { CambioVenta, CompararVenta, VersionesVenta } from './apoyoRevision.jsx';
@@ -22,6 +23,7 @@ import { DatosDelCaso, EfectoDelCaso } from './datosDelCaso.jsx';
 import { DetalleCorreccion, documento, NotaRevisada, useRevision } from './comun.jsx';
 import { Balance, clienteDe, cuenta, detener, liquidacionDe, mayorSobreprecio, nombreDe, Notas, ObsequioDeLaCompra, PagoDeLaCompra, PanelUnir, reglaDe, SugerenciaDeUnir, useAcciones, useCuentaDeLaCompra, useUrlDeVenta, veredicto } from './compra.jsx';
 import { DetalleVenta, MotivosDeLaVenta } from './detalleVenta.jsx';
+import { comparacionDe, coberturaDe, enRegla } from './dibujosCompra.js';
 import { cuentaDelSobreprecio, porUnidad, recomendar, resumenDeVenta, YA_EXPLICADAS } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
@@ -62,15 +64,27 @@ function Celdas({ l, maximo, url, actual }) {
   );
 }
 
-/** De dónde sale el sobreprecio de la fila y, si se vendió por debajo, qué producto lo cubre. */
+/** De dónde sale el sobreprecio de la fila. */
 function Cuenta({ l, compra }) {
-  const c = cuentaDelSobreprecio(l, compra);
+  const c = cuentaDelSobreprecio(l);
   if (!c) return <p className="hoja__resumen">{resumenDeVenta(l, compra)}</p>;
   return (
     <p className="hoja__resumen">
       <span className="hoja__cuenta"><strong className={contra(c.diferencia)}>{soles(Math.abs(c.diferencia))} {c.diferencia < 0 ? 'menos' : 'más'}</strong> {porUnidad(l)} × {cantidad(l.cantidad, l.unidad)} = <strong className={contra(l.sobreprecio)}>{conSigno(l.sobreprecio)}</strong></span>
-      {(c.cobertura || c.paquete) && <span>{[c.cobertura, c.paquete].filter(Boolean).join(' ')}</span>}
+      {c.paquete && <span>{c.paquete}</span>}
     </p>
+  );
+}
+
+/** El precio de venta frente al precio real y, si fue menor, qué productos cubren la diferencia. */
+function DibujosDelProducto({ l, compra }) {
+  if (!cuenta(l) || l.tipoDoc === 'NC' || !l.precioReal) return null;
+  const cubierto = coberturaDe(l, compra);
+  return (
+    <div className="hoja__dibujos">
+      <ReglaDePrecio marcas={enRegla(l.precioReal, l.precioVenta)} centro={{ nombre: 'Precio real', valor: l.precioReal }} precio={{ nombre: 'Se vendió a', valor: l.precioVenta }} />
+      {cubierto && <Cobertura datos={cubierto} />}
+    </div>
   );
 }
 
@@ -107,7 +121,10 @@ function FilaElegida({ l, compra, maximo, url, periodo, calculo, editable, nombr
       <tr className="hoja__decision" data-recorrido="caso-decision">
         <td colSpan={COLUMNAS}>
           <div key={l.id} className="hoja__decidir">
-            <Cuenta l={l} compra={compra} />
+            <div className="hoja__lectura">
+              <Cuenta l={l} compra={compra} />
+              {!escribiendo && <DibujosDelProducto l={l} compra={compra} />}
+            </div>
             {l.version && <VersionesVenta linea={l} />}
             {l.cambio && <CambioVenta cambio={l.cambio} />}
             <MotivosDeLaVenta linea={l} periodo={periodo} calculo={calculo} saldo={compra.resultado} sin={YA_EXPLICADAS} />
@@ -174,10 +191,12 @@ const ICONO = { exito: IconAlDia, advertencia: IconObservacion };
 function Suma({ compra, calculo, pago }) {
   const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
   const Icono = ICONO[v.tono] ?? IconInfo;
+  const comparacion = comparacionDe(compra);
   return (
     <footer className={`compra__resultado compra__resultado--${v.tono} hoja__suma`} aria-label="Resultado de la compra" data-recorrido="caso-pago">
-      <span key={v.tono} className="compra__sello" aria-hidden="true"><Icono className="icono" /></span>
+      {!comparacion && <span key={v.tono} className="compra__sello" aria-hidden="true"><Icono className="icono" /></span>}
       <div aria-live="polite"><h3>{v.titulo}</h3><p>{v.texto}</p></div>
+      {comparacion && <Comparacion datos={comparacion} />}
       <dl className="hoja__montos">
         <div><dt>Suma del sobreprecio</dt><dd className={contra(compra.resultado)}>{soles(compra.resultado)}</dd></div>
         {pago && <div><dt>El vendedor recibe</dt><dd className={contra(pago.resultado.valor)}>{soles(pago.resultado.valor)}</dd></div>}

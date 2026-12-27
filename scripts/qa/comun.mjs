@@ -254,7 +254,7 @@ export function rutas() {
     { id: 'completa-detalle', url: '/revisar?vista=completa', preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').waitFor(); } },
     ...[
       ['pregunta-ideas', 'Preguntar sobre esta compra', ''], ['pregunta-porque', 'Preguntar sobre esta compra', 'por qué queda así'], ['pregunta-comision', 'Preguntar sobre esta compra', 'por qué la comisión es cero'],
-      ['pregunta-otras', 'Preguntar sobre esta compra', 'tiene otras compras'], ['pregunta-datos', 'Preguntar sobre esta compra', 'cómo se pagó'], ['pregunta-nada', 'Preguntar sobre esta compra', 'xilofono'],
+      ['pregunta-cubre', 'Preguntar sobre esta compra', 'qué cubre la diferencia'], ['pregunta-boletas', 'Preguntar sobre esta compra', 'cuánto suma cada boleta'], ['pregunta-otras', 'Preguntar sobre esta compra', 'tiene otras compras'], ['pregunta-datos', 'Preguntar sobre esta compra', 'cómo se pagó'], ['pregunta-nada', 'Preguntar sobre esta compra', 'xilofono'],
       ['buscador-ejemplos', 'Buscar en el periodo', ''], ['buscador-quien', 'Buscar en el periodo', 'quién vendió por debajo del precio real'], ['buscador-ventas', 'Buscar en el periodo', 'compras de luis que no se compensan'],
       ['buscador-precio', 'Buscar en el periodo', 'a qué precio se vendió el porcelanato'], ['buscador-nada', 'Buscar en el periodo', 'cómo corrijo un xilofono'],
     ].map(([id, boton, texto]) => ({

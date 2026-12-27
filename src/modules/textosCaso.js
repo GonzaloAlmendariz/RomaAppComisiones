@@ -127,20 +127,26 @@ export function recomendar(codigo, compra, linea) {
     : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
 }
 
+/** El producto que cubre a otro. Si está en otro documento, dice en cuál. */
+export const nombreDeFuente = (f, l) => `${f.descripcion}${claveDeDocumento(f) === claveDeDocumento(l) ? '' : `, de la ${TIPOS_DOC[f.tipoDoc].toLowerCase()} ${f.serie}-${f.numero}`}`;
+
+/** Lo que un producto se vendió de menos y las ventas de la compra que lo cubren. */
+export const quienCubre = (l, compra) => seguimientoDelSobreprecio(compra.ventas.filter((v) => v.estado !== 'excluida')).ventas.find((v) => v.linea.id === l.id);
+
 /** Quién cubre, dentro de la compra, lo que un producto se vendió por debajo del precio real. */
 export function cobertura(l, compra) {
-  const seguida = seguimientoDelSobreprecio(compra.ventas.filter((v) => v.estado !== 'excluida')).ventas.find((v) => v.linea.id === l.id);
+  const seguida = quienCubre(l, compra);
   if (!seguida) return '';
   const { fuentes, porDescontar } = seguida;
   if (!fuentes.length) return 'Ningún otro producto de la compra lo cubre.';
-  const quienes = fuentes.map((f) => `${f.linea.descripcion}${claveDeDocumento(f.linea) === claveDeDocumento(l) ? '' : `, de la ${TIPOS_DOC[f.linea.tipoDoc].toLowerCase()} ${f.linea.serie}-${f.linea.numero}`}`);
+  const quienes = fuentes.map((f) => nombreDeFuente(f.linea, l));
   return porDescontar ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)} y faltan ${soles(porDescontar)}.` : `${fuentes.length === 1 ? 'Lo cubre' : 'Lo cubren'} ${enLista(quienes)}.`;
 }
 
 /** La cuenta del sobreprecio de un producto, para mostrarla con sus montos. Null si no hay una diferencia de precio que explicar. */
-export function cuentaDelSobreprecio(l, compra) {
+export function cuentaDelSobreprecio(l) {
   if (l.estado === 'excluida' || l.tipoDoc === 'NC' || l.provis || l.precioReal === null || !l.precioVenta || l.precioVenta === l.precioReal) return null;
-  return { diferencia: l.precioVenta - l.precioReal, cobertura: l.sobreprecio < 0 ? cobertura(l, compra) : '', paquete: enPaquete(l) };
+  return { diferencia: l.precioVenta - l.precioReal, paquete: enPaquete(l) };
 }
 
 const enPaquete = (l) => (l.paquete && !l.paquete.faltan ? `Se vendió en un paquete con ${enLista(l.paquete.otras)}. ${l.paquete.lleva ? 'La comisión del paquete va en este producto.' : 'La comisión del paquete va en otro de sus productos.'}` : '');
