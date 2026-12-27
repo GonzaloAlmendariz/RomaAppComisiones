@@ -1362,6 +1362,18 @@ const variasListas = () => flujo('varias listas de precios', '/productos?periodo
   await cargar(await listaTitulada('comunicado 202.xlsx', 'OTRA', [['7300001', 'OTRO DEMO', 1, 2]]));
   await panel.getByLabel('Lista que se actualiza', { exact: true }).selectOption('nueva');
   comprobar('una versión no puede llamarse como la de otra lista', await pie.isDisabled() && /Ese nombre ya es de una versión de General 1/.test(await panel.innerText()), await panel.innerText());
+
+  // Si la última de varias se guarda para otro periodo, al volver a cargar no se abre otra vez.
+  await p.setInputFiles('.panel .zona-archivo input', [await listaTitulada('comunicado 205.xlsx', 'OTRA', [['7300002', 'OTRO DEMO DOS', 1, 2]]), await listaTitulada('comunicado 206.xlsx', 'LISTA IMPORTADOS', [['7300003', 'IMPORTADO DEMO', 1, 2]])]);
+  await panel.getByRole('button', { name: 'Pasar al siguiente' }).click();
+  await panel.getByText('comunicado 206.xlsx').waitFor();
+  await panel.locator('.resumen-cambios').waitFor();
+  await panel.getByLabel('Rige desde').fill('2026-09-25');
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  await p.locator('[data-recorrido="actualizar-lista"]').click();
+  await panel.getByText('Elige o arrastra el Excel').waitFor();
+  comprobar('una lista guardada no se vuelve a abrir', !/206/.test(await panel.innerText()), await panel.innerText());
 });
 
 // Un precio corregido a mano no se pierde al aplicar una lista, y la promoción se cita en la venta.

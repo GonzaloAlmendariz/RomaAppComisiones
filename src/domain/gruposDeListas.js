@@ -22,7 +22,8 @@ const llano = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toL
 const mismoNombre = (a, b) => llano(a) === llano(b);
 
 /**
- * Cada versión aplicada, una sola vez aunque siga en los periodos siguientes, por fecha.
+ * Cada versión aplicada, una sola vez aunque siga en los periodos siguientes, por fecha. Si dos rigen desde el mismo
+ * día, primero la que se aplicó antes: la última es la que vale.
  * @returns [{ nombre, desde, archivo, codigos: Set, sinFecha }] sinFecha: solo se sabe que ya regía ese día
  */
 export function versionesAplicadas(datos) {
@@ -37,14 +38,15 @@ export function versionesAplicadas(datos) {
       // La que se llevó desde el periodo anterior no es otra versión.
       if (vistas.has(l.lista) && (a?.heredada || (a && !a.codigos && l.inicio))) continue;
       const codigos = a ? a.codigos ?? Object.keys(a.productos) : productos.filter((x) => x.vigencias?.some((v) => v.desde === l.desde && (v.lista || 'Lista sin nombre') === l.lista)).map((x) => x.codigo);
-      delPeriodo.push({ nombre: l.lista, desde: a?.rige ?? l.desde, archivo: a?.archivo ?? '', codigos: new Set(codigos) });
+      delPeriodo.push({ nombre: l.lista, desde: a?.rige ?? l.desde, archivo: a?.archivo ?? '', codigos: new Set(codigos), lugar: a ? p.listasAplicadas.indexOf(a) : -1 });
     }
-    delPeriodo.forEach((v) => { versiones.set(`${v.desde}|${v.nombre}`, v); vistas.add(v.nombre); });
+    delPeriodo.sort((a, b) => a.lugar - b.lugar);
+    delPeriodo.forEach(({ lugar: _, ...v }) => { versiones.set(`${v.desde}|${v.nombre}`, v); vistas.add(v.nombre); });
     const deInicio = new Map();
     for (const x of productos) if (x.origen && x.origen !== ORIGEN_INICIAL && !vistas.has(x.origen)) deInicio.set(x.origen, [...(deInicio.get(x.origen) ?? []), x.codigo]);
     for (const [nombre, codigos] of deInicio) { versiones.set(`${p.desde}|${nombre}`, { nombre, desde: p.desde, archivo: '', codigos: new Set(codigos), sinFecha: true }); vistas.add(nombre); }
   }
-  return [...versiones.values()].sort((a, b) => a.desde.localeCompare(b.desde) || a.nombre.localeCompare(b.nombre));
+  return [...versiones.values()].sort((a, b) => a.desde.localeCompare(b.desde));
 }
 
 /**

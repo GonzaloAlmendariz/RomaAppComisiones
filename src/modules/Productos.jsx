@@ -198,7 +198,7 @@ export default function Productos() {
 
   const descartar = (l) => mutate(todos(quitarListaGuardada(l.id), registrar({ accion: 'descartar-lista-precios', periodo: periodo.id, lista: l.nombre, desde: l.desde })), { mensaje: `Descartaste ${l.nombre}.` });
   // Se guardó para otro periodo. Si ya está abierto, se sigue ahí con la misma lista.
-  const alGuardarLista = (l, otro) => { setTraspaso(null); return otro ? navegar(rutaDe('productos', { periodo: otro.id, actualizar: '1', guardada: l.id })) : cambiar({ actualizar: '', guardada: '', idLista: '' }); };
+  const alGuardarLista = (l, otro) => { setTraspaso(null); setCola(null); return otro ? navegar(rutaDe('productos', { periodo: otro.id, actualizar: '1', guardada: l.id })) : cambiar({ actualizar: '', guardada: '', idLista: '' }); };
 
   const pasar = (file, cambios) => { setCola(null); setTraspaso(file); cambiar(cambios); };
 

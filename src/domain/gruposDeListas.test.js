@@ -130,3 +130,10 @@ test('el número de la lista que se reemplaza no se toma como el de la nueva', (
   const { numero, reemplaza } = datosDelComunicado(['Lista que reemplaza al comunicado N° 201'], 'comunicado 203.xlsx');
   assert.deepEqual([numero, reemplaza], ['203', '201']);
 });
+
+test('si dos versiones rigen desde el mismo día, vale la última que se aplicó', () => {
+  let d = aplicar({ version: 4, vendedores: [], historial: [], periodos: [periodo(SET)] }, { A: 2000, B: 3000 }, 'Lista 9', '2026-08-22', A1);
+  d = aplicar(d, { A: 2100 }, 'Lista 10', '2026-08-22', A1);
+  assert.equal(versionEnFecha(listasDePrecios(d)[0], '2026-09-01').nombre, 'Lista 10');
+  assert.deepEqual([rige(d, 'A')[0], rige(d, 'B')[3]], ['Lista 10', true]);
+});
