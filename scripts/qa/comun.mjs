@@ -263,7 +263,7 @@ export function rutas() {
     { id: 'completa-detalle', url: '/revisar?vista=completa', dialogo: true, preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').waitFor(); } },
     ...[['pago', 'Pago al vendedor'], ['calculo', 'Cálculo'], ['decisiones', 'Decisiones anteriores'], ['datos', 'Datos de la venta']].map(([id, tema]) => ({
       id: `completa-detalle-${id}`, dialogo: true, url: `/revisar?vista=completa&linea=${encodeURIComponent('003|FT|F001|0001045|9100012|1')}`,
-      preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').getByLabel(tema, { exact: true }).check({ force: true }); },
+      preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle .segmentado').getByText(tema, { exact: true }).click(); },
     })),
     { id: 'completa-minimo', url: `/revisar?vista=completa&linea=${encodeURIComponent('003|FT|F001|0001038|9100001|1')}` },
     ...[
