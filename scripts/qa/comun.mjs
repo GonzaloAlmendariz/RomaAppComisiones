@@ -251,6 +251,16 @@ export function rutas() {
       },
     },
     { id: 'completa', url: '/revisar?vista=completa' },
+    { id: 'completa-detalle', url: '/revisar?vista=completa', preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').waitFor(); } },
+    ...[
+      ['pregunta-ideas', 'Preguntar sobre esta compra', ''], ['pregunta-porque', 'Preguntar sobre esta compra', 'por qué queda así'], ['pregunta-comision', 'Preguntar sobre esta compra', 'por qué la comisión es cero'],
+      ['pregunta-cubre', 'Preguntar sobre esta compra', 'qué cubre la diferencia'], ['pregunta-boletas', 'Preguntar sobre esta compra', 'cuánto suma cada boleta'], ['pregunta-otras', 'Preguntar sobre esta compra', 'tiene otras compras'], ['pregunta-datos', 'Preguntar sobre esta compra', 'cómo se pagó'], ['pregunta-nada', 'Preguntar sobre esta compra', 'xilofono'],
+      ['buscador-ejemplos', 'Buscar en el periodo', ''], ['buscador-quien', 'Buscar en el periodo', 'quién vendió por debajo del precio real'], ['buscador-ventas', 'Buscar en el periodo', 'compras de luis que no se compensan'],
+      ['buscador-precio', 'Buscar en el periodo', 'a qué precio se vendió el porcelanato'], ['buscador-nada', 'Buscar en el periodo', 'cómo corrijo un xilofono'],
+    ].map(([id, boton, texto]) => ({
+      id, url: '/revisar?vista=completa', dialogo: true,
+      preparar: async (p) => { await p.getByRole('button', { name: boton }).click(); await p.locator('.panel input[type=search]').fill(texto); await p.waitForTimeout(400); },
+    })),
     {
       id: 'completa-unir', url: '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', dialogo: true,
       preparar: async (p) => { await p.getByRole('button', { name: 'Unir con otra compra' }).click(); await p.locator('.unir-compra__opcion').last().click(); await p.getByRole('button', { name: 'Unir compras' }).click(); },
@@ -283,7 +293,7 @@ export function rutas() {
       id: 'completa-decidida', url: '/revisar?vista=completa',
       preparar: async (p) => {
         await p.getByRole('button', { name: 'Excluir venta' }).click();
-        await p.locator('.caso').getByRole('link', { name: /^Cambiar / }).first().click();
+        await p.locator('.hoja__fila', { hasText: 'Excluido' }).locator('a').click();
         await p.getByRole('button', { name: /[Ii]ncluir/ }).waitFor();
       },
     },

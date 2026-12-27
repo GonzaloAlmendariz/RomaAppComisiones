@@ -19,6 +19,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Columna `PUNTO_DE_VENTA` de SIEERP | Punto de venta | | Es como SIEERP nombra un local. Un local puede tener varios |
 | Una fila del archivo de SIEERP: un producto vendido | Venta | línea, línea de venta, ítem, registro, row, operación | Pedido del usuario (2026-09-28): lo que se revisa son ventas. Un documento puede agrupar varias ventas |
 | Lo que un vendedor le vendió a un cliente en un día, en uno o varios documentos | Compra | operación, grupo, pedido | Es la unidad de la revisión: la lista, el panel lateral y la pantalla completa. Reúne varias ventas |
+| La compra en una tabla, con una fila por producto y la suma al pie | Hoja de la compra | grilla, vista detallada | Se lee como el Excel de la encargada |
 | Producto que se entrega sin cobrar y cubre el sobreprecio de la compra | Obsequio | regalo, cortesía | |
 | Boleta, factura o nota de crédito | Documento | comprobante, ticket | |
 | BV | Boleta | BV (solo como dato en tablas) | |
@@ -107,7 +108,11 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Anotar una pregunta sobre una venta | Dejar en consulta | Comentar, Escalar |
 | Quitar una venta del cálculo | Excluir venta | Eliminar, Borrar |
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
-| Aceptar una venta con observación | Marcar como revisada | Está bien, Aprobar |
+| Aceptar una venta con observación | Marcar como revisada | Aprobar |
+| Aceptar un producto en la hoja de la compra (pantalla completa) | Está bien | OK, Conforme |
+| Hacer una pregunta sobre la compra abierta | Preguntar sobre esta compra | Asistente, Chat, IA |
+| Buscar en todas las ventas del periodo | Buscar en el periodo | Búsqueda global |
+| Mostrar el cálculo y la comparación de un producto | Ver todo el detalle, Ocultar el detalle | Expandir, Más |
 | Confirmar que cuenta la venta de un cliente con otras excluidas | Sí cuenta | Aprobar cliente, Lista blanca |
 | Elegir cuál de las versiones de una venta vale | Usar esta versión | Resolver, Descartar duplicado |
 | Confirmar que las versiones son ventas distintas | Contar las dos | Ignorar, Mantener ambas |

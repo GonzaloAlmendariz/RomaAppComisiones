@@ -1,11 +1,12 @@
 // Textos de un caso con los datos de su venta: por qué está por revisar y qué se sabe de cada dato.
 // El motivo en general está en domain/observaciones.js; aquí se dice con los montos y fechas del caso.
 
-import { obsequioPosible } from '../domain/compras.js';
+import { claveDeDocumento, obsequioPosible } from '../domain/compras.js';
+import { seguimientoDelSobreprecio } from '../domain/sobreprecio.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
 import { TIPOS_DOC } from '../domain/sieerp.js';
-import { cantidad, fecha, fechaHora, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
+import { cantidad, enLista, fecha, fechaHora, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 
 export const porUnidad = (l) => `por ${{ MTK: 'm²', UND: 'unidad', MTLIN: 'metro lineal', BOLSA: 'bolsa' }[l.unidad] ?? (nombreUnidad(l.unidad) || 'unidad')}`;
 
@@ -125,3 +126,44 @@ export function recomendar(codigo, compra, linea) {
     ? 'Pregunta al vendedor si otra compra lo justifica y únelas. Si ninguna lo justifica, márcala como revisada. Si el precio real está mal, corrígelo.'
     : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
 }
+
+/** El producto que cubre a otro. Si está en otro documento, dice en cuál. */
+export const nombreDeFuente = (f, l) => `${f.descripcion}${claveDeDocumento(f) === claveDeDocumento(l) ? '' : `, de la ${TIPOS_DOC[f.tipoDoc].toLowerCase()} ${f.serie}-${f.numero}`}`;
+
+/** Lo que un producto se vendió de menos y las ventas de la compra que lo cubren. */
+export const quienCubre = (l, compra) => seguimientoDelSobreprecio(compra.ventas.filter((v) => v.estado !== 'excluida')).ventas.find((v) => v.linea.id === l.id);
+
+/** Quién cubre, dentro de la compra, lo que un producto se vendió por debajo del precio real. */
+export function cobertura(l, compra) {
+  const seguida = quienCubre(l, compra);
+  if (!seguida) return '';
+  const { fuentes, porDescontar } = seguida;
+  if (!fuentes.length) return 'Ningún otro producto de la compra lo cubre.';
+  const quienes = fuentes.map((f) => nombreDeFuente(f.linea, l));
+  return porDescontar ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)} y faltan ${soles(porDescontar)}.` : `${fuentes.length === 1 ? 'Lo cubre' : 'Lo cubren'} ${enLista(quienes)}.`;
+}
+
+/** La cuenta del sobreprecio de un producto, para mostrarla con sus montos. Null si no hay una diferencia de precio que explicar. */
+export function cuentaDelSobreprecio(l) {
+  if (l.estado === 'excluida' || l.tipoDoc === 'NC' || l.provis || l.precioReal === null || !l.precioVenta || l.precioVenta === l.precioReal) return null;
+  return { diferencia: l.precioVenta - l.precioReal, paquete: enPaquete(l) };
+}
+
+const enPaquete = (l) => (l.paquete && !l.paquete.faltan ? `Se vendió en un paquete con ${enLista(l.paquete.otras)}. ${l.paquete.lleva ? 'La comisión del paquete va en este producto.' : 'La comisión del paquete va en otro de sus productos.'}` : '');
+
+/** Lo que pasó con un producto de la compra, en una o dos oraciones y con sus montos. */
+export function resumenDeVenta(l, compra) {
+  if (l.estado === 'excluida') return 'Está excluido. No cuenta para la cuota ni la comisión.';
+  if (l.tipoDoc === 'NC') return `Es una devolución de ${cantidad(Math.abs(l.cantidad), l.unidad)}. ${l.comision < 0 ? `Resta ${soles(-l.comision)} de comisión.` : 'No resta comisión.'}`;
+  const paquete = enPaquete(l) && ` ${enPaquete(l)}`;
+  if (l.provis) return `Es una venta Provis. Su comisión no depende de la cuota y se deposita en su tarjeta.${paquete}`;
+  if (l.precioReal === null) return `${l.precioVenta === 0 ? 'Se entregó a S/ 0. Puede ser una venta Provis, un obsequio o un error.' : 'Falta el precio real. Sin ese dato no se sabe si hay sobreprecio.'}${paquete}`;
+  const d = l.precioVenta - l.precioReal;
+  if (!d) return `Se vendió al precio real.${paquete}`;
+  const total = `Por ${cantidad(l.cantidad, l.unidad)} son ${soles(Math.abs(l.sobreprecio))} ${d < 0 ? 'menos' : 'más'}.`;
+  const lectura = l.precioVenta === 0 ? `Se entregó sin cobrar y vale ${soles(-l.sobreprecio)}.` : `Se vendió ${soles(Math.abs(d))} ${d < 0 ? 'por debajo' : 'por encima'} del precio real ${porUnidad(l)}. ${total}`;
+  return `${lectura}${d < 0 ? ` ${cobertura(l, compra)}` : ''}${paquete}`;
+}
+
+/** Observaciones que el resumen de la venta ya explica. */
+export const YA_EXPLICADAS = ['SOBREPRECIO_NEGATIVO', 'SIN_PRECIO_REAL', 'PRECIO_CERO', 'NOTA_DE_CREDITO'];

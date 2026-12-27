@@ -40,9 +40,9 @@ function PreciosDeLaVenta({ linea: l, otras }) {
 }
 
 /** Por qué hay que revisarla, con sus montos y fechas. */
-function MotivosDeLaVenta({ linea, periodo, calculo, saldo }) {
+export function MotivosDeLaVenta({ linea, periodo, calculo, saldo, sin = [] }) {
   const { datos } = useDatos();
-  const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
+  const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA' && !sin.includes(o));
   const contexto = useMemo(() => ({
     periodo, vendedor: datos.vendedores.find((v) => v.codigo === linea.codigoVendedor), saldo, devuelta: ventaDevuelta(datos.periodos, linea),
     delProducto: calculo.lineas.filter((l) => l.codigoProducto === linea.codigoProducto).length,
@@ -68,14 +68,15 @@ const datosDeSieerp = (l) => [
   ['Lista de precios', l.listaPrecio && `${l.listaPrecio.lista ?? 'Sin nombre'}, desde el ${fecha(l.listaPrecio.desde)}`],
 ].filter(([, v]) => v);
 
-export function DetalleVenta({ linea, compra, periodo, calculo }) {
+/** @param soloDatos sin lo que hay que resolver: en la hoja de la compra ya está junto a los botones */
+export function DetalleVenta({ linea, compra, periodo, calculo, soloDatos = false }) {
   const otras = useMemo(() => contextoDeVenta(calculo.lineas, linea).producto.ventas, [calculo, linea]);
   const datos = datosDeSieerp(linea);
   return (
     <div className="venta-detalle">
-      {linea.version && <VersionesVenta linea={linea} />}
-      {linea.cambio && <CambioVenta cambio={linea.cambio} />}
-      <MotivosDeLaVenta linea={linea} periodo={periodo} calculo={calculo} saldo={compra.resultado} />
+      {!soloDatos && linea.version && <VersionesVenta linea={linea} />}
+      {!soloDatos && linea.cambio && <CambioVenta cambio={linea.cambio} />}
+      {!soloDatos && <MotivosDeLaVenta linea={linea} periodo={periodo} calculo={calculo} saldo={compra.resultado} />}
       <PromocionDeLaVenta linea={linea} periodo={periodo} />
       <div className="venta-detalle__cuentas">
         <PreciosDeLaVenta linea={linea} otras={otras} />

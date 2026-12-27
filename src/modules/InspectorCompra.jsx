@@ -8,7 +8,7 @@ import { compraCompleta } from '../domain/compras.js';
 import { explicarVenta } from '../domain/explicacion.js';
 import { SUGERENCIA_OBS, TEXTO_OBS } from '../domain/observaciones.js';
 import { cantidad, fecha, nombrePropio, plural, soles } from '../lib/formato.js';
-import { IconAmpliar, IconCerrar, IconIr, IconSiguiente, IconVolver } from '../lib/icons.js';
+import { IconAmpliar, IconBuscar, IconCerrar, IconIr, IconSiguiente, IconVolver } from '../lib/icons.js';
 import { CuentaVenta } from '../ui/cuenta.jsx';
 import { useDeslizar } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
@@ -60,7 +60,7 @@ function DecisionDeLaVenta({ linea, periodo, calculo, editable, onResuelta, revi
  * @param linea   venta elegida: su detalle se abre dentro de la compra
  * @param unidad  qué se recorre con anterior y siguiente: 'compra' o 'venta'
  */
-export function InspectorCompra({ linea, unidad = 'venta', periodo, calculo, editable, onCerrar, onAmpliar, posicion, onAnterior, onSiguiente, onResuelta, onContinuar, quedan }) {
+export function InspectorCompra({ linea, unidad = 'venta', periodo, calculo, editable, onCerrar, onAmpliar, onPreguntar, posicion, onAnterior, onSiguiente, onResuelta, onContinuar, quedan }) {
   const compra = useMemo(() => compraCompleta(calculo.lineas, linea), [calculo, linea]);
   const revision = useRevision({ linea, periodo, calculo, editable, onResuelta });
   const [unir, setUnir] = useState(null);
@@ -91,7 +91,10 @@ export function InspectorCompra({ linea, unidad = 'venta', periodo, calculo, edi
       )}
       <div className="inspector__cabecera">
         <h2 className="inspector__titulo">{clienteDe(compra)}</h2>
-        <Boton icono={IconCerrar} aria-label="Cerrar detalle" onClick={onCerrar}>Cerrar</Boton>
+        <span className="inspector__botones">
+          {onPreguntar && <Boton icono={IconBuscar} aria-label="Preguntar sobre esta compra" onClick={onPreguntar} data-recorrido="preguntar">Preguntar</Boton>}
+          <Boton icono={IconCerrar} aria-label="Cerrar detalle" onClick={onCerrar}>Cerrar</Boton>
+        </span>
         <div>
           <p className="nota">{compra.primera.tipoDoc === 'NC' ? 'Devolución' : 'Compra'} del {fecha(compra.fecha)}, {plural(compra.ventas.length, 'producto', 'productos')}, {soles(compra.total)}</p>
           <p className="nota">Vendedor: {vendedor}</p>

@@ -93,9 +93,11 @@
 .compra__boleta:nth-of-type(n + 2) { animation-delay: calc(var(--duracion-escalon) * 7); }
 .balance__barra--favor { animation: descubre var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 9); }
 .balance__barra--contra { animation: descubre-izquierda var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 9); }
-.caso-detalle > * { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; }
-.caso-detalle > :nth-child(n + 2) { animation-delay: calc(var(--duracion-escalon) * 2); }
+.hoja__detalle > * { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; }
+.hoja__detalle > :nth-child(n + 2) { animation-delay: calc(var(--duracion-escalon) * 2); }
 .unir-compra__resultado { animation: entra-opcion var(--duracion-lenta) var(--curva-salida) backwards; }
+:is(.comparacion__barra, .cobertura__barra, .barra-monto > i, .regla__tramo--sobre) { animation: descubre var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 3); }
+.regla__tramo--bajo { animation: descubre-izquierda var(--duracion-presentacion-barra) var(--curva-salida) backwards; animation-delay: calc(var(--duracion-escalon) * 3); }
 @keyframes descubre-izquierda { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
 @keyframes aparece { from { opacity: 0; } }
 

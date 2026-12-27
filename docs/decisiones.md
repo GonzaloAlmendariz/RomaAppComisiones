@@ -563,26 +563,42 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
 - **Retención:** Gonzalo eligió que lo que no se compensa se reste antes de la retención. Con S/ 1 menos de precio y S/ 1
   de comisión, el vendedor recibe cero. La fila "Sobreprecio sin compensar" conserva su lugar, para que la liquidación
   siga el orden del Excel. Si se eligió el sobreprecio del Excel de comisiones, se retiene como en el Excel.
-- **Pantalla completa:** se lee de arriba abajo y de izquierda a derecha, en el orden en que se decide. Arriba, los
-  vendedores con su avance. A la izquierda, las compras del elegido. Al centro, la compra: resultado, cada venta por
-  documento, el pago y, al final, el cálculo de la venta elegida. A la derecha, la decisión. Lo recomendado es el único
-  botón lleno y lo demás va en una lista.
-- **Producto por producto:** no hay un botón que confirme la compra de una vez. La decisión nombra el producto, su lugar
-  en la compra y su sobreprecio. La tabla "Sobreprecio de cada producto" da el precio de venta, el real y la diferencia
-  de cada uno, dice cuáles ya se revisaron y termina en la suma de la compra. En el panel, por su ancho, conserva
-  el nombre y el sobreprecio.
-- **Boletas y ventas:** cada documento tiene su contenedor, con su cantidad de productos y su total. Dentro, cada venta va
-  en el suyo con sus datos rotulados: precio de venta y total, precio real, sobreprecio con la diferencia por unidad y
-  comisión. Gonzalo lo pidió porque en una tabla las ventas se confundían. Las barras comparten escala y punto de inicio.
-- **Detalle siempre a la vista:** cada venta muestra su motivo, la comparación de precios, lo que deja al vendedor y los
-  datos de SIEERP, esté elegida o no. En la revisión no hay desplegables, porque quien la usa no reconoce el signo ">" como
-  un botón. Por lo mismo, todo botón de la revisión lleva su texto: "Anterior", "Siguiente", "Revisar esta venta", "Cerrar".
-  De una lista larga se ven los cinco casos más cercanos y se dice cuántos quedan.
+- **Pantalla completa, hoja de la compra** (`HojaCompra.jsx`, 2026-12-27): Gonzalo pidió una vista más accesible e intuitiva y
+  eligió esta entre dos propuestas. A 1280 x 560, el detalle de una compra de cuatro productos ocupaba once pantallas y la
+  suma se perdía al pasar de producto. Ahora hay una fila por producto, como en Excel, y la suma queda fija al pie con lo
+  que recibe el vendedor. Con cuatro productos, la compra entera cabe sin desplazar.
+- **Producto por producto:** cada fila tiene su botón "Está bien". No hay uno que confirme la compra de una vez. Un
+  producto con observación dice "Revisar", porque antes hay que leerla. La fila elegida muestra la cuenta del sobreprecio,
+  qué producto cubre la diferencia y de qué documento es. Debajo están las demás decisiones. Al decidir se abre el siguiente.
+- **Varios documentos:** cada uno tiene su fila con lo que suma o resta, para ver si una boleta cubre a otra, y el botón
+  "Separar". Las otras compras del cliente se ven al preguntar por ellas o al unir.
+- **Detalle a pedido, con texto:** el botón "Ver todo el detalle" muestra la comparación de precios, el cálculo, las
+  decisiones anteriores y los datos de SIEERP. Lo elegido se recuerda, así que quien quiera el detalle siempre a la vista
+  lo abre una vez. Reemplaza, en esta pantalla, el detalle fijo de todas las ventas. Sigue sin haber signos ">".
+- **Preguntas sobre la compra** (`preguntasCompra.js`): Gonzalo pidió que las preguntas fueran de la compra abierta y no de
+  todo el periodo. "Preguntar sobre esta compra" responde con sus datos y reglas fijas, sin IA ni conexión: de dónde sale el
+  precio real, por qué esa comisión, qué cubre la diferencia, cuánto suma cada boleta, qué falta resolver. Si se nombra un
+  producto, la respuesta es solo de ese. Si no está en la compra, lo dice y ofrece buscarlo en el periodo. Las preguntas
+  sugeridas dependen de lo que hay en la compra. Para una pregunta nueva se agrega una entrada a TEMAS.
+- **Búsqueda en el periodo** (`buscarVentas.js`): va aparte, en la otra opción del mismo panel. Reconoce situaciones, fechas,
+  documentos, montos y nombres, muestra qué entendió y qué no, y abre cada compra hallada.
+- **Lectura de la hoja:** la cantidad tiene su columna y, bajo la fila elegida, va la cuenta del sobreprecio en lugar de un
+  párrafo que repetía los precios. En una ventana grande la letra de las filas crece sola. Reemplaza al botón "Letra
+  grande", que Gonzalo pidió quitar.
+- **Gráficos para quien no acostumbra leerlos** (`dibujosCompra.js`, `ui/dibujos.jsx`, 2026-12-27): Gonzalo pidió gráficos para el
+  público general en cada producto, en la compra y en cada respuesta. Con sobriedad: "no caigas en lo
+  poco profesional". Se descartó el dibujo de una balanza por parecer una ilustración. Quedan dos barras que se comparan en la
+  compra, una regla de "Más barato" a "Más caro" con el precio real al centro y una barra que se llena con lo que cubre la
+  diferencia. Los montos van escritos en el dibujo o a su lado. La regla abarca al menos 10 % por lado, para que una
+  diferencia de céntimos no parezca grande. Rojo y verde se confunden con daltonismo, así que también cambia el lugar o la trama. Una
+  respuesta sin montos que comparar, como la forma de pago o las decisiones anteriores, no lleva dibujo.
+- **Panel lateral:** conserva un contenedor por documento y por venta, con su detalle a la vista.
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa
   a icono. Reemplaza la hilera de números, que no decía de quién era cada compra.
 - **Ventana baja:** hasta 45rem de alto, la cabecera de la compra va en una línea y se reducen los espacios, para que los
-  productos se vean sin desplazar en la laptop de la encargada.
+  productos se vean sin desplazar en la laptop de la encargada. Hasta 40rem se compacta también el título de la pantalla.
+  El aviso de deshacer sale arriba.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
 - **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras.
   "Observaciones" muestra todas las de la compra, una por línea, y las celdas se centran a lo alto. El

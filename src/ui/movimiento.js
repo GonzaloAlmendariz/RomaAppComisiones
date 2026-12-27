@@ -21,6 +21,16 @@ export function llevarALaVista(nodo, lugar = 'start') {
   caja.scrollBy({ top: n.top - c.top - margen, behavior: sinMovimiento() ? 'auto' : 'smooth' });
 }
 
+/** Desplaza una caja lo necesario para ver desde un nodo hasta otro. Si no caben, se ve el primero. @param tapa alto fijo sobre la caja */
+export function mostrarTramo(caja, desde, hasta, tapa = 0) {
+  if (!caja || !desde || !hasta) return;
+  const c = caja.getBoundingClientRect();
+  const arriba = desde.getBoundingClientRect().top - c.top - tapa;
+  const abajo = hasta.getBoundingClientRect().bottom - c.bottom;
+  const top = arriba < 0 ? arriba : Math.min(arriba, Math.max(0, abajo));
+  if (top) caja.scrollBy({ top, behavior: sinMovimiento() ? 'auto' : 'smooth' });
+}
+
 const PULSABLES = '.boton, .acceso, .tarea__boton, .kpi--enlace, .barras__fila--accion, .filtro-lista__boton, .filtro-lista__opcion, .filtro-segmentos__opcion, .riel__enlace, .mapa-calculo__paso, .tabla__abrir, .zona-archivo';
 
 /** Al pulsar, una onda sale del punto donde está el cursor. Un solo oyente para toda la app. */
