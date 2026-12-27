@@ -3,7 +3,7 @@
 // datos (sin persona, periodo ni montos anteriores): se muestran con lo que tienen. Funciones puras.
 
 import { buscar } from './catalogo.js';
-import { fechaHora } from '../lib/formato.js';
+import { fechaHora, nombrePropio } from '../lib/formato.js';
 import { localesDe, localesDelVendedor, vendedoresDelLocal } from './locales.js';
 import { CAMPOS_VIGENCIA, preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 
@@ -25,6 +25,8 @@ const ACCIONES = {
   'cliente-cuenta': ['ventas', 'Cliente confirmado: sus ventas cuentan'],
   'unir-compras': ['ventas', 'Compras unidas'],
   'separar-compra': ['ventas', 'Documento separado de una compra'],
+  'ajustar-descuento': ['ventas', 'Descuento de una compra ajustado'],
+  'quitar-ajuste-descuento': ['ventas', 'Ajuste del descuento de una compra quitado'],
   'registrar-obsequio': ['ventas', 'Obsequio cubierto por su compra'],
   'anotar-motivo': ['ventas', 'Motivo anotado'],
   'quitar-revision': ['ventas', 'Revisión quitada'],
@@ -117,10 +119,18 @@ const DATOS = {
   nivel: ['Nivel concedido', 'numero'],
   retencion: ['Retención', 'porcentaje'],
   total: ['Total a pagar', 'monto'],
+  descuentoCompra: ['Descuento por la compra', 'monto'],
 };
 const CORRECCION = ['precioReal', 'comision1', 'comision2'];
 const PRODUCTO = ['codigo', 'descripcion', 'unidad', 'linea', 'marca', 'sap', 'comisionProvis', ...CAMPOS_VIGENCIA];
 const VENDEDOR = ['codigo', 'nombre', 'estado', 'fechaIngreso', 'fechaSalida', 'locales', 'cuota1', 'cuota2'];
+
+/** Cambios hechos a mano que mueven lo que se paga: son los que conviene explicar. */
+const AJUSTES = new Set(['corregir-linea', 'quitar-correccion', 'unir-compras', 'separar-compra', 'ajustar-descuento', 'quitar-ajuste-descuento', 'excluir-linea', 'incluir-linea',
+  'elegir-version', 'contar-versiones', 'marcar-provis', 'marcar-varias-provis', 'quitar-provis', 'editar-montos', 'editar-descuentos', 'sin-cuota', 'saldo-sin-descontar', 'diferencia-de-cierre',
+  'ajustar-cuota', 'elegir-con-excel', 'editar-producto', 'corregir-precio', 'cambiar-precio', 'quitar-vigencia', 'editar-reglas', 'reabrir-periodo']);
+
+const DE_LA_COMPRA = new Set(['ajustar-descuento', 'quitar-ajuste-descuento']);
 
 const valor = (x) => (x === undefined || x === '' ? null : x);
 
@@ -294,6 +304,8 @@ function notasDe(e) {
  * descuentos de varios vendedores se separa en una fila por vendedor.
  * @returns {{ id, fecha, persona, periodo, grupo, titulo, sobre: { nombre, detalle }|null, vendedor: string|null,
  *   cambios: { dato, nombre, tipo, antes, ahora }[], notas: string[],
+ *   ventas: string[] (identificadores), ajuste: si es un cambio a mano que mueve el pago,
+ *   motivo: { texto, persona, fecha, anteriores }|null (el que se anotó después), conMotivo: si se sabe por qué se hizo,
  *   efecto: { de: string|null, antes, despues }|null (de: de quién es el total, si no es el vendedor de la fila),
  *   destino: { modulo, ...consulta } }[]}
  */
@@ -310,6 +322,9 @@ export function leerHistorial(datos) {
     const base = {
       id: `${i}`, orden: i, fecha: e.fecha ?? '', persona: e.persona ?? '', periodo: e.periodo ?? venta?.periodo ?? null, grupo, titulo,
       sobre: null, vendedor: null, notas: notasDe(e).filter(Boolean), efecto: null,
+      ventas: [...(e.lineas ?? [e.linea]), e.compraDe].filter(Boolean), ajuste: AJUSTES.has(e.accion), motivo: e.motivoAnotado ?? null,
+      // El detalle de unos descuentos trae la nota de cada uno. La elección con el Excel guarda ahí el tipo de diferencia.
+      conMotivo: Boolean(e.motivoAnotado || (e.accion !== 'elegir-con-excel' && (e.motivo || e.motivoDias || e.motivoNivel)) || e.detalle?.includes('Nota de ')),
     };
     const { periodo } = base;
     const cambios = (lista) => conNombre(lista, conceptos);
@@ -331,7 +346,7 @@ export function leerHistorial(datos) {
         ...fila,
         vendedor: venta?.codigoVendedor ?? null,
         sobre: venta
-          ? { nombre: venta.descripcion, detalle: varias ? `${e.lineas.length} ventas` : `Documento ${venta.serie}-${venta.numero}, ${nombreVendedor(venta.codigoVendedor)}` }
+          ? { nombre: DE_LA_COMPRA.has(e.accion) ? `Compra de ${nombrePropio(venta.cliente) || 'un cliente sin nombre'}` : venta.descripcion, detalle: varias ? `${e.lineas.length} ventas` : `Documento ${venta.serie}-${venta.numero}, ${nombreVendedor(venta.codigoVendedor)}` }
           : { nombre: 'Venta que ya no está en los datos', detalle: '' },
         destino: venta ? { modulo: 'vendedores', codigo: venta.codigoVendedor, periodo, vista: 'lineas', linea: varias ? '' : venta.id } : { modulo: 'revisar', periodo },
       }];
@@ -354,5 +369,11 @@ export function leerHistorial(datos) {
   return filas.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
 }
 
+/** Cambios de las ventas de una compra. El mismo documento puede figurar en dos periodos: solo cuentan los del suyo. */
+export function cambiosDeLaCompra(datos, compra, idPeriodo) {
+  const suyas = new Set(compra.ventas.map((l) => l.id));
+  return leerHistorial(datos).filter((f) => f.periodo === idPeriodo && f.ventas.some((id) => suyas.has(id)));
+}
+
 /** Busca por documento, producto, vendedor, persona, tipo de cambio o motivo. */
-export const buscarCambios = (filas, texto) => buscar(filas, texto, (f) => [f.titulo, f.sobre?.nombre, f.sobre?.detalle, f.persona, ...f.notas, ...f.cambios.map((c) => c.nombre)]);
+export const buscarCambios = (filas, texto) => buscar(filas, texto, (f) => [f.titulo, f.sobre?.nombre, f.sobre?.detalle, f.persona, ...f.notas, f.motivo?.texto, ...f.cambios.map((c) => c.nombre)]);

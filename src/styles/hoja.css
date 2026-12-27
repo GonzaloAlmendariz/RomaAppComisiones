@@ -1,0 +1,119 @@
+/* Hoja de la compra. Orden, de arriba abajo: cabecera, tabla, suma y ficha del producto. Cada zona tiene un lugar fijo.
+   - Una cuadrícula: la tabla y la suma comparten sus columnas, y todas las de montos miden lo mismo.
+   - Texto a la izquierda, montos a la derecha y botones en la última columna. Cada encabezado se alinea como su dato.
+   - La ficha son tres tarjetas del mismo ancho, con los mismos renglones a la misma altura.
+   - Solo la tabla se desplaza, si no caben todos los productos. Las cuatro zonas reservan el ancho de su barra a los dos lados,
+     así que los bordes coinciden aunque aparezca. */
+.hoja {
+  --columna-monto: calc(var(--espacio-9) * 2.25);
+  --columna-accion: calc(var(--espacio-9) * 2.75);
+  --margen-hoja: var(--espacio-2);
+  grid-template: auto minmax(calc(var(--espacio-9) * 2.5), 1fr) auto auto / minmax(0, 1fr); gap: 0; overflow: hidden; border-radius: var(--radio-superficie); background: var(--color-superficie-1); font-variant-numeric: tabular-nums;
+}
+.hoja > *, .hoja__cuerpo { scrollbar-gutter: stable both-edges; scrollbar-width: thin; }
+.hoja > .caso__cabecera { display: flex; align-items: center; gap: var(--espacio-3); padding: var(--espacio-3) var(--margen-hoja); overflow: hidden; }
+.hoja > .caso__cabecera > div { flex: 1; min-inline-size: 0; }
+.hoja > .caso__cabecera > .nota { white-space: nowrap; }
+
+/* ── Tabla ── */
+.hoja__cuerpo { min-inline-size: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.hoja__cuerpo > :not(.hoja__tabla) { margin: var(--espacio-3) var(--margen-hoja); }
+.hoja__tabla { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+.hoja__tabla :is(th, td) { padding: var(--espacio-1) var(--espacio-2); font-weight: var(--peso-normal); text-align: start; }
+.hoja__tabla :is(th, td):first-child { padding-inline-start: var(--margen-hoja); }
+.hoja__tabla :is(th, td):last-child { padding-inline-end: var(--margen-hoja); }
+.hoja__tabla .fin { inline-size: var(--columna-monto); text-align: end; }
+.hoja__tabla td.fin { white-space: nowrap; }
+.hoja__tabla .hoja__estado { inline-size: calc(var(--columna-accion) + var(--margen-hoja)); text-align: center; }
+.hoja__estado .boton { inline-size: 100%; justify-content: center; }
+.hoja__tabla thead th { position: sticky; inset-block-start: 0; z-index: 1; padding-block: var(--espacio-2); border-block-end: 1px solid var(--color-borde-fuerte); background: var(--color-superficie-1); color: var(--color-tinta-2); font-size: var(--texto-nota); font-weight: var(--peso-medio); line-height: var(--interlineado-ajustado); white-space: nowrap; }
+.hoja__fila { block-size: var(--espacio-9); border-block-end: 1px solid var(--color-borde); cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida); }
+.hoja__fila:hover { background: var(--color-superficie-2); }
+.hoja__fila a { display: inline-block; margin-inline-end: var(--espacio-2); color: inherit; font-weight: var(--peso-medio); line-height: var(--interlineado-ajustado); text-decoration: none; }
+.hoja__fila a:hover { text-decoration: underline; }
+.hoja__fila--excluida { color: var(--color-tinta-3); }
+.hoja__fila--actual, .hoja__fila--actual:hover { background: var(--color-primario-suave); cursor: default; }
+.hoja__fila--actual > :first-child { border-start-start-radius: var(--radio-control); border-end-start-radius: var(--radio-control); }
+.hoja__fila--actual > :last-child { border-start-end-radius: var(--radio-control); border-end-end-radius: var(--radio-control); }
+.hoja__fila--actual a { font-weight: var(--peso-fuerte); }
+.hoja__fila .hoja__sobreprecio { font-weight: var(--peso-fuerte); }
+.hoja__sena { display: inline-block; padding-inline: var(--espacio-2); border-radius: var(--radio-control); background: var(--color-info-fondo); color: var(--color-tinta-2); font-size: var(--texto-nota); white-space: nowrap; }
+.hoja__documento { block-size: var(--espacio-9); border-block-end: 1px solid var(--color-borde); }
+.hoja__documento :is(th, td) { color: var(--color-tinta-2); }
+.hoja__boleta { display: flex; align-items: center; gap: var(--espacio-2); }
+.hoja__boleta .icono { flex: none; color: var(--color-primario); }
+.hoja__boleta strong { font-weight: var(--peso-medio); }
+
+/* ── Suma: las mismas columnas que la tabla ── */
+.hoja__suma { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--columna-monto) * 2 + var(--columna-accion) + var(--margen-hoja)); align-items: center; overflow: hidden; border-block: 1px solid var(--color-borde-fuerte); background: var(--color-superficie-1); }
+.hoja__veredicto.compra__resultado { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-3); padding: var(--espacio-2) var(--espacio-2) var(--espacio-2) var(--margen-hoja); border-radius: 0; background: none; }
+.hoja__veredicto p { font-size: var(--texto-nota); line-height: var(--interlineado-ajustado); }
+.hoja__suma--exito h3 { color: var(--color-exito-texto); }
+.hoja__suma--advertencia h3 { color: var(--color-advertencia-texto); }
+.hoja__montos { margin: 0; display: grid; grid-template-columns: var(--columna-monto) var(--columna-monto) calc(var(--columna-accion) + var(--margen-hoja)); text-align: end; white-space: nowrap; }
+.hoja__montos > div { display: flex; align-items: baseline; justify-content: end; gap: var(--espacio-1); padding-inline: var(--espacio-2); }
+.hoja__montos > :nth-child(3) { padding-inline-end: var(--margen-hoja); }
+.hoja__montos dt { color: var(--color-tinta-2); font-size: var(--texto-nota); line-height: var(--interlineado-ajustado); }
+.hoja__montos dd { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); }
+
+/* ── Ficha del producto elegido ── */
+.hoja__ficha { min-block-size: 0; overflow: hidden auto; background: var(--color-primario-suave); border-end-start-radius: inherit; border-end-end-radius: inherit; container: ficha / inline-size; }
+.hoja__decidir { display: grid; gap: var(--espacio-3); padding-block: var(--espacio-3); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
+.hoja__producto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); padding-inline: var(--margen-hoja); }
+.hoja__producto > h3 { flex: 1; font-size: var(--texto-seccion); }
+.hoja__producto > .motivo--cerrado { display: flex; align-items: center; gap: var(--espacio-3); }
+.hoja__producto > form.motivo { order: 1; flex: 1 0 100%; }
+.hoja__producto .icono { display: none; }
+/* Las tres tarjetas comparten renglones: título, resultado, explicación y botones quedan a la misma altura. */
+.hoja__tarjetas { display: grid; grid-template: auto auto minmax(calc(var(--espacio-9) + var(--espacio-2)), auto) auto / repeat(3, minmax(0, 1fr)); gap: 0 var(--espacio-3); }
+.hoja__tarjeta { grid-row: span 4; display: grid; grid-template-rows: subgrid; min-inline-size: 0; padding: var(--espacio-3); border-radius: var(--radio-tarjeta); background: var(--color-superficie-1); }
+.hoja__tarjeta > h3 { color: var(--color-tinta-2); font-size: var(--texto-nota); font-weight: var(--peso-medio); }
+.hoja__resultado { padding-block-end: var(--espacio-2); font-size: var(--texto-cuerpo); font-weight: var(--peso-medio); line-height: var(--interlineado-ajustado); text-wrap: pretty; }
+.hoja__resultado strong { font-weight: var(--peso-fuerte); white-space: nowrap; }
+.hoja__explicacion { display: grid; align-content: start; gap: var(--espacio-2); color: var(--color-tinta-2); font-size: var(--texto-nota); line-height: var(--interlineado-ajustado); }
+.hoja__botones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: end; gap: var(--espacio-2); padding-block-start: var(--espacio-3); }
+.hoja__botones .boton { inline-size: 100%; justify-content: center; padding-inline: var(--espacio-1); font-size: var(--texto-nota); }
+.hoja__botones :is(.icono, span:empty) { display: none; }
+.hoja__explicacion .caso-motivos { gap: var(--espacio-2); padding: 0; background: none; }
+.hoja__explicacion .caso-motivo p { line-height: inherit; }
+.hoja__pasos { grid-column: 1 / -1; display: grid; gap: var(--espacio-1); color: var(--color-tinta-1); }
+.hoja__pasos ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--espacio-1); }
+.hoja__explicacion .cobertura__partes { display: grid; }
+.hoja__explicacion .cobertura__partes > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; }
+.hoja__explicacion .comparacion { grid-template-columns: auto minmax(0, 1fr) auto; }
+.hoja__explicacion .comparacion__pista { min-inline-size: 0; }
+@container ficha (max-width: 40rem) { .hoja__tarjetas { grid-template: none / minmax(0, 1fr); gap: var(--espacio-3); } .hoja__tarjeta { grid-row: auto; grid-template-rows: none; } }
+
+/* Con campos por llenar, el formulario ocupa el lugar de las tarjetas. */
+.hoja .formulario { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; background: var(--color-superficie-1); }
+.hoja .formulario > :is(h3, .formulario__acciones, .campo--ancho, p, .borrador, div:not(.campo, .formulario__par, .efecto)) { grid-column: 1 / -1; }
+.hoja .obsequio { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--espacio-2) var(--espacio-3); }
+
+/* ── Detalle, en el panel lateral ── */
+.hoja__detalle, .hoja__tema { display: grid; gap: var(--espacio-4); min-inline-size: 0; container-type: inline-size; }
+.hoja__tema { animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
+.hoja__tema > .caso-bloque { padding: 0; }
+.hoja__tema h5 { margin: 0 0 var(--espacio-2); font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
+.hoja__tema > .antecedentes { padding: 0; background: none; }
+.hoja__tema > .antecedentes > h3 { display: none; }
+.hoja__tema .venta-detalle__datos { padding-block-start: 0; border-block-start: 0; }
+
+/* ── Ventanas bajas y angostas ── */
+@media (max-height: 45rem) {
+  .hoja { grid-template-rows: auto minmax(calc(var(--espacio-9) * 2), 1fr) auto auto; }
+  .hoja > .caso__cabecera { padding-block: var(--espacio-1); }
+  .hoja > .caso__cabecera > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-3); }
+  .hoja > .caso__cabecera p { font-size: var(--texto-nota); }
+  .hoja .boton { min-block-size: var(--espacio-7); }
+  .hoja__tabla thead th { padding-block: var(--espacio-1); }
+  .hoja__fila, .hoja__documento { block-size: calc(var(--espacio-7) + var(--espacio-1)); }
+  .hoja__tabla tbody :is(th, td) { padding-block: 1px; }
+  .hoja__veredicto.compra__resultado { padding-block: var(--espacio-1); }
+  .hoja__decidir { gap: var(--espacio-2); padding-block: var(--espacio-2); }
+  .hoja__tarjetas { column-gap: var(--espacio-2); }
+  .hoja__tarjeta { padding: var(--espacio-2) var(--espacio-3); }
+  .hoja__resultado { padding-block-end: var(--espacio-1); }
+  .hoja__pasos, .hoja__pasos ul, .hoja__explicacion .cobertura { gap: 2px; }
+  .hoja__botones { padding-block-start: var(--espacio-2); }
+}
+@media (max-width: 75rem) { .hoja { --columna-monto: calc(var(--espacio-9) * 1.9); --columna-accion: calc(var(--espacio-9) * 2.5); } .hoja__tabla thead th { white-space: normal; vertical-align: bottom; } .hoja__montos dd { font-size: var(--texto-cuerpo); } }

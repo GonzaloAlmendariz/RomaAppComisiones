@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as m from '../store/mutators.js';
 import { calcularPeriodo } from './calculo.js';
 import { datosDemo } from './demo.js';
-import { buscarCambios, completarRegistros, GRUPOS, leerHistorial } from './historial.js';
+import { buscarCambios, cambiosDeLaCompra, completarRegistros, GRUPOS, leerHistorial } from './historial.js';
 import { compararEfecto, efectoEnPagos } from './registro.js';
 
 const datos = datosDemo();
@@ -41,6 +41,8 @@ test('si el mismo documento figura en dos periodos, el cambio queda en el que se
   const conCopia = { ...datos, periodos: [{ ...datos.periodos[0], lineas: [...datos.periodos[0].lineas, periodo.lineas.find((l) => l.id === venta.id)] }, ...datos.periodos.slice(1)] };
   const d = guardar(conCopia, m.todos(m.excluirLinea(periodo.id, venta.id), m.registrar({ accion: 'excluir-linea', linea: venta.id })));
   assert.equal(d.historial.at(-1).periodo, periodo.id);
+  assert.equal(cambiosDeLaCompra(d, { ventas: [venta] }, periodo.id).length, 1);
+  assert.equal(cambiosDeLaCompra(d, { ventas: [venta] }, datos.periodos[0].id).length, 0);
 });
 
 test('excluir una venta dice cuánto movió el total del vendedor', () => {
@@ -157,4 +159,20 @@ test('un precio corregido y uno nuevo desde una fecha quedan con el valor anteri
   fila = leerHistorial(d)[0];
   assert.equal(fila.titulo, 'Precio corregido');
   assert.deepEqual(valores(fila), [['Precio público', p.precioBase + 300, p.precioBase + 250]]);
+});
+
+test('el motivo se puede anotar después: queda quién y cuándo, y el anterior se conserva', () => {
+  const historial = [{ fecha: '2026-09-02T10:00:00Z', accion: 'separar-compra', linea: 'x' }, { fecha: '2026-09-02T11:00:00Z', accion: 'unir-compras', linea: 'x', motivo: 'Movilidad' }, { fecha: '2026-09-02T12:00:00Z', accion: 'marcar-revisada', linea: 'x' }];
+  const datos = { ...datosDemo('2026-09'), historial };
+  const [revisada, unir, separar] = leerHistorial(datos);
+  assert.deepEqual([separar.ajuste, separar.conMotivo, unir.conMotivo, revisada.ajuste], [true, false, true, false]);
+  assert.deepEqual(separar.ventas, ['x']);
+  const anotar = (d, texto) => m.anotarMotivoDelCambio(0, { texto, persona: 'Ana', fecha: '2026-09-03T10:00:00Z' })(d);
+  const dos = anotar(anotar(datos, 'Era otro cliente'), 'El cliente pidió otra boleta');
+  const leida = leerHistorial(dos).at(-1);
+  assert.equal(leida.motivo.texto, 'El cliente pidió otra boleta');
+  assert.deepEqual(leida.motivo.anteriores.map((a) => a.texto), ['Era otro cliente']);
+  assert.equal(leida.conMotivo, true);
+  assert.equal(dos.historial[0].accion, 'separar-compra');
+  assert.equal(buscarCambios(leerHistorial(dos), 'otra boleta').length, 1);
 });

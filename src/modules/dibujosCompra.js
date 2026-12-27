@@ -40,7 +40,7 @@ export function enRegla(centro, precio, otros = []) {
 export function coberturaDe(l, compra) {
   const seguida = quienCubre(l, compra);
   if (!seguida) return null;
-  return { total: seguida.diferencia, falta: seguida.porDescontar, partes: agrupar(seguida.fuentes.map((f) => ({ id: f.linea.id, nombre: nombreDeFuente(f.linea, l), monto: f.monto }))) };
+  return { total: seguida.diferencia, falta: seguida.porDescontar, partes: [...agrupar(seguida.fuentes.map((f) => ({ id: f.linea.id, nombre: nombreDeFuente(f.linea, l), monto: f.monto }))), ...(seguida.asumido ? [{ id: 'empresa', nombre: 'La empresa asume', monto: seguida.asumido }] : [])] };
 }
 
 /** Cómo se reparte la comisión de la compra. Null si no queda un pago que repartir. */

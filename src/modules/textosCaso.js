@@ -22,12 +22,14 @@ function diferencia(l) {
  *   saldo       sobreprecio de la compra completa
  *   devuelta    ventaDevuelta() de una nota de crédito
  *   delProducto cuántas ventas del periodo tienen ese código de producto
+ *   conCuenta   la diferencia de precio ya se lee al lado: no se repite
  */
-export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, delProducto }) {
+export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, delProducto, conCuenta }) {
   const comparable = l.precioReal !== null && l.precioVenta < l.precioReal;
   switch (codigo) {
     case 'BAJO_PRECIO_MINIMO':
       if (!comparable) break;
+      if (conCuenta) return `El precio mínimo es ${soles(l.precioReal)}. Requiere aprobación de gerencia y no lleva comisión.`;
       return `Se vendió a ${soles(l.precioVenta)} y el precio mínimo es ${soles(l.precioReal)}. ${diferencia(l)} Requiere aprobación de gerencia y no lleva comisión.`;
     case 'SOBREPRECIO_NEGATIVO':
       if (!comparable) break;
@@ -118,13 +120,23 @@ export function resumenDatos(datos) {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** Qué conviene hacer ante un motivo. Si depende de la compra, lo que corresponde a esta. */
-export function recomendar(codigo, compra, linea) {
+/** Qué conviene hacer ante un motivo. Si depende de la compra, lo que corresponde a esta. En la hoja, revisar es "Está bien". */
+export const recomendar = (codigo, compra, linea) => recomendacion(codigo, compra, linea).replace('márcala como revisada', 'haz clic en "Está bien"');
+
+function recomendacion(codigo, compra, linea) {
   if (codigo === 'PRECIO_CERO' && obsequioPosible(linea, compra)) return 'Si es una venta Provis, usa "Marcar Provis". Si el precio cero es un error, corrige los montos.';
   if (codigo !== 'SOBREPRECIO_NEGATIVO') return SUGERENCIA_OBS[codigo].texto;
   return compra.falta
-    ? 'Pregunta al vendedor si otra compra lo justifica y únelas. Si ninguna lo justifica, márcala como revisada. Si el precio real está mal, corrígelo.'
+    ? 'Si otra compra lo justifica, únelas. Si gerencia lo autorizó, ajusta el descuento. Si el precio real está mal, corrígelo. Si nada lo justifica, márcala como revisada.'
     : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
+}
+
+/** La recomendación por partes: lo que se hace primero y cada caso, que empieza con "Si". */
+export function pasosDe(texto) {
+  const oraciones = texto.split(/(?<=\.) /);
+  const desde = oraciones.findIndex((o) => o.startsWith('Si '));
+  const casos = desde < 0 ? [] : oraciones.slice(desde);
+  return casos.length < 2 ? { antes: texto, casos: [] } : { antes: oraciones.slice(0, desde).join(' '), casos };
 }
 
 /** El producto que cubre a otro. Si está en otro documento, dice en cuál. */
@@ -138,9 +150,10 @@ export function cobertura(l, compra) {
   const seguida = quienCubre(l, compra);
   if (!seguida) return '';
   const { fuentes, porDescontar } = seguida;
-  if (!fuentes.length) return 'Ningún otro producto de la compra lo cubre.';
+  const asume = seguida.asumido ? ` La empresa asume ${soles(seguida.asumido)}.` : '';
+  if (!fuentes.length) return `Ningún otro producto de la compra lo cubre.${asume}`;
   const quienes = fuentes.map((f) => nombreDeFuente(f.linea, l));
-  return porDescontar ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)} y faltan ${soles(porDescontar)}.` : `${fuentes.length === 1 ? 'Lo cubre' : 'Lo cubren'} ${enLista(quienes)}.`;
+  return porDescontar ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)} y faltan ${soles(porDescontar)}.${asume}` : asume ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)}.${asume}` : `${fuentes.length === 1 ? 'Lo cubre' : 'Lo cubren'} ${enLista(quienes)}.`;
 }
 
 /** La cuenta del sobreprecio de un producto, para mostrarla con sus montos. Null si no hay una diferencia de precio que explicar. */

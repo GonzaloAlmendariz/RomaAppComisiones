@@ -139,7 +139,7 @@ function ordenarPorCompra(lineas, conMonto) {
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.clave.localeCompare(b.clave));
   const enOrden = (a, b) => a.fecha.localeCompare(b.fecha) || `${a.serie}-${a.numero}`.localeCompare(`${b.serie}-${b.numero}`);
   return [
-    ...compras.flatMap((c, n) => [...c.ventas].sort(enOrden).map((linea, i) => ({ linea, compra: n + 1, sinCompensar: conMonto && i === 0 ? 0 - c.falta : null }))),
+    ...compras.flatMap((c, n) => [...c.ventas].sort(enOrden).map((linea, i) => ({ linea, compra: n + 1, sinCompensar: conMonto && i === 0 ? 0 - c.falta : null, ...(conMonto && i === 0 && c.asumido ? { asumido: c.asumido, motivoDescuento: c.descuento.motivo } : {}) }))),
     ...lineas.filter((l) => l.estado === ESTADO_LINEA.EXCLUIDA).sort(enOrden).map((linea) => ({ linea, compra: null, sinCompensar: null })),
   ];
 }

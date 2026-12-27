@@ -224,6 +224,26 @@ export const separarDeCompra = (idPeriodo, documento) => (datos) => conPeriodo(d
   return { ...p, compras: opciones.find((c) => claveCon(c) !== actual) ?? opciones[0] };
 });
 
+/**
+ * Ajusta cuánto se descuenta por lo que una compra no compensa. Lo demás lo asume la empresa.
+ * detalle: { descontar, faltaba, motivo, persona, fecha } en céntimos; null vuelve al descuento completo.
+ */
+export const ajustarDescuento = (idPeriodo, compra, detalle) => (datos) => conPeriodo(datos, idPeriodo, (p) => {
+  const { [compra]: _, ...descuentos } = p.descuentos ?? {};
+  return { ...p, descuentos: detalle ? { ...descuentos, [compra]: { ...detalle, asume: detalle.faltaba - detalle.descontar } } : descuentos };
+});
+
+/**
+ * Anota por qué se hizo un cambio que ya está en el historial, aunque el periodo esté cerrado: no modifica ningún monto.
+ * El registro original no se toca y los motivos anteriores se conservan. indice: lugar del registro en el historial.
+ */
+export const anotarMotivoDelCambio = (indice, { texto, persona, fecha }) => (datos) => ({
+  ...datos,
+  historial: datos.historial.map((e, i) => (i !== indice ? e : {
+    ...e, motivoAnotado: { texto, persona, fecha, anteriores: [...(e.motivoAnotado?.anteriores ?? []), ...(e.motivoAnotado ? [{ texto: e.motivoAnotado.texto, persona: e.motivoAnotado.persona, fecha: e.motivoAnotado.fecha }] : [])] },
+  })),
+});
+
 /** Agrega una entrada al historial de cambios. */
 export const registrar = (entrada, ahora = new Date().toISOString()) => (datos) => ({
   ...datos,

@@ -45,12 +45,12 @@ function Compensacion({ seguimiento, onElegir }) {
       <div className="compensacion__marco"><table className="tabla-ficha compensacion" aria-label="Ventas por debajo del precio real">
         <thead><tr><th scope="col">Venta por debajo del precio real</th><th scope="col" className="fin">Diferencia</th><th scope="col">Se compensa con</th><th scope="col" className="fin">Se descuenta</th></tr></thead>
         <tbody>
-          {visibles.map(({ linea, diferencia, fuentes, porDescontar }) => (
+          {visibles.map(({ linea, diferencia, fuentes, asumido, porDescontar }) => (
             <tr key={linea.id}>
               <th scope="row"><Boton variante="fantasma" className="compensacion__venta" onClick={() => onElegir(linea.id)}>{linea.descripcion}</Boton><span className="nota">{documento(linea)}, {fechaCorta(linea.fecha)}</span></th>
               <td className="fin">{soles(diferencia)}</td>
               <td>
-                {fuentes.length === 0 && 'Ninguna venta'}
+                {fuentes.length === 0 && !asumido && 'Ninguna venta'}
                 {fuentes.slice(0, 3).map((f) => (
                   <span key={f.linea.id} className="compensacion__fuente">
                     <span>{f.linea.descripcion}<span className="nota">{documento(f.linea)}{f.mismoDocumento && ', el mismo documento'}</span></span>
@@ -58,12 +58,13 @@ function Compensacion({ seguimiento, onElegir }) {
                   </span>
                 ))}
                 {fuentes.length > 3 && <span className="nota">Y {plural(fuentes.length - 3, 'venta más', 'ventas más')}, por {soles(sumar(fuentes.slice(3).map((f) => f.monto)))}.</span>}
+                {asumido > 0 && <span className="compensacion__fuente"><span>La empresa asume<span className="nota">Motivo: {linea.descuentoCompra.motivo}</span></span><span>{soles(asumido)}</span></span>}
               </td>
               <td className="fin"><strong>{soles(porDescontar)}</strong></td>
             </tr>
           ))}
         </tbody>
-        <tfoot><tr><th scope="row">{plural(ventas.length, 'venta', 'ventas')}</th><td className="fin">{soles(seguimiento.enContra)}</td><td className="fin">{soles(seguimiento.compensado)}</td><td className="fin"><strong>{soles(seguimiento.porDescontar)}</strong></td></tr></tfoot>
+        <tfoot><tr><th scope="row">{plural(ventas.length, 'venta', 'ventas')}</th><td className="fin">{soles(seguimiento.enContra)}</td><td className="fin">{soles(seguimiento.compensado + seguimiento.asumido)}</td><td className="fin"><strong>{soles(seguimiento.porDescontar)}</strong></td></tr></tfoot>
       </table></div>
       {!todas && ventas.length > visibles.length && <Boton className="calculo__mas" onClick={() => setTodas(true)}>Mostrar {plural(ventas.length - visibles.length, 'venta más', 'ventas más')}</Boton>}
       <p className="nota">Cada diferencia se cubre con otros productos de la misma compra. El sobreprecio de otro cliente solo cuenta si se unieron las dos compras.</p>

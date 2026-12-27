@@ -14,7 +14,7 @@ import { ResultadoVenta } from './compra.jsx';
 import { explicarMotivo } from './textosCaso.js';
 
 /** El precio de venta junto a los de la lista, con su recargo, y a los de otras ventas del producto. */
-function PreciosDeLaVenta({ linea: l, otras }) {
+export function PreciosDeLaVenta({ linea: l, otras }) {
   const conRecargo = (v) => redondear(v * (1 + l.recargo / 100));
   const aMano = (l.correccion?.precioReal ?? null) !== null;
   const lista = l.precioVenta > 0 ? [
@@ -39,22 +39,23 @@ function PreciosDeLaVenta({ linea: l, otras }) {
   );
 }
 
-/** Por qué hay que revisarla, con sus montos y fechas. */
-export function MotivosDeLaVenta({ linea, periodo, calculo, saldo, sin = [] }) {
+/** Por qué hay que revisarla, con sus montos y fechas. pasos(observacion): qué hacer ante cada una. */
+export function MotivosDeLaVenta({ linea, periodo, calculo, saldo, resumidos = [], sinNombre = false, pasos }) {
   const { datos } = useDatos();
-  const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA' && !sin.includes(o));
+  const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
   const contexto = useMemo(() => ({
     periodo, vendedor: datos.vendedores.find((v) => v.codigo === linea.codigoVendedor), saldo, devuelta: ventaDevuelta(datos.periodos, linea),
     delProducto: calculo.lineas.filter((l) => l.codigoProducto === linea.codigoProducto).length,
-  }), [periodo, datos, saldo, calculo, linea]);
+    conCuenta: Boolean(pasos),
+  }), [periodo, datos, saldo, calculo, linea, Boolean(pasos)]);
   if (!motivos.length) return null;
   return (
     <div className="caso-motivos" role="group" aria-label="Observaciones de la venta" data-recorrido="caso-motivo">
       {motivos.map((o) => (
         <div key={o} className="caso-motivo">
-          <IconObservacion className="icono" aria-hidden="true" />
-          <h5>{TEXTO_OBS[o].nombre}</h5>
-          <p>{explicarMotivo(o, linea, contexto)}</p>
+          {!sinNombre && <><IconObservacion className="icono" aria-hidden="true" /><h5>{TEXTO_OBS[o].nombre}</h5></>}
+          {!resumidos.includes(o) && <p>{explicarMotivo(o, linea, contexto)}</p>}
+          {pasos?.(o)}
         </div>
       ))}
     </div>
@@ -68,21 +69,25 @@ const datosDeSieerp = (l) => [
   ['Lista de precios', l.listaPrecio && `${l.listaPrecio.lista ?? 'Sin nombre'}, desde el ${fecha(l.listaPrecio.desde)}`],
 ].filter(([, v]) => v);
 
-/** @param soloDatos sin lo que hay que resolver: en la hoja de la compra ya está junto a los botones */
-export function DetalleVenta({ linea, compra, periodo, calculo, soloDatos = false }) {
-  const otras = useMemo(() => contextoDeVenta(calculo.lineas, linea).producto.ventas, [calculo, linea]);
+/** Los datos de la venta que trae la descarga de SIEERP y la lista con que se compara. */
+export function DatosDeSieerp({ linea }) {
   const datos = datosDeSieerp(linea);
+  return datos.length > 0 && <dl className="venta-detalle__datos">{datos.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}</dl>;
+}
+
+export function DetalleVenta({ linea, compra, periodo, calculo }) {
+  const otras = useMemo(() => contextoDeVenta(calculo.lineas, linea).producto.ventas, [calculo, linea]);
   return (
     <div className="venta-detalle">
-      {!soloDatos && linea.version && <VersionesVenta linea={linea} />}
-      {!soloDatos && linea.cambio && <CambioVenta cambio={linea.cambio} />}
-      {!soloDatos && <MotivosDeLaVenta linea={linea} periodo={periodo} calculo={calculo} saldo={compra.resultado} />}
+      {linea.version && <VersionesVenta linea={linea} />}
+      {linea.cambio && <CambioVenta cambio={linea.cambio} />}
+      <MotivosDeLaVenta linea={linea} periodo={periodo} calculo={calculo} saldo={compra.resultado} />
       <PromocionDeLaVenta linea={linea} periodo={periodo} />
       <div className="venta-detalle__cuentas">
         <PreciosDeLaVenta linea={linea} otras={otras} />
         <ResultadoVenta linea={linea} calculo={calculo} />
       </div>
-      {datos.length > 0 && <dl className="venta-detalle__datos">{datos.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}</dl>}
+      <DatosDeSieerp linea={linea} />
     </div>
   );
 }

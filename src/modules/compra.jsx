@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
-import { compraCompleta, comprasParaUnir, deOtrosVendedores, obsequioPosible, resumirCompra } from '../domain/compras.js';
+import { compraCompleta, comprasParaUnir, deOtrosVendedores, liquidacionDe, obsequioPosible, reglaDe, resumirCompra, seAjusta, sinPrecio } from '../domain/compras.js';
 import { porcentaje, sumar } from '../domain/dinero.js';
 import { accionRecomendada } from '../domain/observaciones.js';
 import { resultadoDeVenta } from '../domain/resultadoVenta.js';
@@ -19,6 +19,7 @@ import { Comparacion } from '../ui/dibujos.jsx';
 import { CampoParrafo, PanelLateral } from '../ui/formulario.jsx';
 import { llevarALaVista } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
+import { CambiosDeLaCompra, DescuentoDeLaCompra } from './ajustes.jsx';
 import { seReviso } from './comun.jsx';
 import { DetalleVenta } from './detalleVenta.jsx';
 import { comparacionDe } from './dibujosCompra.js';
@@ -28,20 +29,10 @@ const cx = (...c) => c.filter(Boolean).join(' ');
 export const nombreDe = (l) => `${TIPOS_DOC[l.tipoDoc]} ${l.serie}-${l.numero}`;
 export const cuenta = (l) => l.estado !== ESTADO_LINEA.EXCLUIDA;
 export const clienteDe = (compra) => (compra.clientes.length ? enLista(compra.clientes.map(nombrePropio)) : 'Cliente sin nombre');
-export const liquidacionDe = (calculo, linea) => calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor);
-
-/** Cómo se decide lo que falta compensar: en la compra, por el monto del Excel o, en periodos cerrados antes de esta regla, entre todas las ventas. */
-export function reglaDe(liq) {
-  if (liq?.filas.some((f) => f.tipo === 'sobreprecio' && f.elegido)) return 'excel';
-  return liq && liq.sinCompensar === undefined ? 'vendedor' : 'compra';
-}
-
-/** Vendidos con un precio que todavía no se puede comparar. A precio cero se decide aparte, como obsequio o Provis. */
-const sinPrecio = (compra) => compra.sinComparar.filter((l) => l.precioVenta > 0 && l.tipoDoc !== 'NC' && l.estado === ESTADO_LINEA.POR_REVISAR);
 
 /** Si unos productos de la compra cubren lo que otros se vendieron por debajo del precio real. */
 export function veredicto(compra, regla = 'compra') {
-  const { compensacion, aFavor, enContra, resultado, falta } = compra;
+  const { compensacion, aFavor, enContra, resultado, falta, asumido } = compra;
   if (compra.ventas.every((l) => l.tipoDoc === 'NC')) return { tono: 'neutro', titulo: 'Devolución sin su venta en el periodo', texto: 'No se descuenta sobreprecio al vendedor.' };
   const montos = `Hay ${soles(enContra)} por debajo del precio real y ${aFavor ? `${soles(aFavor)} por encima` : 'ningún producto por encima'}.`;
   const devuelta = !compra.total && !resultado && compra.ventas.some((l) => cuenta(l) && l.tipoDoc === 'NC') && compra.ventas.some((l) => cuenta(l) && l.tipoDoc !== 'NC');
@@ -54,7 +45,8 @@ export function veredicto(compra, regla = 'compra') {
   if (compensacion === 'nada') return { tono: 'neutro', titulo: 'Ningún producto bajo el precio real', texto: aFavor ? `Hay ${soles(aFavor)} de sobreprecio para la empresa.` : 'No hay nada por compensar.' };
   if (compensacion === 'completa') return { tono: 'exito', titulo: 'La compra se compensa', montos, texto: resultado ? `Sobran ${soles(resultado)} para la empresa.` : 'El resultado es cero.' };
   const destino = regla === 'excel' ? 'Se eligió el descuento del Excel de comisiones.' : regla === 'vendedor' ? 'El periodo se cerró cuando esa diferencia se compensaba con otras compras del vendedor.'
-    : 'Se descuentan de la comisión, antes de la retención.';
+    : asumido ? (falta ? `Se descuentan ${soles(falta)} y la empresa asume ${soles(asumido)}.` : 'La empresa lo asume. No se descuenta nada.')
+      : 'Se descuentan de la comisión, antes de la retención.';
   return { tono: falta ? 'advertencia' : 'neutro', titulo: `Faltan ${soles(-resultado)} por compensar`, montos, texto: destino };
 }
 
@@ -180,6 +172,7 @@ function cuentaDeLaVenta(linea, r) {
       menos('Rebaja por el precio de venta', r.rebaja),
       menos('Diferencia con el precio real', r.diferencia),
       mas('Compensado con la compra', r.enDocumento + r.enOtras),
+      mas('Asumido por la empresa', r.asumido),
       menos(`Retención de ${String(r.porcentaje).replace('.', ',')} %`, r.retencion),
       mas('Retención que baja en sus otras comisiones', -r.retencion),
     ].filter(Boolean),
@@ -196,7 +189,7 @@ export function useCuentaDeLaCompra(compra, calculo) {
     if (partes.length === 1) return cuentaDeLaVenta(...partes[0]);
     const suma = (campo) => sumar(partes.map(([, r]) => r[campo]));
     const pct = partes[0][1].porcentaje;
-    const falta = Math.max(0, suma('diferencia') - suma('enDocumento') - suma('enOtras'));
+    const falta = Math.max(0, suma('diferencia') - suma('enDocumento') - suma('enOtras') - suma('asumido'));
     // Cada venta redondea su retención: en la compra se redondea una sola vez, para que la cuenta se pueda rehacer.
     const enConjunto = porcentaje(suma('comision') - falta, pct);
     const retencion = Math.abs(enConjunto - suma('retencion')) <= partes.length ? enConjunto : suma('retencion');
@@ -227,7 +220,10 @@ export function Notas({ compra, calculo }) {
   const con = (motivo) => compra.ventas.some((l) => cuenta(l) && l.observaciones.includes(motivo));
   // Lo que ya dice el resultado no se repite.
   const otros = sinPrecio(compra).length ? [] : compra.sinComparar;
+  const ajuste = compra.asumido ? compra.descuento : null;
   const notas = [
+    ajuste && `Motivo del ajuste: ${ajuste.motivo}`,
+    ajuste && ajuste.faltaba !== compra.sinCubrir && `La compra cambió después del ajuste: entonces faltaban ${soles(ajuste.faltaba)} y ahora ${soles(compra.sinCubrir)}. Comprueba si el ajuste sigue valiendo.`,
     otros.length > 0 && `El resultado no incluye ${enLista(otros.map((l) => l.descripcion))}, sin precio real para comparar.`,
     con('BAJO_PRECIO_MINIMO') && 'Lo vendido bajo el precio mínimo requiere aprobación de gerencia, aunque se compense.',
     con('VERSIONES') && 'Un producto tiene varias versiones por decidir y todas están sumadas.',
@@ -239,7 +235,7 @@ export function Notas({ compra, calculo }) {
 const ICONO_VEREDICTO = { exito: IconAlDia, advertencia: IconObservacion };
 
 /** El resultado de la compra: qué se vendió por debajo, qué lo cubre y qué falta o sobra. */
-function Resultado({ compra, linea, calculo, pago, editable }) {
+function Resultado({ compra, linea, periodo, calculo, pago, editable }) {
   const url = useUrlDeVenta();
   const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
   const Icono = ICONO_VEREDICTO[v.tono] ?? IconInfo;
@@ -250,6 +246,7 @@ function Resultado({ compra, linea, calculo, pago, editable }) {
       <div><h3>{v.titulo}</h3><p>{v.texto}</p></div>
       {comparacion && <Comparacion datos={comparacion} />}
       {compra.ventas.length > 1 && <SobreprecioPorProducto compra={compra} linea={linea} editable={editable} url={url} />}
+      {editable && seAjusta(compra, calculo) && <div className="compra__ajuste"><DescuentoDeLaCompra compra={compra} periodo={periodo} calculo={calculo} cliente={clienteDe(compra)} /></div>}
       {pago && <p className="compra__recibe">El vendedor recibe por esta compra <strong className={pago.resultado.valor < 0 ? 'compra__contra' : undefined}>{soles(pago.resultado.valor)}</strong></p>}
     </section>
   );
@@ -366,7 +363,7 @@ export function useAcciones({ compra, linea, periodo, calculo }) {
     },
     separar: (documento, l) => {
       quedarse();
-      mutate(todos(separarDeCompra(periodo.id, documento), registrar({ accion: 'separar-compra', linea: l.id })), { mensaje: `Separaste ${nombreDe(l)} de la compra.`, ...opciones });
+      mutate(todos(separarDeCompra(periodo.id, documento), registrar({ accion: 'separar-compra', linea: l.id, compraDe: linea.id })), { mensaje: `Separaste ${nombreDe(l)} de la compra.`, ...opciones });
     },
     obsequio: ({ precioReal }) => mutate(todos(
       corregirLinea(periodo.id, linea.id, { precioReal }, { motivo: 'Obsequio cubierto por la compra', persona: perfil.nombre, fecha: new Date().toISOString() }),
@@ -396,12 +393,15 @@ export function CompraDelCaso({ compra, linea, periodo, calculo, editable, decis
   }, [compra.documentos.length, linea.id]);
   return (
     <section ref={caja} className="compra" aria-label="Productos de la compra" data-recorrido="caso-compra">
-      <Resultado compra={compra} linea={linea} calculo={calculo} pago={pago} editable={editable} />
+      <Resultado compra={compra} linea={linea} periodo={periodo} calculo={calculo} pago={pago} editable={editable} />
       {decision}
       <Productos compra={compra} linea={linea} unidos={periodo.compras} contenido={(l) => <DetalleVenta linea={l} compra={compra} periodo={periodo} calculo={calculo} />} decision={decisionDeLaVenta} onSeparar={editable ? acciones.separar : undefined} />
       {pago && <PagoDeLaCompra op={pago} />}
       <Notas compra={compra} calculo={calculo} />
-      {editable && linea.tipoDoc !== 'NC' && <div data-recorrido="unir-compra"><Boton onClick={() => onUnir({})}>Unir con otra compra</Boton></div>}
+      <div className="compra__otras">
+        {editable && linea.tipoDoc !== 'NC' && <Boton onClick={() => onUnir({})} data-recorrido="unir-compra">Unir con otra compra</Boton>}
+        <CambiosDeLaCompra compra={compra} periodo={periodo} cliente={clienteDe(compra)} />
+      </div>
       {/* El panel se dibuja fuera del caso, pero sus gestos llegan a él por React: sin esto, deslizar en él cambiaría de caso. */}
       <span onPointerDown={detener} onWheel={detener}><PanelUnir abierto={Boolean(unir)} inicial={unir?.clave} compra={compra} periodo={periodo} calculo={calculo} onCerrar={() => onUnir(null)} onUnir={acciones.unir} /></span>
     </section>

@@ -43,7 +43,16 @@ export function porCompra(lineas, claveDe = compraDe) {
  * Lo vendido por debajo del precio real que la misma compra no compensa, en céntimos y en positivo. Una devolución
  * sin su venta en el periodo no descuenta: el sobreprecio que devuelve nunca se le pagó al vendedor.
  */
-export const faltaPorCompensar = (ventas) => (ventas.every((l) => l.tipoDoc === 'NC') ? 0 : Math.max(0, -sumar(ventas.map((l) => l.sobreprecio))));
+export const sinCubrir = (ventas) => (ventas.every((l) => l.tipoDoc === 'NC') ? 0 : Math.max(0, -sumar(ventas.map((l) => l.sobreprecio))));
+
+/**
+ * La parte de lo que no se compensa que asume la empresa, porque la encargada ajustó el descuento de la compra
+ * (periodo.descuentos). Si después falta más, lo nuevo se descuenta; si falta menos, no se asume más de lo que falta.
+ */
+export const asumidoPorLaEmpresa = (ventas) => Math.min(ventas[0]?.descuentoCompra?.asume ?? 0, sinCubrir(ventas));
+
+/** Lo que se descuenta al vendedor por la compra. */
+export const faltaPorCompensar = (ventas) => sinCubrir(ventas) - asumidoPorLaEmpresa(ventas);
 
 /** Una venta sin precio real, o a precio cero, no dice cuánto se dejó de cobrar. */
 const sinPrecioReal = (l) => l.precioReal === null || l.precioReal === undefined;
@@ -63,7 +72,8 @@ export function resumirCompra(clave, ventas) {
     total: sumar(cuentan.map((l) => l.total)),
     comision: sumar(cuentan.map((l) => l.comision)),
     aFavor, enContra, resultado: aFavor - enContra,
-    falta: cuentan.length ? faltaPorCompensar(cuentan) : 0,
+    falta: faltaPorCompensar(cuentan),
+    sinCubrir: sinCubrir(cuentan), asumido: asumidoPorLaEmpresa(cuentan), descuento: ventas[0].descuentoCompra ?? null,
     compensacion: !enContra ? 'nada' : aFavor >= enContra ? 'completa' : aFavor ? 'parcial' : 'ninguna',
     sinComparar: cuentan.filter(sinPrecioReal),
   };
@@ -111,3 +121,17 @@ export function obsequioPosible(linea, compra) {
   const valor = porCantidad(precioReal, linea.cantidad);
   return { precioReal, valor, alcanza: compra.resultado >= valor };
 }
+
+export const liquidacionDe = (calculo, linea) => calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor);
+
+/** Cómo se decide lo que falta compensar: en la compra, por el monto del Excel o, en periodos cerrados antes de esta regla, entre todas las ventas. */
+export function reglaDe(liq) {
+  if (liq?.filas.some((f) => f.tipo === 'sobreprecio' && f.elegido)) return 'excel';
+  return liq && liq.sinCompensar === undefined ? 'vendedor' : 'compra';
+}
+
+/** Vendidos con un precio que todavía no se puede comparar. A precio cero se decide aparte, como obsequio o Provis. */
+export const sinPrecio = (compra) => compra.sinComparar.filter((l) => l.precioVenta > 0 && l.tipoDoc !== 'NC' && l.estado === 'por-revisar');
+
+/** Si la encargada puede ajustar lo que se descuenta: con el monto del Excel o un precio por completar, la compra no lo decide. */
+export const seAjusta = (compra, calculo) => compra.sinCubrir > 0 && !sinPrecio(compra).length && reglaDe(liquidacionDe(calculo, compra.primera)) === 'compra';

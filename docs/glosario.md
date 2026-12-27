@@ -58,6 +58,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Aumento del precio base por forma de pago | Recargo | factor, multiplicador | Rige con tarjeta y Cálidda |
 | Regla o dato deducido que nadie validó | Por confirmar (dato), provisional (total) | estimado, tentativo, borrador | Se quita con «Confirmar reglas» o «Confirmar producto» |
 | Cualquier cambio manual a un monto | Ajuste | override, corrección forzada | |
+| Parte del descuento de una compra que no paga el vendedor | La empresa asume | condonado, perdonado, exonerado | Se decide con "Ajustar el descuento" y lleva motivo |
 | Cálculo final de un vendedor en un periodo | Liquidación | settlement, cierre de vendedor | |
 | Archivo ya hecho, con una hoja por vendedor y su pago al pie | Excel de comisiones | planilla, histórico | |
 | Monto final | Total a pagar | neto, payout | Palabra del Excel |
@@ -114,7 +115,9 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Aceptar un producto en la hoja de la compra (pantalla completa) | Está bien | OK, Conforme |
 | Hacer una pregunta sobre la compra abierta | Preguntar sobre esta compra | Asistente, Chat, IA |
 | Buscar en todas las ventas del periodo | Buscar en el periodo | Búsqueda global |
-| Mostrar el cálculo y la comparación de un producto | Ver todo el detalle, Ocultar el detalle | Expandir, Más |
+| Mostrar el cálculo y la comparación de un producto | Ver todo el detalle | Expandir, Más |
+| Tarjetas del producto elegido en la hoja de la compra | Precio, Compensación, Qué revisar | Resumen, Análisis, Recomendación |
+| Temas del detalle de una venta | Precios, Pago al vendedor, Cálculo, Decisiones anteriores, Datos de la venta | Más información, Otros |
 | Confirmar que cuenta la venta de un cliente con otras excluidas | Sí cuenta | Aprobar cliente, Lista blanca |
 | Elegir cuál de las versiones de una venta vale | Usar esta versión | Resolver, Descartar duplicado |
 | Confirmar que las versiones son ventas distintas | Contar las dos | Ignorar, Mantener ambas |

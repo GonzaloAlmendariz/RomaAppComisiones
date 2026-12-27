@@ -210,7 +210,7 @@ function pasoSobreprecio(liq, lineas, fila) {
     id: 'sobreprecio', titulo: 'Sobreprecio',
     texto: fila.elegido ? `El saldo de sobreprecio de sus ventas es ${soles(liq.sobreprecio)}. Se eligió lo que descuenta el Excel de comisiones: ${soles(Math.abs(fila.monto))}.` : `En cada venta, el sobreprecio es la diferencia entre el precio de venta y el precio real, por la cantidad. ${liq.sinCompensar === undefined
       ? `Las ventas por encima del precio real compensan las ventas por debajo. ${liq.sobreprecio < 0 ? 'El saldo es negativo, así que se descuenta.' : 'El saldo no es negativo, así que no se descuenta ni se paga.'}`
-      : `Se compensa dentro de cada compra: lo que un cliente llevó en un día. ${liq.sinCompensar ? 'Se descuenta lo que las compras no compensaron.' : 'Todas las compras se compensaron, así que no se descuenta nada.'} Lo que sobra no se paga.`}`,
+      : `Se compensa dentro de cada compra: lo que un cliente llevó en un día. ${liq.sinCompensar ? 'Se descuenta lo que las compras no compensaron.' : seguimiento.asumido ? 'No queda nada por descontar.' : 'Todas las compras se compensaron, así que no se descuenta nada.'}${seguimiento.asumido ? ` La empresa asume ${soles(seguimiento.asumido)} por ajustes con motivo.` : ''} Lo que sobra no se paga.`}`,
     seguimiento,
     operaciones: [operacion([
       t('Por encima del precio real', sumar(montos.filter((m) => m > 0))),
