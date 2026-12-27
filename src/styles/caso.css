@@ -137,9 +137,9 @@
 .hoja__fila { block-size: var(--espacio-9); border-block-start: 1px solid var(--color-borde); cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida); }
 .hoja__fila:hover { background: var(--color-superficie-2); }
 .hoja__fila > td:nth-of-type(-n + 3), .hoja__fila > td:nth-of-type(5) { color: var(--color-tinta-2); }
-.hoja__fila a { font-weight: var(--peso-medio); }
-.hoja__sena { margin-inline-start: var(--espacio-2); padding-inline: var(--espacio-2); border-radius: var(--radio-control); background: var(--color-info-fondo); color: var(--color-tinta-2); font-size: var(--texto-nota); white-space: nowrap; }
-.hoja__fila a { color: inherit; text-decoration: none; line-height: var(--interlineado-ajustado); }
+.hoja__fila a { margin-inline-end: var(--espacio-2); font-weight: var(--peso-medio); }
+.hoja__sena { display: inline-block; padding-inline: var(--espacio-2); border-radius: var(--radio-control); background: var(--color-info-fondo); color: var(--color-tinta-2); font-size: var(--texto-nota); white-space: nowrap; }
+.hoja__fila a { display: inline-block; color: inherit; text-decoration: none; line-height: var(--interlineado-ajustado); }
 .hoja__fila a:hover { text-decoration: underline; }
 .hoja__fila--excluida { color: var(--color-tinta-3); }
 .hoja__fila--actual, .hoja__fila--actual:hover, .hoja__decision { background: var(--color-primario-suave); cursor: default; }
