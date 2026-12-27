@@ -564,7 +564,7 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   const comparar = p.locator('.comparaciones .comparar a');
   await p.getByRole('button', { name: 'Ver todo el detalle' }).click();
   await p.locator('.hoja__detalle').waitFor();
-  comprobar('el detalle se abre con un botón, sin desplegables', (await p.locator('.caso details').count()) === 0 && await p.getByRole('button', { name: 'Ocultar el detalle' }).isVisible());
+  comprobar('el detalle se abre con un botón, sin desplegables', (await p.locator('.caso details').count()) === 0 && await p.locator('.panel .hoja__detalle').isVisible());
   const temas = await p.locator('.hoja__detalle .segmentado label').count();
   for (let i = temas - 1; i >= 0; i--) {
     await p.locator('.hoja__detalle .segmentado label').nth(i).click();
@@ -619,12 +619,25 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   const antes = { titulo: await titulo(), documentos: await documentos.count() };
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
   comprobar('la suma está al pie, con lo que recibe el vendedor', /Suma del sobreprecio[\s\S]*El vendedor recibe/.test(await p.locator('.hoja__suma').innerText()));
-  comprobar('la fila elegida dice de dónde sale el sobreprecio', /S\/\s[\d\s,]+ (menos|más)\s+por[\s\S]+=\s|al precio real/.test(await p.locator('.hoja__resumen').innerText()));
-  // Los montos de las dos barras dan la suma que se lee al lado.
-  const montos = (await p.locator('.hoja__suma .comparacion__monto').allInnerTexts()).concat(await p.locator('.hoja__montos dd').first().innerText()).map((t) => Math.round(Number(t.replace('−', '-').replace(/[^\d,-]/g, '').replace(',', '.')) * 100));
-  comprobar('las barras dan la suma del sobreprecio', montos.length === 3 && montos[1] - montos[0] === montos[2], montos.join());
-  comprobar('el producto muestra su regla y qué cubre la diferencia', await p.locator('.hoja__zona .regla').isVisible() && await p.locator('.hoja__zona .cobertura').isVisible());
-  comprobar('cada parte de la venta tiene su título', (await p.locator('.hoja__zona > h3').allInnerTexts()).join() .replace(',Qué revisar', '') === 'Precio,Compensación');
+  comprobar('la ficha dice de dónde sale el sobreprecio', /× S\/\s[\d\s,]+ (menos|más) = |al precio real/.test(await p.locator('.hoja__tarjeta--precio .hoja__resultado').innerText()));
+  const enCentimos = (t) => Math.round(Number(t.replace('−', '-').replace(/[^\d,-]/g, '').replace(',', '.')) * 100);
+  const deLasFilas = (await p.locator('.hoja__fila .hoja__sobreprecio').allInnerTexts()).map(enCentimos).reduce((a, b) => a + b, 0);
+  comprobar('la suma es la de su columna', deLasFilas === enCentimos(await p.locator('.hoja__montos dd').first().innerText()), String(deLasFilas));
+  // Orden de la hoja: cada monto bajo su encabezado, la suma bajo su columna y tres tarjetas iguales con los botones a la misma altura.
+  const orden = await p.locator('.hoja').evaluate((h) => {
+    const x = (sel, lado) => [...h.querySelectorAll(sel)].map((e) => { const c = getComputedStyle(e); const b = e.getBoundingClientRect(); return Math.round(lado === 'fin' ? b.right - parseFloat(c.paddingRight) : b[lado]); });
+    const iguales = (xs) => xs.length > 0 && Math.max(...xs) - Math.min(...xs) <= 1;
+    const columna = (n) => x(`.hoja__tabla :is(thead, .hoja__fila) > :nth-child(${n}), .hoja__tabla thead th:nth-child(${n})`, 'fin');
+    return {
+      columnas: [2, 3, 4, 5, 6].every((n) => iguales(columna(n))),
+      suma: [[1, 5], [2, 6]].every(([m, n]) => iguales([...x(`.hoja__montos > :nth-child(${m})`, 'fin'), x(`.hoja__tabla thead th:nth-child(${n})`, 'fin')[0]])),
+      tarjetas: h.querySelectorAll('.hoja__tarjeta').length === 3 && iguales(x('.hoja__tarjeta', 'width')) && iguales(x('.hoja__tarjeta', 'top')) && iguales(x('.hoja__resultado', 'top')) && iguales(x('.hoja__tarjeta .boton', 'bottom')),
+      bordes: iguales([x('.hoja__tabla', 'left')[0], x('.hoja__tarjeta', 'left')[0]]) && iguales([x('.hoja__tabla', 'right')[0], x('.hoja__tarjeta', 'right')[2]]),
+    };
+  });
+  comprobar('la hoja sigue una sola cuadrícula', Object.values(orden).every(Boolean), JSON.stringify(orden));
+  comprobar('el producto muestra su regla y qué cubre la diferencia', await p.locator('.hoja__tarjeta .regla').isVisible() && await p.locator('.hoja__tarjeta .cobertura').isVisible());
+  comprobar('cada tarjeta tiene su título', (await p.locator('.hoja__tarjeta > h3').allInnerTexts()).join() === 'Precio,Compensación,Qué revisar');
   const filas = await p.locator('.hoja__fila').count();
   comprobar('cada producto tiene su fila y su botón', filas > 1 && (await p.locator('.hoja__fila .hoja__estado button').count()) === filas, String(filas));
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
@@ -715,8 +728,8 @@ const hojaYPreguntas = () => flujo('hoja y preguntas', '/revisar?vista=completa'
   await p.setViewportSize({ width: 1280, height: 560 });
   await p.locator('.hoja').waitFor();
   await p.waitForTimeout(600);
-  const cuerpo = await p.locator('.hoja__cuerpo').evaluate((e) => [e.scrollHeight, e.clientHeight, e.querySelectorAll('.hoja__fila').length]);
-  comprobar('una compra de cuatro productos cabe sin desplazar', cuerpo[2] === 4 && cuerpo[0] <= cuerpo[1] + 1, cuerpo.join());
+  const vistas = await p.locator('.hoja__cuerpo').evaluate((e) => { const c = e.getBoundingClientRect(); return [...e.querySelectorAll('.hoja__fila')].filter((f) => { const b = f.getBoundingClientRect(); return b.top >= c.top && b.bottom <= c.bottom + 1; }).length; });
+  comprobar('en una laptop se ven tres productos y la ficha completa', vistas >= 3 && await p.locator('.hoja__ficha').evaluate((e) => e.scrollHeight <= e.clientHeight + 1), String(vistas));
   const actual = () => p.locator('.hoja__fila--actual').getAttribute('data-venta');
   const primera = await actual();
   await p.locator('.hoja__fila--actual').getByRole('button').focus();

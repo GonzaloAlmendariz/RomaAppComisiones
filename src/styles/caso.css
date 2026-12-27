@@ -13,7 +13,6 @@
 
 /* ───────── Vendedores ───────── */
 .caso-vendedores { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-inline-size: 0; }
-.caso-vendedores__avance { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espacio-3); }
 .caso-vendedores__avance p { display: flex; align-items: baseline; gap: var(--espacio-1); white-space: nowrap; }
 .caso-vendedores__avance strong { font-size: var(--texto-titulo); line-height: 1; color: var(--color-primario); font-variant-numeric: tabular-nums; }
 .caso-vendedores ul { list-style: none; margin: calc(var(--espacio-1) * -1); padding: var(--espacio-1); display: flex; gap: var(--espacio-1); overflow-x: auto; min-inline-size: 0; scrollbar-width: thin; }
@@ -30,8 +29,6 @@
 .caso-vendedor[aria-current] :is(.nota, .caso-vendedor__completo) { color: var(--color-riel-tinta-2); }
 .caso-vendedor__fondo { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-primario); }
 .caso-vendedor__completo { color: var(--color-exito); }
-.caso-vendedor__avance { position: absolute; inset-inline: var(--espacio-3); inset-block-end: var(--espacio-1); block-size: calc(var(--espacio-1) / 2); border-radius: var(--radio-pieza); overflow: hidden; background: var(--color-dato-pista); }
-.caso-vendedor__avance > span { display: block; block-size: 100%; background: var(--color-dato-listo); transform-origin: left; transition: transform var(--duracion-presentacion-barra) var(--curva-salida); }
 
 /* ───────── Compras del vendedor ───────── */
 .caso-compras { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; border-radius: var(--radio-superficie); background: var(--color-superficie-1); }
@@ -119,80 +116,6 @@
 .escala__punto { position: absolute; inset-block-start: 50%; inline-size: var(--espacio-3); block-size: var(--espacio-3); margin: calc(var(--espacio-3) / -2) 0 0 calc(var(--espacio-3) / -2); border-radius: var(--radio-pieza); }
 .escala__punto--otra { inline-size: var(--espacio-2); block-size: var(--espacio-2); margin: calc(var(--espacio-2) / -2) 0 0 calc(var(--espacio-2) / -2); border-radius: 50%; background: var(--color-dato-magnitud); opacity: 0.6; }
 
-/* ───────── Hoja de la compra ─────────
-   Una fila por producto, como en Excel. La cabecera y la suma quedan fijas y solo se desplaza la tabla. */
-.hoja { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0; overflow: hidden; border-radius: var(--radio-superficie); background: var(--color-superficie-1); font-variant-numeric: tabular-nums; }
-.hoja > .caso__cabecera { display: flex; align-items: center; gap: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4) var(--espacio-2) var(--espacio-5); }
-.hoja > .caso__cabecera > div { flex: 1; min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-3); }
-.hoja > .caso__cabecera > .nota { white-space: nowrap; }
-.hoja__cuerpo { scroll-padding-block: var(--espacio-8) var(--espacio-2); container: hoja / inline-size; min-inline-size: 0; overflow: auto; overscroll-behavior: contain; }
-.hoja__cuerpo > :not(.hoja__tabla) { margin: var(--espacio-3) var(--espacio-5); }
-.hoja__tabla { inline-size: 100%; border-collapse: collapse; }
-.hoja__tabla :is(th, td) { padding: var(--espacio-1) var(--espacio-3); font-weight: var(--peso-normal); text-align: start; }
-.hoja__tabla .fin { text-align: end; white-space: nowrap; }
-.hoja__tabla th.fin, .hoja__fila > td { inline-size: 1%; }
-.hoja__tabla :is(th, td):first-child { padding-inline-start: var(--espacio-5); }
-.hoja__tabla :is(th, td):last-child { padding-inline-end: var(--espacio-4); }
-.hoja__tabla thead th { position: sticky; inset-block-start: 0; z-index: 1; padding-block: var(--espacio-2); background: var(--color-superficie-1); font-size: var(--texto-nota); color: var(--color-tinta-2); white-space: nowrap; box-shadow: inset 0 -1px var(--color-borde-fuerte); }
-.hoja__fila { block-size: var(--espacio-9); border-block-start: 1px solid var(--color-borde); cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida); }
-.hoja__fila:hover { background: var(--color-superficie-2); }
-.hoja__fila > td:nth-of-type(-n + 3), .hoja__fila > td:nth-of-type(5) { color: var(--color-tinta-2); }
-.hoja__fila a { margin-inline-end: var(--espacio-2); font-weight: var(--peso-medio); }
-.hoja__sena { display: inline-block; padding-inline: var(--espacio-2); border-radius: var(--radio-control); background: var(--color-info-fondo); color: var(--color-tinta-2); font-size: var(--texto-nota); white-space: nowrap; }
-.hoja__fila a { display: inline-block; color: inherit; text-decoration: none; line-height: var(--interlineado-ajustado); }
-.hoja__fila a:hover { text-decoration: underline; }
-.hoja__fila--excluida { color: var(--color-tinta-3); }
-.hoja__fila--actual, .hoja__fila--actual:hover, .hoja__decision { background: var(--color-primario-suave); cursor: default; }
-.hoja__fila--actual a { font-weight: var(--peso-fuerte); }
-.hoja__fila--actual > th, .hoja__decision > td { box-shadow: inset var(--espacio-1) 0 var(--color-primario); }
-.hoja__sobreprecio > span { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-3); }
-.hoja__sobreprecio .balance { flex: none; inline-size: calc(var(--espacio-9) * 1.5); }
-@container hoja (max-width: 56rem) { .hoja__sobreprecio .balance { display: none; } .hoja__sobreprecio > span { justify-content: end; } .hoja__tabla :is(th, td) { padding-inline: var(--espacio-2); } }
-@container hoja (max-width: 66rem) { .hoja__tabla :is(th, td):not(:first-child, :last-child) { padding-inline: var(--espacio-2); } }
-@container hoja (max-width: 49rem) { .hoja__tabla :is(th, td):not(:first-child, :last-child) { padding-inline: var(--espacio-1); } }
-.hoja__sobreprecio { font-size: var(--texto-cuerpo); }
-.hoja__fila .hoja__sobreprecio { font-weight: var(--peso-fuerte); }
-.hoja__tabla .hoja__estado { inline-size: calc(var(--espacio-9) * 3); text-align: end; }
-.hoja__estado .boton { inline-size: 100%; justify-content: center; }
-.hoja__documento { background: var(--color-superficie-2); border-block-start: 1px solid var(--color-borde-fuerte); }
-.hoja__boleta { display: flex; align-items: center; gap: var(--espacio-2); }
-.hoja__boleta .icono { flex: none; color: var(--color-primario); }
-.hoja__boleta strong { font-weight: var(--peso-fuerte); }
-.hoja__boleta .boton { margin-inline-start: var(--espacio-2); }
-.hoja__decision > td:only-child { padding: 0 var(--espacio-4) var(--espacio-3) var(--espacio-5); }
-.hoja__decidir { display: grid; gap: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-1); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
-.hoja__resumen { display: flex; flex-wrap: wrap; gap: var(--espacio-1) var(--espacio-5); font-size: var(--texto-seccion); line-height: var(--interlineado-ajustado); text-wrap: pretty; }
-.hoja__cuenta { font-variant-numeric: tabular-nums; }
-.hoja__cuenta strong { white-space: nowrap; }
-.hoja__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2) var(--espacio-4); padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde); clip-path: inset(calc(var(--espacio-1) * -1)); }
-/* La línea entre grupos queda fuera del recorte, y no se ve, cuando el grupo empieza un renglón. */
-.hoja__grupo { position: relative; display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
-.hoja__grupo::before { content: ''; position: absolute; inset-block: var(--espacio-1); inset-inline-start: calc(var(--espacio-2) * -1); inline-size: 1px; background: var(--color-borde-fuerte); }
-.hoja__grupo:has(> form) { display: contents; }
-.hoja__grupo:has(> form)::before { content: none; }
-.hoja__acciones .boton { padding-inline: var(--espacio-3); }
-.hoja__grupo > span:not(.accion-recomendada) .icono, .hoja__acciones .motivo--cerrado .icono, .hoja__acciones > .boton .icono { display: none; }
-.hoja__grupo > .motivo--cerrado { display: contents; }
-.hoja__grupo > .motivo--cerrado > p { flex-basis: 100%; }
-.hoja__grupo > form.motivo { flex: 1 0 100%; order: 1; }
-.hoja__acciones > .boton:last-child { margin-inline-start: auto; }
-.hoja__decidir :is(h3, h5) { font-size: var(--texto-cuerpo); }
-/* A lo ancho de la hoja, los campos van en una fila. */
-.hoja .formulario { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; background: var(--color-superficie-1); }
-.hoja .formulario > :is(h3, .formulario__acciones, .campo--ancho, p, .borrador, div:not(.campo, .formulario__par, .efecto)) { grid-column: 1 / -1; }
-.hoja .obsequio { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--espacio-2) var(--espacio-3); }
-.hoja__detalle { display: grid; gap: var(--espacio-4); margin-block-start: var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-1); container-type: inline-size; animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
-.hoja__tema { display: grid; gap: var(--espacio-4); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
-.hoja__tema > .caso-bloque { padding: 0; }
-.hoja__tema h5 { margin: 0 0 var(--espacio-2); font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
-.hoja__tema > .antecedentes { padding: 0; background: none; }
-.hoja__tema > .antecedentes > h3 { display: none; }
-.hoja__tema .venta-detalle__datos { padding-block-start: 0; border-block-start: 0; }
-.hoja__suma.compra__resultado { grid-template-columns: auto minmax(0, 1fr) auto; padding: var(--espacio-2) var(--espacio-5); border-radius: 0; border-block-start: 2px solid var(--color-tinta-1); transition: background-color var(--duracion-normal) var(--curva-salida); }
-.hoja__suma.compra__resultado { background: var(--color-superficie-1); }
-.hoja__montos { margin: 0; display: flex; gap: var(--espacio-6); text-align: end; }
-.hoja__montos dt { font-size: var(--texto-nota); color: var(--color-tinta-2); }
-.hoja__montos dd { margin: 0; font-size: var(--texto-titulo); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); white-space: nowrap; }
 .caso-paso__sugerencia { display: flex; align-items: center; gap: var(--espacio-3); padding: var(--espacio-2) var(--espacio-3); border-radius: var(--radio-control); background: var(--color-info-fondo); }
 .caso-paso__sugerencia > p { flex: 1; text-wrap: pretty; }
 .caso-efecto { font-size: var(--texto-nota); color: var(--color-tinta-2); text-wrap: pretty; }
@@ -280,45 +203,6 @@
 .barra-monto { display: block; }
 .barra-monto > i { display: block; min-inline-size: 2px; block-size: var(--alto-barra); border-radius: var(--radio-pieza); background: var(--color-dato-magnitud); }
 
-/* Lo que se lee de un producto, en partes con título: precio y compensación, y debajo qué revisar. */
-.hoja__zonas { display: grid; gap: var(--espacio-3) var(--espacio-6); }
-.hoja__zona { min-inline-size: 0; display: grid; align-content: start; gap: var(--espacio-1) var(--espacio-4); }
-.hoja__zona > h3 { margin: 0; color: var(--color-tinta-2); font-size: var(--texto-nota); font-weight: var(--peso-medio); line-height: var(--interlineado-ajustado); }
-.hoja__precio > .regla { padding-inline-end: var(--espacio-2); }
-.hoja__revisar { padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
-.hoja__revisar .caso-motivos { padding: 0; background: none; }
-.hoja__revisar .caso-motivo p { line-height: var(--interlineado-ajustado); }
-.hoja__pasos { grid-column: 1 / -1; display: grid; gap: var(--espacio-1); color: var(--color-tinta-1); line-height: var(--interlineado-ajustado); }
-.hoja__pasos ul { margin: 0; padding-inline-start: var(--espacio-4); display: grid; gap: var(--espacio-1) var(--espacio-8); }
-.hoja__pasos li::marker { color: var(--color-tinta-3); }
-@container hoja (min-width: 40rem) {
-  .hoja__zonas:has(> :nth-child(2):not(.hoja__revisar)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hoja__revisar { grid-column: 1 / -1; }
-  .hoja__pasos ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hoja .hoja__precio:has(> .regla):not(:has(+ .hoja__zona:not(.hoja__revisar))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hoja__precio:not(:has(+ .hoja__zona:not(.hoja__revisar))) > .regla { grid-column: 2; grid-row: 1 / span 2; }
-  .hoja__revisar .caso-motivo:has(> .hoja__pasos) { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: var(--espacio-2); }
-  .hoja__revisar .caso-motivo:has(> .hoja__pasos) > p { grid-column: 1 / 3; }
-  .hoja__revisar .caso-motivo > .hoja__pasos { grid-column: 3; grid-row: 1 / span 2; padding-inline-start: var(--espacio-3); }
-  .caso-motivo > .hoja__pasos ul { grid-template-columns: minmax(0, 1fr); }
-}
-@container hoja (max-width: 66rem) { .hoja__acciones .boton { padding-inline: var(--espacio-2); } }
-.hoja__suma.compra__resultado:has(> .comparacion) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; column-gap: var(--espacio-6); }
-.hoja__suma > .comparacion { grid-column: auto; }
-@media (max-height: 45rem) { .hoja__suma.compra__resultado { padding-block: var(--espacio-1); } .hoja__decidir { gap: var(--espacio-1); padding-block: var(--espacio-1); } .hoja__zonas { row-gap: var(--espacio-1); }
-  .hoja__tabla .boton { min-block-size: var(--espacio-7); }
-  .hoja__precio .hoja__resumen { font-size: var(--texto-cuerpo); }
-  .hoja__acciones { padding-block-start: var(--espacio-1); }
-  /* El título va al lado de lo que nombra. */
-  .hoja .hoja__zona { grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; }
-  .hoja__zona > .hoja__pasos { grid-column: 2; }
-  .hoja__precio > .regla { grid-column: 1 / -1; }
-  .hoja__suma > div:has(> .boton) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--espacio-3); }
-  .hoja__suma > div:has(> .boton) > h3 { grid-column: 1 / -1; }
-  .hoja__suma > div:has(> .boton) > p { font-size: var(--texto-nota); line-height: var(--interlineado-ajustado); text-wrap: wrap; }
-  .hoja__suma > div > .boton { margin-block-start: 0; } }
-/* En una ventana angosta quedan los montos: las barras se ven al preguntar por la compra. */
-@media (max-width: 70rem) { .hoja__suma > .comparacion { display: none; } .hoja__suma.compra__resultado:has(> .comparacion) { grid-template-columns: minmax(0, 1fr) auto; } }
 .respuesta__dibujo { grid-column: 1 / -1; padding-block: var(--espacio-2) var(--espacio-1); }
 .respuesta__dibujo > .balance { inline-size: 100%; }
 .respuesta__cuota, .respuesta__reparto { display: grid; gap: var(--espacio-2); }
@@ -338,7 +222,6 @@
 @media (max-width: 70rem) {
   .revision-completa { grid-template-columns: calc(var(--espacio-9) * 4.5) minmax(0, 1fr); gap: var(--espacio-3); }
   .caso-navegacion { gap: var(--espacio-1); padding-inline: var(--espacio-3) var(--espacio-2); }
-  .caso-vendedores__avance .medidor { display: none; }
 }
 
 /* ───────── Compra completa ───────── */
@@ -493,9 +376,6 @@
 .caso__cabecera p { color: var(--color-tinta-2); }
 .caso__total { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Con espacio de sobra, los montos se leen desde más lejos. */
-@media (min-height: 45.01rem) and (min-width: 85rem) { .hoja__fila { font-size: var(--texto-seccion); block-size: calc(var(--espacio-9) + var(--espacio-3)); } .hoja__fila .hoja__sobreprecio { font-size: inherit; } .hoja__fila .hoja__estado { font-size: var(--texto-cuerpo); } .hoja__estado .boton { font-size: inherit; } }
-
 /* En una ventana baja, los productos tienen que verse sin desplazar: la cabecera va en una línea y todo queda más junto. */
 @media (max-height: 45rem) {
   .caso__cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-3); padding-block: var(--espacio-3) var(--espacio-2); }
@@ -504,11 +384,6 @@
   .caso-fila__leyenda { display: none; }
   .inspector--compra .inspector__cabecera { padding-block: var(--espacio-2); }
   .franja-revision { padding-block: var(--espacio-1); }
-  .hoja > .caso__cabecera { padding-block: var(--espacio-2) var(--espacio-1); }
-  .hoja__fila { block-size: calc(var(--espacio-7) + var(--espacio-1)); }
-  .hoja__fila > :is(th, td) { padding-block: 2px; }
-  .hoja__tabla thead th { padding-block: var(--espacio-1); }
-  .hoja__decision > td:only-child { padding-block-end: var(--espacio-1); }
 }
 /* Solo en las más bajas: en las demás, el encabezado mide lo mismo en toda la app. */
 @media (max-height: 40rem) {
@@ -521,10 +396,7 @@
 }
 
 /* ───────── Ajustes con motivo ───────── */
-.hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto auto; }
-@media (max-width: 78rem) { .hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto; } .hoja__suma:has(> div > .boton) > .comparacion { display: none; } }
-.hoja__suma > div > .boton { margin-block-start: var(--espacio-1); }
-.compra__ajuste { grid-column: 1 / -1; }
+@media (max-width: 78rem) { .compra__ajuste { grid-column: 1 / -1; }
 .motivo-cambio { display: flex; flex-wrap: wrap; align-items: end; gap: var(--espacio-2); white-space: normal; }
 .motivo-cambio > .boton { white-space: nowrap; }
 form.motivo-cambio { min-inline-size: calc(var(--espacio-9) * 4); }

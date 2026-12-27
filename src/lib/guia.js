@@ -456,7 +456,7 @@ const TAREAS = [
     titulo: 'Ver la compra completa de un cliente', resumen: 'Ves todo lo que llevó ese día, en una o varias boletas, y si unos productos compensan a otros.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Abre la compra', texto: 'Al abrir una fila ves todos los productos de la compra, con el precio de venta, el precio real y el sobreprecio de cada uno. Arriba dice si la compra se compensa.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Hay una fila por producto y la suma queda al pie. Si son varios documentos, cada uno dice cuánto suma o resta. Haz clic en un producto para decidir sobre él.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Hay una fila por producto y la suma va debajo, en sus mismas columnas. Si son varios documentos, cada uno dice cuánto suma o resta. Haz clic en un producto para decidir sobre él.' },
     ],
   },
   {
@@ -529,7 +529,7 @@ const TAREAS = [
     pasos: [
       { modulo: 'revisar', en: 'ampliar', titulo: 'Abre la pantalla completa', texto: 'En "Por revisar", haz clic en "Revisar en pantalla completa".' },
       { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-vendedores', titulo: 'Elige al vendedor', texto: 'Arriba ves cuántas ventas le faltan a cada uno. La revisión sigue con el siguiente cuando termines.' },
-      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'Bajo el producto elegido están las decisiones. Si todo es correcto, haz clic en "Está bien" y se abre el que sigue. Con "Ver todo el detalle" aparecen el cálculo y otras ventas del producto.' },
+      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'Las tres tarjetas dicen qué pasó con el precio, quién lo compensa y qué revisar. Si todo es correcto, haz clic en "Está bien" y se abre el producto que sigue. "Ver todo el detalle" abre el cálculo y otras ventas del producto.' },
     ],
   },
   {

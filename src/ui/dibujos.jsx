@@ -66,14 +66,14 @@ export function Cobertura({ datos, titulo = 'Diferencia por cubrir' }) {
   const { total, falta, partes } = datos;
   return (
     <div className="cobertura">
-      <p className="cobertura__titulo">{titulo} <strong>{soles(total)}</strong></p>
+      {titulo && <p className="cobertura__titulo">{titulo} <strong>{soles(total)}</strong></p>}
       <div className="cobertura__barra" aria-hidden="true">
         {partes.map((p) => <i key={p.id} style={{ flexGrow: p.monto }} title={`${p.nombre}: ${soles(p.monto)}`} />)}
         {falta > 0 && <i className="cobertura__falta" style={{ flexGrow: falta }} />}
       </div>
       <ul className="cobertura__partes">
-        {partes.map((p) => <li key={p.id}><i className="cobertura__muestra" aria-hidden="true" />{p.nombre}{p.monto !== total && <> <strong>{soles(p.monto)}</strong></>}</li>)}
-        {falta > 0 && <li><i className="cobertura__muestra cobertura__falta" aria-hidden="true" />{falta === total ? 'Nada lo cubre' : <>Falta <strong>{soles(falta)}</strong></>}</li>}
+        {partes.map((p) => <li key={p.id}><i className="cobertura__muestra" aria-hidden="true" /><span>{p.nombre}</span>{p.monto !== total && <> <strong>{soles(p.monto)}</strong></>}</li>)}
+        {falta > 0 && <li><i className="cobertura__muestra cobertura__falta" aria-hidden="true" /><span>{falta === total ? 'Nada lo cubre' : 'Falta'}</span>{falta !== total && <> <strong>{soles(falta)}</strong></>}</li>}
       </ul>
     </div>
   );

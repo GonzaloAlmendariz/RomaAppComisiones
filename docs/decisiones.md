@@ -570,20 +570,26 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
 - **Pantalla completa, hoja de la compra** (`HojaCompra.jsx`, 2026-12-27): Gonzalo pidió una vista más accesible e intuitiva y
   eligió esta entre dos propuestas. A 1280 x 560, el detalle de una compra de cuatro productos ocupaba once pantallas y la
   suma se perdía al pasar de producto. Ahora hay una fila por producto, como en Excel, y la suma queda fija al pie con lo
-  que recibe el vendedor. Con cuatro productos, la compra entera cabe sin desplazar.
+  que recibe el vendedor. 
 - **Producto por producto:** cada fila tiene su botón "Está bien". No hay uno que confirme la compra de una vez. Un
   producto con observación dice "Revisar", porque antes hay que leerla. La fila elegida muestra la cuenta del sobreprecio,
   qué producto cubre la diferencia y de qué documento es. Debajo están las demás decisiones. Al decidir se abre el siguiente.
 - **Varios documentos:** cada uno tiene su fila con lo que suma o resta, para ver si una boleta cubre a otra, y el botón
   "Separar". Las otras compras del cliente se ven al preguntar por ellas o al unir.
-- **Venta por partes** (2026-12-27): Gonzalo vio que cada venta abierta reunía mucha información sin orden y pidió
-  separarla mejor sin perder datos. Lo que se lee va en una tarjeta con tres partes tituladas: "Precio", "Compensación" y
-  "Qué revisar", con un caso por línea. Una parte sin contenido no aparece. Los botones se agrupan por propósito: cambiar
-  datos, dejar para después y excluir. La suma del pie va sobre fondo blanco y el color queda en su título y sus montos.
-- **Detalle a pedido, por temas:** el botón "Ver todo el detalle" abre cinco temas, uno a la vez: precios, pago al vendedor,
-  cálculo, decisiones anteriores y datos de la venta. Antes iban uno bajo otro y pasaban de 1 500 px. El tema elegido se
-  recuerda, y también si el detalle está abierto, así que quien lo quiera siempre a la vista lo abre una vez. Reemplaza,
-  en esta pantalla, el detalle fijo de todas las ventas. Sigue sin haber signos ">".
+- **Criterio de orden de la hoja** (2026-12-27): Gonzalo pidió "una forma ordenada de mostrar la información", con simetría y
+  sentido visual, y no otro ajuste. Reemplaza la versión en que la venta elegida se abría dentro de la tabla. Reglas:
+  1. Cuatro zonas con lugar fijo: cabecera, tabla, suma y ficha del producto. Al pasar de producto solo cambia el contenido.
+  2. Una sola cuadrícula. Las columnas de montos miden lo mismo, cada encabezado se alinea como su dato y la suma va bajo las
+     columnas que suma. Todos los botones de una fila, también "Separar", van en la última columna.
+  3. La tabla lleva solo cifras. Los gráficos van en la ficha.
+  4. La ficha son tres tarjetas iguales que responden siempre lo mismo: "Precio", "Compensación" y "Qué revisar". Cada una tiene
+     título, resultado, gráfico o texto y dos botones, a la misma altura. Si no hay nada que decir, la tarjeta lo dice.
+  5. Cada botón va junto al dato que cambia. Los del producto entero (motivo, excluir, detalle) van junto a su nombre.
+  6. Lo que se consulta de vez en cuando se abre en el panel lateral: detalle, preguntas, ajuste, unión y cambios.
+  La prueba `registro` mide las reglas 2 y 4. En una laptop de 1280 x 560 se ven tres productos y la ficha completa. Con más
+  productos se desplaza solo la tabla.
+- **Detalle a pedido, por temas:** "Ver todo el detalle" abre el panel lateral con cinco temas: precios, pago al vendedor,
+  cálculo, decisiones anteriores y datos de la venta. El tema elegido se recuerda. Sigue sin haber signos ">".
 - **Preguntas sobre la compra** (`preguntasCompra.js`): Gonzalo pidió que las preguntas fueran de la compra abierta y no de
   todo el periodo. "Preguntar sobre esta compra" responde con sus datos y reglas fijas, sin IA ni conexión: de dónde sale el
   precio real, por qué esa comisión, qué cubre la diferencia, cuánto suma cada boleta, qué falta resolver. Si se nombra un

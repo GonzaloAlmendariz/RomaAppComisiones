@@ -40,9 +40,9 @@ export function PreciosDeLaVenta({ linea: l, otras }) {
 }
 
 /** Por qué hay que revisarla, con sus montos y fechas. pasos(observacion): qué hacer ante cada una. */
-export function MotivosDeLaVenta({ linea, periodo, calculo, saldo, sin = [], pasos }) {
+export function MotivosDeLaVenta({ linea, periodo, calculo, saldo, resumidos = [], sinNombre = false, pasos }) {
   const { datos } = useDatos();
-  const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA' && !sin.includes(o));
+  const motivos = linea.observaciones.filter((o) => o !== 'EN_CONSULTA');
   const contexto = useMemo(() => ({
     periodo, vendedor: datos.vendedores.find((v) => v.codigo === linea.codigoVendedor), saldo, devuelta: ventaDevuelta(datos.periodos, linea),
     delProducto: calculo.lineas.filter((l) => l.codigoProducto === linea.codigoProducto).length,
@@ -53,9 +53,8 @@ export function MotivosDeLaVenta({ linea, periodo, calculo, saldo, sin = [], pas
     <div className="caso-motivos" role="group" aria-label="Observaciones de la venta" data-recorrido="caso-motivo">
       {motivos.map((o) => (
         <div key={o} className="caso-motivo">
-          <IconObservacion className="icono" aria-hidden="true" />
-          <h5>{TEXTO_OBS[o].nombre}</h5>
-          <p>{explicarMotivo(o, linea, contexto)}</p>
+          {!sinNombre && <><IconObservacion className="icono" aria-hidden="true" /><h5>{TEXTO_OBS[o].nombre}</h5></>}
+          {!resumidos.includes(o) && <p>{explicarMotivo(o, linea, contexto)}</p>}
           {pasos?.(o)}
         </div>
       ))}

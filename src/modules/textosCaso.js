@@ -127,7 +127,7 @@ function recomendacion(codigo, compra, linea) {
   if (codigo === 'PRECIO_CERO' && obsequioPosible(linea, compra)) return 'Si es una venta Provis, usa "Marcar Provis". Si el precio cero es un error, corrige los montos.';
   if (codigo !== 'SOBREPRECIO_NEGATIVO') return SUGERENCIA_OBS[codigo].texto;
   return compra.falta
-    ? 'Si el vendedor lo justifica con otra compra, únelas. Si gerencia autorizó el precio, ajusta el descuento. Si el precio real está mal, corrígelo. Si nada lo justifica, márcala como revisada.'
+    ? 'Si otra compra lo justifica, únelas. Si gerencia lo autorizó, ajusta el descuento. Si el precio real está mal, corrígelo. Si nada lo justifica, márcala como revisada.'
     : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
 }
 
