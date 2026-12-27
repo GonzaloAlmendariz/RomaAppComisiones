@@ -4,13 +4,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
-import { comprasParaUnir } from '../domain/compras.js';
 import { enConsulta } from '../domain/consultas.js';
 import { contextoDeVenta } from '../domain/contexto.js';
 import { sumar } from '../domain/dinero.js';
 import { explicarVenta } from '../domain/explicacion.js';
 import { cantidad, fecha, nombrePropio, plural, soles } from '../lib/formato.js';
-import { IconAlDia, IconDocumento, IconInfo, IconMarcarRevisada, IconObservacion } from '../lib/icons.js';
+import { IconAlDia, IconBuscar, IconDocumento, IconInfo, IconMarcarRevisada, IconObservacion } from '../lib/icons.js';
 import { marcarRevisada, registrar, todos } from '../store/mutators.js';
 import { useDatos } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
@@ -23,11 +22,11 @@ import { DatosDelCaso, EfectoDelCaso } from './datosDelCaso.jsx';
 import { DetalleCorreccion, documento, NotaRevisada, useRevision } from './comun.jsx';
 import { Balance, clienteDe, cuenta, detener, liquidacionDe, mayorSobreprecio, nombreDe, Notas, ObsequioDeLaCompra, PagoDeLaCompra, PanelUnir, reglaDe, SugerenciaDeUnir, useAcciones, useCuentaDeLaCompra, useUrlDeVenta, veredicto } from './compra.jsx';
 import { DetalleVenta, MotivosDeLaVenta } from './detalleVenta.jsx';
-import { recomendar, resumenDeVenta, YA_EXPLICADAS } from './textosCaso.js';
+import { cuentaDelSobreprecio, porUnidad, recomendar, resumenDeVenta, YA_EXPLICADAS } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 const ACEPTAR = 'Está bien';
-const COLUMNAS = 6;
+const COLUMNAS = 7;
 
 const contra = (monto) => (monto < 0 ? 'compra__contra' : undefined);
 const conSigno = (monto) => `${monto > 0 ? '+ ' : ''}${soles(monto)}`;
@@ -50,8 +49,9 @@ function Celdas({ l, maximo, url, actual }) {
     <>
       <th scope="row">
         <Link to={url(l.id)} replace state={state} aria-current={actual || undefined}>{l.descripcion}</Link>
-        <span className="nota">{[cantidad(l.cantidad, l.unidad), ...senas].join(', ')}</span>
+        {senas.length > 0 && <span className="hoja__sena">{senas.join(', ')}</span>}
       </th>
+      <td className="fin">{cantidad(l.cantidad, l.unidad)}</td>
       <td className="fin">{soles(l.precioVenta)}</td>
       <td className="fin">{comparada ? soles(l.precioReal) : <strong className="compra__contra">Falta</strong>}</td>
       <td className={cx('fin hoja__sobreprecio', suma && contra(l.sobreprecio))}>
@@ -59,6 +59,18 @@ function Celdas({ l, maximo, url, actual }) {
       </td>
       <td className="fin">{soles(l.comision)}</td>
     </>
+  );
+}
+
+/** De dónde sale el sobreprecio de la fila y, si se vendió por debajo, qué producto lo cubre. */
+function Cuenta({ l, compra }) {
+  const c = cuentaDelSobreprecio(l, compra);
+  if (!c) return <p className="hoja__resumen">{resumenDeVenta(l, compra)}</p>;
+  return (
+    <p className="hoja__resumen">
+      <span className="hoja__cuenta"><strong className={contra(c.diferencia)}>{soles(Math.abs(c.diferencia))} {c.diferencia < 0 ? 'menos' : 'más'}</strong> {porUnidad(l)} × {cantidad(l.cantidad, l.unidad)} = <strong className={contra(l.sobreprecio)}>{conSigno(l.sobreprecio)}</strong></span>
+      {(c.cobertura || c.paquete) && <span>{[c.cobertura, c.paquete].filter(Boolean).join(' ')}</span>}
+    </p>
   );
 }
 
@@ -95,7 +107,7 @@ function FilaElegida({ l, compra, maximo, url, periodo, calculo, editable, nombr
       <tr className="hoja__decision" data-recorrido="caso-decision">
         <td colSpan={COLUMNAS}>
           <div key={l.id} className="hoja__decidir">
-            <p className="hoja__resumen">{resumenDeVenta(l, compra)}</p>
+            <Cuenta l={l} compra={compra} />
             {l.version && <VersionesVenta linea={l} />}
             {l.cambio && <CambioVenta cambio={l.cambio} />}
             <MotivosDeLaVenta linea={l} periodo={periodo} calculo={calculo} saldo={compra.resultado} sin={YA_EXPLICADAS} />
@@ -141,7 +153,7 @@ function FilaDocumento({ compra, clave, ventas, unido, onSeparar }) {
   const datos = [nombreDe(l0), l0.fecha !== compra.fecha && fecha(l0.fecha), compra.clientes.length > 1 && l0.cliente && nombrePropio(l0.cliente), plural(ventas.length, 'producto', 'productos')].filter(Boolean);
   return (
     <tr className="hoja__documento">
-      <th scope="rowgroup" colSpan={3}>
+      <th scope="rowgroup" colSpan={4}>
         <span className="hoja__boleta">
           <IconDocumento className="icono" aria-hidden="true" />
           <strong>{datos.join(', ')}</strong>
@@ -176,10 +188,10 @@ function Suma({ compra, calculo, pago }) {
 
 /**
  * @param nombre       del vendedor
- * @param onBuscar     (pregunta) => abre el buscador con esa pregunta
+ * @param onPreguntar  abre las preguntas sobre la compra
  * @param arrastre     desliza la hoja desde su cabecera
  */
-export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuelta, onBuscar, arrastre }) {
+export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuelta, onPreguntar, arrastre }) {
   const { mutate } = useDatos();
   const { perfil, guardar } = usePerfil();
   const [unir, setUnir] = useState(null);
@@ -188,7 +200,6 @@ export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuel
   const maximo = mayorSobreprecio(compra);
   const pago = useCuentaDeLaCompra(compra, calculo);
   const acciones = useAcciones({ compra, linea, periodo, calculo });
-  const delCliente = useMemo(() => comprasParaUnir(calculo.lineas, compra).filter((c) => c.mismoCliente).length, [calculo, compra]);
   const hoja = useRef(null);
   const vista = useRef(null);
   // Al abrir la compra o pasar a otro producto, sus decisiones quedan a la vista. Si se decidió con el teclado, Enter sirve otra vez para el siguiente.
@@ -197,7 +208,10 @@ export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuel
     const primera = !vista.current;
     vista.current = linea.id;
     const en = (s) => hoja.current.querySelector(s);
-    mostrarTramo(en('.hoja__cuerpo'), en('.hoja__fila--actual'), en('.hoja__decidir'), en('.hoja__tabla thead').offsetHeight);
+    const mostrar = () => { if (hoja.current) mostrarTramo(en('.hoja__cuerpo'), en('.hoja__fila--actual'), en('.hoja__decidir'), en('.hoja__tabla thead').offsetHeight); };
+    mostrar();
+    // Al entrar, la letra puede llegar después y mover las filas.
+    if (primera && document.fonts.status !== 'loaded') document.fonts.ready.then(mostrar);
     if (!primera && document.activeElement === document.body) (en(':is(.hoja__fila--actual, .hoja__decision) .accion-recomendada button') ?? en('.hoja__fila--actual a')).focus({ preventScroll: true });
   }, [linea.id]);
   const aceptar = (l) => mutate(todos(marcarRevisada(periodo.id, l.id), registrar({ accion: 'marcar-revisada', linea: l.id })),
@@ -214,15 +228,15 @@ export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuel
           <h2 id="caso-titulo">{clienteDe(compra)}</h2>
           <p>{compra.primera.tipoDoc === 'NC' ? 'Devolución' : 'Compra'} del {fecha(compra.fecha)}, {varios ? `${compra.documentos.length} documentos` : nombreDe(compra.primera)}, <span className="caso__total">{soles(compra.total)}</span></p>
         </div>
-        {editable && <p className="nota">{porRevisar ? `${porRevisar} de ${plural(compra.ventas.length, 'producto', 'productos')} por revisar` : 'Compra revisada'}</p>}
-        {delCliente > 0 && <Boton onClick={() => onBuscar('otras compras de este cliente')}>{`Ver ${plural(delCliente, 'compra más', 'compras más')} del cliente`}</Boton>}
+        {editable && <p className="nota">{porRevisar ? `${porRevisar} de ${compra.ventas.length} por revisar` : 'Compra revisada'}</p>}
         {editable && linea.tipoDoc !== 'NC' && <Boton onClick={() => setUnir({})} data-recorrido="unir-compra">Unir con otra compra</Boton>}
+        <Boton icono={IconBuscar} onClick={() => onPreguntar()} data-recorrido="preguntar">Preguntar sobre esta compra</Boton>
       </header>
       <div className="hoja__cuerpo">
         {editable && <SugerenciaDeUnir compra={compra} linea={linea} calculo={calculo} onUnir={setUnir} />}
         <table className="hoja__tabla" data-recorrido="caso-sobreprecio">
           <caption className="solo-lectores">Sobreprecio de cada producto</caption>
-          <thead><tr><th scope="col">Producto</th><th scope="col" className="fin">Precio de venta</th><th scope="col" className="fin">Precio real</th><th scope="col" className="fin">Sobreprecio</th><th scope="col" className="fin">Comisión</th><th scope="col" className="hoja__estado">Revisión</th></tr></thead>
+          <thead><tr><th scope="col">Producto</th><th scope="col" className="fin">Cantidad</th><th scope="col" className="fin">Precio de venta</th><th scope="col" className="fin">Precio real</th><th scope="col" className="fin">Sobreprecio</th><th scope="col" className="fin">Comisión</th><th scope="col" className="hoja__estado">Revisión</th></tr></thead>
           {compra.documentos.map(({ clave, ventas }) => (
             <tbody key={clave}>
               {(varios || unidos[clave]?.fecha) && <FilaDocumento compra={compra} clave={clave} ventas={ventas} unido={unidos[clave]} onSeparar={editable ? acciones.separar : undefined} />}

@@ -546,10 +546,17 @@ const TAREAS = [
     ],
   },
   {
-    id: 'preguntar-ventas', grupo: 'revision', dice: ['preguntar sobre las ventas', 'hacer una pregunta sobre una compra', 'quién vendió por debajo del precio real', 'resolver una pregunta de una venta', 'usar el buscador', 'buscar en todas las ventas'],
-    titulo: 'Buscar o preguntar sobre las ventas', resumen: 'Escribes una pregunta y ves la respuesta con las compras que corresponden.', falta: conVentas,
+    id: 'preguntar-compra', grupo: 'revision', dice: ['preguntar sobre una compra', 'hacer una pregunta sobre una venta', 'resolver una duda de esta venta', 'por qué esta compra queda así', 'de dónde sale el precio real de esta venta', 'qué producto cubre la diferencia', 'por qué esta venta no tiene comisión'],
+    titulo: 'Preguntar sobre una compra', resumen: 'Escribes una pregunta y se responde con los datos de esa compra.', falta: conVenta,
     pasos: [
-      { modulo: 'revisar', en: 'buscador', titulo: 'Abre el buscador', texto: 'Haz clic en "Buscar o preguntar". Escribe un cliente, un producto, una boleta, una fecha o una pregunta, por ejemplo "compras de Ana que no se compensan". Con "Abrir compra" vas a la que buscas.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'preguntar', titulo: 'Pregunta sobre la compra', texto: 'Con la compra abierta, haz clic en "Preguntar sobre esta compra". Elige una de las preguntas o escribe la tuya, por ejemplo "qué cubre la diferencia" o "por qué la comisión es cero". Si nombras un producto, la respuesta es solo de ese.' },
+    ],
+  },
+  {
+    id: 'preguntar-ventas', grupo: 'revision', dice: ['quién vendió por debajo del precio real', 'buscar en todas las ventas', 'buscar en todo el periodo', 'usar el buscador', 'compras que no se compensan'],
+    titulo: 'Buscar en todas las ventas del periodo', resumen: 'Encuentras compras por cliente, producto, documento, fecha o situación.', falta: conVentas,
+    pasos: [
+      { modulo: 'revisar', en: 'buscador', titulo: 'Abre el buscador', texto: 'En "Por revisar", haz clic en "Buscar en el periodo". Escribe lo que recuerdes, por ejemplo "compras de Ana que no se compensan". Con "Abrir compra" vas a la que buscas.' },
     ],
   },
   {

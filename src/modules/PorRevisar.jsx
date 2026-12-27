@@ -197,7 +197,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
             onSeleccionar={abrir} accion="Revisar" orden={orden} onOrden={setOrden} vacio={vacio} />
         </Region>
         {elegida && (
-          <InspectorCompra linea={elegida} unidad="compra" periodo={periodo} calculo={calculo} editable={periodo.estado !== 'cerrado'} onCerrar={() => cambiar({ linea: '' })} onAmpliar={ampliar} {...cola} onResuelta={alResolver} />
+          <InspectorCompra linea={elegida} unidad="compra" periodo={periodo} calculo={calculo} editable={periodo.estado !== 'cerrado'} onCerrar={() => cambiar({ linea: '' })} onAmpliar={ampliar} onPreguntar={buscador.preguntar} {...cola} onResuelta={alResolver} />
         )}
       </div>
     </div>

@@ -14,7 +14,6 @@ import { fecha, fechaCorta, nombrePropio, numero, plural, soles } from '../lib/f
 import { IconConsulta, IconCorregir, IconExcluir, IconIr, IconMarcarRevisada, IconRevisar, IconSiguiente, IconVolver } from '../lib/icons.js';
 import { PASO_CAMBIO } from '../lib/movimiento.js';
 import { rutaDe } from '../navigation.js';
-import { usePerfil } from '../store/PerfilContext.jsx';
 import { useBorradoresDeVentas } from '../store/useBorrador.js';
 import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, EmptyState, Ficha, Monto, PageHeader } from '../ui/ui.jsx';
@@ -246,8 +245,6 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
     rueda.current = { suma: 0, hasta: e.timeStamp + 400 };
   };
 
-  const { perfil, guardar } = usePerfil();
-  const grande = perfil.letraGrande === true;
   const buscador = useBuscador({ periodo, calculo, linea, onAbrir: ir });
 
   const encabezado = (
@@ -257,7 +254,6 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
         <>
           {filtro && <Boton onClick={onQuitarFiltro}>{`Quitar filtro: ${filtro}`}</Boton>}
           {buscador.boton}
-          <Boton onClick={() => guardar({ letraGrande: !grande })} aria-pressed={grande}>Letra grande</Boton>
         </>
       )} />
   );
@@ -275,7 +271,7 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
     <div className="pagina pagina--workbench pagina--completa">
       {encabezado}
       {buscador.panel}
-      <div className={cx('revision-completa', grande && 'revision-completa--grande')}>
+      <div className="revision-completa">
         <Vendedores grupos={grupos} actual={grupo?.codigo} onElegir={irAVendedor} />
         <section className="caso-compras" aria-label="Compras">
           <div className="caso-navegacion">
@@ -301,7 +297,7 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
               drag="x" dragListener={false} dragControls={arrastre} dragSnapToOrigin dragElastic={0.6} dragConstraints={{ left: 0, right: 0 }} dragDirectionLock onDragEnd={alSoltar}
               onPointerDown={(e) => { if (e.pointerType !== 'mouse' && !e.target.closest('input, textarea, select')) arrastre.start(e); }}>
               {linea ? (
-                <HojaCompra key={compraDe(linea)} linea={linea} periodo={periodo} calculo={calculo} editable={!cerrado} nombre={grupo?.nombre ?? nombres.get(linea.codigoVendedor) ?? ''} onBuscar={buscador.abrir}
+                <HojaCompra key={compraDe(linea)} linea={linea} periodo={periodo} calculo={calculo} editable={!cerrado} nombre={grupo?.nombre ?? nombres.get(linea.codigoVendedor) ?? ''} onPreguntar={buscador.preguntar}
                   onResuelta={comparando ? undefined : alResolver} arrastre={(e) => { if (e.pointerType === 'mouse' && e.button === 0) arrastre.start(e); }} />
               ) : (
                 <CierreVendedor grupo={grupo} siguiente={vendedorSiguiente(grupos, grupo.codigo)} calculo={calculo} periodo={periodo} onVendedor={irAVendedor} onPendientes={() => irAVendedor(grupo)} />

@@ -128,7 +128,7 @@ export function recomendar(codigo, compra, linea) {
 }
 
 /** Quién cubre, dentro de la compra, lo que un producto se vendió por debajo del precio real. */
-function cobertura(l, compra) {
+export function cobertura(l, compra) {
   const seguida = seguimientoDelSobreprecio(compra.ventas.filter((v) => v.estado !== 'excluida')).ventas.find((v) => v.linea.id === l.id);
   if (!seguida) return '';
   const { fuentes, porDescontar } = seguida;
@@ -137,11 +137,19 @@ function cobertura(l, compra) {
   return porDescontar ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)} y faltan ${soles(porDescontar)}.` : `${fuentes.length === 1 ? 'Lo cubre' : 'Lo cubren'} ${enLista(quienes)}.`;
 }
 
+/** La cuenta del sobreprecio de un producto, para mostrarla con sus montos. Null si no hay una diferencia de precio que explicar. */
+export function cuentaDelSobreprecio(l, compra) {
+  if (l.estado === 'excluida' || l.tipoDoc === 'NC' || l.provis || l.precioReal === null || !l.precioVenta || l.precioVenta === l.precioReal) return null;
+  return { diferencia: l.precioVenta - l.precioReal, cobertura: l.sobreprecio < 0 ? cobertura(l, compra) : '', paquete: enPaquete(l) };
+}
+
+const enPaquete = (l) => (l.paquete && !l.paquete.faltan ? `Se vendió en un paquete con ${enLista(l.paquete.otras)}. ${l.paquete.lleva ? 'La comisión del paquete va en este producto.' : 'La comisión del paquete va en otro de sus productos.'}` : '');
+
 /** Lo que pasó con un producto de la compra, en una o dos oraciones y con sus montos. */
 export function resumenDeVenta(l, compra) {
   if (l.estado === 'excluida') return 'Está excluido. No cuenta para la cuota ni la comisión.';
   if (l.tipoDoc === 'NC') return `Es una devolución de ${cantidad(Math.abs(l.cantidad), l.unidad)}. ${l.comision < 0 ? `Resta ${soles(-l.comision)} de comisión.` : 'No resta comisión.'}`;
-  const paquete = l.paquete && !l.paquete.faltan ? ` Se vendió en un paquete con ${enLista(l.paquete.otras)}. ${l.paquete.lleva ? 'La comisión del paquete va en este producto.' : 'La comisión del paquete va en otro de sus productos.'}` : '';
+  const paquete = enPaquete(l) && ` ${enPaquete(l)}`;
   if (l.provis) return `Es una venta Provis. Su comisión no depende de la cuota y se deposita en su tarjeta.${paquete}`;
   if (l.precioReal === null) return `${l.precioVenta === 0 ? 'Se entregó a S/ 0. Puede ser una venta Provis, un obsequio o un error.' : 'Falta el precio real. Sin ese dato no se sabe si hay sobreprecio.'}${paquete}`;
   const d = l.precioVenta - l.precioReal;

@@ -252,10 +252,14 @@ export function rutas() {
     },
     { id: 'completa', url: '/revisar?vista=completa' },
     { id: 'completa-detalle', url: '/revisar?vista=completa', preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').waitFor(); } },
-    { id: 'completa-grande', url: '/revisar?vista=completa', preparar: async (p) => { await p.getByRole('button', { name: 'Letra grande' }).click(); } },
-    ...[['ejemplos', ''], ['porque', 'por qué queda así'], ['quien', 'quién vendió por debajo del precio real'], ['ventas', 'compras de luis que no se compensan'], ['precio', 'a qué precio se vendió el porcelanato'], ['nada', 'cómo corrijo un xilofono']].map(([id, texto]) => ({
-      id: `buscador-${id}`, url: '/revisar?vista=completa', dialogo: true,
-      preparar: async (p) => { await p.getByRole('button', { name: 'Buscar o preguntar' }).click(); await p.locator('.panel input').fill(texto); await p.waitForTimeout(400); },
+    ...[
+      ['pregunta-ideas', 'Preguntar sobre esta compra', ''], ['pregunta-porque', 'Preguntar sobre esta compra', 'por qué queda así'], ['pregunta-comision', 'Preguntar sobre esta compra', 'por qué la comisión es cero'],
+      ['pregunta-otras', 'Preguntar sobre esta compra', 'tiene otras compras'], ['pregunta-datos', 'Preguntar sobre esta compra', 'cómo se pagó'], ['pregunta-nada', 'Preguntar sobre esta compra', 'xilofono'],
+      ['buscador-ejemplos', 'Buscar en el periodo', ''], ['buscador-quien', 'Buscar en el periodo', 'quién vendió por debajo del precio real'], ['buscador-ventas', 'Buscar en el periodo', 'compras de luis que no se compensan'],
+      ['buscador-precio', 'Buscar en el periodo', 'a qué precio se vendió el porcelanato'], ['buscador-nada', 'Buscar en el periodo', 'cómo corrijo un xilofono'],
+    ].map(([id, boton, texto]) => ({
+      id, url: '/revisar?vista=completa', dialogo: true,
+      preparar: async (p) => { await p.getByRole('button', { name: boton }).click(); await p.locator('.panel input[type=search]').fill(texto); await p.waitForTimeout(400); },
     })),
     {
       id: 'completa-unir', url: '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', dialogo: true,

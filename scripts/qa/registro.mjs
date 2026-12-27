@@ -579,7 +579,7 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   const antes = { titulo: await titulo(), documentos: await documentos.count() };
   comprobar('dice el resultado de la compra', /compensa|compensar/.test(antes.titulo), antes.titulo);
   comprobar('la suma está al pie, con lo que recibe el vendedor', /Suma del sobreprecio[\s\S]*El vendedor recibe/.test(await p.locator('.hoja__suma').innerText()));
-  comprobar('la fila elegida dice qué pasó con el precio', /por debajo del precio real|por encima del precio real|al precio real/.test(await p.locator('.hoja__resumen').innerText()));
+  comprobar('la fila elegida dice de dónde sale el sobreprecio', /S\/\s[\d\s,]+ (menos|más)\s+por[\s\S]+=\s|al precio real/.test(await p.locator('.hoja__resumen').innerText()));
   const filas = await p.locator('.hoja__fila').count();
   comprobar('cada producto tiene su fila y su botón', filas > 1 && (await p.locator('.hoja__fila .hoja__estado button').count()) === filas, String(filas));
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
@@ -665,8 +665,8 @@ const obsequio = () => flujo('obsequio', '/revisar?vista=completa&obs=PRECIO_CER
   comprobar('un obsequio se registra y se deshace', true);
 });
 
-// La hoja en la laptop de la encargada, y el buscador que responde sobre las ventas del periodo.
-const hojaYBuscador = () => flujo('hoja y buscador', '/revisar?vista=completa', async (p) => {
+// La hoja en la laptop de la encargada, las preguntas sobre la compra y la búsqueda en el periodo.
+const hojaYPreguntas = () => flujo('hoja y preguntas', '/revisar?vista=completa', async (p) => {
   await p.setViewportSize({ width: 1280, height: 560 });
   await p.locator('.hoja').waitFor();
   await p.waitForTimeout(600);
@@ -685,26 +685,31 @@ const hojaYBuscador = () => flujo('hoja y buscador', '/revisar?vista=completa', 
   comprobar('aceptar otra fila no cambia la elegida', (await actual()) === segunda && (await p.locator('.hoja__fila .chip', { hasText: 'Revisado' }).count()) === 2);
 
   const panel = p.locator('.panel');
-  const preguntar = async (texto) => { await panel.locator('input').fill(texto); await p.waitForTimeout(500); return panel.locator('.respuestas').innerText(); };
+  const preguntar = async (texto) => { await panel.locator('input[type=search]').fill(texto); await p.waitForTimeout(500); return panel.locator('.respuestas').innerText(); };
+  // Las preguntas son de la compra abierta.
   await p.keyboard.press('Control+k');
   await panel.waitFor();
-  comprobar('propone preguntas', (await panel.locator('.respuesta__opciones button').count()) > 5);
-  comprobar('explica la compra abierta', /Compra abierta[\s\S]*El vendedor recibe/.test(await preguntar('por qué queda así')));
-  comprobar('responde quién, por vendedor', /Bajo el precio real[\s\S]*Sin compensar/.test(await preguntar('¿quién vendió por debajo del precio real?')));
-  comprobar('dice lo que no reconoce', /Sin resultados para "xilofono"/.test(await preguntar('xilofono')));
+  comprobar('propone preguntas de la compra', (await panel.locator('.respuesta__opciones button').count()) > 5 && /Boleta B001-0001034/.test(await panel.innerText()));
+  comprobar('explica por qué queda así', /La compra se compensa[\s\S]*INODORO[\s\S]*Pago por la compra/.test(await preguntar('por qué queda así')));
+  const griferia = await preguntar('de dónde sale el precio real de la griferia');
+  comprobar('responde solo por el producto nombrado', /GRIFERIA[\s\S]*precio público/.test(griferia) && !/INODORO/.test(griferia), griferia);
+  comprobar('avisa si el producto no está en la compra', /no está en esta compra/.test(await preguntar('comisión del tanque de agua')));
   comprobar('lleva a la guía si se pregunta cómo', /guía de uso/.test(await preguntar('cómo corrijo un precio')));
+  await preguntar('xilofono');
+  await panel.getByRole('button', { name: 'Buscar en todo el periodo' }).click();
+  await p.waitForTimeout(400);
+  comprobar('sin respuesta, busca lo mismo en el periodo', /Sin resultados para "xilofono"/.test(await panel.locator('.respuestas').innerText()));
+  comprobar('responde quién, por vendedor', /Bajo el precio real[\s\S]*Sin compensar/.test(await preguntar('¿quién vendió por debajo del precio real?')));
   await preguntar('luis bajo el precio real');
   await panel.getByRole('button', { name: /^Abrir la compra/ }).first().click();
   await panel.waitFor({ state: 'detached' });
   comprobar('abre la compra elegida', /Luis/.test(await p.locator('.caso-vendedor[aria-current]').innerText()));
-  await p.getByRole('button', { name: 'Letra grande' }).click();
-  await p.locator('.revision-completa--grande').waitFor();
-  // abrir() repone el perfil al recargar: se mira lo guardado.
-  comprobar('la letra grande se recuerda', await p.evaluate(() => JSON.parse(localStorage.getItem('romaapp:perfil')).letraGrande === true));
+  await p.getByRole('button', { name: 'Preguntar sobre esta compra' }).click();
+  comprobar('lo preguntado de una compra no pasa a la siguiente', (await panel.locator('input[type=search]').inputValue()) === '');
 
   // Los enlaces de una respuesta siguen en el periodo que se revisa, aunque no sea el más reciente.
   await p.goto(`${new URL(p.url()).origin}/revisar?vista=completa&periodo=2026-08`);
-  await p.getByRole('button', { name: 'Buscar o preguntar' }).click();
+  await p.getByRole('button', { name: 'Buscar en el periodo' }).click();
   await preguntar('cómo corrijo un precio');
   const guia = await panel.getByRole('link', { name: /^Ver los pasos/ }).first().getAttribute('href');
   await preguntar('cuánto gana rosa');
@@ -1385,7 +1390,7 @@ const columnaPropia = () => flujo('columna con otro nombre', '/carga?periodo=202
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), ventanaBaja(), listaDeCompras(), productoEnLista(), productoEnCompleta(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
-await Promise.all([pantallaCompleta(), compraCompleta(), hojaYBuscador(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
+await Promise.all([pantallaCompleta(), compraCompleta(), hojaYPreguntas(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
 await Promise.all([archivoEnLaOtraVentana(), listaEnCargaDeVentas(), vendidosSinPrecio(), listaDespues(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);

@@ -136,7 +136,9 @@
 .hoja__tabla thead th { position: sticky; inset-block-start: 0; z-index: 1; padding-block: var(--espacio-2); background: var(--color-superficie-1); font-size: var(--texto-nota); color: var(--color-tinta-2); white-space: nowrap; box-shadow: inset 0 -1px var(--color-borde-fuerte); }
 .hoja__fila { block-size: var(--espacio-9); border-block-start: 1px solid var(--color-borde); cursor: pointer; transition: background-color var(--duracion-rapida) var(--curva-salida); }
 .hoja__fila:hover { background: var(--color-superficie-2); }
-.hoja__fila > th > .nota { display: block; line-height: var(--interlineado-ajustado); }
+.hoja__fila > td:nth-of-type(-n + 3), .hoja__fila > td:nth-of-type(5) { color: var(--color-tinta-2); }
+.hoja__fila a { font-weight: var(--peso-medio); }
+.hoja__sena { margin-inline-start: var(--espacio-2); padding-inline: var(--espacio-2); border-radius: var(--radio-control); background: var(--color-info-fondo); color: var(--color-tinta-2); font-size: var(--texto-nota); white-space: nowrap; }
 .hoja__fila a { color: inherit; text-decoration: none; line-height: var(--interlineado-ajustado); }
 .hoja__fila a:hover { text-decoration: underline; }
 .hoja__fila--excluida { color: var(--color-tinta-3); }
@@ -146,6 +148,7 @@
 .hoja__sobreprecio > span { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-3); }
 .hoja__sobreprecio .balance { flex: none; inline-size: calc(var(--espacio-9) * 1.5); }
 @container hoja (max-width: 56rem) { .hoja__sobreprecio .balance { display: none; } .hoja__sobreprecio > span { justify-content: end; } .hoja__tabla :is(th, td) { padding-inline: var(--espacio-2); } }
+@container hoja (max-width: 66rem) { .hoja__tabla :is(th, td):not(:first-child, :last-child) { padding-inline: var(--espacio-2); } }
 @container hoja (max-width: 49rem) { .hoja__tabla :is(th, td):not(:first-child, :last-child) { padding-inline: var(--espacio-1); } }
 .hoja__sobreprecio { font-size: var(--texto-cuerpo); }
 .hoja__fila .hoja__sobreprecio { font-weight: var(--peso-fuerte); }
@@ -158,7 +161,9 @@
 .hoja__boleta .boton { margin-inline-start: var(--espacio-2); }
 .hoja__decision > td:only-child { padding: 0 var(--espacio-4) var(--espacio-3) var(--espacio-5); }
 .hoja__decidir { display: grid; gap: var(--espacio-2); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
-.hoja__resumen { font-size: var(--texto-seccion); line-height: var(--interlineado-ajustado); text-wrap: pretty; }
+.hoja__resumen { display: flex; flex-wrap: wrap; gap: var(--espacio-1) var(--espacio-5); font-size: var(--texto-seccion); line-height: var(--interlineado-ajustado); text-wrap: pretty; }
+.hoja__cuenta { font-variant-numeric: tabular-nums; }
+.hoja__cuenta strong { white-space: nowrap; }
 .hoja__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
 .hoja__acciones .boton { padding-inline: var(--espacio-3); }
 .hoja__acciones > span:not(.accion-recomendada) .icono, .hoja__acciones .motivo--cerrado .icono, .hoja__acciones > .boton .icono { display: none; }
@@ -184,11 +189,13 @@
 .caso-paso__sugerencia > p { flex: 1; text-wrap: pretty; }
 .caso-efecto { font-size: var(--texto-nota); color: var(--color-tinta-2); text-wrap: pretty; }
 .caso-efecto strong { color: var(--color-tinta-1); white-space: nowrap; }
-.revision-completa--grande :is(.caso-compras, .hoja) { zoom: 1.15; }
 
 /* ───────── Buscador de la revisión ───────── */
 .buscador, .respuestas, .respuesta { display: grid; gap: var(--espacio-4); align-content: start; }
 .respuesta { gap: var(--espacio-3); }
+.inspector__botones { display: flex; gap: var(--espacio-2); }
+.buscador__ambito { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--espacio-3); }
+.buscador__compra { display: grid; margin: 0; }
 .respuesta h3 { margin: 0; font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
 .buscador__caja.filtro { inline-size: 100%; max-inline-size: none; min-block-size: var(--alto-cta); }
 .respuesta__entendido { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); }
@@ -380,6 +387,9 @@
 @keyframes detalle-entra { from { opacity: 0; transform: translateY(var(--espacio-2)); } }
 .caso__cabecera p { color: var(--color-tinta-2); }
 .caso__total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Con espacio de sobra, los montos se leen desde más lejos. */
+@media (min-height: 45.01rem) and (min-width: 85rem) { .hoja__fila { font-size: var(--texto-seccion); block-size: calc(var(--espacio-9) + var(--espacio-3)); } .hoja__fila .hoja__sobreprecio { font-size: inherit; } .hoja__fila .hoja__estado { font-size: var(--texto-cuerpo); } .hoja__estado .boton { font-size: inherit; } }
 
 /* En una ventana baja, los productos tienen que verse sin desplazar: la cabecera va en una línea y todo queda más junto. */
 @media (max-height: 45rem) {

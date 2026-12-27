@@ -568,18 +568,23 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
   suma se perdía al pasar de producto. Ahora hay una fila por producto, como en Excel, y la suma queda fija al pie con lo
   que recibe el vendedor. Con cuatro productos, la compra entera cabe sin desplazar.
 - **Producto por producto:** cada fila tiene su botón "Está bien". No hay uno que confirme la compra de una vez. Un
-  producto con observación dice "Revisar", porque antes hay que leerla. La fila elegida resume qué pasó con el precio,
+  producto con observación dice "Revisar", porque antes hay que leerla. La fila elegida muestra la cuenta del sobreprecio,
   qué producto cubre la diferencia y de qué documento es. Debajo están las demás decisiones. Al decidir se abre el siguiente.
 - **Varios documentos:** cada uno tiene su fila con lo que suma o resta, para ver si una boleta cubre a otra, y el botón
-  "Separar". Si el cliente tiene más compras en el periodo, la cabecera lo dice y las muestra.
+  "Separar". Las otras compras del cliente se ven al preguntar por ellas o al unir.
 - **Detalle a pedido, con texto:** el botón "Ver todo el detalle" muestra la comparación de precios, el cálculo, las
   decisiones anteriores y los datos de SIEERP. Lo elegido se recuerda, así que quien quiera el detalle siempre a la vista
   lo abre una vez. Reemplaza, en esta pantalla, el detalle fijo de todas las ventas. Sigue sin haber signos ">".
-- **Buscador** (`buscarVentas.js`): "Buscar o preguntar" responde sobre las ventas del periodo con reglas fijas, sin IA ni
-  conexión. Reconoce situaciones, fechas, documentos, montos y nombres, con una letra cambiada, y muestra qué entendió y
-  qué no. Si nada cumple todo, propone quitar una condición. "Por qué" y "este cliente" se refieren a la compra abierta.
-  Si se pregunta cómo hacer algo, ofrece los pasos de la guía de uso.
-- **Letra grande:** amplía la lista de compras y la hoja. Se recuerda en el perfil.
+- **Preguntas sobre la compra** (`preguntasCompra.js`): Gonzalo pidió que las preguntas fueran de la compra abierta y no de
+  todo el periodo. "Preguntar sobre esta compra" responde con sus datos y reglas fijas, sin IA ni conexión: de dónde sale el
+  precio real, por qué esa comisión, qué cubre la diferencia, cuánto suma cada boleta, qué falta resolver. Si se nombra un
+  producto, la respuesta es solo de ese. Si no está en la compra, lo dice y ofrece buscarlo en el periodo. Las preguntas
+  sugeridas dependen de lo que hay en la compra. Para una pregunta nueva se agrega una entrada a TEMAS.
+- **Búsqueda en el periodo** (`buscarVentas.js`): va aparte, en la otra opción del mismo panel. Reconoce situaciones, fechas,
+  documentos, montos y nombres, muestra qué entendió y qué no, y abre cada compra hallada.
+- **Lectura de la hoja:** la cantidad tiene su columna y, bajo la fila elegida, va la cuenta del sobreprecio en lugar de un
+  párrafo que repetía los precios. En una ventana grande la letra de las filas crece sola. Reemplaza al botón "Letra
+  grande", que Gonzalo pidió quitar.
 - **Panel lateral:** conserva un contenedor por documento y por venta, con su detalle a la vista.
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa

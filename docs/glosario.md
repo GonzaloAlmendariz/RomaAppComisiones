@@ -110,7 +110,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Devolver al cálculo una venta excluida | Incluir venta | Restaurar, Reactivar |
 | Aceptar una venta con observación | Marcar como revisada | Aprobar |
 | Aceptar un producto en la hoja de la compra (pantalla completa) | Está bien | OK, Conforme |
-| Abrir el buscador de la revisión | Buscar o preguntar | Asistente, Chat, IA |
+| Hacer una pregunta sobre la compra abierta | Preguntar sobre esta compra | Asistente, Chat, IA |
+| Buscar en todas las ventas del periodo | Buscar en el periodo | Búsqueda global |
 | Mostrar el cálculo y la comparación de un producto | Ver todo el detalle, Ocultar el detalle | Expandir, Más |
 | Confirmar que cuenta la venta de un cliente con otras excluidas | Sí cuenta | Aprobar cliente, Lista blanca |
 | Elegir cuál de las versiones de una venta vale | Usar esta versión | Resolver, Descartar duplicado |

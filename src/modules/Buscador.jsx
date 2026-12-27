@@ -1,4 +1,4 @@
-// Buscador de la revisión: responde preguntas sobre las ventas del periodo, dice qué entendió y lleva a cada compra.
+// Preguntas de la revisión: responde sobre la compra abierta y, aparte, busca en todas las ventas del periodo.
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -7,9 +7,13 @@ import { compraDe, compraCompleta } from '../domain/compras.js';
 import { preguntarVentas } from '../lib/buscarVentas.js';
 import { cantidad, enLista, fecha, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 import { IconBuscar, IconIr } from '../lib/icons.js';
-import { PanelLateral } from '../ui/formulario.jsx';
+import { useDatos } from '../store/DatosContext.jsx';
+import { PanelLateral, Segmentado } from '../ui/formulario.jsx';
 import { Boton, Chip } from '../ui/ui.jsx';
-import { clienteDe, cuenta, detener, liquidacionDe, nombreDe, reglaDe, useCuentaDeLaCompra, veredicto } from './compra.jsx';
+import { Antecedentes } from './antecedentes.jsx';
+import { clienteDe, cuenta, detener, liquidacionDe, nombreDe, PagoDeLaCompra, reglaDe, useCuentaDeLaCompra, veredicto } from './compra.jsx';
+import { EfectoDelCaso } from './datosDelCaso.jsx';
+import { preguntarPorCompra, preguntasDeLaCompra } from './preguntasCompra.js';
 import { resumenDeVenta } from './textosCaso.js';
 
 const TOPE = 25;
@@ -22,15 +26,11 @@ const nombresDe = (lineas) => {
   return enLista([...nombres.slice(0, 3), ...(nombres.length > 3 ? [`${nombres.length - 3} más`] : [])]);
 };
 
-/** Preguntas que ya tienen respuesta en este periodo, primero las de la compra abierta. */
-function sugerencias(calculo, linea) {
+/** Búsquedas que tienen resultado en este periodo. */
+function sugerencias(calculo) {
   const hay = (f) => calculo.lineas.some(f);
-  const nombre = linea && nombrePropio(linea.nombreVendedor).split(' ').slice(0, 2).join(' ');
   return [
-    linea && '¿Por qué queda así esta compra?',
-    linea && '¿A qué precio se vendió este producto?',
-    linea && `¿Cuánto recibe ${nombre}?`,
-    linea && `Compras de ${nombre} que no se compensan`,
+    'Compras que no se compensan',
     '¿Quién vendió por debajo del precio real?',
     hay((l) => l.precioReal === null && l.precioVenta > 0) && 'Productos sin precio real',
     hay((l) => l.precioVenta === 0) && 'Obsequios y ventas a precio cero',
@@ -115,8 +115,50 @@ function Vendedores({ vendedores, onPreguntar }) {
   );
 }
 
-function Respuesta({ r, periodo, calculo, linea, onPreguntar, onAbrir }) {
+/** Pasos de la guía de uso, si se pregunta cómo hacer algo. */
+function Tareas({ tareas, periodo }) {
   const { pathname, search } = useLocation();
+  if (!tareas.length) return null;
+  return (
+    <section className="respuesta">
+      <h3>Pasos en la guía de uso</h3>
+      <ul className="respuesta__tareas">{tareas.map((t) => <li key={t.id}><div><strong>{t.titulo}</strong><p className="nota">{t.resumen}</p></div><Link className="boton boton--secundario" to={`/guia?${new URLSearchParams({ tarea: t.id, periodo: periodo.id, desde: `${pathname}${search}` })}`} aria-label={`Ver los pasos de ${t.titulo}`}><span>Ver los pasos</span></Link></li>)}</ul>
+    </section>
+  );
+}
+
+const Opciones = ({ opciones, onElegir }) => <ul className="respuesta__opciones">{opciones.map((t) => <li key={t}><Boton onClick={() => onElegir(t)}>{t}</Boton></li>)}</ul>;
+
+/** Lo que se contesta sobre la compra abierta. */
+function RespuestaCompra({ r, linea, periodo, calculo, onAbrir }) {
+  const compra = useMemo(() => compraCompleta(calculo.lineas, linea), [calculo, linea]);
+  const pago = useCuentaDeLaCompra(compra, calculo);
+  const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
+  const x = r.respuesta;
+  return (
+    <>
+      <section className="respuesta">
+        {(x.titulo || x.veredicto) && <h3>{x.titulo ?? v.titulo}</h3>}
+        {x.veredicto && <p>{[v.montos, v.texto].filter(Boolean).join(' ')}</p>}
+        {x.texto && <p>{x.texto}</p>}
+        {x.efecto && <EfectoDelCaso linea={x.efecto} periodo={periodo} calculo={calculo} nombre={nombrePropio(x.efecto.nombreVendedor)} />}
+        {x.antecedentes && <Antecedentes linea={x.antecedentes} periodo={periodo} />}
+        {x.filas?.length > 0 && <ul className="respuesta__productos">{x.filas.map((f) => <li key={f.id}><strong>{f.titulo}</strong>{f.valor !== null && <span className={f.negativo ? 'compra__contra' : undefined}>{f.valor}</span>}<p>{f.texto}</p></li>)}</ul>}
+        {x.nota && <p className="nota">{x.nota}</p>}
+        {x.cifras && <dl className="venta-detalle__datos">{x.cifras.map(([n, d]) => <div key={n}><dt>{n}</dt><dd>{d}</dd></div>)}</dl>}
+        {x.pago && (pago ? <PagoDeLaCompra op={pago} /> : <p>Esta compra no suma un pago: es una devolución, una venta Provis o está excluida.</p>)}
+      </section>
+      {x.compras && (
+        <section className="respuesta">
+          {x.tituloCompras && <h3>{x.tituloCompras}</h3>}
+          <ul className="hallazgos">{x.compras.map((c) => <Hallazgo key={c.clave} c={c} onAbrir={onAbrir} />)}</ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function Respuesta({ r, periodo, calculo, linea, onPreguntar, onAbrir }) {
   const [cuantas, setCuantas] = useState(TOPE);
   const abierta = linea && compraDe(linea);
   // «Quién vendió bajo el precio real»: cada vendedor abre sus compras con las mismas condiciones.
@@ -127,12 +169,7 @@ function Respuesta({ r, periodo, calculo, linea, onPreguntar, onAbrir }) {
       {r.desconocidas.length > 0 && <p className="nota">Sin resultados para {enLista(r.desconocidas.map((p) => `"${p}"`))}{r.compras.length ? '. Se buscó con lo demás.' : ' en las ventas del periodo.'}</p>}
       {r.tipo === 'nada' && !r.desconocidas.length && <p><strong>{r.criterios.length ? 'Ninguna venta cumple todo eso.' : 'No se entendió la pregunta.'}</strong> {r.criterios.length ? '' : 'Escribe un nombre, un producto, un documento, una fecha o una situación.'}</p>}
       {r.alternativas.length > 0 && <ul className="respuesta__opciones">{r.alternativas.map((a) => <li key={a.nombre}><Boton onClick={() => onPreguntar(a.nombre.replace(/[^:,]+: /g, ' '))}>{`${a.nombre}: ${plural(a.compras, 'compra', 'compras')}`}</Boton></li>)}</ul>}
-      {r.tareas.length > 0 && (
-        <section className="respuesta">
-          <h3>Pasos en la guía de uso</h3>
-          <ul className="respuesta__tareas">{r.tareas.map((t) => <li key={t.id}><div><strong>{t.titulo}</strong><p className="nota">{t.resumen}</p></div><Link className="boton boton--secundario" to={`/guia?${new URLSearchParams({ tarea: t.id, periodo: periodo.id, desde: `${pathname}${search}` })}`} aria-label={`Ver los pasos de ${t.titulo}`}><span>Ver los pasos</span></Link></li>)}</ul>
-        </section>
-      )}
+      <Tareas tareas={r.tareas} periodo={periodo} />
       {r.tipo === 'compra' && <Explicacion key={r.compras[0].clave} compra={compraCompleta(calculo.lineas, r.compras[0].primera)} calculo={calculo} />}
       {r.tipo === 'pago' && <section className="respuesta"><h3>{nombrePropio(r.liquidacion.vendedor.nombre)}</h3><Cifras filas={[['Comisiones del periodo', soles(r.liquidacion.comisiones)], r.resumen.falta > 0 && ['Sin compensar', soles(r.resumen.falta), 'compra__contra'], ['Total a pagar', soles(r.liquidacion.totalAPagar), contra(r.liquidacion.totalAPagar)]]} /><Link to={`/vendedores/${r.liquidacion.codigoVendedor}?periodo=${periodo.id}`}>Ver liquidación</Link></section>}
       {r.tipo === 'precios' && <Precios productos={r.productos} />}
@@ -149,43 +186,71 @@ function Respuesta({ r, periodo, calculo, linea, onPreguntar, onAbrir }) {
   );
 }
 
-/** Botón y atajo que abren el buscador. @returns { boton, abrir(pregunta), panel } */
+/**
+ * Preguntas sobre la compra abierta y búsqueda en todo el periodo, en el mismo panel.
+ * @returns { boton, preguntar(), panel }  «boton» busca en el periodo y «preguntar» abre las preguntas de la compra
+ */
 export function useBuscador({ periodo, calculo, linea = null, onAbrir }) {
+  const { datos } = useDatos();
   const [abierto, setAbierto] = useState(false);
+  const [enPeriodo, setEnPeriodo] = useState(false);
   const [texto, setTexto] = useState('');
   const [pregunta, setPregunta] = useState('');
+  const sobreCompra = Boolean(linea) && !enPeriodo;
+  const clave = linea && compraDe(linea);
   useEffect(() => { const espera = setTimeout(() => setPregunta(texto), PAUSA); return () => clearTimeout(espera); }, [texto]);
-  useEffect(() => { setTexto(''); setPregunta(''); }, [periodo.id]);
+  const preguntar = (t) => { setTexto(t); setPregunta(t); };
+  // Lo que se preguntó de una compra no vale para la siguiente.
+  useEffect(() => { preguntar(''); }, [periodo.id, clave]);
+  const abrir = (periodoEntero) => { if (periodoEntero !== enPeriodo) preguntar(''); setEnPeriodo(periodoEntero); setAbierto(true); };
+  const hayCompra = Boolean(linea);
   useEffect(() => {
-    const alPulsar = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('.panel, dialog[open]')) { e.preventDefault(); setAbierto(true); } };
+    const alPulsar = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('.panel, dialog[open]')) { e.preventDefault(); setEnPeriodo(!hayCompra); setAbierto(true); } };
     document.addEventListener('keydown', alPulsar);
     return () => document.removeEventListener('keydown', alPulsar);
-  }, []);
-  const preguntar = (t) => { setTexto(t); setPregunta(t); };
-  const respuesta = useMemo(() => (abierto ? preguntarVentas(pregunta, { calculo, linea }) : null), [abierto, pregunta, calculo, linea]);
-  const ideas = useMemo(() => (abierto ? sugerencias(calculo, linea) : []), [abierto, calculo, linea]);
+  }, [hayCompra]);
+  const deCompra = useMemo(() => (abierto && sobreCompra ? preguntarPorCompra(pregunta, { calculo, periodo, datos, linea }) : null), [abierto, sobreCompra, pregunta, calculo, periodo, datos, linea]);
+  const dePeriodo = useMemo(() => (abierto && !sobreCompra ? preguntarVentas(pregunta, { calculo, linea }) : null), [abierto, sobreCompra, pregunta, calculo, linea]);
+  const ideas = useMemo(() => (!abierto ? [] : sobreCompra ? preguntasDeLaCompra({ calculo, linea }) : sugerencias(calculo)), [abierto, sobreCompra, calculo, linea]);
+  const compra = useMemo(() => (abierto && linea ? compraCompleta(calculo.lineas, linea) : null), [abierto, calculo, linea]);
   const cerrar = () => setAbierto(false);
+  const irA = (id) => { setAbierto(false); onAbrir(id); };
+  const campo = sobreCompra ? 'Pregunta' : 'Cliente, producto, documento, fecha o situación';
   const panel = (
     // El panel se dibuja aparte, pero sus gestos llegan por React a la pantalla que está detrás.
     <span onPointerDown={detener} onWheel={detener}>
-      <PanelLateral abierto={abierto} ancho="amplio" titulo="Buscar o preguntar" onCerrar={cerrar} pie={<Boton onClick={cerrar}>Cerrar</Boton>}>
+      <PanelLateral abierto={abierto} ancho="amplio" titulo={sobreCompra ? 'Preguntas sobre la compra' : 'Búsqueda en el periodo'} onCerrar={cerrar} pie={<Boton onClick={cerrar}>Cerrar</Boton>}>
         <div className="buscador">
+          <div className="buscador__ambito">
+            {sobreCompra && compra && <p className="buscador__compra"><strong>{clienteDe(compra)}</strong><span className="nota">{fecha(compra.fecha)}, {enLista(compra.documentos.slice(0, 3).map((d) => nombreDe(d.ventas[0])))}, {plural(compra.ventas.length, 'producto', 'productos')}</span></p>}
+            {linea && <Segmentado etiqueta="Buscar en" valor={sobreCompra ? 'compra' : 'periodo'} onCambio={(v) => setEnPeriodo(v === 'periodo')} opciones={[['compra', 'Esta compra'], ['periodo', 'Todo el periodo']]} />}
+          </div>
           <form role="search" onSubmit={(e) => { e.preventDefault(); setPregunta(texto); }}>
             <label className="campo">
-              <span className="campo__etiqueta">Pregunta, cliente, producto, documento o fecha</span>
+              <span className="campo__etiqueta">{campo}</span>
               <span className="filtro filtro--busqueda buscador__caja"><IconBuscar className="icono" aria-hidden="true" /><input type="search" data-foco maxLength={120} autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} /></span>
             </label>
           </form>
-          {respuesta?.tipo === 'vacio' ? (
-            <section className="respuesta"><h3>Ejemplos</h3><ul className="respuesta__opciones">{ideas.map((t) => <li key={t}><Boton onClick={() => preguntar(t)}>{t}</Boton></li>)}</ul></section>
-          ) : respuesta && <Respuesta key={pregunta} r={respuesta} periodo={periodo} calculo={calculo} linea={linea} onPreguntar={preguntar} onAbrir={(id) => { setAbierto(false); onAbrir(id); }} />}
+          {deCompra && (
+            <div className="respuestas" aria-live="polite">
+              {deCompra.fuera && <p><strong>{`"${enLista(deCompra.fuera)}" no está en esta compra.`}</strong></p>}
+              {deCompra.tipo === 'nada' && !deCompra.fuera && !deCompra.tareas.length && <p><strong>No hay una respuesta para esa pregunta.</strong> Prueba con otras palabras o elige una de la lista.</p>}
+              <Tareas tareas={deCompra.tareas} periodo={periodo} />
+              {deCompra.respuesta && <RespuestaCompra key={pregunta} r={deCompra} linea={linea} periodo={periodo} calculo={calculo} onAbrir={irA} />}
+              {deCompra.tipo === 'nada' && <div><Boton icono={IconBuscar} onClick={() => setEnPeriodo(true)}>Buscar en todo el periodo</Boton></div>}
+              <section className="respuesta"><h3>{deCompra.respuesta ? 'Otras preguntas' : 'Preguntas de esta compra'}</h3><Opciones opciones={ideas.filter((t) => t !== pregunta)} onElegir={preguntar} /></section>
+            </div>
+          )}
+          {dePeriodo && (dePeriodo.tipo === 'vacio'
+            ? <section className="respuesta"><h3>Ejemplos</h3><Opciones opciones={ideas} onElegir={preguntar} /></section>
+            : <Respuesta key={pregunta} r={dePeriodo} periodo={periodo} calculo={calculo} linea={linea} onPreguntar={preguntar} onAbrir={irA} />)}
         </div>
       </PanelLateral>
     </span>
   );
   return {
     panel,
-    abrir: (t = '') => { if (t) preguntar(t); setAbierto(true); },
-    boton: <Boton icono={IconBuscar} onClick={() => setAbierto(true)} data-recorrido="buscador">Buscar o preguntar</Boton>,
+    preguntar: () => abrir(false),
+    boton: <Boton icono={IconBuscar} onClick={() => abrir(true)} data-recorrido="buscador">Buscar en el periodo</Boton>,
   };
 }
