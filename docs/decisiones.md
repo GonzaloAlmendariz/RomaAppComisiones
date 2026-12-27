@@ -584,8 +584,9 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa
   a icono. Reemplaza la hilera de números, que no decía de quién era cada compra.
-- **Ventana baja:** hasta 45rem de alto, el título de la pantalla y la cabecera de la compra van en una línea y se reducen los
-  espacios, para que los productos se vean sin desplazar en la laptop de la encargada. El aviso de deshacer sale arriba.
+- **Ventana baja:** hasta 45rem de alto, la cabecera de la compra va en una línea y se reducen los espacios, para que los
+  productos se vean sin desplazar en la laptop de la encargada. Hasta 40rem se compacta también el título de la pantalla.
+  El aviso de deshacer sale arriba.
 - **Otra compra del mismo cliente:** si falta compensar y otra compra suya tiene sobreprecio a favor, se propone unirlas.
 - **Lista y panel lateral:** Por revisar tiene una fila por compra, con su sobreprecio, y sus filtros cuentan compras.
   "Observaciones" muestra todas las de la compra, una por línea, y las celdas se centran a lo alto. El

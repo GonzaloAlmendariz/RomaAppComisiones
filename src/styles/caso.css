@@ -394,6 +394,9 @@
   .hoja__fila > :is(th, td) { padding-block: 2px; }
   .hoja__tabla thead th { padding-block: var(--espacio-1); }
   .hoja__decision > td:only-child { padding-block-end: var(--espacio-2); }
+}
+/* Solo en las más bajas: en las demás, el encabezado mide lo mismo en toda la app. */
+@media (max-height: 40rem) {
   .pagina--completa { gap: var(--espacio-2); padding-block: var(--espacio-3); }
   .pagina--completa > .encabezado { min-block-size: 0; align-items: center; }
   .pagina--completa .encabezado__bloque { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espacio-4); }
