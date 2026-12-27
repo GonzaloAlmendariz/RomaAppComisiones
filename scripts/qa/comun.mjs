@@ -8,7 +8,7 @@ import { datosDemo } from '../../src/domain/demo.js';
 import { MODULOS } from '../../src/navigation.js';
 import { separar } from '../../src/store/almacen.js';
 import * as m from '../../src/store/mutators.js';
-import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones, conMarcaPR, DIFICIL, listaDelSiguiente, porHoja, SEMANA_1, SEMANA_2 } from './excel.mjs';
+import { archivo, archivoDeComisiones, archivoDeLista, comunicadoConPromociones, conMarcaPR, DIFICIL, listaDelSiguiente, listaTitulada, porHoja, SEMANA_1, SEMANA_2 } from './excel.mjs';
 
 export const BASE = process.env.QA_BASE ?? 'http://localhost:5183';
 const PERIODO = '2026-09';
@@ -547,6 +547,13 @@ export function rutas() {
     {
       id: 'listas-aplicadas', url: '/productos',
       preparar: async (p) => { await p.locator('[data-recorrido="listas-con-fecha"] summary').click(); },
+    },
+    { id: 'listas-de-precios', url: '/productos?vista=listas' },
+    { id: 'listas-de-precios-cerrado', url: '/productos?vista=listas&meses=12', periodo: '2026-08' },
+    { id: 'panel-editar-lista', url: '/productos?vista=listas&editarLista=lista-1', dialogo: true },
+    {
+      id: 'panel-lista-en-dos', url: '/productos?actualizar=1', panel: true, // un producto de la lista está en otra
+      preparar: async (p) => { await p.setInputFiles('.panel .zona-archivo input', await listaTitulada('comunicado 98.xlsx', 'LISTA GENERAL', [['9100009', 'PEGAMENTO 25KG DEMO GRIS', 16, 19], ['9900001', 'NUEVO DEMO', 5, 6]])); await p.locator('.panel').getByLabel('Rige desde').fill('2026-09-10'); await p.locator('[data-recorrido="lista-repetidos"]').waitFor(); },
     },
     {
       id: 'panel-quitar-lista', url: '/productos', dialogo: true,

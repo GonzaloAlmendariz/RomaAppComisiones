@@ -1,10 +1,13 @@
 // Listas de precios ya aplicadas a un periodo: qué cambió cada una, para poder quitarla completa, y las que se
 // guardan porque rigen después. Funciones puras.
 //
-// periodo.listasAplicadas  [{ id, lista, desde, archivo, fecha, productos, paquetes }]
+// periodo.listasAplicadas  [{ id, lista, desde, archivo, fecha, productos, paquetes, codigos, rige, heredada }]
 //   productos  { [código]: { antes, despues } }: el precio que ocupaba ese lugar y el que dejó la lista. antes es null
 //              si no había ninguno, y nuevo: true si la lista agregó el producto. El lugar es el precio del inicio del periodo o el de una fecha
 //   paquetes   { antes, despues }: los del periodo, solo si la lista los cambió
+//   codigos    todos los productos que trae la lista, también los que no cambian. Falta en las que se aplicaron antes de anotarlo
+//   rige       la fecha que dice la lista, si es anterior al periodo
+//   heredada   true si se llevó desde un periodo anterior
 // periodo.promociones      [{ titulo, lista, desde, filas }]: no cambian precios, solo se citan al revisar una venta
 // datos.listasGuardadas    [{ id, nombre, desde, archivo, lista, vaciaNoPaga, filaElegida, decisiones }]
 //   listas leídas que rigen en un periodo donde todavía no se aplican
@@ -41,7 +44,7 @@ const lugarDe = (periodo, desde) => (desde > periodo.desde ? desde : null);
  * @param antes   el periodo sin la lista
  * @param despues el periodo con sus productos y paquetes
  */
-export function anotarLista(antes, despues, { lista, desde, archivo = '', fecha }) {
+export function anotarLista(antes, despues, { lista, desde, archivo = '', fecha, codigos, rige, heredada }) {
   const lugar = lugarDe(despues, desde);
   const id = idDeLista(desde, lista);
   const previa = despues.listasAplicadas?.find((l) => l.id === id);
@@ -57,8 +60,9 @@ export function anotarLista(antes, despues, { lista, desde, archivo = '', fecha 
   const cambianPaquetes = texto(antes.paquetes) !== texto(despues.paquetes);
   const paquetes = !cambianPaquetes ? previa?.paquetes
     : { antes: previa?.paquetes && texto(previa.paquetes.despues) === texto(antes.paquetes) ? previa.paquetes.antes : antes.paquetes ?? [], despues: despues.paquetes ?? [] };
-  if (!Object.keys(productos).length && !paquetes) return despues;
-  const registro = { id, lista, desde, archivo, fecha, productos, ...(paquetes ? { paquetes } : {}) };
+  // Una versión con los mismos precios también se anota: dice qué lista rige y qué productos trae.
+  if (!Object.keys(productos).length && !paquetes && (!codigos || heredada)) return despues;
+  const registro = { id, lista, desde, archivo, fecha, productos, ...(paquetes ? { paquetes } : {}), ...(codigos ? { codigos } : {}), ...(rige ? { rige } : {}), ...(heredada ? { heredada } : {}) };
   return { ...despues, listasAplicadas: [...(despues.listasAplicadas ?? []).filter((l) => l.id !== id), registro] };
 }
 

@@ -5,7 +5,7 @@ import { calcularPeriodo } from '../../src/domain/calculo.js';
 import { datosDemo } from '../../src/domain/demo.js';
 import { hojasDeExcelAnterior } from '../../src/domain/ejemplo.js';
 import { abrir, conAvisos, iniciar, terminar } from './comun.mjs';
-import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, conMarcaPR, excelAnterior, listaConDosPrecios, listaConPromocion, listaDelSiguiente, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
+import { archivo, archivoDeComisiones, comisionesDeDosPeriodos, comunicadoConPromociones, conDosVersiones, conMarcaPR, excelAnterior, listaConDosPrecios, listaConPromocion, listaDelSiguiente, listaTitulada, listaConPrecioErrado, semanaConOculta, listaSinFecha, porArchivo, porHoja, venta } from './excel.mjs';
 
 const navegador = await iniciar();
 const hallazgos = [];
@@ -1366,6 +1366,65 @@ const listaDespues = () => flujo('lista del periodo siguiente', '/productos?peri
   await p.locator('[data-recorrido="listas-con-fecha"]').waitFor();
 });
 
+// Varias listas a la vez: cada una con su grupo, se actualizan por separado y se ve cuál rige cada producto.
+const variasListas = () => flujo('varias listas de precios', '/productos?periodo=2026-09&vista=listas', async (p) => {
+  const panel = p.locator('.panel');
+  const pie = panel.locator('.panel__pie .boton--primario');
+  const vigentes = p.getByRole('table', { name: 'Listas de precios vigentes' });
+  const fila = (nombre) => vigentes.locator('tr', { hasText: nombre });
+  const cargar = async (...archivos) => {
+    await p.locator('[data-recorrido="actualizar-lista"]').click();
+    await p.setInputFiles('.panel .zona-archivo input', archivos);
+    await panel.locator('.resumen-cambios').waitFor();
+  };
+  const [L, G] = [[['7100001', 'LIQUIDADO DEMO UNO', 10, 12], ['7100002', 'LIQUIDADO DEMO DOS', 20, 24]], [['7200001', 'GENERAL DEMO UNO', 30, 36], ['7200002', 'GENERAL DEMO DOS', 40, 48], ['7200003', 'GENERAL DEMO TRES', 50, 60]]];
+  await cargar(await listaTitulada('comunicado 201.xlsx', 'LISTA DE LIQUIDACION', L), await listaTitulada('comunicado 202.xlsx', 'LISTA GENERAL', G));
+  comprobar('una lista nueva propone su grupo y su nombre', await panel.getByLabel('Lista que se actualiza', { exact: true }).inputValue() === 'nueva' && await panel.getByLabel('Grupo').inputValue() === 'Liquidación' && /^Liquidación \d$/.test(await panel.getByLabel('Nombre de la lista').inputValue()), await panel.innerText());
+  await panel.getByLabel('Rige desde').fill('2026-08-25');
+  await pie.click();
+  await panel.getByText('comunicado 202.xlsx').waitFor();
+  await panel.locator('.resumen-cambios').waitFor();
+  comprobar('la segunda lista elegida se abre después de la primera', await panel.getByLabel('Grupo').inputValue() === 'General', await panel.innerText());
+  await panel.getByLabel('Rige desde').fill('2026-08-25');
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('cada lista queda con su versión', /Lista 201/.test(await fila('Liquidación 1').innerText()) && /Lista 202/.test(await fila('General 1').innerText()), await vigentes.innerText());
+
+  // La versión nueva pierde un producto, suma otro y trae uno que ya está en la lista general.
+  await cargar(await listaTitulada('comunicado 203.xlsx', 'LISTA QUE REEMPLAZA AL COMUNICADO 201', [L[0].with(3, 13), ['7100003', 'LIQUIDADO DEMO TRES', 5, 6], G[0].with(3, 33)]));
+  comprobar('reconoce la lista que reemplaza', /reemplaza a la Lista 201, que es de Liquidación 1/.test(await panel.innerText()), await panel.innerText());
+  await panel.getByLabel('Rige desde').fill('2026-09-05');
+  comprobar('dice qué producto sale', /1 producto ya no viene en Liquidación 1/.test(await panel.innerText()), await panel.innerText());
+  await panel.locator('[data-recorrido="lista-repetidos"]').getByText('General 1', { exact: true }).click();
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('actualizar una lista no cambia las demás', /Lista 203/.test(await fila('Liquidación 1').innerText()) && /Lista 202/.test(await fila('General 1').innerText()), await vigentes.innerText());
+  comprobar('el calendario muestra las dos versiones', await p.locator('.calendario-listas__tramo', { hasText: /Lista 20[13]/ }).count() === 2);
+  comprobar('los cambios dicen qué productos entran y salen', /Entran 2 y sale 1/.test(await p.getByRole('table', { name: 'Cambios de lista' }).innerText()), await p.getByRole('table', { name: 'Cambios de lista' }).innerText());
+  await p.getByRole('tab', { name: 'Productos' }).click();
+  const rige = async (codigo) => { await p.getByLabel('Buscar producto').fill(codigo); const f = p.locator('.tabla tbody tr', { hasText: codigo }); await f.waitFor(); return f.innerText(); };
+  comprobar('el producto dice la lista y la versión que rige', /Liquidación 1[\s\S]*Lista 203/.test(await rige('7100001')), await rige('7100001'));
+  comprobar('el que salió conserva su precio y lo dice', /Ya no viene en la lista[\s\S]*24,00/.test(await rige('7100002')), await rige('7100002'));
+  comprobar('el que está en dos listas usa la elegida', /General 1[\s\S]*36,00/.test(await rige('7200001')), await rige('7200001'));
+
+  // El nombre de una versión no se repite en otra lista, y una versión cargada aparte se puede pasar a su lista.
+  await cargar(await listaTitulada('comunicado 202.xlsx', 'OTRA', [['7300001', 'OTRO DEMO', 1, 2]]));
+  await panel.getByLabel('Lista que se actualiza', { exact: true }).selectOption('nueva');
+  comprobar('una versión no puede llamarse como la de otra lista', await pie.isDisabled() && /Ese nombre ya es de una versión de General 1/.test(await panel.innerText()), await panel.innerText());
+
+  // Si la última de varias se guarda para otro periodo, al volver a cargar no se abre otra vez.
+  await p.setInputFiles('.panel .zona-archivo input', [await listaTitulada('comunicado 205.xlsx', 'OTRA', [['7300002', 'OTRO DEMO DOS', 1, 2]]), await listaTitulada('comunicado 206.xlsx', 'LISTA IMPORTADOS', [['7300003', 'IMPORTADO DEMO', 1, 2]])]);
+  await panel.getByRole('button', { name: 'Pasar al siguiente' }).click();
+  await panel.getByText('comunicado 206.xlsx').waitFor();
+  await panel.locator('.resumen-cambios').waitFor();
+  await panel.getByLabel('Rige desde').fill('2026-09-25');
+  await pie.click();
+  await panel.waitFor({ state: 'detached' });
+  await p.locator('[data-recorrido="actualizar-lista"]').click();
+  await panel.getByText('Elige o arrastra el Excel').waitFor();
+  comprobar('una lista guardada no se vuelve a abrir', !/206/.test(await panel.innerText()), await panel.innerText());
+});
+
 // Un precio corregido a mano no se pierde al aplicar una lista, y la promoción se cita en la venta.
 const listaYCorreccion = () => flujo('lista y precio corregido', '/productos?periodo=2026-09&editar=9100009', async (p) => {
   const panel = p.locator('.panel');
@@ -1455,6 +1514,6 @@ await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCamb
 await Promise.all([pantallaCompleta(), compraCompleta(), ajusteConMotivo(), hojaYPreguntas(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
-await Promise.all([archivoEnLaOtraVentana(), listaEnCargaDeVentas(), vendidosSinPrecio(), listaDespues(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);
+await Promise.all([archivoEnLaOtraVentana(), listaEnCargaDeVentas(), vendidosSinPrecio(), listaDespues(), variasListas(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);
 await navegador.close();
 terminar('qa:registro', hallazgos, { medidas: { comprobaciones: pruebas } });

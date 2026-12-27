@@ -505,6 +505,16 @@ Estado: **tomada**, a partir de las propuestas menores aprobadas por Gonzalo ese
 - **Productos vendidos que no están en la lista:** el catálogo los muestra todos. Al cargar una lista, se dice el motivo de
   cada uno: no viene en ella, está repetido, su fila tiene un error, no trae código interno o solo figura en una promoción.
   Un producto nuevo se reconoce en las ventas aunque el Excel le haya quitado los ceros al código.
+- **Varias listas a la vez** (Gonzalo, 2026-12-27): rigen varias listas de productos distintos, agrupadas en liquidación,
+  importados, exclusivos, general u otro grupo que se escriba. Dentro de un grupo puede haber varias. Cada una se
+  actualiza en su fecha y no cambia las demás. `datos.listasPrecios` anota el grupo y las versiones de cada lista, y las
+  fechas y los productos salen de lo aplicado en cada periodo (`src/domain/gruposDeListas.js`).
+- **A qué lista pertenece un archivo:** la app propone la que dice reemplazar, la del mismo nombre o la que comparte al
+  menos la mitad de los productos, contando los de ambas. La persona confirma. Lo cargado antes de este cambio aparece
+  como lista sin grupo y se puede asignar.
+- **Un producto, una sola lista:** en cada fecha rige una. Si el archivo trae uno que ya está en otra lista, se pregunta
+  cuál vale y, sin respuesta, rige la que se carga. Uno que ya no viene en la versión nueva conserva su último precio y
+  se indica en el catálogo (Gonzalo, 2026-12-27).
 - **Promociones:** no cambian precios. Se guardan con su fecha y, si una venta por debajo de la lista coincide con una,
   la revisión lo dice. La encargada decide si vale y si lleva comisión. Como el comunicado no dice hasta cuándo valen,
   también se citan en el periodo siguiente.

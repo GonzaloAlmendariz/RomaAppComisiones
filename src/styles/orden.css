@@ -554,3 +554,33 @@
 .mas-adelante { display: grid; gap: var(--espacio-1); margin-block-start: var(--espacio-5); padding-block-start: var(--espacio-4); border-block-start: 1px solid var(--color-borde); }
 .mas-adelante .tareas { margin-block-start: var(--espacio-2); }
 @container (max-width: 60rem) { .tablero--periodos { grid-template-columns: minmax(0, 1fr); } }
+
+/* ───────── Listas de precios: vigentes y calendario ───────── */
+.celda-lista, .tabla td .celda-lista .nota { white-space: normal; }
+.celda-lista { min-inline-size: calc(var(--espacio-9) * 2); }
+.listas-precios { display: grid; gap: var(--junta-pared); align-content: start; }
+.tabla-listas { margin-block-start: 0; }
+.tabla-listas td { vertical-align: middle; padding-block: var(--espacio-1); }
+.listas-precios .region__cuerpo { padding: var(--espacio-3) var(--espacio-5) var(--espacio-4); }
+.tabla-listas .tabla-listas__grupo { vertical-align: middle; font-size: var(--texto-nota); font-weight: var(--peso-fuerte); color: var(--color-tinta-1); text-transform: none; letter-spacing: 0; border-block-end-color: var(--color-borde); }
+.tabla-listas__acciones { white-space: nowrap; }
+.tabla-listas .enlace { min-block-size: var(--espacio-6); min-inline-size: var(--espacio-6); padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; }
+.calendario-listas { --ancho-nombre: calc(var(--espacio-9) * 4); display: grid; gap: var(--espacio-3); }
+.calendario-listas__meses { position: relative; block-size: var(--espacio-5); margin-inline-start: var(--ancho-nombre); font-size: var(--texto-pie); color: var(--color-tinta-2); }
+.calendario-listas__meses span { position: absolute; text-align: center; white-space: nowrap; }
+.calendario-listas__grupo h3 { font-size: var(--texto-nota); font-weight: var(--peso-fuerte); }
+.calendario-listas__grupo ul { list-style: none; margin: 0; padding: 0; }
+.calendario-listas__grupo li { display: grid; grid-template-columns: var(--ancho-nombre) minmax(0, 1fr); align-items: center; }
+.calendario-listas__lista { padding-inline-end: var(--espacio-3); font-size: var(--texto-nota); overflow-wrap: anywhere; }
+.calendario-listas__pista { position: relative; min-block-size: var(--espacio-8); }
+.calendario-listas__pista > * { position: absolute; }
+.calendario-listas__periodo { inset-block: 0; background: var(--color-primario-suave); }
+.calendario-listas__linea { inset-block: 0; border-inline-start: 1px solid var(--color-borde); }
+.calendario-listas__tramo { inset-block: var(--espacio-1); display: flex; align-items: center; justify-content: center; padding-inline: var(--espacio-2); overflow: hidden; border: 1px solid var(--color-superficie-1); border-radius: var(--radio-interior); background: var(--color-superficie-3); color: var(--color-tinta-1); font-size: var(--texto-pie); white-space: nowrap; }
+.calendario-listas__tramo > [aria-hidden] { overflow: hidden; text-overflow: ellipsis; }
+.calendario-listas__tramo--rige { background: var(--color-primario); color: var(--color-sobre-primario); }
+.calendario-listas__leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--espacio-2) var(--espacio-5); }
+.calendario-listas__leyenda > span { display: inline-flex; align-items: center; gap: var(--espacio-2); }
+.calendario-listas__muestra { inline-size: var(--espacio-5); block-size: var(--espacio-3); border-radius: var(--radio-pieza); background: var(--color-superficie-3); }
+.calendario-listas__muestra--rige { background: var(--color-primario); }
+.calendario-listas__muestra--periodo { background: var(--color-primario-suave); border: 1px solid var(--color-borde); }

@@ -98,6 +98,8 @@ export const RECORRIDOS = {
     { en: 'ficha-precios', titulo: 'Mira cuánto paga cada precio', texto: 'La tabla muestra la comisión de una unidad vendida al precio público (P3), al de tienda (P2) o al mínimo (P1), según el nivel del vendedor.', visual: 'escalones' },
     { en: 'ficha-ventas', titulo: 'Ve a una de sus ventas', texto: 'Haz clic en el número de documento para abrir la venta. Primero están las que faltan revisar.' },
     { en: 'ficha-historial', titulo: 'Comprueba cuándo cambió un precio', texto: 'Busca la fecha en esta tabla. Cada fila dice qué lista cambió el monto.' },
+    { en: 'listas-vigentes', titulo: 'Mira qué listas rigen', texto: 'Cada lista tiene su grupo, su versión y su fecha. Haz clic en "Actualizar" para cargar una versión nueva de esa lista. Las demás no cambian.' },
+    { en: 'calendario-listas', titulo: 'Comprueba las fechas', texto: 'Cada fila es una lista y cada tramo, una versión. En azul, la que sigue vigente.' },
     { en: 'actualizar-lista', titulo: 'Carga una lista nueva', texto: 'Haz clic aquí y elige el Excel de la lista de precios. Confirma desde cuándo rige. Las ventas anteriores conservan su precio.' },
   ],
   reglas: [

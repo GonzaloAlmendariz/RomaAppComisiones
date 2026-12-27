@@ -6,6 +6,7 @@ import { calcularPeriodo, loRevisado } from '../domain/calculo.js';
 import { congelar, situacionDelCierre } from '../domain/cierre.js';
 import { CONCEPTO_DIFERENCIA } from '../domain/diferenciaCerrado.js';
 import { elegir, quitarEleccion, ventasQueCambian } from '../domain/eleccionExcel.js';
+import { conLista } from '../domain/gruposDeListas.js';
 import { clavePunto, idsValidos, localesDe } from '../domain/locales.js';
 import { anotarLista, conPromociones, llevarALosSiguientes, quitarLista } from '../domain/listasAplicadas.js';
 import { nuevoPeriodoDesde, VERSION_DATOS } from '../domain/listasPrecios.js';
@@ -328,16 +329,19 @@ const conPeriodoEntero = (datos, periodo) => ({ ...datos, periodos: datos.period
 
 /**
  * Aplica una lista de precios y anota qué cambió, para poder quitarla después.
- * lista: { lista, desde, archivo }. siguientes: lleva el cambio también a los periodos abiertos que siguen.
+ * lista: { lista, desde, archivo, codigos, rige }. siguientes: lleva el cambio también a los periodos abiertos que siguen.
  */
 export const aplicarLista = (idPeriodo, { productos, paquetes, promociones = [] }, lista, { siguientes = false, ahora = new Date().toISOString() } = {}) => (datos) => {
   const antes = datos.periodos.find((p) => p.id === idPeriodo);
   if (!antes || antes.estado === 'cerrado') return datos;
   const con = conPromociones({ ...antes, productos, ...(paquetes ? { paquetes } : {}) }, promociones, lista);
   const cambios = [{ antes, periodo: anotarLista(antes, con, { ...lista, fecha: ahora }) }, ...(siguientes ? llevarALosSiguientes(datos, antes, con) : [])
-    .map((x) => ({ antes: x.antes, periodo: anotarLista(x.antes, x.periodo, { ...lista, desde: x.antes.desde, fecha: ahora }) }))];
+    .map((x) => ({ antes: x.antes, periodo: anotarLista(x.antes, x.periodo, { ...lista, desde: x.antes.desde, fecha: ahora, heredada: true }) }))];
   return cambios.reduce((d, x) => conPeriodoEntero(d, x.periodo), datos);
 };
+
+/** Anota a qué lista de precios pertenece una versión, o cambia el nombre y el grupo de la lista (gruposDeListas.js). */
+export const guardarListaDePrecios = (lista) => (datos) => conLista(datos, lista);
 
 /** Quita una lista completa del periodo. Lo que cambió después de aplicarla se conserva (listasAplicadas.js). */
 export const quitarListaDelPeriodo = (idPeriodo, { id, lista }, { siguientes = false } = {}) => (datos) => {

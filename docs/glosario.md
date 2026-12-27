@@ -40,6 +40,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Días de lunes a sábado con los que se puede contar la cuota | Días laborables | días hábiles, días útiles | |
 | Cuota ajustada a los días trabajados | Cuota proporcional | cuota prorrateada, prorrata | |
 | Nivel que se reconoce sin haberlo alcanzado | Nivel concedido (por consideración) | excepción, override, nivel forzado | Pide motivo y quién lo confirmó |
+| Conjunto de listas del mismo tipo: liquidación, importados, exclusivos, general | Grupo | tipo, categoría, familia | Dentro de un grupo puede haber varias listas |
+| Cada entrega de una lista de precios, por ejemplo «Lista 97» | Versión | edición, actualización, carga | Reemplaza a la anterior de la misma lista |
 | Fecha desde la que rige una lista de precios | Rige desde | vigencia, fecha efectiva | «Vigencia» solo en el código |
 | Monto extra por volumen | (no existe) | bono, incentivo, premio | La empresa no paga bonos |
 | Venta con comisión propia, que no depende de la cuota | Venta Provis | PR, producto Provis | Se marca en cada venta. En las observaciones del Excel de entrega se escribe "PR", como en el Excel de la encargada |
