@@ -59,7 +59,13 @@ function Bloque({ titulo, nota, children, ...resto }) {
 
 const celda = (centimos, vacio) => (centimos === null || centimos === undefined ? <SinDato texto={vacio} /> : <Monto centimos={centimos} />);
 
-function Precios({ vigente, ultimo, periodo }) {
+/** De qué lista sale el precio, en una oración. */
+function textoDeLista({ version, lista, desde, salio }) {
+  const nombre = lista && lista.nombre !== version ? `${lista.nombre}, versión ${version},` : version;
+  return `Rige ${nombre} desde el ${fecha(desde)}.${salio ? ' La versión vigente de esa lista ya no trae el producto: conserva su último precio.' : ''}`;
+}
+
+function Precios({ vigente, ultimo, periodo, rige }) {
   const filas = tarifaDeProducto(vigente);
   const recargos = (periodo.config.recargos ?? []).filter((r) => r.porcentaje > 0);
   // Un mismo porcentaje se dice una sola vez: «tarjeta o crédito Cálidda».
@@ -68,7 +74,7 @@ function Precios({ vigente, ultimo, periodo }) {
   const conPrecio = vigente.precioBase !== null && vigente.precioBase !== undefined;
   return (
     <Bloque titulo="Precios y comisiones" data-recorrido="ficha-precios"
-      nota={!ultimo ? undefined : ultimo.antes ? `Rigen desde el ${fecha(ultimo.desde)}${ultimo.lista ? `, ${ultimo.lista}` : ''}.` : 'Sin cambios desde el primer periodo registrado.'}>
+      nota={rige?.version ? textoDeLista(rige) : !ultimo ? undefined : ultimo.antes ? `Rigen desde el ${fecha(ultimo.desde)}${ultimo.lista ? `, ${ultimo.lista}` : ''}.` : 'Sin cambios desde el primer periodo registrado.'}>
       <table className="tabla-ficha">
         <thead>
           <tr><th scope="col">Precio de venta</th><th scope="col" className="fin">Precio</th><th scope="col" className="fin">Comisión nivel 1</th><th scope="col" className="fin">Comisión nivel 2</th></tr>
@@ -153,10 +159,11 @@ function Historial({ cambios }) {
 
 /**
  * @param producto  el de la lista del periodo, con sus vigencias
+ * @param rige      { version, lista, desde, salio }: la lista de la que sale su precio (gruposDeListas.js)
  * @param posicion  { actual, total } en la lista que se ve, o null
  * @param onConfirmado se llama después de confirmar, para pasar al siguiente
  */
-export function FichaProducto({ producto, periodo, calculo, soloLectura, posicion, onAnterior, onSiguiente, onEditar, onConfirmado, onCerrar }) {
+export function FichaProducto({ producto, periodo, calculo, soloLectura, posicion, rige, onAnterior, onSiguiente, onEditar, onConfirmado, onCerrar }) {
   const { datos, mutate } = useDatos();
   const lugar = useLocation();
   const vigente = useMemo(() => alCierre(producto), [producto]);
@@ -192,7 +199,7 @@ export function FichaProducto({ producto, periodo, calculo, soloLectura, posicio
 
       <div className="inspector__cuerpo" key={producto.codigo}>
         <Pendientes ids={pendientes} producto={producto} totales={totales} />
-        <Precios vigente={vigente} ultimo={cambios[0]} periodo={periodo} />
+        <Precios rige={rige} vigente={vigente} ultimo={cambios[0]} periodo={periodo} />
         <Ventas totales={totales} producto={producto} periodo={periodo} />
         {cambios.length > 0 && <Historial cambios={cambios} />}
         {anteriores.length > 0 && (

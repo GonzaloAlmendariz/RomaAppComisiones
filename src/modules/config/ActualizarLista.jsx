@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { corregidosQueCambian, llevarALosSiguientes, promocionesDeLista } from '../../domain/listasAplicadas.js';
+import { enOtraLista, grupoDelTitulo, idNuevo, listaQueActualiza, listaQueRige, listasDePrecios, nombreNuevo, salenDeLista, usaEseNombre } from '../../domain/gruposDeListas.js';
 import { leerListaInicial } from '../../domain/listaInicial.js';
 import { aplicarListaPrecios, compararListas, datosDelComunicado, fechaDeVigencia, leerHojasDePrecios, paquetesConLista, preciosEnFecha, resumenCambios } from '../../domain/listasPrecios.js';
 import { FORMATOS } from '../../domain/formatos.js';
@@ -8,12 +9,13 @@ import { nombreTotal } from '../../domain/calculo.js';
 import { fechaEnPeriodo, nombrePeriodo, periodoDeFecha } from '../../domain/periodo.js';
 import { fecha, nombrePropio, numero, plural, soles } from '../../lib/formato.js';
 import { useAnotarFalla, useConservarExcel, useDatos, useEfecto, usePeriodo } from '../../store/DatosContext.jsx';
-import { aplicarLista, guardarListaParaDespues, quitarListaGuardada, registrar, todos } from '../../store/mutators.js';
+import { aplicarLista, guardarListaDePrecios, guardarListaParaDespues, quitarListaGuardada, registrar, todos } from '../../store/mutators.js';
 import { IconInfo } from '../../lib/icons.js';
 import { ACEPTA_EXCEL, Banner, CampoFecha, CampoTexto, Efecto, Interruptor, PanelLateral, Segmentado, ZonaArchivo } from '../../ui/formulario.jsx';
 import { Boton } from '../../ui/ui.jsx';
 import { ListaVentas } from '../apoyoCarga.jsx';
 import { BotonPlantilla, FormatoArchivo } from '../FormatoArchivo.jsx';
+import { ListaDelArchivo, NUEVA, OTRA, ProductosEnOtraLista, ProductosQueSalen } from './ListaDelArchivo.jsx';
 import { PeriodosSiguientes } from './PeriodosSiguientes.jsx';
 
 const nombreColumna = (campo) => FORMATOS.precios.columnas.find((c) => c.campo === campo)?.columna ?? campo;
@@ -167,9 +169,12 @@ function VendidosSinLista({ productos }) {
  * @param guardada   una lista que se guardó antes de abrir este periodo: se abre ya leída
  * @param onGuardada (guardada, periodo | null) se guardó para otro periodo, y ese periodo si ya está abierto
  * @param archivoElegido   una lista que se eligió en el panel del Excel de comisiones: se lee al abrir
+ * @param cola       varias listas elegidas a la vez: se abre la primera y, al terminar con ella, las demás
+ * @param onSiguiente (archivos) los que faltan de la cola
+ * @param idLista    la lista que se quiere actualizar, si se eligió antes de abrir
  * @param onExcelDeComisiones (archivo) se eligió ese Excel: se sigue en el panel que completa la lista con él
  */
-export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardada = null, onGuardada, archivoElegido = null, onExcelDeComisiones }) {
+export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardada = null, onGuardada, archivoElegido = null, cola = null, onSiguiente, idLista = null, onExcelDeComisiones }) {
   const { datos, mutate } = useDatos();
   const { calculo } = usePeriodo();
   const [archivo, setArchivo] = useState(guardada?.archivo ?? null);
@@ -188,6 +193,12 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
   const [desde, setDesde] = useState(guardada?.desde ?? periodo.desde);
   // Lo que dice el comunicado: número, lista que reemplaza y fecha desde la que rige.
   const [comunicado, setComunicado] = useState(null);
+  const listas = useMemo(() => listasDePrecios(datos), [datos]);
+  const [destino, setDestino] = useState(guardada?.destino ?? NUEVA); // la lista que se actualiza
+  const [propuesta, setPropuesta] = useState(undefined);
+  const [datosLista, setDatosLista] = useState(guardada?.datosLista ?? { grupo: '', nombre: '' }); // de una lista nueva
+  const [rigeOtra, setRigeOtra] = useState({}); // de un producto que está en dos listas: { [código]: esta u otra }
+  const [resto, setResto] = useState([]);
   const fechaValida = Boolean(desde) && fechaEnPeriodo(desde, periodo);
   const vigente = fechaValida ? desde : periodo.desde;
   // Un comunicado del cierre puede regir en el periodo que sigue: se guarda para aplicarlo en ese.
@@ -195,6 +206,15 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
   const yaAbierto = suPeriodo && datos.periodos.find((p) => p.id === suPeriodo.id);
   const paraDespues = Boolean(suPeriodo) && yaAbierto?.estado !== 'cerrado';
   const conFecha = vigente > periodo.desde;
+  const vendidos = useMemo(() => [...new Set(periodo.lineas.map((l) => l.codigoProducto))], [periodo.lineas]);
+
+  /** Grupo y nombre para una lista que todavía no los tiene. */
+  const proponerDatos = (id, grupo, version) => {
+    const otras = listas.filter((l) => l.id !== id);
+    const suelta = listas.find((l) => l.id === id);
+    setDatosLista({ grupo: suelta?.grupo || grupo, nombre: suelta && !suelta.suelta ? suelta.nombre : nombreNuevo(otras, grupo) || (suelta?.nombre ?? version) });
+  };
+  const elegirArchivos = (archivos) => { setResto(archivos.slice(1)); leer(archivos[0]); };
 
   const leer = async (file) => {
     if (!file) return;
@@ -214,14 +234,23 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
       const l = leerHojasDePrecios(hojas);
       if (turno !== lectura.current) return;
       if (!l.items.length && !l.repetidos?.length) {
-        if (leerListaInicial(hojas).productos.length) onExcelDeComisiones(file);
+        if (leerListaInicial(hojas).productos.length && !cola) onExcelDeComisiones(file);
+        else if (leerListaInicial(hojas).productos.length) setError('El archivo es el Excel de comisiones. Elígelo solo, para completar con él la lista.');
         else setError(l.errores[0]?.mensaje ?? 'No se encontraron productos con precio en el archivo.');
       } else {
         const c = datosDelComunicado([l.titulo, ...l.detalle], file.name);
         const vigente = fechaDeVigencia(c.vigente, periodo);
         setLista(l);
         setComunicado({ ...c, fecha: vigente });
-        setNombre(c.numero ? `Lista ${c.numero}` : l.titulo);
+        const version = c.numero ? `Lista ${c.numero}` : l.titulo;
+        setNombre(version);
+        const r = aplicarListaPrecios(productos, l, { vendidos });
+        const suya = idLista ? undefined : listaQueActualiza(listas, { codigos: [...r.actualizados, ...r.nuevos], nombre: version, reemplaza: c.reemplaza });
+        const id = idLista ?? suya?.lista.id ?? NUEVA;
+        setPropuesta(suya);
+        setDestino(id);
+        setRigeOtra({});
+        proponerDatos(id, grupoDelTitulo([l.titulo, ...l.detalle, file.name].join(' ')), version);
         // Sin una fecha clara se pregunta: aplicarla a todo el periodo cambiaría ventas anteriores a la lista.
         setDesde(!vigente ? '' : vigente > periodo.desde ? vigente : periodo.desde);
       }
@@ -231,23 +260,43 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
       if (turno === lectura.current) setLeyendo(false);
     }
   };
-  useEffect(() => { if (abierto && archivoElegido) leer(archivoElegido); }, []);
+  useEffect(() => {
+    if (abierto && cola) elegirArchivos(cola);
+    else if (abierto && archivoElegido) leer(archivoElegido);
+    else if (abierto && guardada && !guardada.destino) proponerDatos(NUEVA, grupoDelTitulo(guardada.lista.titulo), guardada.nombre); // se guardó antes de que hubiera grupos
+  }, []);
 
   const origen = nombre.trim() || lista?.titulo || '';
   // La lista con las filas que se eligieron de los productos repetidos.
   const elegida = useMemo(() => lista && { ...lista, items: [...lista.items, ...lista.repetidos.flatMap((g) => g.filter((it) => String(it.fila) === filaElegida[g[0].fila]))] }, [lista, filaElegida]);
   const vacias = elegida?.items.filter((it) => it.comisionVacia).length ?? 0;
-  const vendidos = useMemo(() => [...new Set(periodo.lineas.map((l) => l.codigoProducto))], [periodo.lineas]);
   const completa = useMemo(
     () => (elegida ? aplicarListaPrecios(productos, elegida, { origen, desde: vigente, inicioPeriodo: periodo.desde, vaciaNoPaga, vendidos }) : null),
     [elegida, productos, origen, vigente, periodo.desde, vaciaNoPaga, vendidos],
   );
+  // Todos los productos que trae el archivo, también los que no cambian.
+  const codigos = useMemo(() => (completa ? [...new Set([...completa.actualizados, ...completa.nuevos])] : []), [completa]);
+  const rigen = useMemo(() => listaQueRige(datos, periodo, vigente, listas), [datos, periodo, vigente, listas]);
+  const actualizada = listas.find((l) => l.id === destino) ?? null;
+  const enOtra = useMemo(() => (lista ? enOtraLista(rigen, codigos, destino) : []), [lista, rigen, codigos, destino]);
+  const salen = useMemo(() => (lista ? salenDeLista(actualizada, rigen, codigos, vigente) : []), [lista, actualizada, rigen, codigos, vigente]);
+  const conservanOtra = enOtra.flatMap((g) => g.codigos).filter((c) => rigeOtra[c] === OTRA).join('|');
+  const completar = !actualizada || actualizada.suelta || !actualizada.grupo; // falta su grupo o su nombre
+  const nombreLista = (completar && datosLista.nombre.trim()) || (actualizada?.nombre ?? origen);
+  const grupoLista = completar ? datosLista.grupo.trim() : actualizada.grupo;
+  const nombreRepetido = completar && listas.some((l) => l.id !== destino && l.nombre.toLowerCase() === nombreLista.toLowerCase());
+  const deOtra = lista ? usaEseNombre(listas, origen, destino) : null;
+  const versionNueva = codigos.length > 0 && !actualizada?.versiones.some((v) => v.nombre === origen && (v.desde === vigente || v.desde === comunicado?.fecha));
+  const cambiaGrupo = completar && Boolean(grupoLista);
+  const descripciones = useMemo(() => new Map([...productos, ...(completa?.productos ?? [])].map((p) => [p.codigo, p.descripcion])), [productos, completa]);
+  const descripcionDe = (c) => descripciones.get(c) ?? c;
+
   const corregidos = useMemo(() => (completa ? corregidosQueCambian(datos.historial, periodo, productos, completa.productos, vigente) : []), [completa, datos.historial, periodo, productos, vigente]);
   const porComprobar = useMemo(() => {
-    const preguntados = new Set(corregidos.map((p) => p.codigo));
+    const preguntados = new Set([...corregidos.map((p) => p.codigo), ...conservanOtra.split('|')]);
     return completa ? preciosPorComprobar(productos, completa, periodo.lineas, vigente).filter((p) => !preguntados.has(p.codigo)) : [];
-  }, [completa, corregidos, productos, periodo.lineas, vigente]);
-  const omitidos = [...porComprobar.filter((p) => decisiones[p.codigo] === OMITIR), ...corregidos.filter((p) => decisiones[p.codigo] !== APLICAR)].map((p) => p.codigo).join('|');
+  }, [completa, corregidos, conservanOtra, productos, periodo.lineas, vigente]);
+  const omitidos = [...porComprobar.filter((p) => decisiones[p.codigo] === OMITIR), ...corregidos.filter((p) => decisiones[p.codigo] !== APLICAR)].map((p) => p.codigo).concat(conservanOtra ? conservanOtra.split('|') : []).join('|');
   const resultado = useMemo(
     () => (omitidos ? aplicarListaPrecios(productos, elegida, { origen, desde: vigente, inicioPeriodo: periodo.desde, vaciaNoPaga, vendidos, sinAplicar: new Set(omitidos.split('|')) }) : completa),
     [completa, omitidos],
@@ -263,14 +312,15 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
   const cambianPaquetes = Boolean(paquetes) && JSON.stringify(paquetes) !== JSON.stringify(periodo.paquetes ?? []);
   const promociones = lista ? promocionesDeLista(lista, { lista: origen, desde: vigente }) : [];
   const promocionesNuevas = promociones.length > 0 && JSON.stringify(promociones) !== JSON.stringify((periodo.promociones ?? []).filter((p) => p.lista === origen && p.desde === vigente));
-  const hayCambios = fechaValida && Boolean(diferencias && (diferencias.cambios.length || diferencias.nuevos.length || cambianPaquetes || promocionesNuevas));
+  const hayCambios = fechaValida && !deOtra && !nombreRepetido && Boolean(diferencias && (versionNueva || cambiaGrupo || diferencias.cambios.length || diferencias.nuevos.length || cambianPaquetes || promocionesNuevas));
 
   const cambio = resultado && { productos: resultado.productos, paquetes, promociones };
+  const aplicada = { lista: origen, desde: vigente, archivo, codigos, ...(comunicado?.fecha && comunicado.fecha < periodo.desde && !conFecha ? { rige: comunicado.fecha } : {}) };
   const enSiguientes = useMemo(() => (hayCambios ? llevarALosSiguientes(datos, periodo, { ...periodo, productos: resultado.productos, ...(paquetes ? { paquetes } : {}) }).filter((x) => x.cambian.length) : []),
     [hayCambios, resultado, datos, periodo]);
   const conSiguientes = siguientes && enSiguientes.length > 0;
 
-  const efecto = useEfecto(calculo, periodo.id, hayCambios ? aplicarLista(periodo.id, cambio, { lista: origen, desde: vigente, archivo }) : null,
+  const efecto = useEfecto(calculo, periodo.id, hayCambios ? aplicarLista(periodo.id, cambio, aplicada) : null,
     JSON.stringify([archivo, lectura.current, vigente, vaciaNoPaga, filaElegida, omitidos]));
   const ventas = useMemo(
     () => (efecto && diferencias ? ventasQueCambiaLaLista(calculo, efecto, { desde: vigente, codigos: new Set([...diferencias.cambios, ...diferencias.nuevos].map((p) => p.codigo)) }) : null),
@@ -280,7 +330,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
   const aplicar = () => {
     if (!hayCambios) return;
     mutate(todos(
-      aplicarLista(periodo.id, cambio, { lista: origen, desde: vigente, archivo }, { siguientes: conSiguientes }),
+      aplicarLista(periodo.id, cambio, aplicada, { siguientes: conSiguientes }),
+      guardarListaDePrecios({ id: actualizada && !actualizada.suelta ? actualizada.id : idNuevo(datos), nombre: nombreLista, grupo: grupoLista, versiones: [...(actualizada?.suelta ? actualizada.versiones.map((v) => v.nombre) : []), origen] }),
       ...(guardada ? [quitarListaGuardada(guardada.id)] : []),
       registrar({ accion: 'aplicar-lista-precios', periodo: periodo.id, lista: origen, desde: vigente, archivo, ...(conSiguientes ? { siguientes: true } : {}) }),
     ), {
@@ -288,15 +339,17 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
       pagos: { periodo, calculo },
     });
     conservarExcel([periodo, ...(conSiguientes ? enSiguientes.map((x) => x.periodo) : [])], original.current);
-    onCerrar();
+    terminar();
   };
+  const terminar = () => (resto.length ? onSiguiente(resto) : onCerrar());
 
   const guardar = () => {
-    const paraGuardar = { id: guardada?.id ?? `${desde}|${origen}`, nombre: origen, desde, archivo, lista, vaciaNoPaga, filaElegida, decisiones };
+    const paraGuardar = { id: guardada?.id ?? `${desde}|${origen}`, nombre: origen, desde, archivo, lista, vaciaNoPaga, filaElegida, decisiones, destino, datosLista };
     mutate(todos(guardarListaParaDespues(paraGuardar), registrar({ accion: 'guardar-lista-precios', periodo: periodo.id, lista: origen, desde, archivo })),
       { mensaje: `Guardaste ${origen} para el periodo ${enFrase(suPeriodo)}.` });
     conservarExcel([suPeriodo], original.current);
-    onGuardada(paraGuardar, yaAbierto ?? null);
+    if (resto.length) onSiguiente(resto);
+    else onGuardada(paraGuardar, yaAbierto ?? null);
   };
 
   const cambiosVisibles = diferencias ? diferencias.cambios.slice(0, 60) : [];
@@ -308,16 +361,19 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
         <>
           <Boton onClick={onCerrar}>Cancelar</Boton>
           {lista && paraDespues ? <Boton variante="primario" onClick={guardar} disabled={!origen} motivo="Falta el nombre de la lista">{yaAbierto ? 'Continuar en ese periodo' : 'Guardar para ese periodo'}</Boton> : <Boton variante="primario" onClick={aplicar} disabled={!hayCambios}
-            motivo={!lista ? 'Primero elige el archivo' : !desde ? 'Falta la fecha desde la que rige' : !fechaValida ? 'La fecha debe estar dentro del periodo' : 'El archivo no tiene cambios'}>
+            motivo={!lista ? 'Primero elige el archivo' : !desde ? 'Falta la fecha desde la que rige' : !fechaValida ? 'La fecha debe estar dentro del periodo' : deOtra ? 'El nombre de la versión ya es de otra lista' : nombreRepetido ? 'Ya hay una lista con ese nombre' : 'El archivo no tiene cambios'}>
             {conFecha ? `Aplicar desde el ${fecha(vigente)}` : 'Aplicar a este periodo'}
           </Boton>}
         </>
       )}>
       <div className="formulario-panel" data-recorrido="lista-archivo">
         {archivoElegido?.name === archivo && <Banner tono="info" icono={IconInfo}><strong>El archivo es una lista de precios.</strong> Se abrió aquí, donde corresponde, para que compruebes sus cambios. Al aplicarla, sus precios reemplazan a los actuales desde la fecha que indiques.</Banner>}
-        <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(lista)} onArchivo={leer}
+        <ZonaArchivo accept={ACEPTA_EXCEL} lista={Boolean(lista)} varios onArchivo={elegirArchivos}
           titulo={leyendo ? 'Leyendo el archivo' : archivo ? archivo : 'Elige o arrastra el Excel de la lista de precios'}
-          detalle={archivo ? 'Haz clic para elegir otro archivo' : 'Es el que envía logística, por ejemplo el comunicado con la lista de un proveedor'} />
+          detalle={archivo ? 'Haz clic para elegir otro archivo' : 'Es el que envía logística, por ejemplo el comunicado con la lista de un proveedor. Si llegaron varias listas, puedes elegirlas juntas'} />
+        {resto.length > 0 && (
+          <Banner tono="info" icono={IconInfo} accion={<Boton onClick={() => onSiguiente(resto)}>Pasar al siguiente</Boton>}><strong>{plural(resto.length, 'archivo espera', 'archivos esperan')} su turno.</strong> Cada lista se comprueba y se aplica por separado. Sigue {resto[0].name}.</Banner>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         {!lista && (
           <details className="detalle-plegable detalle-plegable--formato">
@@ -336,12 +392,14 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
             </div>
 
             <div className="seccion-form__campos seccion-form__campos--dos">
-              <CampoTexto etiqueta="Nombre de la lista" valor={nombre} onCambio={setNombre} placeholder="Lista 53" maxLength={60} />
+              <CampoTexto etiqueta="Versión" valor={nombre} onCambio={setNombre} placeholder="Lista 53" maxLength={60} error={deOtra ? `Ese nombre ya es de una versión de ${deOtra.nombre}. Escribe otro o elige esa lista.` : undefined} />
               <CampoFecha etiqueta="Rige desde" valor={desde} onCambio={setDesde} min={periodo.desde}
                 error={fechaValida || !desde || paraDespues ? undefined : desde > periodo.hasta
                   ? `Esa fecha es de un periodo cerrado. Elige una hasta el ${fecha(periodo.hasta)}.`
                   : `Elige una fecha del ${fecha(periodo.desde)} al ${fecha(periodo.hasta)}.`} />
             </div>
+            <ListaDelArchivo listas={listas} propuesta={propuesta} destino={destino} fechaVigente={vigente} grupo={datosLista.grupo} nombre={datosLista.nombre} onDatos={setDatosLista}
+              onDestino={(id) => { setDestino(id); setPropuesta(undefined); proponerDatos(id, datosLista.grupo, origen); }} error={nombreRepetido ? 'Ya hay una lista con ese nombre' : undefined} />
             {!desde && (
               <Banner accion={<Boton onClick={() => setDesde(periodo.desde)}>Usar el inicio del periodo</Boton>}><strong>Falta la fecha desde la que rige.</strong> El archivo no la dice con claridad. Las ventas anteriores a esa fecha conservan sus precios.</Banner>
             )}
@@ -369,6 +427,8 @@ export function ActualizarLista({ abierto, onCerrar, periodo, productos, guardad
               </div>
             </div>
 
+            {enOtra.length > 0 && <ProductosEnOtraLista grupos={enOtra} nombre={nombreLista} elegidas={rigeOtra} descripcionDe={descripcionDe} onElegir={(cs, v) => setRigeOtra((d) => ({ ...d, ...Object.fromEntries(cs.map((c) => [c, v])) }))} />}
+            {salen.length > 0 && <ProductosQueSalen codigos={salen} nombre={nombreLista} descripcionDe={descripcionDe} />}
             {porComprobar.length > 0 && <PreciosPorComprobar precios={porComprobar} decisiones={decisiones} onDecidir={(codigo, v) => setDecisiones((d) => ({ ...d, [codigo]: v }))} />}
             {corregidos.length > 0 && <PreciosCorregidos precios={corregidos} decisiones={decisiones} onDecidir={(codigo, v) => setDecisiones((d) => ({ ...d, [codigo]: v }))} />}
             {ventas && <EfectoEnVentas ventas={ventas} efecto={efecto} periodo={periodo} desde={vigente} />}

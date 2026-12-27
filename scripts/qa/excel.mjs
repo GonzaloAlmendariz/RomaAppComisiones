@@ -93,6 +93,8 @@ export const listaConPrecioErrado = () => archivo('comunicado-demo.xlsx', [
 ], ['Código', 'Producto', 'P1', 'P2', 'P3', 'COMI']);
 /** Una lista del periodo que sigue al de la demostración, y otra con una promoción de precio reconocible. */
 export const listaDelSiguiente = () => archivo('comunicado-95.xlsx', [{ Código: '9100009', Producto: 'PEGAMENTO 25KG DEMO GRIS', P1: 16, P2: 17, P3: 19 }], ['Código', 'Producto', 'P1', 'P2', 'P3']);
+/** Una lista con su título en la primera fila. productos: [código, descripción, P1, P3] */
+export const listaTitulada = (name, titulo, productos) => libro(name, [{ nombre: 'Hoja1', filas: [[titulo], ['Código', 'Producto', 'P1', 'P3'], ...productos] }]);
 export const listaConPromocion = () => libro('comunicado-96.xlsx', [{ nombre: 'Hoja1', filas: [
   ['COMUNICADO N° 96 - 2026'], ['VIGENTE DESDE EL 22 AGOSTO DEL 2026'], ['PROMOCIÓN DEMO'], ['CÓDIGO', 'DESCRIPCIÓN', 'P1', 'P2', 'P3'], ['9100009', 'PEGAMENTO 25KG DEMO GRIS', null, null, 13],
   ['CÓDIGO', 'DESCRIPCIÓN', 'P1', 'P2', 'P3'], ['9100009', 'PEGAMENTO 25KG DEMO GRIS', 17, 18, 20],

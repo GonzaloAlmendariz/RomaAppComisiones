@@ -115,6 +115,16 @@ const TAREAS = [
     ],
   },
   {
+    id: 'varias-listas', grupo: 'llegada', corrige: ['lista', 'grupo'], dice: ['tengo varias listas de precios', 'qué lista rige este producto', 'lista de liquidación', 'lista de importados', 'lista de exclusivos', 'lista general', 'qué listas están vigentes', 'desde cuándo rige cada lista', 'calendario de listas', 'actualizar solo una lista', 'un producto ya no viene en la lista', 'un producto está en dos listas'],
+    titulo: 'Manejar varias listas de precios', resumen: 'Cada lista tiene su grupo, sus productos y su fecha, y se actualiza sin cambiar las demás.', falta: abierto,
+    pasos: [
+      { modulo: 'productos', consulta: () => ({ vista: 'listas' }), en: 'listas-vigentes', titulo: 'Mira qué listas rigen', texto: 'En Catálogo de productos, abre "Listas de precios". Ahí está la versión vigente de cada lista, con su grupo y la fecha desde la que rige. Con "Actualizar" cargas una versión nueva de esa lista y las demás no cambian.' },
+      { modulo: 'productos', consulta: () => ({ actualizar: '1' }), en: 'lista-archivo', titulo: 'Carga una o varias listas', texto: 'Al elegir el archivo, la app propone qué lista actualiza y dice por qué. Si es una lista nueva, elige su grupo. También dice qué productos ya no vienen y cuáles están en otra lista, para que elijas cuál rige. Si eliges varios archivos, se abren uno por uno.' },
+      { modulo: 'productos', consulta: () => ({ vista: 'listas' }), en: 'calendario-listas', titulo: 'Comprueba las fechas', texto: 'El calendario muestra, mes por mes, qué versión rigió en cada lista. Debajo está cada cambio con su fecha.' },
+      { modulo: 'productos', en: 'tabla-productos', titulo: 'Busca un producto', texto: 'La columna "Lista que rige" dice de qué lista sale su precio. Si la versión nueva ya no lo trae, conserva el último precio y la app lo indica.' },
+    ],
+  },
+  {
     id: 'quitar-lista', grupo: 'llegada', corrige: ['lista'], dice: ['apliqué la lista equivocada', 'quitar una lista de precios', 'deshacer una lista', 'me equivoqué de comunicado', 'volver a los precios de antes', 'cargué mal los precios', 'borrar una lista'],
     titulo: 'Quitar una lista aplicada por error', resumen: 'Los productos vuelven al precio que tenían antes de esa lista.', falta: abierto,
     pasos: [

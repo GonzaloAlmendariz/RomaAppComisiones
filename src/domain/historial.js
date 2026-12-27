@@ -65,6 +65,7 @@ const ACCIONES = {
   'confirmar-producto': ['productos', 'Producto confirmado'],
   'quitar-vigencia': ['productos', 'Lista de precios quitada de un producto'],
   'aplicar-lista-precios': ['productos', 'Lista de precios aplicada'],
+  'editar-lista-precios': ['productos', 'Nombre o grupo de una lista de precios cambiado'],
   'quitar-lista-precios': ['productos', 'Lista de precios quitada'],
   'guardar-lista-precios': ['productos', 'Lista de precios guardada para otro periodo'],
   'descartar-lista-precios': ['productos', 'Lista de precios guardada, descartada'],

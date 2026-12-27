@@ -554,8 +554,9 @@ function fechasAnunciadas(texto) {
  */
 export function datosDelComunicado(textos = [], nombreArchivo = '') {
   const todo = [...textos, nombreArchivo].map((t) => normalizar(t).replace(/\s+/g, ' ')).join(' | ');
-  const num = /comunicado\s*n?\s*[°º.]?\s*(\d+)(?:\s*-\s*(\d{4}))?/.exec(todo);
-  const reemplaza = /reemplaza\s+(?:al?\s+)?(?:comunicado|lista)?\s*n?\s*[°º.]?\s*(\d+)/.exec(todo);
+  const reemplaza = /reemplaza\s+(?:al?\s+(?:la\s+)?)?(?:comunicado|lista)?\s*n?\s*[°º.]?\s*(\d+)/.exec(todo);
+  // El comunicado que reemplaza también trae su número: no es el de este.
+  const num = /comunicado\s*n?\s*[°º.]?\s*(\d+)(?:\s*-\s*(\d{4}))?/.exec(reemplaza ? todo.replace(reemplaza[0], '') : todo);
   const fechas = fechasAnunciadas(todo);
   const anio = num?.[2] ? Number(num[2]) : null;
   return {

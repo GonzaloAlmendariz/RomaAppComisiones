@@ -142,6 +142,12 @@ const CAMBIOS_DE_LISTA = [
   ['DEMOPEG', 12, 'Lista 21 Demopeg', 1.04, 200],
 ];
 
+/** A qué lista pertenece cada cambio: dos listas de grupos distintos que se actualizan por separado. */
+const LISTAS_DEMO = [
+  { id: 'lista-1', nombre: 'Exclusivos Democer', grupo: 'Exclusivos', versiones: ['Lista 53 Democer', 'Lista 54 Democer'] },
+  { id: 'lista-2', nombre: 'Liquidación Demopeg', grupo: 'Liquidación', versiones: ['Lista 21 Demopeg'] },
+];
+
 function conCambiosDeLista(p, inicio) {
   const vigencias = CAMBIOS_DE_LISTA
     .filter(([marca]) => marca === p.marca && p.precioBase !== null)
@@ -210,6 +216,7 @@ export async function datosDemoPorPartes(idPeriodoActual = '2026-09', { volumen 
     vendedores: vendedoresDemo(),
     locales: structuredClone(LOCALES),
     periodos: [cerrado, actual],
+    listasPrecios: structuredClone(LISTAS_DEMO),
     historial: [],
   };
 }
@@ -229,6 +236,7 @@ export function datosDemo(idPeriodoActual = '2026-09', { volumen = 'normal' } = 
       periodoDemo(desplazarPeriodo(idPeriodoActual, -1), 7, 'cerrado', escala),
       periodoDemo(idPeriodoActual, 11, 'en-revision', escala),
     ],
+    listasPrecios: structuredClone(LISTAS_DEMO),
     historial: [],
   };
 }

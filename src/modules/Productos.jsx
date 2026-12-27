@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useConsulta } from '../lib/consulta.js';
 import { nombreLinea, productosSinRegistrar } from '../domain/analisis.js';
 import { buscarProductos, pendientesDeProducto, ventasPorProducto } from '../domain/catalogo.js';
+import { listaQueRige, listasDePrecios } from '../domain/gruposDeListas.js';
 import { listasDelPeriodo, listasEnEspera, listasPorAplicar } from '../domain/listasAplicadas.js';
 import { alCierre, cambiosDentroDelPeriodo, compararListas, productosDelPeriodo, resumenCambios } from '../domain/listasPrecios.js';
 import { nombrePeriodo, periodoDeFecha } from '../domain/periodo.js';
@@ -17,7 +18,9 @@ import { BarraLista, Busqueda, FiltroLista } from '../ui/lista.jsx';
 import { archivoEnCamino, llevarArchivo } from '../lib/archivoEnCamino.js';
 import { ActualizarLista } from './config/ActualizarLista.jsx';
 import { ListaInicial } from './config/ListaInicial.jsx';
+import { EditarLista } from './config/EditarLista.jsx';
 import { QuitarLista } from './config/QuitarLista.jsx';
+import { ListasDePrecios } from './ListasDePrecios.jsx';
 import { FichaProducto } from './FichaProducto.jsx';
 import { borradorDe, PanelProducto } from './PanelProducto.jsx';
 
@@ -27,10 +30,14 @@ const NOMBRE_PENDIENTE = { 'sin-precio': 'Sin precio', 'sin-comision': 'Sin comi
 export default function Productos() {
   const { datos, mutate } = useDatos();
   const { periodo, calculo } = usePeriodo();
-  const [params, cambiar] = useConsulta(['producto', 'editar', 'nuevo', 'actualizar', 'inicial', 'quitar']);
+  const [params, cambiar] = useConsulta(['producto', 'editar', 'nuevo', 'actualizar', 'inicial', 'quitar', 'editarLista']);
   const [ordenElegido, setOrden] = useState(null);
   const [traspaso, setTraspaso] = useState(archivoEnCamino); // el archivo elegido en otro panel o en Carga de ventas
   useEffect(() => { llevarArchivo(null); }, []);
+  const [cola, setCola] = useState(null); // listas elegidas a la vez que faltan aplicar
+  const [turno, setTurno] = useState(0); // cada archivo de la cola abre el panel desde cero
+  const enListas = params.get('vista') === 'listas';
+  const filtroLista = params.get('lista') ?? '';
   const q = params.get('q') ?? '';
   const filtro = params.get('filtro') ?? '';
   const linea = params.get('linea') ?? '';
@@ -57,6 +64,9 @@ export default function Productos() {
   const porAplicar = listasPorAplicar(datos, periodo);
   const enEspera = periodo === datos.periodos.at(-1) ? listasEnEspera(datos) : [];
   const guardada = porAplicar.find((l) => l.id === params.get('guardada')) ?? null;
+  const listasPorGrupo = useMemo(() => listasDePrecios(datos), [datos]);
+  const rigen = useMemo(() => listaQueRige(datos, periodo, periodo.hasta, listasPorGrupo), [datos, periodo, listasPorGrupo]);
+  const lista = (p) => rigen.get(p.codigo) ?? {};
   const listasConFecha = useMemo(() => cambiosDentroDelPeriodo(productos), [productos]);
   const cambioDe = useMemo(() => {
     const m = new Map();
@@ -91,6 +101,13 @@ export default function Productos() {
       ...[...m].map(([nombre, cantidad]) => ({ id: nombre, nombre, cantidad })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))];
   }, [vigentes]);
 
+  const deLista = (p, id) => (id === 'ninguna' ? !lista(p).lista : lista(p).lista?.id === id);
+  // Cada lista es una opción más de «Mostrar», para que los filtros quepan en una fila.
+  const DE_LISTA = 'lista:';
+  const opcionesLista = !listasPorGrupo.length ? [] : [...listasPorGrupo.map((l) => [l.id, l.nombre]), ['ninguna', 'Sin lista']]
+    .map(([id, nombre]) => ({ id: `${DE_LISTA}${id}`, nombre, grupo: 'Lista que rige', cantidad: productos.filter((p) => deLista(p, id)).length }))
+    .filter((o) => o.cantidad || o.id === `${DE_LISTA}${filtroLista}`);
+
   const textoCambio = (p) => {
     const c = cambioDe.get(p.codigo);
     if (!c) return <SinDato texto="Sin cambios" />;
@@ -119,6 +136,17 @@ export default function Productos() {
         </span>
       ),
     },
+    ...(listasPorGrupo.length ? [{ id: 'lista', prioridad: 2, titulo: 'Lista que rige', valor: (p) => lista(p).lista?.nombre ?? lista(p).version ?? null,
+      celda: (p) => {
+        const { lista: l, version, desde, salio } = lista(p);
+        if (!version) return <SinDato texto="Sin lista" />;
+        return (
+          <span className="celda-doble celda-lista">
+            <span>{l?.nombre ?? version}</span>
+            <span className="nota">{salio ? 'Ya no viene en la lista' : l && l.nombre !== version ? version : `Desde el ${fechaCorta(desde, Number(periodo.hasta.slice(0, 4)))}`}</span>
+          </span>
+        );
+      } }] : []),
     { id: 'real', titulo: 'Precio público', alinear: 'fin', valor: (p) => ver(p).precioBase,
       celda: (p) => {
         const v = ver(p);
@@ -131,7 +159,7 @@ export default function Productos() {
           </span>
         ) : <Monto centimos={v.precioBase} />;
       } },
-    { id: 'min', prioridad: 2, titulo: 'Precio mínimo', alinear: 'fin', valor: (p) => ver(p).precioMinimo,
+    { id: 'min', prioridad: 3, titulo: 'Precio mínimo', alinear: 'fin', valor: (p) => ver(p).precioMinimo,
       celda: (p) => { const v = ver(p); return v.precioMinimo === null || v.precioMinimo === undefined ? <SinDato texto="Sin precio mínimo" /> : <Monto centimos={v.precioMinimo} />; } },
     comision('comision1'),
     comision('comision2', 2),
@@ -146,8 +174,8 @@ export default function Productos() {
 
   // Lo que falta completar empieza por lo más vendido. Lo demás, en orden alfabético.
   const orden = ordenElegido ?? (activo.pendiente ? { id: 'ventas', desc: true } : { id: 'producto', desc: false });
-  const filas = ordenarFilas(buscarProductos(productos, q).filter((p) => activo.cumple(p) && (!linea || ver(p).linea === linea)), columnas, orden);
-  const quitarFiltros = () => cambiar({ q: '', filtro: '', linea: '' });
+  const filas = ordenarFilas(buscarProductos(productos, q).filter((p) => activo.cumple(p) && (!linea || ver(p).linea === linea) && (!filtroLista || deLista(p, filtroLista))), columnas, orden);
+  const quitarFiltros = () => cambiar({ q: '', filtro: '', linea: '', lista: '' });
 
   const elegido = abierto ? productos.find((p) => p.codigo === abierto) : null;
   const lugarEnLista = filas.findIndex((p) => p.codigo === abierto);
@@ -170,9 +198,9 @@ export default function Productos() {
 
   const descartar = (l) => mutate(todos(quitarListaGuardada(l.id), registrar({ accion: 'descartar-lista-precios', periodo: periodo.id, lista: l.nombre, desde: l.desde })), { mensaje: `Descartaste ${l.nombre}.` });
   // Se guardó para otro periodo. Si ya está abierto, se sigue ahí con la misma lista.
-  const alGuardarLista = (l, otro) => { setTraspaso(null); return otro ? navegar(rutaDe('productos', { periodo: otro.id, actualizar: '1', guardada: l.id })) : cambiar({ actualizar: '', guardada: '' }); };
+  const alGuardarLista = (l, otro) => { setTraspaso(null); return otro ? navegar(rutaDe('productos', { periodo: otro.id, actualizar: '1', guardada: l.id })) : cambiar({ actualizar: '', guardada: '', idLista: '' }); };
 
-  const pasar = (file, cambios) => { setTraspaso(file); cambiar(cambios); };
+  const pasar = (file, cambios) => { setCola(null); setTraspaso(file); cambiar(cambios); };
 
   const origenes = [...new Set(productos.map((p) => p.origen).filter(Boolean))];
 
@@ -180,11 +208,16 @@ export default function Productos() {
     <div className="pagina pagina--workbench">
       <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Catálogo de productos"
         acciones={!cerrado && <Boton icono={IconProducto} data-recorrido="agregar-producto" onClick={() => cambiar({ nuevo: '1', codigo: '', editar: '' })}>Agregar producto</Boton>} />
+      <div className="pestanas" role="tablist" aria-label="Vista del catálogo" data-recorrido="pestanas-catalogo">
+        {[['', 'Productos'], ['listas', 'Listas de precios']].map(([id, nombre]) => (
+          <button key={id || 'productos'} type="button" role="tab" aria-selected={enListas === (id === 'listas')} className="pestana" onClick={() => cambiar({ vista: id, producto: '' })}>{nombre}</button>
+        ))}
+      </div>
       <div className="lista-cabecera lista-cabecera--compacta">
         <div>
           <p>
             {anterior ? `Lista de precios basada en la del periodo anterior: ${resumenCambios({ cambios: diferencias.cambios.length, nuevos: diferencias.nuevos.length })}.` : productos.length ? 'Primera lista de precios registrada.' : 'Sin lista de precios.'}
-            {origenes.length > 0 && ` Actualizada con ${origenes.join(' y ')}.`}
+            {listasPorGrupo.length > 0 ? (listasPorGrupo.length === 1 ? ' Rige una lista.' : ` Rigen ${listasPorGrupo.length} listas a la vez, cada una con sus productos.`) : origenes.length > 0 && ` Actualizada con ${origenes.join(' y ')}.`}
           </p>
           {listas.length > 0 && (
             <details data-recorrido="listas-con-fecha">
@@ -239,12 +272,16 @@ export default function Productos() {
         </div>
       )}
 
+      {enListas ? (
+        <ListasDePrecios listas={listasPorGrupo} periodo={periodo} soloLectura={cerrado} meses={params.get('meses')} onMeses={(meses) => cambiar({ meses })}
+          onCargar={(id) => pasar(null, { actualizar: '1', idLista: id ?? '', editar: '', nuevo: '' })} onEditar={(id) => cambiar({ editarLista: id })} onVerProductos={(id) => cambiar({ vista: '', lista: id, q: '', filtro: '', linea: '' })} />
+      ) : <>
       <BarraLista etiqueta="Filtros de productos" visibles={filas.length} total={productos.length} unidad={['producto', 'productos']}
-        filtrada={Boolean(q || filtro || linea)} onQuitar={quitarFiltros}>
+        filtrada={Boolean(q || filtro || linea || filtroLista)} onQuitar={quitarFiltros}>
         <Busqueda etiqueta="Buscar producto" ejemplo="Código, SAP, descripción o marca" valor={q} onCambio={(texto) => cambiar({ q: texto })} />
         <FiltroLista etiqueta="Línea de producto" valor={linea} onCambio={(id) => cambiar({ linea: id })} opciones={opcionesLinea} />
-        <FiltroLista etiqueta="Mostrar" valor={filtro} onCambio={(id) => { setOrden(null); cambiar({ filtro: id }); }} data-recorrido="filtros"
-          opciones={FILTROS.map(({ id, nombre, grupo, cumple }) => ({ id, nombre, grupo, cantidad: productos.filter(cumple).length }))} />
+        <FiltroLista etiqueta="Mostrar" valor={filtroLista ? `${DE_LISTA}${filtroLista}` : filtro} onCambio={(id) => { setOrden(null); cambiar(id.startsWith(DE_LISTA) ? { filtro: '', lista: id.slice(DE_LISTA.length) } : { filtro: id, lista: '' }); }} data-recorrido="filtros"
+          opciones={[...FILTROS.map(({ id, nombre, grupo, cumple }) => ({ id, nombre, grupo, cantidad: productos.filter(cumple).length })), ...opcionesLista]} />
       </BarraLista>
 
       <div className={`area ${elegido ? 'area--con-inspector area--ficha' : ''}`}>
@@ -261,7 +298,7 @@ export default function Productos() {
             )} />
         </Region>
         {elegido && (
-          <FichaProducto producto={elegido} periodo={periodo} calculo={calculo} soloLectura={cerrado}
+          <FichaProducto producto={elegido} rige={rigen.get(elegido.codigo)} periodo={periodo} calculo={calculo} soloLectura={cerrado}
             posicion={lugarEnLista >= 0 ? { actual: lugarEnLista + 1, total: filas.length } : null}
             onAnterior={lugarEnLista > 0 ? () => irA(filas[lugarEnLista - 1]) : undefined}
             onSiguiente={lugarEnLista >= 0 && filas[lugarEnLista + 1] ? () => irA(filas[lugarEnLista + 1]) : undefined}
@@ -270,14 +307,17 @@ export default function Productos() {
             onCerrar={() => irA(null)} />
         )}
       </div>
+      </>}
 
+      <EditarLista key={params.get('editarLista') ?? 'sin-lista'} lista={cerrado ? null : listasPorGrupo.find((l) => l.id === params.get('editarLista')) ?? null} listas={listasPorGrupo} periodo={periodo} onCerrar={() => cambiar({ editarLista: '' })} />
       <PanelProducto key={ultimaClave.current} abierto={panelAbierto} original={original?.codigo ?? null} inicial={inicial} previo={original} recuperado={lugar.state?.borrador} urlPanel={`${lugar.pathname}${lugar.search}`} calculo={calculo}
         porConfirmar={original?.porConfirmar ? original : null} productos={productos} recargo={recargo} lineas={lineasSieerp} periodo={periodo} soloLectura={cerrado} onGuardado={alGuardar}
         onCerrar={() => (lugar.state?.volver ? navegar(lugar.state.volver) : cambiar({ editar: '', nuevo: '', codigo: '' }))} />
       <ListaInicial key={inicialAbierta ? 'lista-abierta' : 'lista-cerrada'} abierto={inicialAbierta} periodo={periodo} productos={productos} archivoElegido={traspaso}
         onListaDePrecios={(file) => pasar(file, { inicial: '', actualizar: '1' })} onCerrar={() => pasar(null, { inicial: '' })} />
-      <ActualizarLista key={actualizando ? `abierto|${periodo.id}|${params.get('guardada') ?? ''}` : 'cerrado'} abierto={actualizando} periodo={periodo} productos={productos} guardada={guardada} onGuardada={alGuardarLista} archivoElegido={guardada ? null : traspaso}
-        onExcelDeComisiones={(file) => pasar(file, { actualizar: '', guardada: '', inicial: '1' })} onCerrar={() => pasar(null, { actualizar: '', guardada: '' })} />
+      <ActualizarLista key={actualizando ? `abierto|${periodo.id}|${params.get('guardada') ?? ''}|${turno}` : 'cerrado'} abierto={actualizando} periodo={periodo} productos={productos} guardada={guardada} onGuardada={alGuardarLista} archivoElegido={guardada || cola ? null : traspaso}
+        cola={cola} idLista={cola ? null : params.get('idLista') || null} onSiguiente={(archivos) => { setCola(archivos); setTurno((n) => n + 1); cambiar({ guardada: '', idLista: '' }); }}
+        onExcelDeComisiones={(file) => pasar(file, { actualizar: '', guardada: '', inicial: '1' })} onCerrar={() => pasar(null, { actualizar: '', guardada: '', idLista: '' })} />
       <QuitarLista key={periodo.id} lista={porQuitar} periodo={periodo} calculo={calculo} onCerrar={() => cambiar({ quitar: '' })} />
     </div>
   );
