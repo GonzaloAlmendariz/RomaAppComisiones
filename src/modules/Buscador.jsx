@@ -115,7 +115,7 @@ function Vendedores({ vendedores, onPreguntar }) {
   );
 }
 
-function Respuesta({ r, calculo, linea, onPreguntar, onAbrir }) {
+function Respuesta({ r, periodo, calculo, linea, onPreguntar, onAbrir }) {
   const { pathname, search } = useLocation();
   const [cuantas, setCuantas] = useState(TOPE);
   const abierta = linea && compraDe(linea);
@@ -130,11 +130,11 @@ function Respuesta({ r, calculo, linea, onPreguntar, onAbrir }) {
       {r.tareas.length > 0 && (
         <section className="respuesta">
           <h3>Pasos en la guía de uso</h3>
-          <ul className="respuesta__tareas">{r.tareas.map((t) => <li key={t.id}><div><strong>{t.titulo}</strong><p className="nota">{t.resumen}</p></div><Link className="boton boton--secundario" to={`/guia?${new URLSearchParams({ tarea: t.id, desde: `${pathname}${search}` })}`} aria-label={`Ver los pasos de ${t.titulo}`}><span>Ver los pasos</span></Link></li>)}</ul>
+          <ul className="respuesta__tareas">{r.tareas.map((t) => <li key={t.id}><div><strong>{t.titulo}</strong><p className="nota">{t.resumen}</p></div><Link className="boton boton--secundario" to={`/guia?${new URLSearchParams({ tarea: t.id, periodo: periodo.id, desde: `${pathname}${search}` })}`} aria-label={`Ver los pasos de ${t.titulo}`}><span>Ver los pasos</span></Link></li>)}</ul>
         </section>
       )}
       {r.tipo === 'compra' && <Explicacion key={r.compras[0].clave} compra={compraCompleta(calculo.lineas, r.compras[0].primera)} calculo={calculo} />}
-      {r.tipo === 'pago' && <section className="respuesta"><h3>{nombrePropio(r.liquidacion.vendedor.nombre)}</h3><Cifras filas={[['Comisiones del periodo', soles(r.liquidacion.comisiones)], r.resumen.falta > 0 && ['Sin compensar', soles(r.resumen.falta), 'compra__contra'], ['Total a pagar', soles(r.liquidacion.totalAPagar), contra(r.liquidacion.totalAPagar)]]} /><Link to={`/vendedores/${r.liquidacion.codigoVendedor}`}>Ver liquidación</Link></section>}
+      {r.tipo === 'pago' && <section className="respuesta"><h3>{nombrePropio(r.liquidacion.vendedor.nombre)}</h3><Cifras filas={[['Comisiones del periodo', soles(r.liquidacion.comisiones)], r.resumen.falta > 0 && ['Sin compensar', soles(r.resumen.falta), 'compra__contra'], ['Total a pagar', soles(r.liquidacion.totalAPagar), contra(r.liquidacion.totalAPagar)]]} /><Link to={`/vendedores/${r.liquidacion.codigoVendedor}?periodo=${periodo.id}`}>Ver liquidación</Link></section>}
       {r.tipo === 'precios' && <Precios productos={r.productos} />}
       {r.tipo === 'vendedores' && <Vendedores vendedores={r.vendedores} onPreguntar={(n) => onPreguntar(`${n} ${otras}`.trim())} />}
       {r.tipo === 'ventas' && <Cifras filas={cifrasDe(r.resumen)} />}
@@ -178,7 +178,7 @@ export function useBuscador({ periodo, calculo, linea = null, onAbrir }) {
           </form>
           {respuesta?.tipo === 'vacio' ? (
             <section className="respuesta"><h3>Ejemplos</h3><ul className="respuesta__opciones">{ideas.map((t) => <li key={t}><Boton onClick={() => preguntar(t)}>{t}</Boton></li>)}</ul></section>
-          ) : respuesta && <Respuesta key={pregunta} r={respuesta} calculo={calculo} linea={linea} onPreguntar={preguntar} onAbrir={(id) => { setAbierto(false); onAbrir(id); }} />}
+          ) : respuesta && <Respuesta key={pregunta} r={respuesta} periodo={periodo} calculo={calculo} linea={linea} onPreguntar={preguntar} onAbrir={(id) => { setAbierto(false); onAbrir(id); }} />}
         </div>
       </PanelLateral>
     </span>

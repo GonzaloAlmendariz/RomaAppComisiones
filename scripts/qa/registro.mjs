@@ -701,6 +701,16 @@ const hojaYBuscador = () => flujo('hoja y buscador', '/revisar?vista=completa', 
   await p.locator('.revision-completa--grande').waitFor();
   // abrir() repone el perfil al recargar: se mira lo guardado.
   comprobar('la letra grande se recuerda', await p.evaluate(() => JSON.parse(localStorage.getItem('romaapp:perfil')).letraGrande === true));
+
+  // Los enlaces de una respuesta siguen en el periodo que se revisa, aunque no sea el más reciente.
+  await p.goto(`${new URL(p.url()).origin}/revisar?vista=completa&periodo=2026-08`);
+  await p.getByRole('button', { name: 'Buscar o preguntar' }).click();
+  await preguntar('cómo corrijo un precio');
+  const guia = await panel.getByRole('link', { name: /^Ver los pasos/ }).first().getAttribute('href');
+  await preguntar('cuánto gana rosa');
+  await panel.getByRole('link', { name: 'Ver liquidación' }).click();
+  await p.waitForURL(/\/vendedores\//);
+  comprobar('las respuestas conservan el periodo', /periodo=2026-08/.test(guia) && /periodo=2026-08/.test(p.url()), `${guia} ${p.url()}`);
 });
 
 // En una laptop con la pantalla ampliada, el detalle conserva un alto legible y se llega al final con la rueda.
