@@ -576,9 +576,14 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
   qué producto cubre la diferencia y de qué documento es. Debajo están las demás decisiones. Al decidir se abre el siguiente.
 - **Varios documentos:** cada uno tiene su fila con lo que suma o resta, para ver si una boleta cubre a otra, y el botón
   "Separar". Las otras compras del cliente se ven al preguntar por ellas o al unir.
-- **Detalle a pedido, con texto:** el botón "Ver todo el detalle" muestra la comparación de precios, el cálculo, las
-  decisiones anteriores y los datos de SIEERP. Lo elegido se recuerda, así que quien quiera el detalle siempre a la vista
-  lo abre una vez. Reemplaza, en esta pantalla, el detalle fijo de todas las ventas. Sigue sin haber signos ">".
+- **Venta por partes** (2026-12-27): Gonzalo vio que cada venta abierta reunía mucha información sin orden y pidió
+  separarla mejor sin perder datos. Lo que se lee va en una tarjeta con tres partes tituladas: "Precio", "Compensación" y
+  "Qué revisar", con un caso por línea. Una parte sin contenido no aparece. Los botones se agrupan por propósito: cambiar
+  datos, dejar para después y excluir. La suma del pie va sobre fondo blanco y el color queda en su título y sus montos.
+- **Detalle a pedido, por temas:** el botón "Ver todo el detalle" abre cinco temas, uno a la vez: precios, pago al vendedor,
+  cálculo, decisiones anteriores y datos de la venta. Antes iban uno bajo otro y pasaban de 1 500 px. El tema elegido se
+  recuerda, y también si el detalle está abierto, así que quien lo quiera siempre a la vista lo abre una vez. Reemplaza,
+  en esta pantalla, el detalle fijo de todas las ventas. Sigue sin haber signos ">".
 - **Preguntas sobre la compra** (`preguntasCompra.js`): Gonzalo pidió que las preguntas fueran de la compra abierta y no de
   todo el periodo. "Preguntar sobre esta compra" responde con sus datos y reglas fijas, sin IA ni conexión: de dónde sale el
   precio real, por qué esa comisión, qué cubre la diferencia, cuánto suma cada boleta, qué falta resolver. Si se nombra un

@@ -22,12 +22,14 @@ function diferencia(l) {
  *   saldo       sobreprecio de la compra completa
  *   devuelta    ventaDevuelta() de una nota de crédito
  *   delProducto cuántas ventas del periodo tienen ese código de producto
+ *   conCuenta   la diferencia de precio ya se lee al lado: no se repite
  */
-export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, delProducto }) {
+export function explicarMotivo(codigo, l, { periodo, vendedor, saldo, devuelta, delProducto, conCuenta }) {
   const comparable = l.precioReal !== null && l.precioVenta < l.precioReal;
   switch (codigo) {
     case 'BAJO_PRECIO_MINIMO':
       if (!comparable) break;
+      if (conCuenta) return `El precio mínimo es ${soles(l.precioReal)}. Requiere aprobación de gerencia y no lleva comisión.`;
       return `Se vendió a ${soles(l.precioVenta)} y el precio mínimo es ${soles(l.precioReal)}. ${diferencia(l)} Requiere aprobación de gerencia y no lleva comisión.`;
     case 'SOBREPRECIO_NEGATIVO':
       if (!comparable) break;
@@ -118,13 +120,23 @@ export function resumenDatos(datos) {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** Qué conviene hacer ante un motivo. Si depende de la compra, lo que corresponde a esta. */
-export function recomendar(codigo, compra, linea) {
+/** Qué conviene hacer ante un motivo. Si depende de la compra, lo que corresponde a esta. En la hoja, revisar es "Está bien". */
+export const recomendar = (codigo, compra, linea) => recomendacion(codigo, compra, linea).replace('márcala como revisada', 'haz clic en "Está bien"');
+
+function recomendacion(codigo, compra, linea) {
   if (codigo === 'PRECIO_CERO' && obsequioPosible(linea, compra)) return 'Si es una venta Provis, usa "Marcar Provis". Si el precio cero es un error, corrige los montos.';
   if (codigo !== 'SOBREPRECIO_NEGATIVO') return SUGERENCIA_OBS[codigo].texto;
   return compra.falta
-    ? 'Pregunta al vendedor si otra compra lo justifica y únelas. Si gerencia autorizó el precio, ajusta el descuento. Si no hay justificación, márcala como revisada. Si el precio real está mal, corrígelo.'
+    ? 'Si el vendedor lo justifica con otra compra, únelas. Si gerencia autorizó el precio, ajusta el descuento. Si el precio real está mal, corrígelo. Si nada lo justifica, márcala como revisada.'
     : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
+}
+
+/** La recomendación por partes: lo que se hace primero y cada caso, que empieza con "Si". */
+export function pasosDe(texto) {
+  const oraciones = texto.split(/(?<=\.) /);
+  const desde = oraciones.findIndex((o) => o.startsWith('Si '));
+  const casos = desde < 0 ? [] : oraciones.slice(desde);
+  return casos.length < 2 ? { antes: texto, casos: [] } : { antes: oraciones.slice(0, desde).join(' '), casos };
 }
 
 /** El producto que cubre a otro. Si está en otro documento, dice en cuál. */

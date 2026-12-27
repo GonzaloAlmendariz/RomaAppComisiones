@@ -114,6 +114,8 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Hacer una pregunta sobre la compra abierta | Preguntar sobre esta compra | Asistente, Chat, IA |
 | Buscar en todas las ventas del periodo | Buscar en el periodo | Búsqueda global |
 | Mostrar el cálculo y la comparación de un producto | Ver todo el detalle, Ocultar el detalle | Expandir, Más |
+| Partes de una venta abierta en la hoja de la compra | Precio, Compensación, Qué revisar | Resumen, Análisis, Recomendación |
+| Temas del detalle de una venta | Precios, Pago al vendedor, Cálculo, Decisiones anteriores, Datos de la venta | Más información, Otros |
 | Confirmar que cuenta la venta de un cliente con otras excluidas | Sí cuenta | Aprobar cliente, Lista blanca |
 | Elegir cuál de las versiones de una venta vale | Usar esta versión | Resolver, Descartar duplicado |
 | Confirmar que las versiones son ventas distintas | Contar las dos | Ignorar, Mantener ambas |

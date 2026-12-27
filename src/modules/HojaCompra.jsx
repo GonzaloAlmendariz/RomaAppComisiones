@@ -1,7 +1,7 @@
 // Hoja de la compra: una fila por producto, agrupadas por documento, y la suma siempre a la vista. La fila elegida dice qué
 // pasó con el precio y ofrece las decisiones. Se lee como el Excel de la encargada.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { liquidacionDe, reglaDe, seAjusta } from '../domain/compras.js';
@@ -16,17 +16,18 @@ import { useDatos } from '../store/DatosContext.jsx';
 import { usePerfil } from '../store/PerfilContext.jsx';
 import { CuentaVenta } from '../ui/cuenta.jsx';
 import { Comparacion, Cobertura, ReglaDePrecio } from '../ui/dibujos.jsx';
+import { Segmentado } from '../ui/formulario.jsx';
 import { mostrarTramo } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
 import { CambiosDeLaCompra, DescuentoDeLaCompra } from './ajustes.jsx';
-import { CambioVenta, CompararVenta, VersionesVenta } from './apoyoRevision.jsx';
-import { Antecedentes } from './antecedentes.jsx';
+import { CambioVenta, CompararVenta, PromocionDeLaVenta, VersionesVenta } from './apoyoRevision.jsx';
+import { Antecedentes, hayAntecedentes } from './antecedentes.jsx';
 import { DatosDelCaso, EfectoDelCaso } from './datosDelCaso.jsx';
 import { DetalleCorreccion, documento, NotaRevisada, useRevision } from './comun.jsx';
-import { Balance, clienteDe, cuenta, detener, mayorSobreprecio, nombreDe, Notas, ObsequioDeLaCompra, PagoDeLaCompra, PanelUnir, SugerenciaDeUnir, useAcciones, useCuentaDeLaCompra, useUrlDeVenta, veredicto } from './compra.jsx';
-import { DetalleVenta, MotivosDeLaVenta } from './detalleVenta.jsx';
+import { Balance, clienteDe, cuenta, detener, mayorSobreprecio, nombreDe, Notas, ObsequioDeLaCompra, PagoDeLaCompra, PanelUnir, ResultadoVenta, SugerenciaDeUnir, useAcciones, useCuentaDeLaCompra, useUrlDeVenta, veredicto } from './compra.jsx';
+import { DatosDeSieerp, MotivosDeLaVenta, PreciosDeLaVenta } from './detalleVenta.jsx';
 import { comparacionDe, coberturaDe, enRegla } from './dibujosCompra.js';
-import { cuentaDelSobreprecio, porUnidad, recomendar, resumenDeVenta, YA_EXPLICADAS } from './textosCaso.js';
+import { cuentaDelSobreprecio, pasosDe, porUnidad, recomendar, resumenDeVenta, YA_EXPLICADAS } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 const ACEPTAR = 'Está bien';
@@ -78,14 +79,56 @@ function Cuenta({ l, compra }) {
   );
 }
 
+/** Una parte de lo que se lee de un producto, con su título. */
+function Zona({ titulo, className, children }) {
+  return <section className={cx('hoja__zona', className)} aria-label={titulo}><h3>{titulo}</h3>{children}</section>;
+}
+
 /** El precio de venta frente al precio real y, si fue menor, qué productos cubren la diferencia. */
-function DibujosDelProducto({ l, compra }) {
-  if (!cuenta(l) || l.tipoDoc === 'NC' || !l.precioReal) return null;
-  const cubierto = coberturaDe(l, compra);
+function PrecioYCompensacion({ l, compra }) {
+  const conRegla = cuenta(l) && l.tipoDoc !== 'NC' && l.precioReal;
+  const cubierto = conRegla ? coberturaDe(l, compra) : null;
   return (
-    <div className="hoja__dibujos">
-      <ReglaDePrecio marcas={enRegla(l.precioReal, l.precioVenta)} centro={{ nombre: 'Precio real', valor: l.precioReal }} precio={{ nombre: 'Se vendió a', valor: l.precioVenta }} />
-      {cubierto && <Cobertura datos={cubierto} />}
+    <>
+      <Zona titulo="Precio" className="hoja__precio">
+        <Cuenta l={l} compra={compra} />
+        {conRegla && <ReglaDePrecio marcas={enRegla(l.precioReal, l.precioVenta)} centro={{ nombre: 'Precio real', valor: l.precioReal }} precio={{ nombre: 'Se vendió a', valor: l.precioVenta }} />}
+      </Zona>
+      {cubierto && <Zona titulo="Compensación"><Cobertura datos={cubierto} /></Zona>}
+    </>
+  );
+}
+
+/** Qué hacer ante una observación, un caso por línea. */
+function Pasos({ texto }) {
+  const { antes, casos } = pasosDe(texto);
+  return <div className="hoja__pasos">{antes && <p>{antes}</p>}{casos.length > 0 && <ul>{casos.map((c) => <li key={c}>{c}</li>)}</ul>}</div>;
+}
+
+/** Los botones por su propósito: cambiar datos, dejar para después y excluir. Lo que no está aquí va primero. */
+const PROPOSITO = { provis: 1, corregir: 1, 'editar-producto': 1, consultar: 2, pendiente: 3, quitar: 3, incluir: 3, excluir: 3 };
+const enGrupos = (acciones) => [0, 1, 2, 3].map((n) => acciones.filter((a) => (PROPOSITO[a.id] ?? 0) === n));
+
+const TEMAS = [['precios', 'Precios'], ['pago', 'Pago al vendedor'], ['calculo', 'Cálculo'], ['decisiones', 'Decisiones anteriores'], ['datos', 'Datos de la venta']];
+
+/** Todo el detalle de un producto, un tema a la vez. Un tema sin nada que mostrar no se ofrece. */
+function DetallePorTemas({ l, compra, periodo, calculo, pago, editable, nombre }) {
+  const { datos } = useDatos();
+  const { perfil, guardar } = usePerfil();
+  const otras = useMemo(() => contextoDeVenta(calculo.lineas, l).producto.ventas, [calculo, l]);
+  const conDecisiones = useMemo(() => hayAntecedentes(datos, periodo, l), [datos, periodo, l]);
+  const temas = TEMAS.filter(([id]) => id !== 'decisiones' || conDecisiones);
+  const tema = temas.some(([id]) => id === perfil.temaDelDetalle) ? perfil.temaDelDetalle : 'precios';
+  return (
+    <div className="hoja__detalle" data-recorrido="caso-datos">
+      <Segmentado etiqueta="Detalle de la venta" valor={tema} onCambio={(id) => guardar({ temaDelDetalle: id })} opciones={temas} />
+      <div key={tema} className="hoja__tema">
+        {tema === 'precios' && <><PromocionDeLaVenta linea={l} periodo={periodo} /><PreciosDeLaVenta linea={l} otras={otras} /><CompararVenta linea={l} calculo={calculo} enCaso /></>}
+        {tema === 'pago' && <><ResultadoVenta linea={l} calculo={calculo} />{pago && <PagoDeLaCompra op={pago} />}{editable && <EfectoDelCaso linea={l} periodo={periodo} calculo={calculo} nombre={nombre} />}</>}
+        {tema === 'calculo' && <CuentaVenta pasos={explicarVenta(l)} />}
+        {tema === 'decisiones' && <Antecedentes linea={l} periodo={periodo} />}
+        {tema === 'datos' && <><DatosDelCaso linea={l} vendedor={datos.vendedores.find((v) => v.codigo === l.codigoVendedor)} /><DatosDeSieerp linea={l} /></>}
+      </div>
     </div>
   );
 }
@@ -106,14 +149,16 @@ function Fila({ l, maximo, url, editable, onAceptar }) {
 }
 
 /** El producto elegido: su fila y, debajo, qué pasó, qué se recomienda y las decisiones. */
-function FilaElegida({ l, compra, maximo, url, periodo, calculo, editable, nombre, conDetalle, onDetalle, onResuelta }) {
-  const { datos } = useDatos();
+function FilaElegida({ l, compra, maximo, url, periodo, calculo, pago, editable, nombre, conDetalle, onDetalle, onResuelta }) {
   const r = useRevision({ linea: l, periodo, calculo, editable, onResuelta });
   const escribiendo = Boolean(r.consultando || r.corrigiendo);
   const pendiente = editable && faltaRevisar(l);
   const acciones = editable && !escribiendo ? r.accionesDisponibles(ACEPTAR) : [];
   const enFila = acciones.find((a) => a.id === r.recomendada && a.id === 'revisada');
+  const grupos = enGrupos(acciones.filter((a) => a !== enFila));
   const consejos = pendiente ? r.motivos.filter((o) => o !== 'SOBREPRECIO_NEGATIVO' || compra.falta) : [];
+  const consejo = (o) => !escribiendo && consejos.includes(o) && <Pasos key={o} texto={recomendar(o, compra, l)} />;
+  const porLeer = l.version || l.cambio || r.motivos.some((o) => o !== 'EN_CONSULTA' && !YA_EXPLICADAS.includes(o)) || (!escribiendo && consejos.length > 0);
   return (
     <>
       <tr className={cx('hoja__fila hoja__fila--actual', !cuenta(l) && 'hoja__fila--excluida')} data-venta={l.id}>
@@ -123,22 +168,30 @@ function FilaElegida({ l, compra, maximo, url, periodo, calculo, editable, nombr
       <tr className="hoja__decision" data-recorrido="caso-decision">
         <td colSpan={COLUMNAS}>
           <div key={l.id} className="hoja__decidir">
-            <div className="hoja__lectura">
-              <Cuenta l={l} compra={compra} />
-              {!escribiendo && <DibujosDelProducto l={l} compra={compra} />}
+            <div className="hoja__zonas">
+              <PrecioYCompensacion l={l} compra={compra} />
+              {porLeer && (
+                <Zona titulo="Qué revisar" className="hoja__revisar">
+                  {l.version && <VersionesVenta linea={l} />}
+                  {l.cambio && <CambioVenta cambio={l.cambio} />}
+                  <MotivosDeLaVenta linea={l} periodo={periodo} calculo={calculo} saldo={compra.resultado} sin={YA_EXPLICADAS} pasos={consejo} />
+                  {consejos.filter((o) => YA_EXPLICADAS.includes(o)).map(consejo)}
+                </Zona>
+              )}
             </div>
-            {l.version && <VersionesVenta linea={l} />}
-            {l.cambio && <CambioVenta cambio={l.cambio} />}
-            <MotivosDeLaVenta linea={l} periodo={periodo} calculo={calculo} saldo={compra.resultado} sin={YA_EXPLICADAS} />
-            {!escribiendo && consejos.map((o) => <p key={o}>{recomendar(o, compra, l)}</p>)}
             {r.borradores}
             {r.formularioConsulta}
             {r.formularioCorreccion}
             {!escribiendo && <ObsequioDeLaCompra linea={l} periodo={periodo} calculo={calculo} editable={editable} onResuelta={onResuelta} />}
             {!escribiendo && (
               <div className="hoja__acciones" role="group" aria-label={`Decisión sobre ${l.descripcion}`}>
-                {acciones.filter((a) => a !== enFila).map(({ id, boton }) => <span key={id} data-accion={id} className={id === r.recomendada ? 'accion-recomendada' : undefined}>{boton}</span>)}
-                {r.motivo}
+                {grupos.map((grupo, n) => (grupo.length > 0 || (n === 2 && r.motivo)) && (
+                  <Fragment key={n}>
+                    {n > 0 && grupos.slice(0, n).some((g) => g.length) && <i className="hoja__corte" />}
+                    {grupo.map(({ id, boton }) => <span key={id} data-accion={id} className={id === r.recomendada ? 'accion-recomendada' : undefined}>{boton}</span>)}
+                    {n === 2 && r.motivo}
+                  </Fragment>
+                ))}
                 <Boton onClick={onDetalle} data-recorrido={conDetalle ? undefined : 'caso-datos'}>{conDetalle ? 'Ocultar el detalle' : 'Ver todo el detalle'}</Boton>
               </div>
             )}
@@ -147,16 +200,7 @@ function FilaElegida({ l, compra, maximo, url, periodo, calculo, editable, nombr
             {!escribiendo && <DetalleCorreccion linea={l} />}
             {!editable && <p className="nota">El periodo está cerrado y sus ventas no se pueden corregir.</p>}
           </div>
-          {conDetalle && (
-            <div key={`detalle-${l.id}`} className="hoja__detalle" data-recorrido="caso-datos">
-              <DetalleVenta linea={l} compra={compra} periodo={periodo} calculo={calculo} soloDatos />
-              {editable && <EfectoDelCaso linea={l} periodo={periodo} calculo={calculo} nombre={nombre} />}
-              <Antecedentes linea={l} periodo={periodo} />
-              <DatosDelCaso linea={l} vendedor={datos.vendedores.find((v) => v.codigo === l.codigoVendedor)} />
-              <CuentaVenta pasos={explicarVenta(l)} />
-              <CompararVenta linea={l} calculo={calculo} enCaso />
-            </div>
-          )}
+          {conDetalle && <DetallePorTemas key={`detalle-${l.id}`} l={l} compra={compra} periodo={periodo} calculo={calculo} pago={pago} editable={editable} nombre={nombre} />}
           {r.panelProducto}
         </td>
       </tr>
@@ -263,12 +307,11 @@ export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuel
             <tbody key={clave}>
               {(varios || unidos[clave]?.fecha) && <FilaDocumento compra={compra} clave={clave} ventas={ventas} unido={unidos[clave]} onSeparar={editable ? acciones.separar : undefined} />}
               {ventas.map((l) => (l.id === linea.id
-                ? <FilaElegida key={l.id} l={l} compra={compra} maximo={maximo} url={url} periodo={periodo} calculo={calculo} editable={editable} nombre={nombre} conDetalle={perfil.detalleCompleto === true} onDetalle={() => guardar({ detalleCompleto: !perfil.detalleCompleto })} onResuelta={onResuelta} />
+                ? <FilaElegida key={l.id} l={l} compra={compra} maximo={maximo} url={url} periodo={periodo} calculo={calculo} pago={pago} editable={editable} nombre={nombre} conDetalle={perfil.detalleCompleto === true} onDetalle={() => guardar({ detalleCompleto: !perfil.detalleCompleto })} onResuelta={onResuelta} />
                 : <Fila key={l.id} l={l} maximo={maximo} url={url} editable={editable} onAceptar={aceptar} />))}
             </tbody>
           ))}
         </table>
-        {pago && perfil.detalleCompleto && <PagoDeLaCompra op={pago} />}
         <Notas compra={compra} calculo={calculo} />
       </div>
       <Suma compra={compra} periodo={periodo} calculo={calculo} pago={pago} editable={editable} />

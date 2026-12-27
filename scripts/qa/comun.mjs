@@ -261,6 +261,11 @@ export function rutas() {
     },
     { id: 'completa', url: '/revisar?vista=completa' },
     { id: 'completa-detalle', url: '/revisar?vista=completa', preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').waitFor(); } },
+    ...[['pago', 'Pago al vendedor'], ['calculo', 'Cálculo'], ['decisiones', 'Decisiones anteriores'], ['datos', 'Datos de la venta']].map(([id, tema]) => ({
+      id: `completa-detalle-${id}`, url: `/revisar?vista=completa&linea=${encodeURIComponent('003|FT|F001|0001045|9100012|1')}`,
+      preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').getByLabel(tema, { exact: true }).check({ force: true }); },
+    })),
+    { id: 'completa-minimo', url: `/revisar?vista=completa&linea=${encodeURIComponent('003|FT|F001|0001038|9100001|1')}` },
     ...[
       ['pregunta-ideas', 'Preguntar sobre esta compra', ''], ['pregunta-porque', 'Preguntar sobre esta compra', 'por qué queda así'], ['pregunta-comision', 'Preguntar sobre esta compra', 'por qué la comisión es cero'],
       ['pregunta-cubre', 'Preguntar sobre esta compra', 'qué cubre la diferencia'], ['pregunta-boletas', 'Preguntar sobre esta compra', 'cuánto suma cada boleta'], ['pregunta-otras', 'Preguntar sobre esta compra', 'tiene otras compras'], ['pregunta-datos', 'Preguntar sobre esta compra', 'cómo se pagó'], ['pregunta-nada', 'Preguntar sobre esta compra', 'xilofono'],

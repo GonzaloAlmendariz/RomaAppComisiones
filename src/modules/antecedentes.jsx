@@ -48,6 +48,10 @@ function Casos({ titulo, casos, valor }) {
   );
 }
 
+/** Si hay decisiones anteriores que mostrar de una venta. */
+export const hayAntecedentes = (datos, periodo, linea) => linea.estado === 'por-revisar'
+  && Boolean(casosParecidos(datos, periodo, linea) || (linea.clienteExcluido && ventasExcluidasDe(datos, periodo, linea.codigoCliente).length));
+
 export function Antecedentes({ linea, periodo }) {
   const { datos } = useDatos();
   const pendiente = linea.estado === 'por-revisar';

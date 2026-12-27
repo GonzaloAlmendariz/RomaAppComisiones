@@ -160,11 +160,12 @@
 .hoja__boleta strong { font-weight: var(--peso-fuerte); }
 .hoja__boleta .boton { margin-inline-start: var(--espacio-2); }
 .hoja__decision > td:only-child { padding: 0 var(--espacio-4) var(--espacio-3) var(--espacio-5); }
-.hoja__decidir { display: grid; gap: var(--espacio-2); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
+.hoja__decidir { display: grid; gap: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-1); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
 .hoja__resumen { display: flex; flex-wrap: wrap; gap: var(--espacio-1) var(--espacio-5); font-size: var(--texto-seccion); line-height: var(--interlineado-ajustado); text-wrap: pretty; }
 .hoja__cuenta { font-variant-numeric: tabular-nums; }
 .hoja__cuenta strong { white-space: nowrap; }
-.hoja__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
+.hoja__acciones { display: flex; flex-wrap: wrap; gap: var(--espacio-2); padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
+.hoja__corte { inline-size: 1px; margin-block: var(--espacio-1); background: var(--color-borde-fuerte); }
 .hoja__acciones .boton { padding-inline: var(--espacio-3); }
 .hoja__acciones > span:not(.accion-recomendada) .icono, .hoja__acciones .motivo--cerrado .icono, .hoja__acciones > .boton .icono { display: none; }
 .hoja__acciones > .motivo--cerrado { display: contents; }
@@ -177,11 +178,14 @@
 .hoja .formulario > :is(h3, .formulario__acciones, .campo--ancho, p, .borrador, div:not(.campo, .formulario__par, .efecto)) { grid-column: 1 / -1; }
 .hoja .obsequio { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--espacio-2) var(--espacio-3); }
 .hoja__detalle { display: grid; gap: var(--espacio-4); margin-block-start: var(--espacio-3); padding: var(--espacio-4); border-radius: var(--radio-tarjeta); background: var(--color-superficie-1); container-type: inline-size; animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
-.hoja__detalle > :is(.venta-detalle, .caso-bloque) { padding: 0; }
+.hoja__tema { display: grid; gap: var(--espacio-4); animation: detalle-entra var(--duracion-lenta) var(--curva-salida); }
+.hoja__tema > .caso-bloque { padding: 0; }
+.hoja__tema h5 { margin: 0 0 var(--espacio-2); font-size: var(--texto-seccion); font-weight: var(--peso-fuerte); }
+.hoja__tema > .antecedentes { padding: 0; background: none; }
+.hoja__tema > .antecedentes > h3 { display: none; }
+.hoja__tema .venta-detalle__datos { padding-block-start: 0; border-block-start: 0; }
 .hoja__suma.compra__resultado { grid-template-columns: auto minmax(0, 1fr) auto; padding: var(--espacio-2) var(--espacio-5); border-radius: 0; border-block-start: 2px solid var(--color-tinta-1); transition: background-color var(--duracion-normal) var(--curva-salida); }
-.hoja__suma.compra__resultado--exito { background: var(--color-exito-fondo); }
-.hoja__suma.compra__resultado--advertencia { background: var(--color-advertencia-fondo); }
-.hoja__suma .compra__sello { background: var(--color-superficie-1); }
+.hoja__suma.compra__resultado { background: var(--color-superficie-1); }
 .hoja__montos { margin: 0; display: flex; gap: var(--espacio-6); text-align: end; }
 .hoja__montos dt { font-size: var(--texto-nota); color: var(--color-tinta-2); }
 .hoja__montos dd { margin: 0; font-size: var(--texto-titulo); font-weight: var(--peso-fuerte); line-height: var(--interlineado-ajustado); white-space: nowrap; }
@@ -272,17 +276,43 @@
 .barra-monto { display: block; }
 .barra-monto > i { display: block; min-inline-size: 2px; block-size: var(--alto-barra); border-radius: var(--radio-pieza); background: var(--color-dato-magnitud); }
 
-/* La cuenta a la izquierda y sus dibujos a la derecha, en una sola franja. Con menos ancho, una sobre otra. */
-.hoja__lectura { display: grid; gap: var(--espacio-2) var(--espacio-6); align-items: center; }
-.hoja__dibujos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--espacio-3) var(--espacio-6); }
-@container hoja (min-width: 56rem) {
-  .hoja__lectura:has(> .hoja__dibujos) { grid-template-columns: minmax(0, 2fr) minmax(0, 6fr); }
-  .hoja__lectura:has(> .hoja__dibujos) .hoja__cuenta { font-size: var(--texto-cuerpo); }
-  .hoja__lectura:has(> .hoja__dibujos) .hoja__resumen { font-size: var(--texto-nota); }
+/* Lo que se lee de un producto, en partes con título: precio y compensación, y debajo qué revisar. */
+.hoja__zonas { display: grid; gap: var(--espacio-3) var(--espacio-6); }
+.hoja__zona { min-inline-size: 0; display: grid; align-content: start; gap: var(--espacio-1) var(--espacio-4); }
+.hoja__zona > h3 { margin: 0; color: var(--color-tinta-2); font-size: var(--texto-nota); font-weight: var(--peso-medio); line-height: var(--interlineado-ajustado); }
+.hoja__precio > .regla { padding-inline-end: var(--espacio-2); }
+.hoja__revisar { padding-block-start: var(--espacio-2); border-block-start: 1px solid var(--color-borde); }
+.hoja__revisar .caso-motivos { padding: 0; background: none; }
+.hoja__revisar .caso-motivo p { line-height: var(--interlineado-ajustado); }
+.hoja__pasos { grid-column: 1 / -1; display: grid; gap: var(--espacio-1); color: var(--color-tinta-1); line-height: var(--interlineado-ajustado); }
+.hoja__pasos ul { margin: 0; padding-inline-start: var(--espacio-4); display: grid; gap: var(--espacio-1) var(--espacio-8); }
+.hoja__pasos li::marker { color: var(--color-tinta-3); }
+@container hoja (min-width: 40rem) {
+  .hoja__zonas:has(> :nth-child(2):not(.hoja__revisar)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hoja__revisar { grid-column: 1 / -1; }
+  .hoja__pasos ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hoja .hoja__precio:has(> .regla):not(:has(+ .hoja__zona:not(.hoja__revisar))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hoja__precio:not(:has(+ .hoja__zona:not(.hoja__revisar))) > .regla { grid-column: 2; grid-row: 1 / span 2; }
+  .hoja__revisar .caso-motivo:has(> .hoja__pasos) { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: var(--espacio-2); }
+  .hoja__revisar .caso-motivo:has(> .hoja__pasos) > p { grid-column: 1 / 3; }
+  .hoja__revisar .caso-motivo > .hoja__pasos { grid-column: 3; grid-row: 1 / span 2; padding-inline-start: var(--espacio-3); }
+  .caso-motivo > .hoja__pasos ul { grid-template-columns: minmax(0, 1fr); }
 }
+@container hoja (max-width: 66rem) { .hoja__acciones .boton { padding-inline: var(--espacio-2); } }
 .hoja__suma.compra__resultado:has(> .comparacion) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; column-gap: var(--espacio-6); }
 .hoja__suma > .comparacion { grid-column: auto; }
-@media (max-height: 45rem) { .hoja__suma.compra__resultado { padding-block: var(--espacio-1); } .hoja__decision > td:only-child { padding-block-end: var(--espacio-1); } .hoja__decidir { gap: var(--espacio-1); } }
+@media (max-height: 45rem) { .hoja__suma.compra__resultado { padding-block: var(--espacio-1); } .hoja__decidir { gap: var(--espacio-1); padding-block: var(--espacio-1); } .hoja__zonas { row-gap: var(--espacio-1); }
+  .hoja__tabla .boton { min-block-size: var(--espacio-7); }
+  .hoja__precio .hoja__resumen { font-size: var(--texto-cuerpo); }
+  .hoja__acciones { padding-block-start: var(--espacio-1); }
+  /* El título va al lado de lo que nombra. */
+  .hoja .hoja__zona { grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; }
+  .hoja__zona > .hoja__pasos { grid-column: 2; }
+  .hoja__precio > .regla { grid-column: 1 / -1; }
+  .hoja__suma > div:has(> .boton) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--espacio-3); }
+  .hoja__suma > div:has(> .boton) > h3 { grid-column: 1 / -1; }
+  .hoja__suma > div:has(> .boton) > p { font-size: var(--texto-nota); line-height: var(--interlineado-ajustado); text-wrap: wrap; }
+  .hoja__suma > div > .boton { margin-block-start: 0; } }
 /* En una ventana angosta quedan los montos: las barras se ven al preguntar por la compra. */
 @media (max-width: 70rem) { .hoja__suma > .comparacion { display: none; } .hoja__suma.compra__resultado:has(> .comparacion) { grid-template-columns: minmax(0, 1fr) auto; } }
 .respuesta__dibujo { grid-column: 1 / -1; padding-block: var(--espacio-2) var(--espacio-1); }
@@ -471,10 +501,10 @@
   .inspector--compra .inspector__cabecera { padding-block: var(--espacio-2); }
   .franja-revision { padding-block: var(--espacio-1); }
   .hoja > .caso__cabecera { padding-block: var(--espacio-2) var(--espacio-1); }
-  .hoja__fila { block-size: calc(var(--espacio-8) + 2px); }
+  .hoja__fila { block-size: calc(var(--espacio-7) + var(--espacio-1)); }
   .hoja__fila > :is(th, td) { padding-block: 2px; }
   .hoja__tabla thead th { padding-block: var(--espacio-1); }
-  .hoja__decision > td:only-child { padding-block-end: var(--espacio-2); }
+  .hoja__decision > td:only-child { padding-block-end: var(--espacio-1); }
 }
 /* Solo en las más bajas: en las demás, el encabezado mide lo mismo en toda la app. */
 @media (max-height: 40rem) {
@@ -487,7 +517,7 @@
 }
 
 /* ───────── Ajustes con motivo ───────── */
-.hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; }
+.hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto auto; }
 @media (max-width: 70rem) { .hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto; } }
 .hoja__suma > div > .boton { margin-block-start: var(--espacio-1); }
 .compra__ajuste { grid-column: 1 / -1; }

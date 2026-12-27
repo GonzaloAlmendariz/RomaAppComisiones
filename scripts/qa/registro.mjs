@@ -565,6 +565,11 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   await p.getByRole('button', { name: 'Ver todo el detalle' }).click();
   await p.locator('.hoja__detalle').waitFor();
   comprobar('el detalle se abre con un botón, sin desplegables', (await p.locator('.caso details').count()) === 0 && await p.getByRole('button', { name: 'Ocultar el detalle' }).isVisible());
+  const temas = await p.locator('.hoja__detalle .segmentado label').count();
+  for (let i = temas - 1; i >= 0; i--) {
+    await p.locator('.hoja__detalle .segmentado label').nth(i).click();
+    comprobar(`el tema ${i + 1} del detalle tiene contenido`, (await p.locator('.hoja__tema').innerText()).length > 40);
+  }
   if (await comparar.first().isVisible()) {
     const de = caso();
     await comparar.first().click();
@@ -618,7 +623,8 @@ const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&o
   // Los montos de las dos barras dan la suma que se lee al lado.
   const montos = (await p.locator('.hoja__suma .comparacion__monto').allInnerTexts()).concat(await p.locator('.hoja__montos dd').first().innerText()).map((t) => Math.round(Number(t.replace('−', '-').replace(/[^\d,-]/g, '').replace(',', '.')) * 100));
   comprobar('las barras dan la suma del sobreprecio', montos.length === 3 && montos[1] - montos[0] === montos[2], montos.join());
-  comprobar('el producto muestra su regla y qué cubre la diferencia', await p.locator('.hoja__dibujos .regla').isVisible() && await p.locator('.hoja__dibujos .cobertura').isVisible());
+  comprobar('el producto muestra su regla y qué cubre la diferencia', await p.locator('.hoja__zona .regla').isVisible() && await p.locator('.hoja__zona .cobertura').isVisible());
+  comprobar('cada parte de la venta tiene su título', (await p.locator('.hoja__zona > h3').allInnerTexts()).join() .replace(',Qué revisar', '') === 'Precio,Compensación');
   const filas = await p.locator('.hoja__fila').count();
   comprobar('cada producto tiene su fila y su botón', filas > 1 && (await p.locator('.hoja__fila .hoja__estado button').count()) === filas, String(filas));
   await p.getByRole('button', { name: 'Unir con otra compra' }).click();
@@ -1067,7 +1073,8 @@ const historialCambios = () => flujo('historial de cambios', '/historial', async
   const texto = (await filas.first().innerText()).replace(/\s/g, ' ');
   comprobar('la ficha del vendedor abre solo sus cambios', (await filas.count()) === 1, await filas.count());
   comprobar('un descuento muestra el valor y cuánto movió el pago', /Préstamo u otros gastos: S\/ 150,00/.test(texto) && /−S\/ 150,00/.test(texto), texto);
-  await filas.first().click();
+  // Al centro de la fila está el botón del motivo.
+  await filas.first().locator('td').first().click();
   comprobar('la fila abre lo que se cambió', new URL(p.url()).pathname === '/vendedores/02', p.url());
 });
 
