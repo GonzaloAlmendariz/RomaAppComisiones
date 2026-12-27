@@ -229,6 +229,10 @@ cada aviso dice primero qué pasa, hace una sola pregunta y se responde con un c
   y una prueba lo exige.
 - Los registros anteriores a esta pantalla se muestran con lo que tienen y no se modifican.
 - "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
+- **Motivo después del cambio** (2026-12-27): exigirlo siempre haría rígido el trabajo diario. Se exige solo en las excepciones
+  a una regla (compensar con otro cliente o ajustar un descuento). En los demás ajustes se puede anotar en el historial, también
+  con el periodo cerrado, porque no mueve montos. "Ajustes sin motivo" reúne los que faltan. El registro original no
+  cambia y, si el motivo se corrige, el anterior queda a la vista.
 - En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
 
 ### Archivos de varios periodos y ventas ausentes (2026-12-24)
@@ -566,15 +570,26 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
 - **Pantalla completa, hoja de la compra** (`HojaCompra.jsx`, 2026-12-27): Gonzalo pidió una vista más accesible e intuitiva y
   eligió esta entre dos propuestas. A 1280 x 560, el detalle de una compra de cuatro productos ocupaba once pantallas y la
   suma se perdía al pasar de producto. Ahora hay una fila por producto, como en Excel, y la suma queda fija al pie con lo
-  que recibe el vendedor. Con cuatro productos, la compra entera cabe sin desplazar.
+  que recibe el vendedor. 
 - **Producto por producto:** cada fila tiene su botón "Está bien". No hay uno que confirme la compra de una vez. Un
   producto con observación dice "Revisar", porque antes hay que leerla. La fila elegida muestra la cuenta del sobreprecio,
   qué producto cubre la diferencia y de qué documento es. Debajo están las demás decisiones. Al decidir se abre el siguiente.
 - **Varios documentos:** cada uno tiene su fila con lo que suma o resta, para ver si una boleta cubre a otra, y el botón
   "Separar". Las otras compras del cliente se ven al preguntar por ellas o al unir.
-- **Detalle a pedido, con texto:** el botón "Ver todo el detalle" muestra la comparación de precios, el cálculo, las
-  decisiones anteriores y los datos de SIEERP. Lo elegido se recuerda, así que quien quiera el detalle siempre a la vista
-  lo abre una vez. Reemplaza, en esta pantalla, el detalle fijo de todas las ventas. Sigue sin haber signos ">".
+- **Criterio de orden de la hoja** (2026-12-27): Gonzalo pidió "una forma ordenada de mostrar la información", con simetría y
+  sentido visual, y no otro ajuste. Reemplaza la versión en que la venta elegida se abría dentro de la tabla. Reglas:
+  1. Cuatro zonas con lugar fijo: cabecera, tabla, suma y ficha del producto. Al pasar de producto solo cambia el contenido.
+  2. Una sola cuadrícula. Las columnas de montos miden lo mismo, cada encabezado se alinea como su dato y la suma va bajo las
+     columnas que suma. Todos los botones de una fila, también "Separar", van en la última columna.
+  3. La tabla lleva solo cifras. Los gráficos van en la ficha.
+  4. La ficha son tres tarjetas iguales que responden siempre lo mismo: "Precio", "Compensación" y "Qué revisar". Cada una tiene
+     título, resultado, gráfico o texto y dos botones, a la misma altura. Si no hay nada que decir, la tarjeta lo dice.
+  5. Cada botón va junto al dato que cambia. Los del producto entero (motivo, excluir, detalle) van junto a su nombre.
+  6. Lo que se consulta de vez en cuando se abre en el panel lateral: detalle, preguntas, ajuste, unión y cambios.
+  La prueba `registro` mide las reglas 2 y 4. En una laptop de 1280 x 560 se ven tres productos y la ficha completa. Con más
+  productos se desplaza solo la tabla.
+- **Detalle a pedido, por temas:** "Ver todo el detalle" abre el panel lateral con cinco temas: precios, pago al vendedor,
+  cálculo, decisiones anteriores y datos de la venta. El tema elegido se recuerda. Sigue sin haber signos ">".
 - **Preguntas sobre la compra** (`preguntasCompra.js`): Gonzalo pidió que las preguntas fueran de la compra abierta y no de
   todo el periodo. "Preguntar sobre esta compra" responde con sus datos y reglas fijas, sin IA ni conexión: de dónde sale el
   precio real, por qué esa comisión, qué cubre la diferencia, cuánto suma cada boleta, qué falta resolver. Si se nombra un
@@ -592,6 +607,12 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
   diferencia. Los montos van escritos en el dibujo o a su lado. La regla abarca al menos 10 % por lado, para que una
   diferencia de céntimos no parezca grande. Rojo y verde se confunden con daltonismo, así que también cambia el lugar o la trama. Una
   respuesta sin montos que comparar, como la forma de pago o las decisiones anteriores, no lleva dibujo.
+- **Ajuste del descuento** (2026-12-27): Gonzalo pidió que la app admita cambios y excepciones sin ser rígida, con control,
+  historial y motivo. Ante una compra que no se compensa, la encargada puede descontar todo, una parte o nada. Lo demás lo
+  asume la empresa. El motivo es obligatorio, salvo para volver al descuento completo, que es la regla. Se guarda en
+  `periodo.descuentos`, por compra, con quién, cuándo y cuánto faltaba. Si la compra cambia después, lo nuevo se
+  descuenta y un aviso pide comprobar el ajuste. No aplica si se eligió el sobreprecio del Excel de comisiones.
+- **Cambios de la compra:** un botón con su número reúne lo que se hizo en ella, con autor, montos y motivo.
 - **Panel lateral:** conserva un contenedor por documento y por venta, con su detalle a la vista.
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa

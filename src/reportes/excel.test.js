@@ -11,7 +11,8 @@ import { aplicarCambios, elegir } from '../domain/eleccionExcel.js';
 import { hojasDeExcelAnterior } from '../domain/ejemplo.js';
 import { leerPagosDeExcel } from '../domain/excelAnterior.js';
 import { datosPractica, MOMENTO } from '../domain/practica.js';
-import { cambiarEstadoPeriodo } from '../store/mutators.js';
+import { porCompra, resumirCompra } from '../domain/compras.js';
+import { ajustarDescuento, cambiarEstadoPeriodo } from '../store/mutators.js';
 
 const colores = JSON.parse(readFileSync(new URL('../../design/identity.json', import.meta.url))).tokens.color;
 const datos = datosDemo('2026-09');
@@ -269,4 +270,16 @@ test('un periodo cerrado con la regla anterior conserva en el Excel lo que se pa
   });
   assert.ok(liquidaciones.some((l) => l.filas.some((f) => f.tipo === 'sobreprecio' && f.monto < 0) && l.filas.some((f) => f.tipo === 'porcentaje' && f.monto < 0)));
   comprobarFormulas(await leer(armarReporte({ datos, periodo, calculo: { ...calculo, lineas, liquidaciones } })));
+});
+
+test('un descuento ajustado se ve en la hoja con su motivo, y su fórmula da el mismo monto', async () => {
+  const calculo = calcularPeriodo(datos, periodo);
+  const compra = [...porCompra(calculo.lineas.filter((l) => l.codigoVendedor === '21'))].map(([clave, ventas]) => resumirCompra(clave, ventas)).find((c) => c.falta > 1000);
+  const ajustados = ajustarDescuento(periodo.id, compra.clave, { descontar: 1000, faltaba: compra.falta, motivo: 'Autorizado por gerencia' })(datos);
+  const p = ajustados.periodos.find((x) => x.id === periodo.id);
+  const libro = await leer(armarReporte({ datos: ajustados, periodo: p, calculo: calcularPeriodo(ajustados, p), codigos: ['21'] }));
+  comprobarFormulas(libro);
+  let fila;
+  libro.worksheets[0].eachRow((r) => { if (/La empresa asume.*Autorizado por gerencia/.test(r.getCell(15).value)) fila = r; });
+  assert.equal(numeroDe(fila.getCell(14)), -10);
 });

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { faltaRevisar } from '../domain/calculo.js';
-import { compraDe, compraCompleta } from '../domain/compras.js';
+import { compraCompleta, compraDe, liquidacionDe, reglaDe } from '../domain/compras.js';
 import { preguntarVentas } from '../lib/buscarVentas.js';
 import { cantidad, enLista, fecha, nombrePropio, nombreUnidad, plural, soles } from '../lib/formato.js';
 import { IconBuscar, IconIr } from '../lib/icons.js';
@@ -13,7 +13,7 @@ import { PanelLateral, Segmentado } from '../ui/formulario.jsx';
 import { Boton, Chip } from '../ui/ui.jsx';
 import { BalaCuota, BarraSegmentada } from '../ui/viz.jsx';
 import { Antecedentes } from './antecedentes.jsx';
-import { Balance, clienteDe, cuenta, detener, liquidacionDe, nombreDe, PagoDeLaCompra, reglaDe, useCuentaDeLaCompra, veredicto } from './compra.jsx';
+import { Balance, clienteDe, cuenta, detener, nombreDe, PagoDeLaCompra, useCuentaDeLaCompra, veredicto } from './compra.jsx';
 import { EfectoDelCaso } from './datosDelCaso.jsx';
 import { comparacionDe, repartoDe } from './dibujosCompra.js';
 import { preguntarPorCompra, preguntasDeLaCompra } from './preguntasCompra.js';

@@ -17,7 +17,7 @@ import { rutaDe } from '../navigation.js';
 import { useBorradoresDeVentas } from '../store/useBorrador.js';
 import { sinMovimiento } from '../ui/movimiento.js';
 import { Boton, EmptyState, Ficha, Monto, PageHeader } from '../ui/ui.jsx';
-import { Avatar, BarraSegmentada, Medidor } from '../ui/viz.jsx';
+import { Avatar, BarraSegmentada } from '../ui/viz.jsx';
 import { useBuscador } from './Buscador.jsx';
 import { clienteDe, confirmables, faltaPrecioReal } from './compra.jsx';
 import { HojaCompra } from './HojaCompra.jsx';
@@ -37,12 +37,10 @@ function Vendedores({ grupos, actual, onElegir }) {
   const lista = useRef(null);
   useEffect(() => { lista.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [actual]);
   const pendientes = grupos.reduce((a, g) => a + g.pendientes, 0);
-  const casos = grupos.reduce((a, g) => a + g.casos.length, 0);
   return (
     <nav className="caso-vendedores" aria-label="Vendedores del periodo" data-recorrido="caso-vendedores">
       <div className="caso-vendedores__avance">
         <p><strong>{numero(pendientes, 0)}</strong> <span>por revisar</span></p>
-        <Medidor fraccion={casos ? (casos - pendientes) / casos : 1} etiqueta="Avance de la revisión" />
       </div>
       <ul ref={lista}>
         {grupos.map((g) => (
@@ -52,7 +50,6 @@ function Vendedores({ grupos, actual, onElegir }) {
               {g.codigo === actual && <motion.span layoutId="vendedor-elegido" className="caso-vendedor__fondo" transition={PASO_CAMBIO} aria-hidden="true" />}
               <strong>{nombreCorto(g, grupos.length)}</strong>
               {g.pendientes ? <span className="nota">{g.pendientes} de {g.casos.length}</span> : <IconMarcarRevisada className="icono caso-vendedor__completo" aria-hidden="true" />}
-              <span className="caso-vendedor__avance" aria-hidden="true"><span style={{ transform: `scaleX(${(g.casos.length - g.pendientes) / g.casos.length})` }} /></span>
             </button>
           </li>
         ))}

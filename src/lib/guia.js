@@ -19,6 +19,7 @@
 import { casosParecidos } from '../domain/antecedentes.js';
 import { saldosPorDescontar } from '../domain/avisosPago.js';
 import { calcularPeriodo, ESTADO_LINEA } from '../domain/calculo.js';
+import { compraCompleta, seAjusta } from '../domain/compras.js';
 import { situacionDelCierre } from '../domain/cierre.js';
 import { cuotasPorConfirmar } from '../domain/cuotasPorConfirmar.js';
 import { hoyIso } from '../domain/periodo.js';
@@ -60,6 +61,8 @@ export function contextoTarea(datos, periodo) {
     demo: Boolean(datos.demo) && !datos.practica,
     vendedorBajoPrecio: [...vendedoresBajoPrecio(pendientes).keys()].sort()[0] ?? null,
     ventaCliente: pendientes.find((l) => l.observaciones.includes(OBS.CLIENTE_EXCLUIDO))?.id ?? null,
+    // Una venta de una compra que no se compensa y cuyo descuento se puede ajustar.
+    get ventaPorDescontar() { return calculo.lineas.find((l) => l.sobreprecio < 0 && l.tipoDoc !== 'NC' && seAjusta(compraCompleta(calculo.lineas, l), calculo))?.id ?? null; },
     // Miran las ventas de todos los periodos: solo se leen si una tarea las necesita.
     get vendedorProvis() { return posiblesProvis(datos, periodo, calculo.lineas).map((p) => p.linea.codigoVendedor).sort()[0] ?? null; },
     get ventaParecida() { return pendientes.find((l) => casosParecidos(datos, periodo, l))?.id ?? null; },
@@ -163,6 +166,7 @@ const TAREAS = [
     pasos: [
       { modulo: 'historial', en: 'historial-tabla', titulo: 'Busca el cambio', texto: 'En Historial de cambios, el más reciente está arriba. Cada fila dice qué había antes, qué hay ahora y cuánto cambió el pago. Haz clic en una fila para abrir la venta, el vendedor o el producto.' },
       { modulo: 'historial', en: 'historial-filtros', titulo: 'Filtra por tipo', texto: 'Elige un tipo de cambio para ver solo esos. También puedes buscar por documento, producto o motivo.' },
+      { modulo: 'historial', en: 'historial-motivo', titulo: 'Anota lo que falta explicar', texto: 'Con "Ajustes sin motivo" ves los cambios que mueven el pago y no dicen por qué se hicieron. Escribe el motivo en su fila, aunque el periodo esté cerrado.' },
     ],
   },
   {
@@ -452,7 +456,7 @@ const TAREAS = [
     titulo: 'Ver la compra completa de un cliente', resumen: 'Ves todo lo que llevó ese día, en una o varias boletas, y si unos productos compensan a otros.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Abre la compra', texto: 'Al abrir una fila ves todos los productos de la compra, con el precio de venta, el precio real y el sobreprecio de cada uno. Arriba dice si la compra se compensa.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Hay una fila por producto y la suma queda al pie. Si son varios documentos, cada uno dice cuánto suma o resta. Haz clic en un producto para decidir sobre él.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Hay una fila por producto y la suma va debajo, en sus mismas columnas. Si son varios documentos, cada uno dice cuánto suma o resta. Haz clic en un producto para decidir sobre él.' },
     ],
   },
   {
@@ -460,6 +464,14 @@ const TAREAS = [
     titulo: 'Unir o separar compras', resumen: 'Decides qué documentos se compensan juntos.', falta: (c) => conVenta(c) ?? (c.ventaParaUnir ? null : 'Solo quedan notas de crédito con observación.'),
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaParaUnir, vista: 'completa' }), en: 'unir-compra', titulo: 'Elige con qué compra se une', texto: 'La app ya junta las boletas de un cliente en el mismo día. Aquí puedes unir otra compra. Si es de otro cliente, escribe el motivo. El cambio queda en el historial y se puede deshacer.' },
+    ],
+  },
+  {
+    id: 'ajustar-descuento', grupo: 'revision', dice: ['no descontarle al vendedor', 'perdonar el descuento', 'gerencia autorizó el precio', 'descontar solo una parte', 'bajar el descuento de una compra', 'la empresa asume la diferencia', 'hacer una excepción'],
+    titulo: 'Ajustar el descuento de una compra', resumen: 'Decides cuánto se descuenta por lo que la compra no compensa y anotas el motivo.',
+    falta: (c) => conVenta(c) ?? (c.ventaPorDescontar ? null : 'Todas las compras se compensan.'),
+    pasos: [
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.ventaPorDescontar, vista: 'completa' }), en: 'ajustar-descuento', titulo: 'Decide cuánto se descuenta', texto: 'Haz clic aquí para descontar todo, una parte o nada. Lo que no se descuenta lo asume la empresa. Se pide el motivo y antes de guardar ves cuánto cambia el pago. Se puede cambiar o quitar después.' },
     ],
   },
   {
@@ -517,7 +529,7 @@ const TAREAS = [
     pasos: [
       { modulo: 'revisar', en: 'ampliar', titulo: 'Abre la pantalla completa', texto: 'En "Por revisar", haz clic en "Revisar en pantalla completa".' },
       { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-vendedores', titulo: 'Elige al vendedor', texto: 'Arriba ves cuántas ventas le faltan a cada uno. La revisión sigue con el siguiente cuando termines.' },
-      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'Bajo el producto elegido están las decisiones. Si todo es correcto, haz clic en "Está bien" y se abre el que sigue. Con "Ver todo el detalle" aparecen el cálculo y otras ventas del producto.' },
+      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'Las tres tarjetas dicen qué pasó con el precio, quién lo compensa y qué revisar. Si todo es correcto, haz clic en "Está bien" y se abre el producto que sigue. "Ver todo el detalle" abre el cálculo y otras ventas del producto.' },
     ],
   },
   {

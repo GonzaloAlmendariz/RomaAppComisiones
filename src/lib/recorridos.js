@@ -34,12 +34,13 @@ export const RECORRIDOS = {
     { en: 'tabla-revisar', titulo: 'Comprueba las notas de crédito', texto: 'La app resta la comisión en el periodo en que se emite la nota. Si la venta es de un periodo anterior, resta lo que se pagó entonces.', visual: 'notaCredito' },
   ],
   'revisar-completa': [
-    { en: 'caso-vendedores', titulo: 'Elige un vendedor', texto: 'Haz clic en un vendedor para pasar a sus ventas por revisar. La línea bajo su nombre avanza cuando las resuelves.' },
+    { en: 'caso-vendedores', titulo: 'Elige un vendedor', texto: 'Haz clic en un vendedor para pasar a sus ventas por revisar. Bajo su nombre ves cuántas le faltan.' },
     { en: 'caso-fila', titulo: 'Pasa de una compra a otra', texto: 'Una compra reúne lo que un cliente llevó en un día, en uno o varios documentos. Haz clic en una de la lista, usa "Anterior" y "Siguiente" o desliza. En ámbar, las que tienen algo por resolver. En azul, las que solo falta confirmar.' },
-    { en: 'caso-sobreprecio', titulo: 'Lee la hoja de la compra', texto: 'Cada fila es un producto, con su cantidad, su precio de venta, su precio real y su sobreprecio. Si la compra tiene varios documentos, cada uno muestra cuánto suma o resta.' },
-    { en: 'caso-decision', titulo: 'Decide sobre cada producto', texto: 'Bajo la fila elegida, una regla muestra si se vendió más barato o más caro que el precio real. Si fue más barato, la barra de al lado muestra qué producto cubre la diferencia. Si todo es correcto, haz clic en "Está bien" y se abre el siguiente. Si no, usa los otros botones.' },
-    { en: 'caso-datos', titulo: 'Mira el detalle', texto: 'Con "Ver todo el detalle" aparecen la comparación de precios, el cálculo y otras ventas del producto. Queda a la vista en los demás productos hasta que lo ocultes.' },
-    { en: 'caso-pago', titulo: 'Comprueba la suma', texto: 'Las dos barras comparan lo vendido bajo el precio real con lo vendido sobre él. Si la primera es más larga, falta compensar. Al lado está la suma y cuánto recibe el vendedor.' },
+    { en: 'caso-sobreprecio', titulo: 'Lee la hoja de la compra', texto: 'Cada fila es un producto, con su cantidad, sus precios, su sobreprecio y su comisión. Si es correcto, haz clic en "Está bien". Si la compra tiene varios documentos, cada uno muestra cuánto suma o resta.' },
+    { en: 'caso-pago', titulo: 'Comprueba la suma', texto: 'Está bajo las columnas que suma: el sobreprecio, la comisión y lo que recibe el vendedor. A la izquierda dice si la compra se compensa y qué pasa con la diferencia.' },
+    { en: 'caso-decision', titulo: 'Decide sobre cada producto', texto: 'La ficha del producto elegido tiene tres tarjetas. "Precio" muestra si se vendió más barato o más caro. "Compensación", quién cubre la diferencia. "Qué revisar", qué hacer. Los botones de cada tarjeta cambian ese dato.' },
+    { en: 'caso-datos', titulo: 'Mira el detalle', texto: '"Ver todo el detalle" abre un panel con los precios, el pago al vendedor, el cálculo, las decisiones anteriores y los datos de la venta. Elige el tema arriba.' },
+    { en: 'ajustar-descuento', titulo: 'Ajusta el descuento', texto: 'Si la diferencia está justificada, decide cuánto se descuenta y anota el motivo. Lo demás lo asume la empresa.' },
     { en: 'unir-compra', titulo: 'Une compras si hace falta', texto: 'Si el cliente completó su compra otro día, o apruebas que se compense con otro cliente, únelas aquí. Con "Separar" vuelven a quedar aparte.' },
     { en: 'preguntar', titulo: 'Pregunta sobre la compra', texto: 'Escribe una pregunta o elige una de la lista, como "por qué la comisión es cero". Se responde con los datos de esta compra. Para buscar otras, usa "Buscar en el periodo".' },
   ],
@@ -78,6 +79,7 @@ export const RECORRIDOS = {
   ],
   historial: [
     { en: 'historial-filtros', titulo: 'Búsqueda y filtros', texto: 'Busca por documento, producto, vendedor o motivo. Los filtros separan un tipo de cambio o un vendedor.' },
+    { en: 'historial-motivo', titulo: 'Ajustes sin motivo', texto: 'Muestra los cambios que mueven el pago y no dicen por qué se hicieron. En su fila puedes anotar el motivo.' },
     { en: 'historial-tabla', titulo: 'Cambios del periodo', texto: 'Primero va el más reciente. Cada fila dice quién hizo el cambio, el valor anterior, el nuevo y cuánto movió el pago. Haz clic en una para abrir lo que se cambió.' },
   ],
   equipo: [

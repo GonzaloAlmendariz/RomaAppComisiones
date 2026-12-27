@@ -51,7 +51,7 @@ export function situacionDelCierre(periodo, calculo) {
 const CAMPOS = [
   'precioReal', 'precioMinimo', 'precioPublico', 'precioTienda', 'precioLista', 'comisionNivel', 'sinLista', 'sinComision', 'escalon',
   'recargo', 'listaPrecio', 'comision1', 'comision2', 'nivelComision', 'comisionUnidad', 'rebajaEscalon', 'comision', 'sobreprecio',
-  'observaciones', 'estado', 'periodoOrigen', 'copiaDe', 'cambioDePrecio', 'provis', 'paquete', 'devolucion', 'compra',
+  'observaciones', 'estado', 'periodoOrigen', 'copiaDe', 'cambioDePrecio', 'provis', 'paquete', 'devolucion', 'compra', 'descuentoCompra',
 ];
 
 export const congelar = ({ lineas, liquidaciones }) => ({

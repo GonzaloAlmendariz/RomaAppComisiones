@@ -502,10 +502,11 @@ function calcular(datos, periodo) {
   const excedidas = devolucionesExcedidas(datos, periodo);
 
   const compras = comprasDelPeriodo(periodo);
+  const enSuCompra = (l) => ({ compra: compras.get(l.id), descuentoCompra: periodo.descuentos?.[compras.get(l.id)] ?? null });
 
   const lineas = periodo.lineas.map((l) => {
     const origen = origenNC(l);
-    const r = { ...calcularLinea(l, { ...ctx, nivel: origen?.nivel ?? nivelDe(l.codigoVendedor), original: origen?.original, devolucion: excedidas.get(l.id) }), compra: compras.get(l.id) };
+    const r = { ...calcularLinea(l, { ...ctx, nivel: origen?.nivel ?? nivelDe(l.codigoVendedor), original: origen?.original, devolucion: excedidas.get(l.id) }), ...enSuCompra(l) };
     return origen?.periodo ? { ...r, periodoOrigen: origen.periodo } : r;
   });
 
