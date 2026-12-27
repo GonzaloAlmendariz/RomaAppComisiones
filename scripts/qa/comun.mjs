@@ -26,6 +26,15 @@ export function opciones(argv = process.argv.slice(2)) {
   return o;
 }
 
+/** Con el panel del ajuste abierto, deja una parte del descuento a cargo de la empresa. */
+async function ajustarCompra(p) {
+  await p.getByLabel('Descontar una parte').check();
+  await p.getByLabel('Monto que se descuenta').fill('2,00');
+  await p.getByLabel('Motivo', { exact: true }).fill('Autorizado por gerencia');
+  await p.getByRole('button', { name: 'Guardar ajuste' }).click();
+  await p.getByRole('button', { name: 'Cambiar el ajuste' }).waitFor();
+}
+
 /** Reemplaza los datos guardados en el navegador y vuelve a abrir la pantalla. */
 export async function escribirDatos(p, datos) {
   const { general, periodos } = separar(datos);
@@ -264,6 +273,25 @@ export function rutas() {
     {
       id: 'completa-unir', url: '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', dialogo: true,
       preparar: async (p) => { await p.getByRole('button', { name: 'Unir con otra compra' }).click(); await p.locator('.unir-compra__opcion').last().click(); await p.getByRole('button', { name: 'Unir compras' }).click(); },
+    },
+    ...[
+      ['ajuste-abierto', async (p) => { await p.getByLabel('Descontar una parte').check(); }],
+      ['ajuste-error', async (p) => { await p.getByLabel('No descontar').check(); await p.getByRole('button', { name: 'Guardar ajuste' }).click(); }],
+      ['ajuste-guardado', ajustarCompra, false],
+      ['cambios-compra', async (p) => { await ajustarCompra(p); await p.getByRole('button', { name: '1 cambio' }).click(); await p.locator('.cambios').waitFor(); }],
+    ].map(([id, preparar, dialogo = true]) => ({
+      id, url: `/revisar?vista=completa&linea=${encodeURIComponent('010|BV|B001|0001019|9100002|1')}`, dialogo,
+      preparar: async (p) => { await p.getByRole('button', { name: 'Ajustar el descuento' }).click(); await preparar(p); },
+    })),
+    {
+      id: 'historial-motivo', url: '/revisar?obs=SOBREPRECIO_NEGATIVO',
+      preparar: async (p) => {
+        await p.locator('tbody tr[data-index="0"]').click();
+        await p.getByRole('button', { name: 'Excluir venta' }).click();
+        await p.locator('.aviso', { hasText: 'Excluiste' }).waitFor();
+        await p.getByRole('link', { name: 'Historial de cambios' }).click();
+        await p.locator('.historial').getByRole('button', { name: 'Anotar motivo' }).first().click(); await p.locator('.historial').getByLabel('Motivo', { exact: true }).fill('El cliente pidió otra boleta');
+      },
     },
     {
       id: 'revisar-compra', url: '/revisar?obs=SOBREPRECIO_NEGATIVO',

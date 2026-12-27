@@ -229,6 +229,10 @@ cada aviso dice primero qué pasa, hace una sola pregunta y se responde con un c
   y una prueba lo exige.
 - Los registros anteriores a esta pantalla se muestran con lo que tienen y no se modifican.
 - "Deshacer" retira también el registro: el historial cuenta lo que quedó, no los intentos.
+- **Motivo después del cambio** (2026-12-27): exigirlo siempre haría rígido el trabajo diario. Se exige solo en las excepciones
+  a una regla (compensar con otro cliente o ajustar un descuento). En los demás ajustes se puede anotar en el historial, también
+  con el periodo cerrado, porque no mueve montos. "Ajustes sin motivo" reúne los que faltan. El registro original no
+  cambia y, si el motivo se corrige, el anterior queda a la vista.
 - En una ventana de menos de 800 px de alto el menú se compacta para que quepan todas las pantallas.
 
 ### Archivos de varios periodos y ventas ausentes (2026-12-24)
@@ -592,6 +596,12 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
   diferencia. Los montos van escritos en el dibujo o a su lado. La regla abarca al menos 10 % por lado, para que una
   diferencia de céntimos no parezca grande. Rojo y verde se confunden con daltonismo, así que también cambia el lugar o la trama. Una
   respuesta sin montos que comparar, como la forma de pago o las decisiones anteriores, no lleva dibujo.
+- **Ajuste del descuento** (2026-12-27): Gonzalo pidió que la app admita cambios y excepciones sin ser rígida, con control,
+  historial y motivo. Ante una compra que no se compensa, la encargada puede descontar todo, una parte o nada. Lo demás lo
+  asume la empresa. El motivo es obligatorio, salvo para volver al descuento completo, que es la regla. Se guarda en
+  `periodo.descuentos`, por compra, con quién, cuándo y cuánto faltaba. Si la compra cambia después, lo nuevo se
+  descuenta y un aviso pide comprobar el ajuste. No aplica si se eligió el sobreprecio del Excel de comisiones.
+- **Cambios de la compra:** un botón con su número reúne lo que se hizo en ella, con autor, montos y motivo.
 - **Panel lateral:** conserva un contenedor por documento y por venta, con su detalle a la vista.
 - **Compras del vendedor:** cada una con su cliente, fecha y sobreprecio. En ámbar, las que tienen algo por resolver (un
   dato, un monto sin compensar o una posible exclusión). En azul, las que solo falta confirmar. Al decidir, el número pasa

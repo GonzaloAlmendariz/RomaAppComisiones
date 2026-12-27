@@ -123,7 +123,7 @@ export function recomendar(codigo, compra, linea) {
   if (codigo === 'PRECIO_CERO' && obsequioPosible(linea, compra)) return 'Si es una venta Provis, usa "Marcar Provis". Si el precio cero es un error, corrige los montos.';
   if (codigo !== 'SOBREPRECIO_NEGATIVO') return SUGERENCIA_OBS[codigo].texto;
   return compra.falta
-    ? 'Pregunta al vendedor si otra compra lo justifica y únelas. Si ninguna lo justifica, márcala como revisada. Si el precio real está mal, corrígelo.'
+    ? 'Pregunta al vendedor si otra compra lo justifica y únelas. Si gerencia autorizó el precio, ajusta el descuento. Si no hay justificación, márcala como revisada. Si el precio real está mal, corrígelo.'
     : 'La compra lo compensa. Si el precio real está bien, márcala como revisada.';
 }
 
@@ -138,9 +138,10 @@ export function cobertura(l, compra) {
   const seguida = quienCubre(l, compra);
   if (!seguida) return '';
   const { fuentes, porDescontar } = seguida;
-  if (!fuentes.length) return 'Ningún otro producto de la compra lo cubre.';
+  const asume = seguida.asumido ? ` La empresa asume ${soles(seguida.asumido)}.` : '';
+  if (!fuentes.length) return `Ningún otro producto de la compra lo cubre.${asume}`;
   const quienes = fuentes.map((f) => nombreDeFuente(f.linea, l));
-  return porDescontar ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)} y faltan ${soles(porDescontar)}.` : `${fuentes.length === 1 ? 'Lo cubre' : 'Lo cubren'} ${enLista(quienes)}.`;
+  return porDescontar ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)} y faltan ${soles(porDescontar)}.${asume}` : asume ? `Con ${enLista(quienes)} se cubren ${soles(seguida.compensado)}.${asume}` : `${fuentes.length === 1 ? 'Lo cubre' : 'Lo cubren'} ${enLista(quienes)}.`;
 }
 
 /** La cuenta del sobreprecio de un producto, para mostrarla con sus montos. Null si no hay una diferencia de precio que explicar. */

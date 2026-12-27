@@ -12,7 +12,7 @@ import { seguimientoDelSobreprecio } from './sobreprecio.js';
  * @param lineas ventas calculadas del periodo
  * @param liq    liquidación del vendedor
  * @returns null en una devolución, una venta Provis o una excluida, que siguen otra cuenta; si no, { comisionBruta, rebaja, comision, porcentaje, retencion, diferencia,
- *   enDocumento, enOtras, resultado }, en céntimos. Las restas van en positivo. La
+ *   enDocumento, enOtras, asumido (por la empresa), resultado }, en céntimos. Las restas van en positivo. La
  *   retención es negativa si la venta reduce la de otras comisiones
  */
 export function resultadoDeVenta(linea, lineas, liq) {
@@ -26,13 +26,13 @@ export function resultadoDeVenta(linea, lineas, liq) {
   const rebaja = porCantidad(linea.rebajaEscalon, linea.cantidad);
   const pct = sumar(liq.filas.filter((f) => f.tipo === 'porcentaje').map((f) => f.porcentaje));
   const [enDocumento, enOtras] = [compensado(true), compensado(false)];
-  const diferencia = seguida?.diferencia ?? 0;
+  const { diferencia = 0, asumido = 0 } = seguida ?? {};
   // Lo que no se compensa baja la retención hasta donde alcanzan las comisiones del vendedor.
   const sinCubrir = seguida?.porDescontar ?? 0;
   const { descontado = 0 } = liq.filas.find((f) => f.tipo === 'porcentaje') ?? {};
   const retencion = porcentaje(linea.comision - (sinCubrir ? sinCubrir * (descontado / (liq.sinCompensar ?? -liq.sobreprecio)) : 0), pct);
   return {
     comisionBruta: linea.comision + rebaja, rebaja, comision: linea.comision, porcentaje: pct, retencion,
-    diferencia, enDocumento, enOtras, resultado: linea.comision - retencion - diferencia + enDocumento + enOtras,
+    diferencia, enDocumento, enOtras, asumido, resultado: linea.comision - retencion - diferencia + enDocumento + enOtras + asumido,
   };
 }

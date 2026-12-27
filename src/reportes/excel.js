@@ -345,6 +345,7 @@ const porCantidad = (monto, porUnidad, d, operacion) => (redondeoDeExcel((porUni
 function observacionesDe(d, callar = []) {
   // Que una venta Provis vaya a precio cero es lo habitual: la marca PR ya lo explica.
   const notas = d.observaciones.filter((o) => !callar.includes(o) && !(d.provis && o === TEXTO_OBS[OBS.PRECIO_CERO].nombre)).map((o) => (o === 'Venta Provis' ? 'PR' : o));
+  if (d.asumido) notas.push(`La empresa asume ${soles(d.asumido)} de la compra. Motivo: ${d.motivoDescuento}`);
   return `${d.porRevisar ? 'Con observación: ' : ''}${notas.join('. ')}`;
 }
 const senalarPorRevisar = (p) => (celda, d) => { if (d.porRevisar) { celda.fill = p.aviso; celda.font = p.letra(p.c['advertencia-texto']); } };
@@ -398,7 +399,7 @@ const columnasDelVendedor = (p) => [
   // La compra reúne lo que un cliente llevó en un día. El sobreprecio se compensa dentro de ella, y lo que falta va en su primera fila.
   { id: 'compra', titulo: 'Compra', valor: (d) => d.compra, centro: true, ancho: 9 },
   moneda('sc', 'Sobreprecio sin compensar', (d) => aSoles(d.sinCompensar), { ancho: 13,
-    formula: (d, ref, todas) => (d.sinCompensar ? `MIN(0,ROUND(SUMIF(${todas('compra')},${ref('compra')},${todas('sp')}),2))` : null) }),
+    formula: (d, ref, todas) => (d.sinCompensar ? `MIN(0,ROUND(SUMIF(${todas('compra')},${ref('compra')},${todas('sp')})${d.asumido ? `+${d.asumido / 100}` : ''},2))` : null) }),
   // Si no llegó a la cuota, lo dice el pie: repetirlo en cada venta taparía lo que sí hay que mirar.
   columnaVenta('obs', { ancho: 42, valor: (d) => observacionesDe(d, [BAJO_LA_CUOTA]), estilo: senalarPorRevisar(p) }),
 ];

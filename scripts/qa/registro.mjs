@@ -577,6 +577,35 @@ const pantallaCompleta = () => flujo('pantalla completa', '/revisar', async (p) 
   comprobar('Esc vuelve a la lista con la misma venta abierta', caso() === abierta && await p.locator('.inspector').isVisible(), p.url());
 });
 
+const ajusteConMotivo = () => flujo('ajuste con motivo', `/revisar?vista=completa&linea=${encodeURIComponent('010|BV|B001|0001019|9100002|1')}`, async (p) => {
+  const panel = p.locator('.panel');
+  // Ajuste del descuento: pide el motivo, mueve el pago, queda en los cambios de la compra y se puede quitar.
+  await p.getByRole('button', { name: 'Ajustar el descuento' }).click();
+  await panel.getByLabel('No descontar').check();
+  await panel.getByRole('button', { name: 'Guardar ajuste' }).click();
+  comprobar('sin motivo no se ajusta el descuento', await panel.getByText('Escribe por qué').isVisible());
+  await panel.getByLabel('Motivo', { exact: true }).fill('Autorizado por gerencia');
+  await panel.getByRole('button', { name: 'Guardar ajuste' }).click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('el ajuste se ve en la suma', /no se descuenta nada/i.test(await p.locator('.hoja__suma').innerText()));
+  await p.getByRole('button', { name: /^\d+ cambios?$/ }).click();
+  comprobar('los cambios de la compra dicen el motivo', await panel.locator('.cambios').getByText('Motivo: Autorizado por gerencia').isVisible());
+  await panel.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
+  await panel.waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'Cambiar el ajuste' }).click();
+  await panel.getByLabel(/^Descontar todo/).check();
+  await panel.getByRole('button', { name: 'Guardar ajuste' }).click();
+  await panel.waitFor({ state: 'detached' });
+  comprobar('el ajuste se puede quitar', await p.getByRole('button', { name: 'Ajustar el descuento' }).isVisible());
+  // Separar no pide motivo: se puede anotar después.
+  await p.getByRole('button', { name: /^Separar/ }).last().click();
+  await p.getByRole('button', { name: /^\d+ cambios$/ }).click();
+  await panel.locator('li', { hasText: 'Documento separado' }).getByRole('button', { name: /^Anotar motivo/ }).click();
+  await panel.getByLabel('Motivo', { exact: true }).fill('Era de otra entrega');
+  await panel.getByRole('button', { name: 'Guardar motivo' }).click();
+  comprobar('un cambio admite el motivo después', await panel.getByText('Motivo: Era de otra entrega').isVisible());
+});
+
 const compraCompleta = () => flujo('compra completa', '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', async (p) => {
   const caso = () => new URL(p.url()).searchParams.get('linea');
   const documentos = p.locator('.hoja tbody');
@@ -1403,7 +1432,7 @@ const columnaPropia = () => flujo('columna con otro nombre', '/carga?periodo=202
 await Promise.all([corregirVenta(), consultarVenta(), actualizarVentas(), historialCargas(), nombre(), bienvenida(), registrarVendedor()]);
 await Promise.all([montos(), descuentos(), continuidad(), cuota(), teclado(), inicio(), catalogo(), ventanaBaja(), listaDeCompras(), productoEnLista(), productoEnCompleta(), confirmar(), completarDosPeriodos()]);
 await Promise.all([devolverARevisar(), buscarVenta(), primerDia(), historialCambios()]);
-await Promise.all([pantallaCompleta(), compraCompleta(), hojaYPreguntas(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
+await Promise.all([pantallaCompleta(), compraCompleta(), ajusteConMotivo(), hojaYPreguntas(), obsequio(), borradores(), pasoEntreVendedores(), deshacerCarga(), repartoYAusentes()]);
 await Promise.all([precioDeUnProducto(), marcaPR(), vendedorPorVendedor(), decisionesDeLaCarga(), listaConPromociones(), locales()]);
 await Promise.all([versiones(), listaDudosa(), vendedorAtrasado(), efectoDeLista(), compararExcel(), elegirConExcel()]);
 await Promise.all([archivoEnLaOtraVentana(), listaEnCargaDeVentas(), vendidosSinPrecio(), listaDespues(), listaYCorreccion(), archivosYFilas(), columnaPropia()]);

@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
+import { liquidacionDe, reglaDe, seAjusta } from '../domain/compras.js';
 import { enConsulta } from '../domain/consultas.js';
 import { contextoDeVenta } from '../domain/contexto.js';
 import { sumar } from '../domain/dinero.js';
@@ -17,11 +18,12 @@ import { CuentaVenta } from '../ui/cuenta.jsx';
 import { Comparacion, Cobertura, ReglaDePrecio } from '../ui/dibujos.jsx';
 import { mostrarTramo } from '../ui/movimiento.js';
 import { Boton, Chip } from '../ui/ui.jsx';
+import { CambiosDeLaCompra, DescuentoDeLaCompra } from './ajustes.jsx';
 import { CambioVenta, CompararVenta, VersionesVenta } from './apoyoRevision.jsx';
 import { Antecedentes } from './antecedentes.jsx';
 import { DatosDelCaso, EfectoDelCaso } from './datosDelCaso.jsx';
 import { DetalleCorreccion, documento, NotaRevisada, useRevision } from './comun.jsx';
-import { Balance, clienteDe, cuenta, detener, liquidacionDe, mayorSobreprecio, nombreDe, Notas, ObsequioDeLaCompra, PagoDeLaCompra, PanelUnir, reglaDe, SugerenciaDeUnir, useAcciones, useCuentaDeLaCompra, useUrlDeVenta, veredicto } from './compra.jsx';
+import { Balance, clienteDe, cuenta, detener, mayorSobreprecio, nombreDe, Notas, ObsequioDeLaCompra, PagoDeLaCompra, PanelUnir, SugerenciaDeUnir, useAcciones, useCuentaDeLaCompra, useUrlDeVenta, veredicto } from './compra.jsx';
 import { DetalleVenta, MotivosDeLaVenta } from './detalleVenta.jsx';
 import { comparacionDe, coberturaDe, enRegla } from './dibujosCompra.js';
 import { cuentaDelSobreprecio, porUnidad, recomendar, resumenDeVenta, YA_EXPLICADAS } from './textosCaso.js';
@@ -188,14 +190,14 @@ function FilaDocumento({ compra, clave, ventas, unido, onSeparar }) {
 const ICONO = { exito: IconAlDia, advertencia: IconObservacion };
 
 /** La suma de la compra, siempre a la vista: si se compensa, cuánto sobra o falta y qué recibe el vendedor. */
-function Suma({ compra, calculo, pago }) {
+function Suma({ compra, periodo, calculo, pago, editable }) {
   const v = veredicto(compra, reglaDe(liquidacionDe(calculo, compra.primera)));
   const Icono = ICONO[v.tono] ?? IconInfo;
   const comparacion = comparacionDe(compra);
   return (
     <footer className={`compra__resultado compra__resultado--${v.tono} hoja__suma`} aria-label="Resultado de la compra" data-recorrido="caso-pago">
       {!comparacion && <span key={v.tono} className="compra__sello" aria-hidden="true"><Icono className="icono" /></span>}
-      <div aria-live="polite"><h3>{v.titulo}</h3><p>{v.texto}</p></div>
+      <div aria-live="polite"><h3>{v.titulo}</h3><p>{v.texto}</p>{editable && seAjusta(compra, calculo) && <DescuentoDeLaCompra compra={compra} periodo={periodo} calculo={calculo} cliente={clienteDe(compra)} />}</div>
       {comparacion && <Comparacion datos={comparacion} />}
       <dl className="hoja__montos">
         <div><dt>Suma del sobreprecio</dt><dd className={contra(compra.resultado)}>{soles(compra.resultado)}</dd></div>
@@ -249,6 +251,7 @@ export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuel
         </div>
         {editable && <p className="nota">{porRevisar ? `${porRevisar} de ${compra.ventas.length} por revisar` : 'Compra revisada'}</p>}
         {editable && linea.tipoDoc !== 'NC' && <Boton onClick={() => setUnir({})} data-recorrido="unir-compra">Unir con otra compra</Boton>}
+        <CambiosDeLaCompra compra={compra} cliente={clienteDe(compra)} />
         <Boton icono={IconBuscar} onClick={() => onPreguntar()} data-recorrido="preguntar">Preguntar sobre esta compra</Boton>
       </header>
       <div className="hoja__cuerpo">
@@ -268,7 +271,7 @@ export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuel
         {pago && perfil.detalleCompleto && <PagoDeLaCompra op={pago} />}
         <Notas compra={compra} calculo={calculo} />
       </div>
-      <Suma compra={compra} calculo={calculo} pago={pago} />
+      <Suma compra={compra} periodo={periodo} calculo={calculo} pago={pago} editable={editable} />
       {/* El panel se dibuja fuera de la hoja, pero sus gestos llegan a ella por React: sin esto, deslizar en él cambiaría de compra. */}
       <span onPointerDown={detener} onWheel={detener}><PanelUnir abierto={Boolean(unir)} inicial={unir?.clave} compra={compra} periodo={periodo} calculo={calculo} onCerrar={() => setUnir(null)} onUnir={acciones.unir} /></span>
     </section>

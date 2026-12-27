@@ -3,28 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { buscarCambios, GRUPOS, leerHistorial } from '../domain/historial.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { useConsulta } from '../lib/consulta.js';
-import { exacto, fecha, fechaHora, soles } from '../lib/formato.js';
+import { fecha, fechaHora, soles } from '../lib/formato.js';
 import { IconBuscar, IconHistorial } from '../lib/icons.js';
 import { rutaDe } from '../navigation.js';
 import { useDatos, usePeriodo } from '../store/DatosContext.jsx';
 import { BarraLista, Busqueda, FiltroLista } from '../ui/lista.jsx';
+import { MotivoDelCambio } from './ajustes.jsx';
+import { textoCambio } from './textosCambio.js';
 import { Boton, DataTable, EmptyState, PageHeader, Region, SinDato } from '../ui/ui.jsx';
-
-const FORMATO = {
-  monto: soles,
-  numero: (n) => exacto(n),
-  porcentaje: (n) => `${exacto(n)} %`,
-  fecha,
-  'si-no': (v) => (v ? 'Sí' : 'No'),
-  texto: (t) => ({ activo: 'Activo', retirado: 'Retirado' })[t] ?? String(t),
-};
-
-/** «Precio real: de S/ 40,00 a S/ 42,00». Sin valor anterior solo se muestra el nuevo. */
-function textoCambio({ nombre, tipo, antes, ahora }) {
-  const v = (x) => FORMATO[tipo](x);
-  if (ahora === null) return `${nombre}: se quitó ${v(antes)}`;
-  return antes === null ? `${nombre}: ${v(ahora)}` : `${nombre}: de ${v(antes)} a ${v(ahora)}`;
-}
 
 const DESTINOS = { vendedores: 'Ver vendedor', equipo: 'Ver vendedor', locales: 'Ver locales', productos: 'Ver producto', reglas: 'Ver reglas', carga: 'Ver carga', reportes: 'Ver reportes', revisar: 'Ver ventas' };
 const textoDestino = ({ destino }) => (destino.linea ? 'Ver venta' : destino.modulo === 'productos' && !destino.producto ? 'Ver catálogo' : DESTINOS[destino.modulo]);
@@ -40,11 +26,13 @@ const COLUMNAS = [
         {(f.sobre?.detalle || f.sobre?.desde) && <span className="nota">{f.sobre.desde ? `Desde el ${fecha(f.sobre.desde)}` : f.sobre.detalle}</span>}
       </span>
     ) },
-  { id: 'detalle', titulo: 'Valores', valor: (f) => f.cambios.length,
-    celda: (f) => (f.cambios.length || f.notas.length ? (
+  { id: 'detalle', titulo: 'Valores y motivo', valor: (f) => f.cambios.length,
+    celda: (f) => (f.cambios.length || f.notas.length || f.ajuste || f.motivo ? (
       <span className="celda-doble celda-cambio">
         {f.cambios.map((c) => <span key={c.dato}>{textoCambio(c)}</span>)}
         {f.notas.map((n) => <span key={n} className="nota">{n}</span>)}
+        {/* El motivo se escribe en la misma fila, sin abrir lo que se cambió. */}
+        {(f.ajuste || f.motivo) && <span role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><MotivoDelCambio cambio={f} /></span>}
       </span>
     ) : <SinDato texto="Sin valores" />) },
   { id: 'efecto', titulo: 'Cambio en el pago', alinear: 'fin', valor: (f) => (f.efecto ? f.efecto.despues - f.efecto.antes : 0),
@@ -65,30 +53,35 @@ export default function Historial() {
   const q = params.get('q') ?? '';
   const tipo = params.get('tipo') ?? '';
   const vendedor = params.get('vendedor') ?? '';
+  const motivo = params.get('motivo') ?? '';
 
   // Un registro sin periodo se muestra en todos.
   const filas = useMemo(() => leerHistorial(datos).filter((f) => !f.periodo || f.periodo === periodo.id), [datos, periodo.id]);
   const deTipo = (f, id) => !id || f.grupo === id;
   const deVendedor = (f, codigo) => !codigo || f.vendedor === codigo;
+  // Solo a un ajuste le puede faltar el motivo: una carga o una venta revisada no lo necesitan.
+  const deMotivo = (f, id) => !id || (id === 'con' ? f.conMotivo : f.ajuste && !f.conMotivo);
   const contar = (cumple) => filas.filter(cumple).length;
-  const tipos = [{ id: '', nombre: 'Todos', cantidad: contar((f) => deVendedor(f, vendedor)) },
-    ...GRUPOS.map((g) => ({ ...g, cantidad: contar((f) => f.grupo === g.id && deVendedor(f, vendedor)) })).filter((g) => g.cantidad || g.id === tipo)];
+  const tipos = [{ id: '', nombre: 'Todos', cantidad: contar((f) => deVendedor(f, vendedor) && deMotivo(f, motivo)) },
+    ...GRUPOS.map((g) => ({ ...g, cantidad: contar((f) => f.grupo === g.id && deVendedor(f, vendedor) && deMotivo(f, motivo)) })).filter((g) => g.cantidad || g.id === tipo)];
   const codigos = [...new Set([...filas.map((f) => f.vendedor), vendedor].filter(Boolean))];
-  const vendedores = [{ id: '', nombre: 'Todos', cantidad: contar((f) => deTipo(f, tipo)) },
-    ...codigos.map((codigo) => ({ id: codigo, nombre: datos.vendedores.find((v) => v.codigo === codigo)?.nombre ?? `Código ${codigo}`, cantidad: contar((f) => f.vendedor === codigo && deTipo(f, tipo)) }))
+  const vendedores = [{ id: '', nombre: 'Todos', cantidad: contar((f) => deTipo(f, tipo) && deMotivo(f, motivo)) },
+    ...codigos.map((codigo) => ({ id: codigo, nombre: datos.vendedores.find((v) => v.codigo === codigo)?.nombre ?? `Código ${codigo}`, cantidad: contar((f) => f.vendedor === codigo && deTipo(f, tipo) && deMotivo(f, motivo)) }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))];
-  const visibles = buscarCambios(filas.filter((f) => deTipo(f, tipo) && deVendedor(f, vendedor)), q);
-  const quitar = () => cambiar({ q: '', tipo: '', vendedor: '' });
+  const motivos = [['', 'Todos'], ['con', 'Con motivo'], ['sin', 'Ajustes sin motivo']].map(([id, nombre]) => ({ id, nombre, cantidad: contar((f) => deMotivo(f, id) && deTipo(f, tipo) && deVendedor(f, vendedor)) }));
+  const visibles = buscarCambios(filas.filter((f) => deTipo(f, tipo) && deVendedor(f, vendedor) && deMotivo(f, motivo)), q);
+  const quitar = () => cambiar({ q: '', tipo: '', vendedor: '', motivo: '' });
 
   return (
     <div className="pagina">
       <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Historial de cambios" />
       {filas.length > 0 && (
         <BarraLista etiqueta="Filtros del historial" visibles={visibles.length} total={filas.length} unidad={['cambio', 'cambios']}
-          filtrada={Boolean(q || tipo || vendedor)} onQuitar={quitar}>
+          filtrada={Boolean(q || tipo || vendedor || motivo)} onQuitar={quitar}>
           <Busqueda etiqueta="Buscar un cambio" ejemplo="Documento, producto o motivo" valor={q} onCambio={(texto) => cambiar({ q: texto })} />
           <FiltroLista etiqueta="Tipo" valor={tipo} onCambio={(id) => cambiar({ tipo: id })} opciones={tipos} data-recorrido="historial-filtros" />
           <FiltroLista etiqueta="Vendedor" valor={vendedor} onCambio={(id) => cambiar({ vendedor: id })} opciones={vendedores} />
+          <FiltroLista etiqueta="Motivo" valor={motivo} onCambio={(id) => cambiar({ motivo: id })} opciones={motivos} data-recorrido="historial-motivo" />
         </BarraLista>
       )}
       <Region desplazable className="historial" data-recorrido="historial-tabla">

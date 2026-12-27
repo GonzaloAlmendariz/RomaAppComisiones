@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { calcularPeriodo } from './calculo.js';
 import { compraCompleta, comprasDelPeriodo, comprasParaUnir, obsequioPosible, resumirCompra } from './compras.js';
 import { datosDemo } from './demo.js';
-import { corregirLinea, separarDeCompra, unirACompra } from '../store/mutators.js';
+import { resultadoDeVenta } from './resultadoVenta.js';
+import { seguimientoDelSobreprecio } from './sobreprecio.js';
+import { ajustarDescuento, corregirLinea, separarDeCompra, unirACompra } from '../store/mutators.js';
 
 const ID = '2026-09';
 /** ventas: [id, documento, cliente, precio de venta, precio real, más datos]. Todas pagan S/ 1 por unidad. */
@@ -96,4 +98,35 @@ test('una venta excluida o sin precio real se ve y no cuenta en el resultado', (
   const v = (id, sobreprecio, mas) => ({ id, codigoVendedor: '02', fecha: '2026-09-01', tipoDoc: 'BV', serie: 'B1', numero: '1', total: 1000, comision: 100, precioReal: 900, estado: 'calculada', sobreprecio, ...mas });
   const r = resumirCompra('x', [v('a', -300), v('b', 100), v('c', 900, { estado: 'excluida' }), v('d', null, { precioReal: null })]);
   assert.deepEqual([r.ventas.length, r.compensacion, r.falta, r.total, r.sinComparar.map((l) => l.id)], [4, 'parcial', 200, 3000, ['d']]);
+});
+
+test('la encargada ajusta cuánto se descuenta por una compra y la empresa asume el resto', () => {
+  const ventas = [['espejo', '1', 'A1', 9000, 13000], ['mueble', '1', 'A1', 15000, 14000]];
+  const { c, liq, linea } = calcular(ventas);
+  const compra = compraCompleta(c.lineas, linea('espejo'));
+  assert.deepEqual([compra.sinCubrir, compra.falta, compra.asumido, liq.sinCompensar], [3000, 3000, 0, 3000]);
+
+  const ajustar = (descontar) => ajustarDescuento(ID, compra.clave, { descontar, faltaba: 3000, motivo: 'Autorizado por gerencia' });
+  const parte = calcular(ventas, ajustar(1000));
+  const ajustada = compraCompleta(parte.c.lineas, parte.linea('espejo'));
+  assert.deepEqual([ajustada.falta, ajustada.asumido, ajustada.resultado, parte.liq.sinCompensar], [1000, 2000, -3000, 1000]);
+  // El seguimiento por venta y el resultado de cada una suman lo mismo que la liquidación.
+  const suyas = parte.c.lineas.filter((l) => l.codigoVendedor === '02');
+  const s = seguimientoDelSobreprecio(suyas);
+  assert.deepEqual([s.compensado, s.asumido, s.porDescontar], [1000, 2000, 1000]);
+  assert.equal(resultadoDeVenta(parte.linea('espejo'), parte.c.lineas, parte.liq).asumido, 2000);
+
+  assert.equal(calcular(ventas, ajustar(0)).liq.sinCompensar, 0);
+  assert.equal(calcular(ventas, (d) => ajustarDescuento(ID, compra.clave, null)(ajustar(0)(d))).liq.sinCompensar, 3000);
+});
+
+test('si la compra cambia después del ajuste, solo se asume lo que se había decidido', () => {
+  const clave = compraCompleta(calcular([juego[0]]).c.lineas, calcular([juego[0]]).linea('espejo')).clave;
+  const con = (ventas) => calcular(ventas, ajustarDescuento(ID, clave, { descontar: 1000, faltaba: 4000, motivo: 'Movilidad' })).liq.sinCompensar;
+  assert.equal(con([juego[0]]), 1000);
+  // Falta S/ 10 más: lo nuevo se descuenta.
+  assert.equal(con([juego[0], ['balde', '1', 'A1', 4000, 5000]]), 2000);
+  // Falta menos de lo que se asumía: no queda nada por descontar, y tampoco se paga de más.
+  assert.equal(con([juego[0], ['balde', '1', 'A1', 7000, 5000]]), 0);
+  assert.equal(con(juego), 0);
 });

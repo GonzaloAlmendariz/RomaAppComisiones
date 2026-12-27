@@ -485,3 +485,20 @@
   .pagina--completa .encabezado__acciones { margin-block-start: 0; }
   .pagina--completa .revision-completa { row-gap: var(--espacio-2); }
 }
+
+/* ───────── Ajustes con motivo ───────── */
+.hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; }
+@media (max-width: 70rem) { .hoja__suma.compra__resultado:has(> .comparacion):has(> div > .boton) { grid-template-columns: minmax(0, 1fr) auto; } }
+.hoja__suma > div > .boton { margin-block-start: var(--espacio-1); }
+.compra__ajuste { grid-column: 1 / -1; }
+.motivo-cambio { display: flex; flex-wrap: wrap; align-items: end; gap: var(--espacio-2); white-space: normal; }
+.motivo-cambio > .boton { white-space: nowrap; }
+form.motivo-cambio { min-inline-size: calc(var(--espacio-9) * 4); }
+.motivo-cambio > p { flex-basis: 100%; text-wrap: pretty; }
+.motivo-cambio > .campo { flex: 1 1 calc(var(--espacio-9) * 3); }
+.motivo-cambio__anterior { display: block; }
+.cambios { margin: 0; padding: 0; list-style: none; display: grid; }
+.cambios > li { display: grid; gap: var(--espacio-1); padding-block: var(--espacio-4); border-block-end: 1px solid var(--color-borde); font-variant-numeric: tabular-nums; }
+.cambios > li:last-child { border-block-end: 0; }
+.cambios h3 { margin: 0; font-size: var(--texto-cuerpo); font-weight: var(--peso-fuerte); }
+.compra__otras { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }

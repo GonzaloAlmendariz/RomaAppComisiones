@@ -56,6 +56,7 @@ proceso: si ella usa otra palabra, se cambia aquí y se aplica en toda la app.
 | Aumento del precio base por forma de pago | Recargo | factor, multiplicador | Rige con tarjeta y Cálidda |
 | Regla o dato deducido que nadie validó | Por confirmar (dato), provisional (total) | estimado, tentativo, borrador | Se quita con «Confirmar reglas» o «Confirmar producto» |
 | Cualquier cambio manual a un monto | Ajuste | override, corrección forzada | |
+| Parte del descuento de una compra que no paga el vendedor | La empresa asume | condonado, perdonado, exonerado | Se decide con "Ajustar el descuento" y lleva motivo |
 | Cálculo final de un vendedor en un periodo | Liquidación | settlement, cierre de vendedor | |
 | Archivo ya hecho, con una hoja por vendedor y su pago al pie | Excel de comisiones | planilla, histórico | |
 | Monto final | Total a pagar | neto, payout | Palabra del Excel |
