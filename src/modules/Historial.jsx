@@ -89,7 +89,7 @@ export default function Historial() {
           onSeleccionar={(_, { destino: { modulo, ...consulta } }) => navegar(rutaDe(modulo, consulta))}
           vacio={filas.length
             ? (
-              <EmptyState icono={IconBuscar} titulo={q ? `Ningún cambio coincide con "${q}"` : 'Ningún cambio con estos filtros'} accion={<Boton onClick={quitar}>Quitar filtros</Boton>} />
+              <EmptyState icono={IconBuscar} titulo={q ? `Ningún cambio coincide con "${q}"` : motivo === 'sin' ? 'Todos los ajustes tienen su motivo' : 'Ningún cambio con estos filtros'} accion={<Boton onClick={quitar}>Quitar filtros</Boton>} />
             ) : (
               <EmptyState icono={IconHistorial} titulo="Sin cambios en el periodo">
                 Aquí quedan las correcciones, los ajustes de cuotas y descuentos, los precios y las cargas de ventas.

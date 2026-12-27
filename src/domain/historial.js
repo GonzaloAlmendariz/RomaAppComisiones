@@ -3,7 +3,7 @@
 // datos (sin persona, periodo ni montos anteriores): se muestran con lo que tienen. Funciones puras.
 
 import { buscar } from './catalogo.js';
-import { fechaHora } from '../lib/formato.js';
+import { fechaHora, nombrePropio } from '../lib/formato.js';
 import { localesDe, localesDelVendedor, vendedoresDelLocal } from './locales.js';
 import { CAMPOS_VIGENCIA, preciosEnFecha, productosDelPeriodo } from './listasPrecios.js';
 
@@ -345,7 +345,7 @@ export function leerHistorial(datos) {
         ...fila,
         vendedor: venta?.codigoVendedor ?? null,
         sobre: venta
-          ? { nombre: DE_LA_COMPRA.has(e.accion) ? `Compra de ${venta.cliente || 'un cliente sin nombre'}` : venta.descripcion, detalle: varias ? `${e.lineas.length} ventas` : `Documento ${venta.serie}-${venta.numero}, ${nombreVendedor(venta.codigoVendedor)}` }
+          ? { nombre: DE_LA_COMPRA.has(e.accion) ? `Compra de ${nombrePropio(venta.cliente) || 'un cliente sin nombre'}` : venta.descripcion, detalle: varias ? `${e.lineas.length} ventas` : `Documento ${venta.serie}-${venta.numero}, ${nombreVendedor(venta.codigoVendedor)}` }
           : { nombre: 'Venta que ya no está en los datos', detalle: '' },
         destino: venta ? { modulo: 'vendedores', codigo: venta.codigoVendedor, periodo, vista: 'lineas', linea: varias ? '' : venta.id } : { modulo: 'revisar', periodo },
       }];
