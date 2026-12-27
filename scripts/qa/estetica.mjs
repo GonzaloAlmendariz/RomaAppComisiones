@@ -91,8 +91,9 @@ function medir() {
     // Alturas de control en la escalera.
     const esControl = el.matches('.boton, .boton-icono, .filtro-lista__boton, .filtro-segmentos, .campo__control, .selector, .selector-periodo__boton, .segmentado, .interruptor__boton, .riel__enlace, .pestana, .aviso__accion, .filtro--busqueda, .acceso')
       && !el.matches('.tabla__orden');
-    if (esControl && r.height <= 48 && !ALTOS.some((x) => Math.abs(x - r.height) <= 1)) {
-      hallazgos.push({ tipo: 'alto', detalle: `${describir(el)} mide ${Math.round(r.height)} px de alto, fuera de la escalera ${ALTOS.join('/')}` });
+    const alto = r.height / (el.currentCSSZoom ?? 1); // con "Letra grande" se mide el alto de diseño
+    if (esControl && alto <= 48 && !ALTOS.some((x) => Math.abs(x - alto) <= 1)) {
+      hallazgos.push({ tipo: 'alto', detalle: `${describir(el)} mide ${Math.round(alto)} px de alto, fuera de la escalera ${ALTOS.join('/')}` });
     }
 
     // Contraste del texto sobre su fondo real.

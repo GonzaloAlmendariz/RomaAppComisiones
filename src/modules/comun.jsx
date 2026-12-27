@@ -346,7 +346,8 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
   const retirarConsulta = () => mutate(todos(quitarConsulta(idPeriodo, linea.id), registrar({ accion: 'quitar-consulta', linea: linea.id })),
     { mensaje: `Quitaste la consulta de ${desc}.`, volver });
 
-  const accionesDisponibles = () => {
+  /** @param aceptar texto del botón que da la venta por revisada */
+  const accionesDisponibles = (aceptar = 'Marcar como revisada') => {
     const variante = (id) => (id === recomendada ? 'primario' : 'secundario');
     const lista = [];
     if (recomendada === 'vendedor') {
@@ -380,8 +381,9 @@ export function useRevision({ linea, periodo, calculo, editable, onResuelta }) {
             Sí cuenta
           </Boton>
         ) : (
-          <Boton variante={variante('revisada')} icono={IconMarcarRevisada} onClick={() => decidir('marcar-revisada', marcarRevisada(idPeriodo, linea.id), `Marcaste como revisada ${desc}.`)}>
-            Marcar como revisada
+          <Boton variante={variante('revisada')} icono={IconMarcarRevisada} aria-label={aceptar === 'Marcar como revisada' ? undefined : `${aceptar}, marcar como revisada ${linea.descripcion}`}
+            onClick={() => decidir('marcar-revisada', marcarRevisada(idPeriodo, linea.id), `Marcaste como revisada ${desc}.`)}>
+            {aceptar}
           </Boton>
         )
       ) });

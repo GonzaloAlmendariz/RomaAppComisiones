@@ -129,7 +129,7 @@ const TAREAS = [
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Abre la primera compra', texto: 'En "Por revisar" están todas las compras del periodo. La columna "Observaciones" dice cuáles necesitan tu decisión. Haz clic en "Revisar" en cualquier fila.' },
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Mira la compra', texto: 'Arriba está el sobreprecio de cada producto y la suma de la compra. Si el producto elegido tiene una observación, el recuadro amarillo dice cuál es y qué conviene hacer.' },
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'acciones-venta', titulo: 'Decide', texto: 'Si la venta está bien, "Marcar como revisada". Si un monto está mal, "Corregir montos". Si no corresponde comisión, "Excluir venta". Después se abre el producto siguiente.' },
-      { modulo: 'revisar', en: 'ampliar', titulo: 'Revisa vendedor por vendedor', texto: 'Con "Revisar en pantalla completa" ves una compra a la vez, con todos sus datos, y pasas de un vendedor a otro.' },
+      { modulo: 'revisar', en: 'ampliar', titulo: 'Revisa vendedor por vendedor', texto: 'Con "Revisar en pantalla completa" ves una compra a la vez, con una fila por producto y la suma al pie, y pasas de un vendedor a otro.' },
     ],
   },
   {
@@ -452,7 +452,7 @@ const TAREAS = [
     titulo: 'Ver la compra completa de un cliente', resumen: 'Ves todo lo que llevó ese día, en una o varias boletas, y si unos productos compensan a otros.', falta: conVenta,
     pasos: [
       { modulo: 'revisar', consulta: (c) => ({ linea: c.venta }), en: 'inspector', titulo: 'Abre la compra', texto: 'Al abrir una fila ves todos los productos de la compra, con el precio de venta, el precio real y el sobreprecio de cada uno. Arriba dice si la compra se compensa.' },
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Aquí se revisa una compra a la vez. Cada venta muestra sus precios y su cuenta. Con "Revisar esta venta" decides sobre ella.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'caso-compra', titulo: 'Revísala en pantalla completa', texto: 'Hay una fila por producto y la suma queda al pie. Si son varios documentos, cada uno dice cuánto suma o resta. Haz clic en un producto para decidir sobre él.' },
     ],
   },
   {
@@ -517,7 +517,7 @@ const TAREAS = [
     pasos: [
       { modulo: 'revisar', en: 'ampliar', titulo: 'Abre la pantalla completa', texto: 'En "Por revisar", haz clic en "Revisar en pantalla completa".' },
       { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-vendedores', titulo: 'Elige al vendedor', texto: 'Arriba ves cuántas ventas le faltan a cada uno. La revisión sigue con el siguiente cuando termines.' },
-      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'A la derecha está el producto que revisas, con su sobreprecio y las mismas decisiones que en la lista. Al elegir una, se abre el producto que sigue.' },
+      { modulo: 'revisar', consulta: () => ({ vista: 'completa' }), en: 'caso-decision', titulo: 'Decide y sigue', texto: 'Bajo el producto elegido están las decisiones. Si todo es correcto, haz clic en "Está bien" y se abre el que sigue. Con "Ver todo el detalle" aparecen el cálculo y otras ventas del producto.' },
     ],
   },
   {
@@ -543,6 +543,13 @@ const TAREAS = [
       { modulo: 'inicio', en: 'sin-terminar', titulo: 'Mira el trabajo sin terminar', texto: 'El Inicio muestra lo que dejaste escrito sin guardar y las consultas sin respuesta. Haz clic en "Continuar". Si no aparece esa sección, no quedó nada pendiente.' },
       { modulo: 'revisar', en: 'motivos', titulo: 'Busca el borrador', texto: 'En "Por revisar", la compra dice "Con borrador". También puedes elegirlo en el filtro.' },
       { modulo: 'revisar', en: 'tabla-revisar', titulo: 'Continúa', texto: 'Abre la venta y haz clic en "Continuar". Si ya no lo necesitas, usa "Descartar borrador".' },
+    ],
+  },
+  {
+    id: 'preguntar-ventas', grupo: 'revision', dice: ['preguntar sobre las ventas', 'hacer una pregunta sobre una compra', 'quién vendió por debajo del precio real', 'resolver una pregunta de una venta', 'usar el buscador', 'buscar en todas las ventas'],
+    titulo: 'Buscar o preguntar sobre las ventas', resumen: 'Escribes una pregunta y ves la respuesta con las compras que corresponden.', falta: conVentas,
+    pasos: [
+      { modulo: 'revisar', en: 'buscador', titulo: 'Abre el buscador', texto: 'Haz clic en "Buscar o preguntar". Escribe un cliente, un producto, una boleta, una fecha o una pregunta, por ejemplo "compras de Ana que no se compensan". Con "Abrir compra" vas a la que buscas.' },
     ],
   },
   {

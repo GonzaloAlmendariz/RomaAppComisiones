@@ -162,7 +162,9 @@ function medir() {
   // Texto que se sale de su contenedor, o cortado sin forma de leerlo.
   for (const el of visibles) {
     if (el.tagName === 'text') continue;
-    const padre = el.parentElement;
+    // Un padre con display: contents no tiene caja: se mide contra el siguiente.
+    let padre = el.parentElement;
+    while (padre && getComputedStyle(padre).display === 'contents') padre = padre.parentElement;
     if (!padre) continue;
     const r = rect.get(el);
     const p = padre.getBoundingClientRect();

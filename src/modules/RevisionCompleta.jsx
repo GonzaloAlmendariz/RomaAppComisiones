@@ -1,5 +1,5 @@
-// Revisión a pantalla completa. Se lee de arriba abajo y de izquierda a derecha: el vendedor, sus compras, la compra
-// elegida con todos sus productos y la decisión sobre el producto elegido. Las acciones son las mismas del panel lateral.
+// Revisión a pantalla completa. Se lee de arriba abajo y de izquierda a derecha: el vendedor, sus compras y la hoja de la
+// compra elegida (HojaCompra.jsx). Las acciones son las mismas del panel lateral.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
@@ -7,27 +7,21 @@ import { useNavigate } from 'react-router-dom';
 import { conteoPorEstado, progresoRevision } from '../domain/analisis.js';
 import { ESTADO_LINEA, faltaRevisar } from '../domain/calculo.js';
 import { compraDe, porCompra, resumirCompra } from '../domain/compras.js';
-import { casosPorVendedor, casoSiguiente, comprobarCaso, primerCaso, vendedorSiguiente } from '../domain/caso.js';
+import { casosPorVendedor, casoSiguiente, primerCaso, vendedorSiguiente } from '../domain/caso.js';
 import { enConsulta } from '../domain/consultas.js';
-import { contextoDeVenta } from '../domain/contexto.js';
-import { explicarVenta } from '../domain/explicacion.js';
 import { nombrePeriodo } from '../domain/periodo.js';
 import { fecha, fechaCorta, nombrePropio, numero, plural, soles } from '../lib/formato.js';
-import { IconComision, IconConsulta, IconCorregir, IconDocumento, IconExcluir, IconFecha, IconIr, IconMarcarRevisada, IconPerfil, IconPrecio, IconProducto, IconRegla, IconRevisar, IconSiguiente, IconVendedor, IconVolver } from '../lib/icons.js';
+import { IconConsulta, IconCorregir, IconExcluir, IconIr, IconMarcarRevisada, IconRevisar, IconSiguiente, IconVolver } from '../lib/icons.js';
 import { PASO_CAMBIO } from '../lib/movimiento.js';
 import { rutaDe } from '../navigation.js';
-import { excluirLinea } from '../store/mutators.js';
-import { useDatos, useEfecto } from '../store/DatosContext.jsx';
+import { usePerfil } from '../store/PerfilContext.jsx';
 import { useBorradoresDeVentas } from '../store/useBorrador.js';
-import { CuentaVenta } from '../ui/cuenta.jsx';
 import { sinMovimiento } from '../ui/movimiento.js';
-import { Boton, Chip, EmptyState, Ficha, Monto, PageHeader } from '../ui/ui.jsx';
+import { Boton, EmptyState, Ficha, Monto, PageHeader } from '../ui/ui.jsx';
 import { Avatar, BarraSegmentada, Medidor } from '../ui/viz.jsx';
-import { CompararVenta } from './apoyoRevision.jsx';
-import { Antecedentes } from './antecedentes.jsx';
-import { DetalleCorreccion, NotaRevisada, useRevision } from './comun.jsx';
-import { clienteDe, CompraDelCaso, confirmables, faltaPrecioReal, ObsequioDeLaCompra, ProductoEnRevision, SugerenciaDeUnir } from './compra.jsx';
-import { datoDelCaso, ESTADO_DATO, recomendar, resumenDatos } from './textosCaso.js';
+import { useBuscador } from './Buscador.jsx';
+import { clienteDe, confirmables, faltaPrecioReal } from './compra.jsx';
+import { HojaCompra } from './HojaCompra.jsx';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 
@@ -123,117 +117,6 @@ function ListaDeCompras({ cerrado, compras, lineas, indice, borradores, onIr }) 
           );
         })}
       </ol>
-    </div>
-  );
-}
-
-const ICONO_DATO = { vendedor: IconVendedor, cliente: IconPerfil, fecha: IconFecha, documento: IconDocumento, producto: IconProducto, precioReal: IconRegla, precioVenta: IconPrecio, comision: IconComision };
-const TONO_DATO = { falta: 'peligro', confirmar: 'advertencia', resuelto: 'exito', espera: 'neutro' };
-
-function DatosDelCaso({ linea, vendedor }) {
-  const datos = comprobarCaso(linea);
-  return (
-    <section className="caso-bloque" aria-labelledby="caso-datos">
-      <div className="caso-bloque__cabecera">
-        <h3 id="caso-datos">Datos de la venta</h3>
-        <span className="nota">{resumenDatos(datos)}</span>
-      </div>
-      <ul className="caso-datos">
-        {/* El cliente ya está en la cabecera: aquí solo si hay que decidir algo sobre él. */}
-        {datos.filter((d) => d.id !== 'cliente' || d.estado !== 'completo').map((d) => {
-          const Icono = ICONO_DATO[d.id];
-          const [nombre, valor] = datoDelCaso(d, linea, { vendedor });
-          return (
-            <li key={d.id} className={`caso-dato caso-dato--${d.estado}`}>
-              <Icono className="icono" aria-hidden="true" />
-              <span className="caso-dato__nombre">{nombre}</span>
-              <strong>{valor}</strong>
-              {d.estado === 'completo'
-                ? <span className="caso-dato__completo"><IconMarcarRevisada className="icono" aria-hidden="true" /><span className="solo-lectores">{ESTADO_DATO.completo}</span></span>
-                : <Chip tono={TONO_DATO[d.estado]}>{ESTADO_DATO[d.estado]}</Chip>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-/** Lo que recibe el vendedor con la venta y sin ella, antes de decidir. */
-function EfectoDelCaso({ linea, periodo, calculo, nombre }) {
-  const excluida = linea.estado === ESTADO_LINEA.EXCLUIDA;
-  const efecto = useEfecto(calculo, periodo.id, excluirLinea(periodo.id, linea.id, !excluida), `${linea.id}|${excluida}`);
-  const total = calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor)?.totalAPagar ?? 0;
-  const despues = efecto?.vendedores.get(linea.codigoVendedor)?.despues;
-  return (
-    <p className="caso-efecto" data-recorrido="caso-efecto" aria-live="polite">
-      {despues !== undefined && <>{excluida ? 'Si se incluye' : 'Si se excluye'}, el pago de {nombre} en el periodo {despues === total ? <>sigue en <strong>{soles(total)}</strong></> : <>pasa de {soles(total)} a <strong>{soles(despues)}</strong></>}.</>}
-    </p>
-  );
-}
-
-/** Qué hacer con la compra y con el producto elegido, o el formulario que se está llenando. */
-function Decision({ linea, compra, periodo, calculo, editable, nombre, onResuelta, onUnir }) {
-  const { consultando, corrigiendo, motivos, recomendada, accionesDisponibles, borradores, formularioConsulta, consulta, formularioCorreccion, panelProducto, motivo } = useRevision({ linea, periodo, calculo, editable, onResuelta });
-  const escribiendo = Boolean(consultando || corrigiendo);
-  const pendiente = editable && faltaRevisar(linea);
-  const porRevisar = editable ? compra.ventas.filter(faltaRevisar).length : 0;
-  const consejos = pendiente ? motivos : [];
-  const acciones = editable && !escribiendo ? accionesDisponibles() : [];
-  // Lo recomendado va como botón. Lo demás, en una lista con menos peso.
-  const principales = acciones.filter((a) => a.id === recomendada);
-  const una = ({ id, boton }) => <span key={id} data-accion={id} className={id === recomendada ? 'accion-recomendada' : undefined}>{boton}</span>;
-  return (
-    <aside className="caso-decision" aria-label="Decisión" data-recorrido="caso-decision">
-      <header><h2>Decisión</h2>{editable && compra.ventas.length > 1 && <p className="nota">{porRevisar ? `${porRevisar} de ${compra.ventas.length} productos por revisar` : 'Compra revisada'}</p>}</header>
-      {editable && !escribiendo && <SugerenciaDeUnir compra={compra} linea={linea} calculo={calculo} onUnir={onUnir} />}
-      <section className="caso-paso" aria-label="Decisión sobre el producto">
-        <ProductoEnRevision compra={compra} linea={linea} />
-        {borradores}
-        {formularioConsulta}
-        {formularioCorreccion}
-        {!escribiendo && <ObsequioDeLaCompra linea={linea} periodo={periodo} calculo={calculo} editable={editable} onResuelta={onResuelta} />}
-        {!escribiendo && consejos.map((o) => <p key={o}>{recomendar(o, compra, linea)}</p>)}
-        {editable && !escribiendo && (
-          <div className="caso-acciones">
-            {principales.map(una)}
-            <div className="caso-acciones__otras" role="group" aria-label="Otras decisiones">{acciones.filter((a) => !principales.includes(a)).map(una)}</div>
-          </div>
-        )}
-        {!escribiendo && motivo}
-        {!escribiendo && <Antecedentes linea={linea} periodo={periodo} />}
-        {!editable && <p className="nota">El periodo está cerrado y sus ventas no se pueden corregir.</p>}
-        {consulta}
-        {!escribiendo && <NotaRevisada linea={linea} />}
-        {!escribiendo && <DetalleCorreccion linea={linea} />}
-        {!escribiendo && editable && <EfectoDelCaso linea={linea} periodo={periodo} calculo={calculo} nombre={nombre} />}
-      </section>
-      {panelProducto}
-    </aside>
-  );
-}
-
-function Caso({ linea, periodo, calculo, editable, nombre, onResuelta, arrastre }) {
-  const { datos } = useDatos();
-  const [unir, setUnir] = useState(null);
-  const { compra } = useMemo(() => contextoDeVenta(calculo.lineas, linea), [calculo, linea]);
-  const vendedor = datos.vendedores.find((v) => v.codigo === linea.codigoVendedor);
-  return (
-    <div className="caso">
-      <article className="caso__detalle" tabIndex={-1} aria-labelledby="caso-titulo">
-        <header className="caso__cabecera" onPointerDown={arrastre}>
-          <h2 id="caso-titulo">{clienteDe(compra)}</h2>
-          <p>{compra.primera.tipoDoc === 'NC' ? 'Devolución' : 'Compra'} del {fecha(compra.fecha)}, {plural(compra.ventas.length, 'producto', 'productos')}{compra.documentos.length > 1 ? ` en ${compra.documentos.length} documentos` : ''}, <span className="caso__total">{soles(compra.total)}</span></p>
-        </header>
-        <CompraDelCaso compra={compra} linea={linea} periodo={periodo} calculo={calculo} editable={editable} unir={unir} onUnir={setUnir} />
-        <section key={linea.id} className="caso-detalle" aria-labelledby="caso-producto" data-recorrido="caso-datos">
-          <h3 id="caso-producto">Cálculo y otras ventas de {linea.descripcion}</h3>
-          <DatosDelCaso linea={linea} vendedor={vendedor} />
-          <CuentaVenta pasos={explicarVenta(linea)} />
-          <CompararVenta linea={linea} calculo={calculo} enCaso />
-        </section>
-      </article>
-      <Decision key={linea.id} linea={linea} compra={compra} onResuelta={onResuelta} periodo={periodo} calculo={calculo} editable={editable} nombre={nombre} onUnir={setUnir} />
     </div>
   );
 }
@@ -363,15 +246,26 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
     rueda.current = { suma: 0, hasta: e.timeStamp + 400 };
   };
 
+  const { perfil, guardar } = usePerfil();
+  const grande = perfil.letraGrande === true;
+  const buscador = useBuscador({ periodo, calculo, linea, onAbrir: ir });
+
   const encabezado = (
     <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Revisión compra por compra"
       volver={<button type="button" className="enlace-volver enlace-volver--boton" onClick={salir}><IconVolver className="icono" aria-hidden="true" />Volver a la lista</button>}
-      acciones={filtro && <Boton onClick={onQuitarFiltro}>{`Quitar filtro: ${filtro}`}</Boton>} />
+      acciones={(
+        <>
+          {filtro && <Boton onClick={onQuitarFiltro}>{`Quitar filtro: ${filtro}`}</Boton>}
+          {buscador.boton}
+          <Boton onClick={() => guardar({ letraGrande: !grande })} aria-pressed={grande}>Letra grande</Boton>
+        </>
+      )} />
   );
   if (!grupos.length && !linea) {
     return (
       <div className="pagina pagina--workbench pagina--completa">
         {encabezado}
+        {buscador.panel}
         <EmptyState icono={IconMarcarRevisada} titulo={filtro ? 'No hay ventas con ese filtro' : 'No hay ventas por revisar'}
           accion={<Boton variante="primario" onClick={salir}>Volver a la lista</Boton>} />
       </div>
@@ -380,7 +274,8 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
   return (
     <div className="pagina pagina--workbench pagina--completa">
       {encabezado}
-      <div className="revision-completa">
+      {buscador.panel}
+      <div className={cx('revision-completa', grande && 'revision-completa--grande')}>
         <Vendedores grupos={grupos} actual={grupo?.codigo} onElegir={irAVendedor} />
         <section className="caso-compras" aria-label="Compras">
           <div className="caso-navegacion">
@@ -406,7 +301,7 @@ export function RevisionCompleta({ periodo, calculo, params, cambiar, incluye, f
               drag="x" dragListener={false} dragControls={arrastre} dragSnapToOrigin dragElastic={0.6} dragConstraints={{ left: 0, right: 0 }} dragDirectionLock onDragEnd={alSoltar}
               onPointerDown={(e) => { if (e.pointerType !== 'mouse' && !e.target.closest('input, textarea, select')) arrastre.start(e); }}>
               {linea ? (
-                <Caso key={compraDe(linea)} linea={linea} periodo={periodo} calculo={calculo} editable={!cerrado} nombre={grupo?.nombre ?? nombres.get(linea.codigoVendedor) ?? ''}
+                <HojaCompra key={compraDe(linea)} linea={linea} periodo={periodo} calculo={calculo} editable={!cerrado} nombre={grupo?.nombre ?? nombres.get(linea.codigoVendedor) ?? ''} onBuscar={buscador.abrir}
                   onResuelta={comparando ? undefined : alResolver} arrastre={(e) => { if (e.pointerType === 'mouse' && e.button === 0) arrastre.start(e); }} />
               ) : (
                 <CierreVendedor grupo={grupo} siguiente={vendedorSiguiente(grupos, grupo.codigo)} calculo={calculo} periodo={periodo} onVendedor={irAVendedor} onPendientes={() => irAVendedor(grupo)} />

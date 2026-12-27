@@ -14,7 +14,7 @@ import { fecha, plural } from './formato.js';
 const SENTIDOS = [
   'cargar subir importar meter ingresar jalar traer',
   'quitar borrar eliminar sacar retirar',
-  'corregir arreglar cambiar modificar editar actualizar ajustar',
+  'corregir corrijo arreglar cambiar modificar editar actualizar ajustar',
   'mal equivocar confundir errar error incorrecto erroneo falla',
   'exportar descargar bajar imprimir pdf',
   'enviar mandar pasar entregar',
@@ -86,7 +86,7 @@ function indexar(tareas) {
 const INDICE = indexar(TAREAS_GUIA);
 
 /** true si a y b difieren en una letra: cambiada, de más, de menos o dos seguidas invertidas. */
-function casiIguales(a, b) {
+export function casiIguales(a, b) {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i += 1;

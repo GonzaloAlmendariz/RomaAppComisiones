@@ -251,6 +251,12 @@ export function rutas() {
       },
     },
     { id: 'completa', url: '/revisar?vista=completa' },
+    { id: 'completa-detalle', url: '/revisar?vista=completa', preparar: async (p) => { await p.getByRole('button', { name: 'Ver todo el detalle' }).click(); await p.locator('.hoja__detalle').waitFor(); } },
+    { id: 'completa-grande', url: '/revisar?vista=completa', preparar: async (p) => { await p.getByRole('button', { name: 'Letra grande' }).click(); } },
+    ...[['ejemplos', ''], ['porque', 'por qué queda así'], ['quien', 'quién vendió por debajo del precio real'], ['ventas', 'compras de luis que no se compensan'], ['precio', 'a qué precio se vendió el porcelanato'], ['nada', 'cómo corrijo un xilofono']].map(([id, texto]) => ({
+      id: `buscador-${id}`, url: '/revisar?vista=completa', dialogo: true,
+      preparar: async (p) => { await p.getByRole('button', { name: 'Buscar o preguntar' }).click(); await p.locator('.panel input').fill(texto); await p.waitForTimeout(400); },
+    })),
     {
       id: 'completa-unir', url: '/revisar?vista=completa&obs=SOBREPRECIO_NEGATIVO', dialogo: true,
       preparar: async (p) => { await p.getByRole('button', { name: 'Unir con otra compra' }).click(); await p.locator('.unir-compra__opcion').last().click(); await p.getByRole('button', { name: 'Unir compras' }).click(); },
@@ -283,7 +289,7 @@ export function rutas() {
       id: 'completa-decidida', url: '/revisar?vista=completa',
       preparar: async (p) => {
         await p.getByRole('button', { name: 'Excluir venta' }).click();
-        await p.locator('.caso').getByRole('link', { name: /^Cambiar / }).first().click();
+        await p.locator('.hoja__fila', { hasText: 'Excluido' }).locator('a').click();
         await p.getByRole('button', { name: /[Ii]ncluir/ }).waitFor();
       },
     },

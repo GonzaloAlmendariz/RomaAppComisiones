@@ -20,6 +20,7 @@ import { rutaDe } from '../navigation.js';
 import { ESPERA_CAUSA } from '../lib/movimiento.js';
 import { BotonCopiar, datosParaConsulta } from './apoyoRevision.jsx';
 import { colaDeVentas, documento, ReglasPorConfirmar } from './comun.jsx';
+import { useBuscador } from './Buscador.jsx';
 import { clienteDe, faltaPrecioReal } from './compra.jsx';
 import { useGrupoPorRevisar } from './gruposRevision.jsx';
 import { InspectorCompra } from './InspectorCompra.jsx';
@@ -141,6 +142,7 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   const filas = ordenarFilas(compras.filter((c) => c.pendientes.some(cumple)), columnas, orden);
   // La venta elegida puede haber salido de la lista (ya revisada): se sigue mostrando en el panel.
   const elegida = calculo.lineas.find((l) => l.id === idLinea) ?? null;
+  const buscador = useBuscador({ periodo, calculo, linea: elegida, onAbrir: (id) => cambiar({ linea: id }) });
   const idCompra = elegida && compraDe(elegida);
   /** Una compra se abre en su primera venta que cumple los filtros. */
   const abrir = (id) => cambiar({ linea: primeraPorRevisar(filas.find((c) => c.id === id)?.pendientes.filter(cumple) ?? [])?.id ?? '' });
@@ -169,7 +171,8 @@ function ListaPorRevisar({ periodo, calculo, params, cambiar }) {
   return (
     <div className="pagina pagina--workbench">
       <PageHeader antetitulo={nombrePeriodo(periodo)} titulo="Por revisar" estado={<ReglasPorConfirmar periodo={periodo} />}
-        acciones={pendientes.length > 0 && <Boton variante="primario" icono={IconAmpliar} onClick={ampliar} data-recorrido="ampliar">Revisar en pantalla completa</Boton>} />
+        acciones={<>{calculo.lineas.length > 0 && buscador.boton}{pendientes.length > 0 && <Boton variante="primario" icono={IconAmpliar} onClick={ampliar} data-recorrido="ampliar">Revisar en pantalla completa</Boton>}</>} />
+      {buscador.panel}
       {progreso.total > 0 && (
         <div className="franja-revision" key={periodo.id} data-recorrido="avance">
           <Insignia icono={IconRevisar} />

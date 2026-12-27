@@ -23,13 +23,13 @@ import { DetalleVenta } from './detalleVenta.jsx';
 import { porUnidad } from './textosCaso.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
-const nombreDe = (l) => `${TIPOS_DOC[l.tipoDoc]} ${l.serie}-${l.numero}`;
-const cuenta = (l) => l.estado !== ESTADO_LINEA.EXCLUIDA;
+export const nombreDe = (l) => `${TIPOS_DOC[l.tipoDoc]} ${l.serie}-${l.numero}`;
+export const cuenta = (l) => l.estado !== ESTADO_LINEA.EXCLUIDA;
 export const clienteDe = (compra) => (compra.clientes.length ? enLista(compra.clientes.map(nombrePropio)) : 'Cliente sin nombre');
-const liquidacionDe = (calculo, linea) => calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor);
+export const liquidacionDe = (calculo, linea) => calculo.liquidaciones.find((l) => l.codigoVendedor === linea.codigoVendedor);
 
 /** Cómo se decide lo que falta compensar: en la compra, por el monto del Excel o, en periodos cerrados antes de esta regla, entre todas las ventas. */
-function reglaDe(liq) {
+export function reglaDe(liq) {
   if (liq?.filas.some((f) => f.tipo === 'sobreprecio' && f.elegido)) return 'excel';
   return liq && liq.sinCompensar === undefined ? 'vendedor' : 'compra';
 }
@@ -57,7 +57,7 @@ export function veredicto(compra, regla = 'compra') {
 }
 
 /** Sobreprecio de una venta como una barra desde el centro: a la derecha suma, a la izquierda resta. */
-function Balance({ monto, maximo }) {
+export function Balance({ monto, maximo }) {
   const ancho = maximo ? (Math.abs(monto) / maximo) * 50 : 0;
   return (
     <span className="balance" aria-hidden="true">
@@ -116,12 +116,12 @@ function ProductoDeLaCompra({ l, actual, url, maximo, onElegir }) {
 }
 
 /** La misma pantalla con otra venta elegida. */
-function useUrlDeVenta() {
+export function useUrlDeVenta() {
   const lugar = useLocation();
   return (id) => { const p = new URLSearchParams(lugar.search); p.set('linea', id); return `${lugar.pathname}?${p}`; };
 }
 /** La escala común de las barras de la compra. */
-const mayorSobreprecio = (compra) => compra.ventas.reduce((a, l) => Math.max(a, cuenta(l) ? Math.abs(l.sobreprecio ?? 0) : 0), 0);
+export const mayorSobreprecio = (compra) => compra.ventas.reduce((a, l) => Math.max(a, cuenta(l) ? Math.abs(l.sobreprecio ?? 0) : 0), 0);
 
 /**
  * Los productos de la compra: un contenedor por documento y, dentro, uno por venta.
@@ -186,7 +186,7 @@ function cuentaDeLaVenta(linea, r) {
 }
 
 /** Lo que la compra le deja al vendedor, como una cuenta. */
-function useCuentaDeLaCompra(compra, calculo) {
+export function useCuentaDeLaCompra(compra, calculo) {
   const liq = liquidacionDe(calculo, compra.primera);
   return useMemo(() => {
     const partes = compra.ventas.map((l) => [l, resultadoDeVenta(l, calculo.lineas, liq)]).filter(([, r]) => r);
@@ -210,7 +210,7 @@ function useCuentaDeLaCompra(compra, calculo) {
 }
 
 /** La cuenta completa del pago, después de las ventas que la forman. */
-function PagoDeLaCompra({ op }) {
+export function PagoDeLaCompra({ op }) {
   return (
     <section className="compra__pago" aria-label="Pago al vendedor por la compra" data-recorrido="caso-pago">
       <h3>Pago al vendedor por la compra</h3>
@@ -220,7 +220,7 @@ function PagoDeLaCompra({ op }) {
 }
 
 /** Notas de lo que el resultado no dice por sí solo. */
-function Notas({ compra, calculo }) {
+export function Notas({ compra, calculo }) {
   const ajenas = useMemo(() => deOtrosVendedores(calculo.lineas, compra), [calculo, compra]);
   const con = (motivo) => compra.ventas.some((l) => cuenta(l) && l.observaciones.includes(motivo));
   // Lo que ya dice el resultado no se repite.
@@ -287,7 +287,7 @@ function SobreprecioPorProducto({ compra, linea, editable, url }) {
 }
 
 /** Unir la compra con otra: del mismo cliente, o de otro si la encargada lo decide, con su motivo. */
-function PanelUnir({ abierto, inicial = null, compra, periodo, calculo, onCerrar, onUnir }) {
+export function PanelUnir({ abierto, inicial = null, compra, periodo, calculo, onCerrar, onUnir }) {
   const [clave, setClave] = useState(null);
   useEffect(() => { if (abierto) setClave(inicial); }, [abierto, inicial]);
   const [motivo, setMotivo] = useState('');
@@ -341,7 +341,7 @@ function PanelUnir({ abierto, inicial = null, compra, periodo, calculo, onCerrar
 }
 
 /** Lo que se puede cambiar en una compra. Cada cambio se puede deshacer y queda en el historial. */
-function useAcciones({ compra, linea, periodo, calculo }) {
+export function useAcciones({ compra, linea, periodo, calculo }) {
   const { mutate } = useDatos();
   const { perfil } = usePerfil();
   const lugar = useLocation();
@@ -403,7 +403,7 @@ export function CompraDelCaso({ compra, linea, periodo, calculo, editable, decis
     </section>
   );
 }
-const detener = (e) => e.stopPropagation();
+export const detener = (e) => e.stopPropagation();
 
 /** Ventas que solo esperan un visto bueno. Las que necesitan un dato quedan por revisar. */
 const porConfirmar = (ventas) => ventas.filter((l) => faltaRevisar(l) && !l.observaciones.includes('EN_CONSULTA') && !l.observaciones.includes('CLIENTE_EXCLUIDO') && accionRecomendada(l.observaciones) === 'revisada');
