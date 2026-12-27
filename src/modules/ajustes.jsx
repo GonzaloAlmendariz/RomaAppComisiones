@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { leerMonto } from '../domain/dinero.js';
-import { leerHistorial } from '../domain/historial.js';
+import { cambiosDeLaCompra } from '../domain/historial.js';
 import { fecha, fechaHora, numero, plural, soles } from '../lib/formato.js';
 import { IconAgregar, IconHistorial } from '../lib/icons.js';
 import { ajustarDescuento, anotarMotivoDelCambio, registrar, todos } from '../store/mutators.js';
@@ -133,13 +133,10 @@ export function MotivoDelCambio({ cambio }) {
 }
 
 /** Todo lo que se hizo sobre las ventas de una compra, del cambio más reciente al más antiguo. */
-export function CambiosDeLaCompra({ compra, cliente }) {
+export function CambiosDeLaCompra({ compra, periodo, cliente }) {
   const { datos } = useDatos();
   const [abierto, setAbierto] = useState(false);
-  const cambios = useMemo(() => {
-    const suyas = new Set(compra.ventas.map((l) => l.id));
-    return leerHistorial({ ...datos, historial: datos.historial ?? [] }).filter((f) => f.ventas.some((id) => suyas.has(id)));
-  }, [datos, compra]);
+  const cambios = useMemo(() => cambiosDeLaCompra(datos, compra, periodo.id), [datos, compra, periodo.id]);
   if (!cambios.length && !abierto) return null;
   return (
     <>

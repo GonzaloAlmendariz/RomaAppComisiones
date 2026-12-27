@@ -368,5 +368,11 @@ export function leerHistorial(datos) {
   return filas.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
 }
 
+/** Cambios de las ventas de una compra. El mismo documento puede figurar en dos periodos: solo cuentan los del suyo. */
+export function cambiosDeLaCompra(datos, compra, idPeriodo) {
+  const suyas = new Set(compra.ventas.map((l) => l.id));
+  return leerHistorial(datos).filter((f) => f.periodo === idPeriodo && f.ventas.some((id) => suyas.has(id)));
+}
+
 /** Busca por documento, producto, vendedor, persona, tipo de cambio o motivo. */
 export const buscarCambios = (filas, texto) => buscar(filas, texto, (f) => [f.titulo, f.sobre?.nombre, f.sobre?.detalle, f.persona, ...f.notas, f.motivo?.texto, ...f.cambios.map((c) => c.nombre)]);

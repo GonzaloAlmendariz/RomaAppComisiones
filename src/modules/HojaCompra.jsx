@@ -305,7 +305,7 @@ export function HojaCompra({ linea, periodo, calculo, editable, nombre, onResuel
           <p>{compra.primera.tipoDoc === 'NC' ? 'Devolución' : 'Compra'} del {fecha(compra.fecha)}, {varios ? `${compra.documentos.length} documentos` : nombreDe(compra.primera)}, <span className="caso__total">{soles(compra.total)}</span></p>
         </div>
         {editable && <p className="nota">{porRevisar ? `${porRevisar} de ${compra.ventas.length} por revisar` : 'Compra revisada'}</p>}
-        <CambiosDeLaCompra compra={compra} cliente={clienteDe(compra)} />
+        <CambiosDeLaCompra compra={compra} periodo={periodo} cliente={clienteDe(compra)} />
         <Boton icono={IconBuscar} onClick={() => onPreguntar()} data-recorrido="preguntar">Preguntar sobre esta compra</Boton>
       </header>
       <div className="hoja__cuerpo">

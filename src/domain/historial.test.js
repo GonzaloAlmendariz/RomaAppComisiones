@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as m from '../store/mutators.js';
 import { calcularPeriodo } from './calculo.js';
 import { datosDemo } from './demo.js';
-import { buscarCambios, completarRegistros, GRUPOS, leerHistorial } from './historial.js';
+import { buscarCambios, cambiosDeLaCompra, completarRegistros, GRUPOS, leerHistorial } from './historial.js';
 import { compararEfecto, efectoEnPagos } from './registro.js';
 
 const datos = datosDemo();
@@ -41,6 +41,8 @@ test('si el mismo documento figura en dos periodos, el cambio queda en el que se
   const conCopia = { ...datos, periodos: [{ ...datos.periodos[0], lineas: [...datos.periodos[0].lineas, periodo.lineas.find((l) => l.id === venta.id)] }, ...datos.periodos.slice(1)] };
   const d = guardar(conCopia, m.todos(m.excluirLinea(periodo.id, venta.id), m.registrar({ accion: 'excluir-linea', linea: venta.id })));
   assert.equal(d.historial.at(-1).periodo, periodo.id);
+  assert.equal(cambiosDeLaCompra(d, { ventas: [venta] }, periodo.id).length, 1);
+  assert.equal(cambiosDeLaCompra(d, { ventas: [venta] }, datos.periodos[0].id).length, 0);
 });
 
 test('excluir una venta dice cuánto movió el total del vendedor', () => {

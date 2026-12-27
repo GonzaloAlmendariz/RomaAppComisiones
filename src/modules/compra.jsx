@@ -400,7 +400,7 @@ export function CompraDelCaso({ compra, linea, periodo, calculo, editable, decis
       <Notas compra={compra} calculo={calculo} />
       <div className="compra__otras">
         {editable && linea.tipoDoc !== 'NC' && <Boton onClick={() => onUnir({})} data-recorrido="unir-compra">Unir con otra compra</Boton>}
-        <CambiosDeLaCompra compra={compra} cliente={clienteDe(compra)} />
+        <CambiosDeLaCompra compra={compra} periodo={periodo} cliente={clienteDe(compra)} />
       </div>
       {/* El panel se dibuja fuera del caso, pero sus gestos llegan a él por React: sin esto, deslizar en él cambiaría de caso. */}
       <span onPointerDown={detener} onWheel={detener}><PanelUnir abierto={Boolean(unir)} inicial={unir?.clave} compra={compra} periodo={periodo} calculo={calculo} onCerrar={() => onUnir(null)} onUnir={acciones.unir} /></span>
