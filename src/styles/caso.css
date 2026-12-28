@@ -396,7 +396,7 @@
 }
 
 /* ───────── Ajustes con motivo ───────── */
-@media (max-width: 78rem) { .compra__ajuste { grid-column: 1 / -1; }
+@media (max-width: 78rem) { .compra__ajuste { grid-column: 1 / -1; } }
 .motivo-cambio { display: flex; flex-wrap: wrap; align-items: end; gap: var(--espacio-2); white-space: normal; }
 .motivo-cambio > .boton { white-space: nowrap; }
 form.motivo-cambio { min-inline-size: calc(var(--espacio-9) * 4); }

@@ -30,6 +30,20 @@ for (const archivo of archivos(src)) {
     for (const m of sinComentario.matchAll(/var\((--[\w-]+)\s*\)/g)) if (!definidas.has(m[1]) && !locales.has(m[1])) fallas.push(`${donde} token indefinido ${m[1]}`);
   });
 }
+// Al compilar, los estilos se unen en un archivo: una llave sin cerrar deja los siguientes dentro de su regla.
+// En desarrollo cada archivo va aparte y no se nota.
+for (const archivo of archivos(src)) {
+  if (!archivo.endsWith('.css')) continue;
+  const texto = readFileSync(archivo, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/"[^"\n]*"|'[^'\n]*'/g, '');
+  const abiertas = [];
+  texto.split('\n').forEach((linea, i) => {
+    for (const llave of linea.replace(/[^{}]/g, '')) {
+      if (llave === '{') abiertas.push(i + 1);
+      else if (!abiertas.pop()) fallas.push(`${relative(raiz, archivo)}:${i + 1} llave de más`);
+    }
+  });
+  if (abiertas.length) fallas.push(`${relative(raiz, archivo)}:${abiertas[0]} llave sin cerrar`);
+}
 // JSX: tamaños numéricos escritos a mano (> 2) en props de tamaño, márgenes y radios de gráficos, y px en style.
 const PROPS_TAMANO = /\b(width|height|fontSize|barSize|maxBarSize|barCategoryGap|strokeWidth|rx|ry|minTickGap|stagePadding|stageRadius|animationDuration)=\{(\d+(?:\.\d+)?)\}/g;
 for (const archivo of archivos(src)) {
