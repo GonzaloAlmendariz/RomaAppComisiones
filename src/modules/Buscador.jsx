@@ -16,7 +16,7 @@ import { Antecedentes } from './antecedentes.jsx';
 import { Balance, clienteDe, cuenta, detener, nombreDe, PagoDeLaCompra, useCuentaDeLaCompra, veredicto } from './compra.jsx';
 import { EfectoDelCaso } from './datosDelCaso.jsx';
 import { comparacionDe, repartoDe } from './dibujosCompra.js';
-import { preguntarPorCompra, preguntasDeLaCompra } from './preguntasCompra.js';
+import { gruposDePreguntas, normalizar, preguntarPorCompra } from './preguntasCompra.js';
 import { resumenDeVenta } from './textosCaso.js';
 
 const TOPE = 25;
@@ -153,6 +153,35 @@ function Tareas({ tareas, periodo }) {
 
 const Opciones = ({ opciones, onElegir }) => <ul className="respuesta__opciones">{opciones.map((t) => <li key={t}><Boton onClick={() => onElegir(t)}>{t}</Boton></li>)}</ul>;
 
+/** Las preguntas por grupo. Con una respuesta a la vista van las del mismo grupo y las demás se piden. */
+function PreguntasPorGrupo({ grupos, grupo, pregunta, onElegir }) {
+  const [todas, setTodas] = useState(false);
+  // La que se acaba de responder no se repite, aunque se haya escrito sin tildes ni signos.
+  const hecha = normalizar(pregunta);
+  const demas = grupos.map((g) => ({ ...g, preguntas: g.preguntas.filter((t) => normalizar(t) !== hecha) })).filter((g) => g.preguntas.length);
+  const cerca = demas.filter((g) => g.id === grupo);
+  const cortas = Boolean(grupo) && !todas;
+  return (
+    <section className="respuesta">
+      {(!cortas || cerca.length > 0) && <h3>{grupo ? 'Otras preguntas' : 'Preguntas de esta compra'}</h3>}
+      <div className="respuesta__grupos">
+        {(cortas ? cerca : demas).map((g) => <section key={g.id} aria-label={g.titulo}><h4>{g.titulo}</h4><Opciones opciones={g.preguntas} onElegir={onElegir} /></section>)}
+      </div>
+      {cortas && <div><Boton onClick={() => setTodas(true)}>Ver todas las preguntas</Boton></div>}
+    </section>
+  );
+}
+
+/** Lo que cambiaría en la compra y en el pago, sin guardarlo. */
+function EfectoDelSupuesto({ filas }) {
+  return (
+    <table className="respuesta__tabla">
+      <thead><tr><th scope="col">Dato</th><th scope="col" className="fin">Ahora</th><th scope="col" className="fin">Con el cambio</th></tr></thead>
+      <tbody>{filas.map((f) => <tr key={f.nombre}><th scope="row">{f.nombre}</th><td className="fin">{f.antes}</td><td className={`fin ${f.negativo ? 'compra__contra' : ''}`}>{f.igual ? 'Sin cambio' : <strong>{f.despues}</strong>}</td></tr>)}</tbody>
+    </table>
+  );
+}
+
 /** Lo que se contesta sobre la compra abierta. */
 function RespuestaCompra({ r, linea, periodo, calculo, onAbrir }) {
   const compra = useMemo(() => compraCompleta(calculo.lineas, linea), [calculo, linea]);
@@ -168,6 +197,7 @@ function RespuestaCompra({ r, linea, periodo, calculo, onAbrir }) {
         {x.veredicto && <p>{[v.montos, v.texto].filter(Boolean).join(' ')}</p>}
         {x.texto && <p>{x.texto}</p>}
         <Dibujo d={x.dibujo} compra={compra} liq={liq} />
+        {x.comparacion && <EfectoDelSupuesto filas={x.comparacion} />}
         {x.efecto && <EfectoDelCaso linea={x.efecto} periodo={periodo} calculo={calculo} nombre={nombrePropio(x.efecto.nombreVendedor)} />}
         {x.antecedentes && <Antecedentes linea={x.antecedentes} periodo={periodo} />}
         {x.filas?.length > 0 && <ul className="respuesta__productos">{x.filas.map((f) => <li key={f.id}><strong>{f.titulo}</strong>{f.valor !== null && <span className={f.negativo ? 'compra__contra' : undefined}>{f.valor}</span>}<p>{f.texto}</p>{f.dibujo && <div className="respuesta__dibujo"><Dibujo d={f.dibujo} compra={compra} liq={liq} /></div>}</li>)}</ul>}
@@ -250,7 +280,7 @@ export function useBuscador({ periodo, calculo, linea = null, onAbrir }) {
   }, [hayCompra]);
   const deCompra = useMemo(() => (abierto && sobreCompra ? preguntarPorCompra(pregunta, { calculo, periodo, datos, linea }) : null), [abierto, sobreCompra, pregunta, calculo, periodo, datos, linea]);
   const dePeriodo = useMemo(() => (abierto && !sobreCompra ? preguntarVentas(pregunta, { calculo, linea }) : null), [abierto, sobreCompra, pregunta, calculo, linea]);
-  const ideas = useMemo(() => (!abierto ? [] : sobreCompra ? preguntasDeLaCompra({ calculo, linea }) : sugerencias(calculo)), [abierto, sobreCompra, calculo, linea]);
+  const ideas = useMemo(() => (!abierto ? [] : sobreCompra ? gruposDePreguntas({ calculo, periodo, linea }) : sugerencias(calculo)), [abierto, sobreCompra, calculo, periodo, linea]);
   const compra = useMemo(() => (abierto && linea ? compraCompleta(calculo.lineas, linea) : null), [abierto, calculo, linea]);
   const cerrar = () => setAbierto(false);
   const irA = (id) => { setAbierto(false); onAbrir(id); };
@@ -277,7 +307,7 @@ export function useBuscador({ periodo, calculo, linea = null, onAbrir }) {
               <Tareas tareas={deCompra.tareas} periodo={periodo} />
               {deCompra.respuesta && <RespuestaCompra key={pregunta} r={deCompra} linea={linea} periodo={periodo} calculo={calculo} onAbrir={irA} />}
               {deCompra.tipo === 'nada' && <div><Boton icono={IconBuscar} onClick={() => setEnPeriodo(true)}>Buscar en todo el periodo</Boton></div>}
-              <section className="respuesta"><h3>{deCompra.respuesta ? 'Otras preguntas' : 'Preguntas de esta compra'}</h3><Opciones opciones={ideas.filter((t) => t !== pregunta)} onElegir={preguntar} /></section>
+              <PreguntasPorGrupo key={`${clave}|${pregunta}`} grupos={ideas} grupo={deCompra.grupo} pregunta={pregunta} onElegir={preguntar} />
             </div>
           )}
           {dePeriodo && (dePeriodo.tipo === 'vacio'

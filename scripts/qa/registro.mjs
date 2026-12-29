@@ -756,6 +756,12 @@ const hojaYPreguntas = () => flujo('hoja y preguntas', '/revisar?vista=completa'
   comprobar('responde solo por el producto nombrado', /GRIFERIA[\s\S]*precio público/.test(griferia) && !/INODORO/.test(griferia), griferia);
   comprobar('avisa si el producto no está en la compra', /no está en esta compra/.test(await preguntar('comisión del tanque de agua')));
   comprobar('lleva a la guía si se pregunta cómo', /guía de uso/.test(await preguntar('cómo corrijo un precio')));
+  const supuesto = await preguntar('qué pasa si llega a la cuota');
+  comprobar('calcula el efecto de un cambio sin guardarlo', /Con el cambio[\s\S]*Pago de[\s\S]*No se guarda/.test(supuesto), supuesto);
+  comprobar('no repite la pregunta respondida y ofrece las demás', !(await panel.getByRole('button', { name: '¿Qué pasa si llega a la cuota?' }).count()) && await panel.getByRole('button', { name: 'Ver todas las preguntas' }).isVisible());
+  await panel.getByRole('button', { name: 'Ver todas las preguntas' }).click();
+  comprobar('muestra las preguntas por grupo', (await panel.locator('.respuesta__grupos h4').count()) > 4);
+  comprobar('dice qué dato no tiene', /no trae la hora/.test(await preguntar('a qué hora fue')));
   await preguntar('xilofono');
   await panel.getByRole('button', { name: 'Buscar en todo el periodo' }).click();
   await p.waitForTimeout(400);

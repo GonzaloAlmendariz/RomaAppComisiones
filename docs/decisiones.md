@@ -604,7 +604,15 @@ sobreprecio y, con la suma, mira si la compra se vendió al precio que correspon
   todo el periodo. "Preguntar sobre esta compra" responde con sus datos y reglas fijas, sin IA ni conexión: de dónde sale el
   precio real, por qué esa comisión, qué cubre la diferencia, cuánto suma cada boleta, qué falta resolver. Si se nombra un
   producto, la respuesta es solo de ese. Si no está en la compra, lo dice y ofrece buscarlo en el periodo. Las preguntas
-  sugeridas dependen de lo que hay en la compra. Para una pregunta nueva se agrega una entrada a TEMAS.
+  sugeridas dependen de lo que hay en la compra y van por grupo. Con una respuesta a la vista quedan las del mismo grupo.
+  Para una pregunta nueva se agrega una entrada a TEMAS (`temasCompra.js`) y sus frases a `preguntasCompra.test.js`.
+- **Preguntas posibles** (Gonzalo, 2026-12-29: "analiza todas las posibles preguntas"): se reunieron 364 formas de preguntar
+  y cada una es una prueba con su tema. El orden de TEMAS importa: lo específico va antes que lo general, porque una
+  respuesta equivocada es peor que ninguna. "Cuánto pagó el cliente" no se contesta con el pago del vendedor.
+- **"Qué pasa si"** (`supuestosCompra.js`): precio real o de venta con un monto, venta al precio real, sin descuento, Provis,
+  cuota, devolución y excluir. Se calcula con las reglas del periodo, muestra el valor de ahora y el nuevo, y no guarda nada.
+- **Lo que la app no tiene** (hora, teléfono, costo, existencias, entrega) se dice, sin contestar con otro dato. Un término
+  se define solo si se pregunta qué es, con lo que vale en esa compra.
 - **Búsqueda en el periodo** (`buscarVentas.js`): va aparte, en la otra opción del mismo panel. Reconoce situaciones, fechas,
   documentos, montos y nombres, muestra qué entendió y qué no, y abre cada compra hallada.
 - **Lectura de la hoja:** la cantidad tiene su columna y, bajo la fila elegida, va la cuenta del sobreprecio en lugar de un
