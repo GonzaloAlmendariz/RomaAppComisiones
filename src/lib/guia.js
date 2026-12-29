@@ -568,10 +568,10 @@ const TAREAS = [
     ],
   },
   {
-    id: 'preguntar-compra', grupo: 'revision', dice: ['preguntar sobre una compra', 'hacer una pregunta sobre una venta', 'resolver una duda de esta venta', 'por qué esta compra queda así', 'de dónde sale el precio real de esta venta', 'qué producto cubre la diferencia', 'por qué esta venta no tiene comisión'],
+    id: 'preguntar-compra', grupo: 'revision', dice: ['preguntar sobre una compra', 'hacer una pregunta sobre una venta', 'resolver una duda de esta venta', 'por qué esta compra queda así', 'de dónde sale el precio real de esta venta', 'qué producto cubre la diferencia', 'por qué esta venta no tiene comisión', 'qué pasa si cambio el precio real'],
     titulo: 'Preguntar sobre una compra', resumen: 'Escribes una pregunta y se responde con los datos de esa compra.', falta: conVenta,
     pasos: [
-      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'preguntar', titulo: 'Pregunta sobre la compra', texto: 'Con la compra abierta, haz clic en "Preguntar sobre esta compra". Elige una de las preguntas o escribe la tuya, por ejemplo "qué cubre la diferencia" o "por qué la comisión es cero". Si nombras un producto, la respuesta es solo de ese.' },
+      { modulo: 'revisar', consulta: (c) => ({ linea: c.venta, vista: 'completa' }), en: 'preguntar', titulo: 'Pregunta sobre la compra', texto: 'Con la compra abierta, haz clic en "Preguntar sobre esta compra". Elige una de las preguntas o escribe la tuya, por ejemplo "qué cubre la diferencia" o "qué pasa si el precio real es 90". Si nombras un producto, la respuesta es solo de ese.' },
     ],
   },
   {

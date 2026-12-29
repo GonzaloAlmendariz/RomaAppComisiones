@@ -269,6 +269,7 @@ export function rutas() {
     ...[
       ['pregunta-ideas', 'Preguntar sobre esta compra', ''], ['pregunta-porque', 'Preguntar sobre esta compra', 'por qué queda así'], ['pregunta-comision', 'Preguntar sobre esta compra', 'por qué la comisión es cero'],
       ['pregunta-cubre', 'Preguntar sobre esta compra', 'qué cubre la diferencia'], ['pregunta-boletas', 'Preguntar sobre esta compra', 'cuánto suma cada boleta'], ['pregunta-otras', 'Preguntar sobre esta compra', 'tiene otras compras'], ['pregunta-datos', 'Preguntar sobre esta compra', 'cómo se pagó'], ['pregunta-nada', 'Preguntar sobre esta compra', 'xilofono'],
+      ['pregunta-estado', 'Preguntar sobre esta compra', 'está bien esta compra'], ['pregunta-cuota', 'Preguntar sobre esta compra', 'cuánto le falta para la cuota'], ['pregunta-supuesto', 'Preguntar sobre esta compra', 'qué pasa si llega a la cuota'], ['pregunta-rebaja', 'Preguntar sobre esta compra', 'cuánto descuento tuvo el cliente'],
       ['buscador-ejemplos', 'Buscar en el periodo', ''], ['buscador-quien', 'Buscar en el periodo', 'quién vendió por debajo del precio real'], ['buscador-ventas', 'Buscar en el periodo', 'compras de luis que no se compensan'],
       ['buscador-precio', 'Buscar en el periodo', 'a qué precio se vendió el porcelanato'], ['buscador-nada', 'Buscar en el periodo', 'cómo corrijo un xilofono'],
     ].map(([id, boton, texto]) => ({
