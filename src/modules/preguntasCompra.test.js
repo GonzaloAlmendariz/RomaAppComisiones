@@ -431,6 +431,17 @@ test('"qué pasa si" calcula el efecto con las reglas del periodo y no guarda na
   assert.equal(JSON.stringify(datos), antes);
 });
 
+test('"qué pasa si" distingue el precio de venta del precio real y si se marca o se quita Provis', () => {
+  const comparacion = (q, l) => preguntar(q, l).respuesta.comparacion;
+  assert.deepEqual(comparacion('qué pasa si el precio de venta es 90'), comparacion('qué pasa si se vendió a 90'));
+  assert.notDeepEqual(comparacion('qué pasa si el precio real de esta venta es 90'), comparacion('qué pasa si se vendió a 90'));
+  const provis = calculo.lineas.find((l) => l.provis);
+  assert.match(preguntar('qué pasa si es una venta Provis', provis).respuesta.titulo, /^Ya es/);
+  assert.match(preguntar('qué pasa si no es Provis', linea).respuesta.titulo, /^No es/);
+  assert.ok(comparacion('qué pasa si no fuera Provis', provis));
+  assert.ok(comparacion('qué pasa si es Provis', linea));
+});
+
 test('una medida no se toma como monto', () => {
   assert.equal(montoEscrito('si el porcelanato 60x60 se vendía a 85,50'), 8550);
   assert.equal(montoEscrito('porcelanato 60x60'), null);

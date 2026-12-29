@@ -44,7 +44,7 @@ export const SUPUESTOS = [
     id: 'si-precio', grupo: 'cambio', patron: /\b(si|fuera|fuese|hubiera|cambi\w+|corrij\w+|corrig\w+)\b.*\b\d+/, si: ({ texto, t }) => montoEscrito(texto) !== null && /precio|vend|\breal\b|cobr/.test(t),
     responder: (c) => {
       const monto = montoEscrito(c.texto);
-      const real = /\breal\b|precio de lista/.test(c.t) || !/vend|cobr/.test(c.t);
+      const real = /\breal\b|precio de lista/.test(c.t) || !/vend|venta\b|cobr/.test(c.t.replace(/\b(est[ea]|la) venta\b/g, ''));
       const { linea: l } = c;
       return RESUMEN(c, `${real ? 'Precio real' : 'Precio de venta'} de ${soles(monto)} en ${l.descripcion}`,
         real ? `Hoy el precio real es ${l.precioReal === null ? 'un dato que falta' : soles(l.precioReal)} y se vendió a ${soles(l.precioVenta)}.` : `Se vendió a ${soles(l.precioVenta)}${l.precioReal === null ? '' : ` y el precio real es ${soles(l.precioReal)}`}.`,
@@ -74,8 +74,8 @@ export const SUPUESTOS = [
   {
     id: 'si-provis', grupo: 'cambio', patron: new RegExp(`${SI}.*\\bprovis\\b`),
     responder: (c) => {
-      const quitar = c.linea.provis || /\bno (es|fuera|fuese|era)\b/.test(c.t);
-      if (quitar && !c.linea.provis) return { titulo: 'No es una venta Provis', texto: `${c.linea.descripcion} no está marcado como Provis. El pago ya se calcula así.` };
+      const quitar = /\bno\b.*\bprovis\b|\bsin\b.*\bprovis\b|\b(quit|sac|desmarc)\w+|dej(a|o|ara|aba) de ser/.test(c.t);
+      if (quitar !== Boolean(c.linea.provis)) return { titulo: quitar ? 'No es una venta Provis' : 'Ya es una venta Provis', texto: `${c.linea.descripcion} ${quitar ? 'no está' : 'ya está'} marcado como Provis. El pago se calcula así.` };
       return RESUMEN(c, `${c.linea.descripcion} ${quitar ? 'sin la marca Provis' : 'como venta Provis'}`, quitar ? 'Su comisión pasaría a depender de la cuota.' : 'Su comisión va aparte de la cuota.', marcarProvis(c.periodo.id, c.linea.id, !quitar));
     },
   },
